@@ -5,7 +5,7 @@ All switchers inherit :class:`AccuracyBasedSurrogateSwitcher` and expose a
 single :meth:`~AccuracyBasedSurrogateSwitcher.switch` method intended to be
 called once per step inside an ``iterate()`` loop::
 
-    switcher = ManagerSwitcher(primary, fallback)
+    switcher = Manager(primary, fallback)
     for ctx in runtime.iterate():
         accuracy = ctx.surrogate_accuracy.get("strategy.surrogate_manager")
         runtime.request(
@@ -42,7 +42,7 @@ class AccuracyBasedSurrogateSwitcher(ABC, Generic[T]):
     strategy, or numeric parameter based on the most recent accuracy snapshot.
     Call :meth:`switch` inside an ``iterate()`` loop and apply the result::
 
-        switcher = StrategySwitcher(ps_strategy, ib_strategy)
+        switcher = Strategy(ps_strategy, ib_strategy)
         for ctx in runtime.iterate():
             accuracy = ctx.surrogate_accuracy.get("strategy.surrogate_manager")
             runtime.request(ReplaceComponent("strategy", switcher.switch(accuracy)))
@@ -67,7 +67,7 @@ class AccuracyBasedSurrogateSwitcher(ABC, Generic[T]):
         ...
 
 
-class ManagerSwitcher(AccuracyBasedSurrogateSwitcher["SurrogateManager"]):
+class Manager(AccuracyBasedSurrogateSwitcher["SurrogateManager"]):
     """Switch between two surrogate managers based on an accuracy threshold.
 
     Returns ``primary`` when ``metric >= threshold``, ``fallback`` otherwise,
@@ -95,9 +95,9 @@ class ManagerSwitcher(AccuracyBasedSurrogateSwitcher["SurrogateManager"]):
         threshold: float = 0.5,
     ) -> None:
         warn_deprecated(
-            "ManagerSwitcher",
+            "Manager",
             since="0.2.0",
-            replacement="ThresholdController(position='surrogate_manager', levels=...)",
+            replacement="Threshold(position='surrogate_manager', levels=...)",
             stacklevel=_stacklevel_outside_package(),
         )
         self.primary = primary
@@ -115,7 +115,7 @@ class ManagerSwitcher(AccuracyBasedSurrogateSwitcher["SurrogateManager"]):
         return self.fallback
 
 
-class StrategySwitcher(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
+class Strategy(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
     """Switch between optimization strategies based on an accuracy threshold.
 
     Generalizes a threshold-based switch between two strategies to an
@@ -164,7 +164,7 @@ class StrategySwitcher(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
     which recommends IB when Spearman rho is 0.56 or below, GB when rho
     is between 0.57 and 0.99, and PS only at an exact rho of 1.0 — a
     *three*-way split, not a two-way split at 0.56. By default (``mid``
-    unset), this ``StrategySwitcher`` collapses that finding to a
+    unset), this ``Strategy`` collapses that finding to a
     two-strategy approximation, so 0.56 is best used as an IB/GB boundary
     rather than as a PS-switching threshold — callers pairing
     ``primary=PS`` with the default two-way mode should be aware of the
@@ -172,7 +172,7 @@ class StrategySwitcher(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
     pass ``mid`` (GB) and ``mid_threshold=1.0`` alongside
     ``primary`` (PS), ``fallback`` (IB), and ``threshold=0.57``::
 
-        switcher = StrategySwitcher(
+        switcher = Strategy(
             primary=ps_strategy,
             fallback=ib_strategy,
             mid=gb_strategy,
@@ -204,9 +204,9 @@ class StrategySwitcher(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
         if (mid is None) != (mid_threshold is None):
             raise ValidationError("mid and mid_threshold must be provided together")
         warn_deprecated(
-            "StrategySwitcher",
+            "Strategy",
             since="0.2.0",
-            replacement="ThresholdController(position='strategy', levels=...)",
+            replacement="Threshold(position='strategy', levels=...)",
             stacklevel=_stacklevel_outside_package(),
         )
         self.primary = primary
@@ -233,7 +233,7 @@ class StrategySwitcher(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
         return self.primary
 
 
-class GenCtrlSwitcher(AccuracyBasedSurrogateSwitcher[int]):
+class GenCtrl(AccuracyBasedSurrogateSwitcher[int]):
     r"""Adjust gen_ctrl via exponential smoothing (Repický et al., 2017).
 
     The surrogate error is estimated from an accuracy metric, exponentially
@@ -289,9 +289,9 @@ class GenCtrlSwitcher(AccuracyBasedSurrogateSwitcher[int]):
         checked_rate = _positive_probability("update_rate", update_rate)
         checked_error = _probability("initial_error", initial_error)
         warn_deprecated(
-            "GenCtrlSwitcher",
+            "GenCtrl",
             since="0.2.0",
-            replacement="SmoothedController(position='strategy', name='gen_ctrl')",
+            replacement="Smoothed(position='strategy', name='gen_ctrl')",
             stacklevel=_stacklevel_outside_package(),
         )
         self.gm_max = checked_max
@@ -320,7 +320,7 @@ class GenCtrlSwitcher(AccuracyBasedSurrogateSwitcher[int]):
 
 __all__ = [
     "AccuracyBasedSurrogateSwitcher",
-    "GenCtrlSwitcher",
-    "ManagerSwitcher",
-    "StrategySwitcher",
+    "GenCtrl",
+    "Manager",
+    "Strategy",
 ]

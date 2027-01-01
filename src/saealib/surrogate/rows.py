@@ -59,7 +59,7 @@ class PopulationRows(AllRows):
 
 
 @register()
-class NearestRows(RowSelector):
+class Nearest(RowSelector):
     """Use the ``k`` rows nearest to the candidates or the population."""
 
     def __init__(self, k: int = 50, around: str | None = None) -> None:
@@ -80,17 +80,17 @@ class NearestRows(RowSelector):
         if self.around == "population":
             points = data.population_x
             if points is None:
-                raise ValidationError("NearestRows needs the population")
+                raise ValidationError("Nearest needs the population")
         else:
             points = data.candidates
             if points is None:
-                raise ValidationError("NearestRows needs candidates")
+                raise ValidationError("Nearest needs candidates")
         return _nearest(data.distances(points), self.k)
 
 
 __all__ = [
     "AllRows",
-    "NearestRows",
+    "Nearest",
     "PopulationRows",
     "RowSelector",
 ]

@@ -152,7 +152,12 @@ def test_unknown_history_channel_lists_the_accepted_names() -> None:
 
     import numpy as np
 
-    from saealib import LHSInitializer, Optimizer, Problem, max_fe
+    from saealib import (
+        Optimizer,
+        Problem,
+        max_fe,
+    )
+    from saealib.initializer import LHS
 
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x) ** 2)),
@@ -164,7 +169,7 @@ def test_unknown_history_channel_lists_the_accepted_names() -> None:
     )
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(2, 1),
+        initializer=LHS(2, 1),
         termination=max_fe(2),
     )
     with pytest.raises(ValidationError) as runtime_error:

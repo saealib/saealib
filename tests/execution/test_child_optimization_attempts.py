@@ -17,7 +17,10 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyDict, StickyList
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, max_fe, max_gen
+from saealib import (
+    max_fe,
+    max_gen,
+)
 from saealib.callback import InitialEvaluationStartEvent, RunStartEvent
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution._driver import _Runtime
@@ -27,6 +30,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.initializer import Random
 
 
 def _run_until_finished(runtime: _Runtime, cap: int = 100) -> int:
@@ -46,13 +50,13 @@ def test_closed_runtime_and_optimizers_are_released_after_collection() -> None:
     def once() -> tuple[Any, Any, Any]:
         first = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=repeated_sphere_problem(2),
         )
         second = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=repeated_sphere_problem(2),
         )
@@ -73,13 +77,13 @@ def test_child_bookkeeping_is_restored_after_a_failed_root_step() -> None:
     state: dict[str, Any] = StickyDict({})
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -138,13 +142,13 @@ def test_budgeted_children_keep_the_rows_of_a_failed_attempt() -> None:
     )
     first = Optimizer(
         strategy=nodes[0],
-        initializer=RandomInitializer(3, 3),
+        initializer=Random(3, 3),
         termination=max_gen(5),
         problem=first_problem,
     )
     second = Optimizer(
         strategy=nodes[1],
-        initializer=RandomInitializer(3, 3),
+        initializer=Random(3, 3),
         termination=max_gen(5),
         problem=second_problem,
     )
@@ -180,7 +184,7 @@ class _RoleParent(Optimizer):
     ) -> None:
         super().__init__(
             strategy=ScriptedStrategy(n=3, completion="partial_allowed"),
-            initializer=RandomInitializer(3, 3),
+            initializer=Random(3, 3),
             termination=max_gen(4),
         )
         self.first = child
@@ -226,7 +230,7 @@ def _role_run(role: str | None) -> tuple[tuple[Any, ...], int]:
     state: dict[str, Any] = StickyDict({})
     child = Optimizer(
         strategy=ScriptedStrategy(n=2, completion="partial_allowed"),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(20),
         problem=repeated_sphere_problem(2),
     )
@@ -278,13 +282,13 @@ def test_failure_after_a_child_terminates_at_the_opening_retries() -> None:
         state: dict[str, Any] = StickyDict({})
         first = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=repeated_sphere_problem(2),
         )
         second = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=repeated_sphere_problem(2),
         )
@@ -341,13 +345,13 @@ def test_child_advancing_twice_with_a_failing_second_step_retries() -> None:
             first_strategy.fail_on_call = {1: RuntimeError("second child step failed")}
         first = Optimizer(
             strategy=first_strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(5),
             problem=repeated_sphere_problem(2),
         )
         second = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(5),
             problem=repeated_sphere_problem(2),
         )
@@ -384,7 +388,7 @@ def test_child_advancing_twice_with_a_failing_second_step_retries() -> None:
 def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=None,
     )
@@ -392,7 +396,7 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
         child,
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=None,
         ),
@@ -402,7 +406,7 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
     )
     try:
         first_comparator = child.comparator
-        assert type(first_comparator).__name__ == "SingleObjectiveComparator"
+        assert type(first_comparator).__name__ == "SingleObjective"
     finally:
         first.close()
     second = _runtime_configured(
@@ -410,7 +414,7 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
     )
     try:
         assert child.comparator is not first_comparator
-        assert type(child.comparator).__name__ == "NSGA2Comparator"
+        assert type(child.comparator).__name__ == "NSGA2"
         assert second.tree.position_of(child.comparator).parts
     finally:
         second.close()
@@ -419,7 +423,7 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
 def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=repeated_sphere_problem(1),
     )
@@ -431,7 +435,7 @@ def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
         runtime.step()
         entering = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=None,
         )
@@ -442,7 +446,7 @@ def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
         entering = run_copy(runtime, entering, changed=("comparator",))
         assert runtime.tree.position_of(entering) == position
         assert entering.comparator is not None
-        assert type(entering.comparator).__name__ == "SingleObjectiveComparator"
+        assert type(entering.comparator).__name__ == "SingleObjective"
         assert runtime.tree.position_of(entering.comparator) != position
         _run_until_finished(runtime)
         assert entering.observation.archive.get_array("x").shape[1] == 1
@@ -453,7 +457,7 @@ def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
 def test_a_rejected_entering_optimizer_keeps_its_comparator_state() -> None:
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=repeated_sphere_problem(1),
     )
@@ -496,13 +500,13 @@ def test_a_child_stopped_by_hard_max_fe_at_the_opening_retries() -> None:
         state: dict[str, Any] = StickyDict({})
         first = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(10),
             problem=repeated_sphere_problem(2).derive(hard_max_fe=2),
         )
         second = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(10),
             problem=repeated_sphere_problem(2).derive(hard_max_fe=2),
         )
@@ -549,13 +553,13 @@ def test_a_failed_attempt_after_a_physical_retry_sees_the_first_attempt_counts()
     state: dict[str, Any] = StickyDict({})
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=repeated_sphere_problem(2).derive(hard_max_fe=50),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=repeated_sphere_problem(2).derive(hard_max_fe=50),
     )
@@ -597,13 +601,13 @@ def test_replacing_an_observed_optimizer_with_another_problem_does_not_collide()
 ):
     old = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=repeated_sphere_problem(2),
     )
@@ -621,7 +625,7 @@ def test_replacing_an_observed_optimizer_with_another_problem_does_not_collide()
         new_problem = repeated_sphere_problem(2)
         new = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
             problem=new_problem,
         )
@@ -642,12 +646,12 @@ def test_a_root_end_handler_failure_keeps_the_first_finish_reason() -> None:
         ParentOptimizer(
             Optimizer(
                 strategy=ScriptedStrategy(n=1),
-                initializer=RandomInitializer(1, 1),
+                initializer=Random(1, 1),
                 termination=max_gen(2),
             ),
             Optimizer(
                 strategy=ScriptedStrategy(n=1),
-                initializer=RandomInitializer(1, 1),
+                initializer=Random(1, 1),
                 termination=max_gen(2),
             ),
         ),
@@ -699,13 +703,13 @@ def test_refusal_of_a_failed_child_names_both_self_and_sibling() -> None:
 
     first = Optimizer(
         strategy=Failing(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         problem=repeated_sphere_problem(2),
     )

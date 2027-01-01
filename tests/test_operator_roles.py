@@ -18,6 +18,8 @@ from _support.component_doubles import SingleObjectiveProblemStub
 from _support.narrowing import require
 from _support.operator_fixtures import single_objective_comparator
 
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib.algorithm import DuplicateElimination
 from saealib.component._bindings import (
     _binding_of,
@@ -27,31 +29,26 @@ from saealib.component.parameters import settable_parameters
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.crossover import (
+    SBX,
+    BLXAlpha,
     Crossover,
-    CrossoverBLXAlpha,
-    CrossoverSBX,
-    DeapCrossover,
-    PostCrossover,
-    PymooCrossover,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.mutation import (
-    DeapMutation,
     Mutation,
-    MutationUniform,
-    PymooMutation,
+    Uniform,
 )
 from saealib.parent_selection import (
-    LinearRankSelection,
+    LinearRank,
     ParentSelection,
-    SequentialSelection,
-    TournamentSelection,
+    Sequential,
+    Tournament,
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import to_spec
 from saealib.survivor_selection import (
     SurvivorSelection,
-    TruncationSelection,
+    Truncation,
 )
 
 BOUNDS = (np.full(3, -2.0), np.full(3, 2.0))
@@ -96,8 +93,8 @@ def test_each_operator_base_carries_its_role() -> None:
         carried = roles_of(base)
         assert [role.name for role in carried] == [name]
         assert [method.name for method in carried[0].methods] == list(methods)
-    assert roles_of(SequentialSelection)[0].name == "parent_selection"
-    assert roles_of(TruncationSelection)[0].name == "survivor_selection"
+    assert roles_of(Sequential)[0].name == "parent_selection"
+    assert roles_of(Truncation)[0].name == "survivor_selection"
 
 
 def test_the_rng_parameter_has_no_definition_time_generator() -> None:
@@ -147,19 +144,19 @@ def test_the_selection_roles_borrow_a_keyword_only_comparator() -> None:
 
 def test_an_unbound_operator_without_a_generator_raises() -> None:
     with pytest.raises(ConfigurationError) as batch:
-        MutationUniform(prob=0.8).mutate_batch(CANDIDATES, BOUNDS)
+        Uniform(prob=0.8).mutate_batch(CANDIDATES, BOUNDS)
     assert batch.value.code == "component_unbound"
     with pytest.raises(ConfigurationError) as single:
-        CrossoverSBX(prob=0.9, eta=20.0).crossover(PARENTS[0], BOUNDS)
+        SBX(prob=0.9, eta=20.0).crossover(PARENTS[0], BOUNDS)
     assert single.value.code == "component_unbound"
 
 
 def test_a_selection_and_a_duplicate_filter_work_unbound() -> None:
     pool = _pool()
     comparator = single_objective_comparator()
-    sequential = SequentialSelection().select(pool, 2, 2, comparator=comparator)
+    sequential = Sequential().select(pool, 2, 2, comparator=comparator)
     assert sequential.shape == (2, 2)
-    truncated = TruncationSelection().select(pool, 3, comparator=comparator)
+    truncated = Truncation().select(pool, 3, comparator=comparator)
     assert truncated.shape == (3,)
     mask = DuplicateElimination().find_duplicates(np.zeros((1, 3)), np.ones((1, 3)))
     assert mask.tolist() == [False]
@@ -167,7 +164,7 @@ def test_a_selection_and_a_duplicate_filter_work_unbound() -> None:
 
 def test_an_explicit_generator_replaces_the_bound_one() -> None:
     store = _BindingStore()
-    operator = MutationUniform(prob=0.8, prob_var=0.4)
+    operator = Uniform(prob=0.8, prob_var=0.4)
     bound = np.random.default_rng(11)
     store.bind(
         operator,
@@ -178,7 +175,7 @@ def test_an_explicit_generator_replaces_the_bound_one() -> None:
     try:
         before = copy.deepcopy(bound.bit_generator.state)
         result = operator.mutate_batch(CANDIDATES, BOUNDS, rng=np.random.default_rng(7))
-        expected = MutationUniform(prob=0.8, prob_var=0.4).mutate_batch(
+        expected = Uniform(prob=0.8, prob_var=0.4).mutate_batch(
             CANDIDATES, BOUNDS, rng=np.random.default_rng(7)
         )
         np.testing.assert_array_equal(result, expected)
@@ -226,14 +223,14 @@ def test_an_operator_copy_pickles_and_serializes() -> None:
     pymoo_mutation = pytest.importorskip("pymoo.operators.mutation.pm")
     deap_tools = pytest.importorskip("deap.tools")
     operators = [
-        CrossoverSBX(prob=0.9, eta=20.0),
-        MutationUniform(prob=0.8, prob_var=0.3),
-        TruncationSelection(randomize_ties=True),
+        SBX(prob=0.9, eta=20.0),
+        Uniform(prob=0.8, prob_var=0.3),
+        Truncation(randomize_ties=True),
         DuplicateElimination(),
-        PymooCrossover(pymoo_crossover.SBX(prob=0.9, eta=20)),
-        PymooMutation(pymoo_mutation.PM(eta=20), prob=0.8),
-        DeapCrossover(deap_tools.cxBlend, prob=0.9),
-        DeapMutation(deap_tools.mutGaussian, prob=0.8),
+        _sl_crossover.Pymoo(pymoo_crossover.SBX(prob=0.9, eta=20)),
+        _sl_mutation.Pymoo(pymoo_mutation.PM(eta=20), prob=0.8),
+        _sl_crossover.Deap(deap_tools.cxBlend, prob=0.9),
+        _sl_mutation.Deap(deap_tools.mutGaussian, prob=0.8),
     ]
     for operator in operators:
         spec = _spec_or_error(operator)
@@ -247,11 +244,11 @@ def test_an_operator_copy_pickles_and_serializes() -> None:
 
 
 def test_crossover_prob_is_the_declared_runtime_parameter() -> None:
-    parameters = dict(settable_parameters(CrossoverSBX))
+    parameters = dict(settable_parameters(SBX))
     assert set(parameters) == {"prob"}
     assert callable(parameters["prob"])
-    assert dict(settable_parameters(MutationUniform)) == {}
-    operator = CrossoverSBX(prob=0.9, eta=20.0)
+    assert dict(settable_parameters(Uniform)) == {}
+    operator = SBX(prob=0.9, eta=20.0)
     operator.set_params(prob=0.2)
     assert operator.prob == 0.2
     with pytest.raises(ConfigurationError) as refused:
@@ -260,7 +257,7 @@ def test_crossover_prob_is_the_declared_runtime_parameter() -> None:
 
 
 def test_a_plain_assignment_to_an_unbound_operator_takes_effect_at_once() -> None:
-    operator = MutationUniform(prob=0.8)
+    operator = Uniform(prob=0.8)
     operator.prob_var = 0.4
     assert operator.prob_var == 0.4
     operator.prob = 0.5
@@ -272,7 +269,7 @@ def test_a_plain_assignment_to_an_unbound_operator_takes_effect_at_once() -> Non
 
 
 def test_with_post_returns_a_copy_that_still_draws() -> None:
-    operator = CrossoverSBX(prob=1.0, eta=20.0)
+    operator = SBX(prob=1.0, eta=20.0)
     hooked = operator.with_post(
         lambda offspring, parents, rng, ctx=None: offspring + 1.0
     )
@@ -311,9 +308,9 @@ def _select(selection, pool, **arguments):
 @pytest.mark.parametrize(
     "factory",
     [
-        pytest.param(lambda: TournamentSelection(2), id="tournament"),
-        pytest.param(LinearRankSelection, id="linear-rank"),
-        pytest.param(lambda: TruncationSelection(randomize_ties=True), id="truncation"),
+        pytest.param(lambda: Tournament(2), id="tournament"),
+        pytest.param(LinearRank, id="linear-rank"),
+        pytest.param(lambda: Truncation(randomize_ties=True), id="truncation"),
     ],
 )
 def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
@@ -356,13 +353,13 @@ def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
     finally:
         store.close()
 
-    if isinstance(selection, TruncationSelection):
+    if isinstance(selection, Truncation):
         unshuffled = single_objective_comparator().rank_population(pool)[:3]
         assert not np.array_equal(expected_first, unshuffled)
 
 
 def test_post_crossover_prob_is_read_only_for_valid_and_invalid_values() -> None:
-    wrapper = PostCrossover(CrossoverBLXAlpha(prob=0.5, alpha=0.4))
+    wrapper = _sl_crossover.Post(BLXAlpha(prob=0.5, alpha=0.4))
     for value in (0.3, 1.5):
         with pytest.raises(AttributeError, match="prob"):
             wrapper.set_params(prob=value)
@@ -385,17 +382,17 @@ def test_post_crossover_prob_is_read_only_for_valid_and_invalid_values() -> None
 )
 def test_ga_rejects_wrong_operator_roles_at_assembly(field: str) -> None:
     from saealib import GA, PSO
-    from saealib.crossover import CrossoverIntegerSBX
+    from saealib.crossover import IntegerSBX
 
     settings: dict[str, Any] = {
-        "crossover": CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        "mutation": MutationUniform(prob_var=0.3),
-        "parent_selection": SequentialSelection(),
-        "survivor_selection": TruncationSelection(),
-        "integer_crossover": CrossoverIntegerSBX(prob=0.9, eta=20.0),
-        "integer_mutation": MutationUniform(prob_var=0.3),
-        "categorical_crossover": CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        "categorical_mutation": MutationUniform(prob_var=0.3),
+        "crossover": BLXAlpha(prob=0.9, alpha=0.4),
+        "mutation": Uniform(prob_var=0.3),
+        "parent_selection": Sequential(),
+        "survivor_selection": Truncation(),
+        "integer_crossover": IntegerSBX(prob=0.9, eta=20.0),
+        "integer_mutation": Uniform(prob_var=0.3),
+        "categorical_crossover": BLXAlpha(prob=0.9, alpha=0.4),
+        "categorical_mutation": Uniform(prob_var=0.3),
         "duplicate_elimination": None,
     }
     settings[field] = PSO()
@@ -414,9 +411,7 @@ def test_ga_rejects_wrong_operator_roles_at_assembly(field: str) -> None:
 
 
 def test_post_wrappers_reject_wrong_inner_roles_at_assembly() -> None:
-    from saealib.mutation import PostMutation
-
     with pytest.raises(ConfigurationError, match="crossover"):
-        PostCrossover(TruncationSelection())
+        _sl_crossover.Post(Truncation())
     with pytest.raises(ConfigurationError, match="mutation"):
-        PostMutation(TruncationSelection())
+        _sl_mutation.Post(Truncation())

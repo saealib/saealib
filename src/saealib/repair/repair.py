@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 __all__ = [
     "BoundReflect",
     "BoundReinit",
-    "GradientRepair",
+    "Gradient",
     "Repair",
     "repair_clipping",
 ]
@@ -216,7 +216,7 @@ def _numerical_gradient(constraint: Any, x: np.ndarray, value: float) -> np.ndar
 
 
 @register()
-class GradientRepair(Repair):
+class Gradient(Repair):
     """Repair a solution by simultaneous pseudoinverse updates toward feasibility.
 
     Implements the repair procedure of Chootinan & Chen (2006): each iteration
@@ -260,9 +260,9 @@ class GradientRepair(Repair):
         binding = _binding_of(self)
         if binding is not None and _integer_only_problem(binding.problem):
             raise ValidationError(
-                "GradientRepair cannot repair an integer-only problem: constraint "
+                "Gradient cannot repair an integer-only problem: constraint "
                 "functions receive integer arrays and finite-difference gradients "
-                "need fractional perturbations; drop GradientRepair or use "
+                "need fractional perturbations; drop Gradient or use "
                 "continuous variables"
             )
         checked = [
@@ -358,14 +358,14 @@ def repair_candidates(
         Repaired values with the input shape.
     """
     parts = _repair_parts(repair)
-    if any(isinstance(part, GradientRepair) for part in parts):
+    if any(isinstance(part, Gradient) for part in parts):
         from saealib.problem.problem import _integer_only_problem
 
         if _integer_only_problem(problem):
             raise ValidationError(
-                "GradientRepair cannot repair an integer-only problem: constraint "
+                "Gradient cannot repair an integer-only problem: constraint "
                 "functions receive integer arrays and finite-difference gradients "
-                "need fractional perturbations; drop GradientRepair or use "
+                "need fractional perturbations; drop Gradient or use "
                 "continuous variables"
             )
     array = np.asarray(x, dtype=float)

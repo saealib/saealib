@@ -48,7 +48,7 @@ _PSO_ATTRS = [
 
 
 def _make_problem() -> Problem:
-    # direction=-1.0 in SingleObjectiveComparator: sort_population puts lowest f first
+    # direction=-1.0 in SingleObjective: sort_population puts lowest f first
     return Problem(
         func=lambda x: np.array([np.sum(x**2)]),
         dim=DIM,

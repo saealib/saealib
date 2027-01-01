@@ -6,9 +6,7 @@ import numpy as np
 
 import saealib
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.manager import (
-    PairwiseSurrogateManager,
-)
+from saealib.surrogate.manager import Pairwise
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 DIM = 2
@@ -36,8 +34,8 @@ def _sphere(x) -> np.ndarray:
 
 
 def _pairwise(
-    manager_type: type[PairwiseSurrogateManager] = PairwiseSurrogateManager,
-) -> PairwiseSurrogateManager:
+    manager_type: type[Pairwise] = Pairwise,
+) -> Pairwise:
     return manager_type(surrogate=QuietComparisonSurrogate(), n_ref=3)
 
 

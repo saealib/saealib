@@ -25,17 +25,12 @@ from saealib import (
     GenerationEndEvent,
     GenomeGA,
     InequalityConstraint,
-    OrderCrossover,
     Problem,
-    PymooAlgorithm,
-    SequenceMutation,
-    SequentialSelection,
-    SwapMutation,
-    TruncationSelection,
     max_gen,
 )
+from saealib.algorithm import Pymoo
 from saealib.algorithm.pso import PSO
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import ConstraintRule
 from saealib.component import (
     Component,
@@ -44,6 +39,7 @@ from saealib.component import (
     register_role,
     roles_of,
 )
+from saealib.crossover import Order
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -59,9 +55,14 @@ from saealib.execution.driving import (
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import validate_preparation
 from saealib.initializer import (
-    GenomeInitializer,
-    RandomInitializer,
+    Genome,
+    Random,
 )
+from saealib.mutation import (
+    Sequence,
+    Swap,
+)
+from saealib.parent_selection import Sequential
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import genome_value
 from saealib.population.population import (
@@ -69,7 +70,8 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
 )
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
+from saealib.survivor_selection import Truncation
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -338,8 +340,8 @@ def test_islands_same_seed_repeats_rows_and_migration_events(
     def make_root() -> Islands:
         islands = [
             Optimizer(
-                strategy=DirectStrategy(n_offspring=3, algorithm=PSO()),
-                initializer=RandomInitializer(4, 3),
+                strategy=Direct(n_offspring=3, algorithm=PSO()),
+                initializer=Random(4, 3),
                 termination=max_gen(2),
                 problem=base.derive(),
             )
@@ -402,8 +404,8 @@ def test_pso_islands_keep_the_corner_optimum_across_seeds(
             Optimizer(
                 problem.derive(),
                 algorithm=PSO(),
-                strategy=DirectStrategy(),
-                initializer=RandomInitializer(8, 8),
+                strategy=Direct(),
+                initializer=Random(8, 8),
                 termination=max_gen(12),
             )
             for _ in range(3)
@@ -449,7 +451,7 @@ def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
 
     def pso_island(rows: Any) -> Optimizer:
         return Optimizer(
-            strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
+            strategy=Direct(n_offspring=2, algorithm=PSO()),
             initializer=FixedInitializer(rows),
             termination=max_gen(1),
             problem=base.derive(),
@@ -548,7 +550,7 @@ class _NegatedValues(ConstraintRule):
 
 def test_migration_uses_each_islands_own_comparator() -> None:
     base = islands_sphere_problem(func=lambda x: np.asarray([float(x[0])]))
-    reversed_order = SingleObjectiveComparator(constraint_rule=_NegatedValues())
+    reversed_order = SingleObjective(constraint_rule=_NegatedValues())
     source = island_optimizer(
         base.derive(),
         [[0.0, 0.0], [1.0, 0.0]],
@@ -615,14 +617,14 @@ def test_integer_islands_crossing_zero_finish_without_identity_error(
 ) -> None:
     from saealib import (
         GA,
-        CrossoverSBX,
-        MutationPolynomial,
         Optimizer,
         Problem,
-        RandomInitializer,
-        TournamentSelection,
         max_gen,
     )
+    from saealib.crossover import SBX
+    from saealib.initializer import Random
+    from saealib.mutation import Polynomial
+    from saealib.parent_selection import Tournament
 
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, float) ** 2)),
@@ -635,13 +637,13 @@ def test_integer_islands_crossing_zero_finish_without_identity_error(
     def island() -> Optimizer:
         return Optimizer(
             problem.derive(),
-            strategy=DirectStrategy(),
-            initializer=RandomInitializer(12, 12),
+            strategy=Direct(),
+            initializer=Random(12, 12),
             algorithm=GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             ),
             termination=max_gen(4),
         )
@@ -902,10 +904,10 @@ def test_islands_refuse_migration_when_own_component_declares_no_injected_rows()
 
 def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
     base = islands_sphere_problem()
-    algorithm = PymooAlgorithm(GA(pop_size=2))
+    algorithm = Pymoo(GA(pop_size=2))
     pymoo_island = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(n_offspring=2, algorithm=algorithm),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=base.derive(),
     )
@@ -987,9 +989,7 @@ def test_islands_refuse_a_component_with_a_different_optimization_role() -> None
 def test_an_optimizer_without_a_strategy_is_refused_before_any_evaluation(
     nested: bool,
 ) -> None:
-    bare = Optimizer(
-        strategy=None, initializer=RandomInitializer(2, 2), termination=max_gen(2)
-    )
+    bare = Optimizer(strategy=None, initializer=Random(2, 2), termination=max_gen(2))
     root = Islands([bare]) if nested else bare
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match="strategy is not set") as raised:
@@ -1136,14 +1136,14 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
 
         def make_island() -> Optimizer:
             algorithm = GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Order(),
+                Swap(),
+                Sequential(),
+                Truncation(),
             )
             return Optimizer(
-                strategy=DirectStrategy(algorithm=algorithm, n_offspring=2),
-                initializer=GenomeInitializer(4, 4),
+                strategy=Direct(algorithm=algorithm, n_offspring=2),
+                initializer=Genome(4, 4),
                 termination=max_gen(2),
                 problem=problem.derive(),
             )
@@ -1160,7 +1160,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
             space=space,
         )
 
-        class SequenceCrossover(OrderCrossover):
+        class SequenceCrossover(Order):
             def apply(self, parents: Any, rng: Any = None) -> Any:
                 del rng
                 swapped = np.arange(len(parents)).reshape(-1, 2)[:, ::-1]
@@ -1169,13 +1169,13 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
         def make_island() -> Optimizer:
             algorithm = GenomeGA(
                 SequenceCrossover(),
-                SequenceMutation(alphabet=(0, 1, 2, 3), min_length=2, max_length=4),
-                SequentialSelection(),
-                TruncationSelection(),
+                Sequence(alphabet=(0, 1, 2, 3), min_length=2, max_length=4),
+                Sequential(),
+                Truncation(),
             )
             return Optimizer(
-                strategy=DirectStrategy(algorithm=algorithm, n_offspring=2),
-                initializer=GenomeInitializer(4, 4),
+                strategy=Direct(algorithm=algorithm, n_offspring=2),
+                initializer=Genome(4, 4),
                 termination=max_gen(2),
                 problem=problem.derive(),
             )
@@ -1244,37 +1244,37 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
         space=SequenceSpace((0, 1), 2, 2),
     )
 
-    class SequenceCrossover(OrderCrossover):
+    class SequenceCrossover(Order):
         def apply(self, parents: Any, rng: Any = None) -> Any:
             del rng
             swapped = np.arange(len(parents)).reshape(-1, 2)[:, ::-1]
             return parents.take(swapped.reshape(-1))
 
     permutation_island = Optimizer(
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Order(),
+                Swap(),
+                Sequential(),
+                Truncation(),
             ),
             n_offspring=2,
         ),
-        initializer=GenomeInitializer(2, 2),
+        initializer=Genome(2, 2),
         termination=max_gen(1),
         problem=permutation.derive(),
     )
     sequence_island = Optimizer(
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
                 SequenceCrossover(),
-                SequenceMutation(alphabet=(0, 1), min_length=2, max_length=2),
-                SequentialSelection(),
-                TruncationSelection(),
+                Sequence(alphabet=(0, 1), min_length=2, max_length=2),
+                Sequential(),
+                Truncation(),
             ),
             n_offspring=2,
         ),
-        initializer=GenomeInitializer(2, 2),
+        initializer=Genome(2, 2),
         termination=max_gen(1),
         problem=sequence.derive(),
     )

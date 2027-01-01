@@ -11,8 +11,8 @@ import numpy as np
 
 from saealib import RoleCallEvent
 from saealib.evaluator import (
-    AsyncEvaluator,
-    JoblibEvaluator,
+    Async,
+    Joblib,
 )
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.problem import Problem
@@ -189,12 +189,12 @@ def refuse_process_evaluator(evaluator):
     while evaluator is not None and id(evaluator) not in seen:
         seen.add(id(evaluator))
         if (
-            isinstance(evaluator, JoblibEvaluator)
+            isinstance(evaluator, Joblib)
             and evaluator.n_jobs != 1
             and evaluator.backend not in {"threading", "sequential"}
         ):
             raise TypeError(
-                f"process-based JoblibEvaluator({evaluator.n_jobs!r}, "
+                f"process-based Joblib({evaluator.n_jobs!r}, "
                 f"{evaluator.backend!r}) cannot be observed; use threading"
             )
         evaluator = getattr(evaluator, "_evaluator", None)
@@ -205,7 +205,7 @@ def pending_evaluations(evaluator):
     count, seen = 0, set()
     while evaluator is not None and id(evaluator) not in seen:
         seen.add(id(evaluator))
-        if isinstance(evaluator, AsyncEvaluator):
+        if isinstance(evaluator, Async):
             with evaluator._condition:
                 count += len(evaluator._queue) + len(evaluator._active)
         evaluator = getattr(evaluator, "_evaluator", None)

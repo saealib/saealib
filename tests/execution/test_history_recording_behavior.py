@@ -10,25 +10,25 @@ from _support.invariants import assert_same_publication
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
-    IndividualBasedStrategy,
-    MutationUniform,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
 )
 from saealib.callback import GenerationEndEvent
 from saealib.controller import EpsilonSchedule
+from saealib.crossover import BLXAlpha
 from saealib.evaluator import (
     EvaluationResult,
     Evaluator,
 )
 from saealib.execution.driving import Optimizer
-from saealib.initializer import RandomInitializer
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import InequalityConstraint, linear_epsilon_schedule
 from saealib.problem.constraint import _feasible_mask
+from saealib.strategy import IndividualBased
+from saealib.survivor_selection import Truncation
 
 
 class _MetadataEvaluator(Evaluator):
@@ -68,15 +68,15 @@ def _problem(*, constraints: bool = False) -> Problem:
 
 def _root(problem: Problem) -> Optimizer:
     algorithm = GA(
-        CrossoverBLXAlpha(0.9, 0.4),
-        MutationUniform(prob=0.1),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(0.9, 0.4),
+        Uniform(prob=0.1),
+        Sequential(),
+        Truncation(),
     )
     return Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5, algorithm=algorithm),
-        initializer=RandomInitializer(8, 4),
+        strategy=IndividualBased(0.5, algorithm=algorithm),
+        initializer=Random(8, 4),
         termination=max_gen(3),
     )
 

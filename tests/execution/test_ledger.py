@@ -41,7 +41,7 @@ from saealib.evaluator import (
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import (
     BudgetExhaustedError,
@@ -78,7 +78,7 @@ class _GatedEvaluator(Evaluator):
         self.available = 0
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         self.jobs[int(request.request_id)] = (request, problem)
@@ -132,7 +132,7 @@ class _GatedEvaluator(Evaluator):
 
 def _completed_update(request: EvaluationRequest, problem: Problem) -> EvaluationUpdate:
     ids = np.asarray(request.candidate_ids, dtype=np.int64)
-    result = SerialEvaluator().evaluate_request(request, problem)
+    result = Serial().evaluate_request(request, problem)
     result.candidate_ids = ids
     result.__post_init__()
     return EvaluationUpdate(
@@ -588,7 +588,7 @@ def test_a_multi_update_collect_stops_after_a_failed_ack() -> None:
             request.outputs,
             request.metadata,
         )
-        result = SerialEvaluator().evaluate_request(nested, problem)
+        result = Serial().evaluate_request(nested, problem)
         result.candidate_ids = ids
         result.__post_init__()
         return EvaluationUpdate(request.request_id, status, ids, result, None, sequence)
@@ -1266,7 +1266,7 @@ def test_a_budget_refusal_is_closed_and_uncharged() -> None:
 
 
 def test_identity_covers_every_input_field() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     candidates = CandidateRows([1, 2])
 
     def identity(plan: EvaluationPlan, pool: Any = candidates) -> tuple[Any, ...]:
@@ -1309,7 +1309,7 @@ def test_identity_covers_every_input_field() -> None:
 
 
 def test_lookup_returns_every_unpublished_record_in_issue_order() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     candidates = CandidateRows([1])
     plan = grouped_plan([1])
     first = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
@@ -1441,9 +1441,7 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
     synchronous: bool,
 ) -> None:
     def run(step_count: int) -> tuple[int, int, dict[str, int]]:
-        evaluator: Evaluator = (
-            SerialEvaluator() if synchronous else LedgerScriptedEvaluator()
-        )
+        evaluator: Evaluator = Serial() if synchronous else LedgerScriptedEvaluator()
         ledger = checked_ledger(evaluator)
         candidates = CandidateRows([1])
         for step in range(step_count):
@@ -1464,7 +1462,7 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
 
 
 def test_publishing_a_later_step_retires_every_step_below_it() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
 
     ledger.publish(0, step=5)
     with pytest.raises(ValidationError):
@@ -1623,7 +1621,7 @@ def test_a_restored_ledger_refuses_a_request_at_a_retired_step() -> None:
 
 
 def test_publish_rejects_a_serial_beyond_the_delivered_serial() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     with pytest.raises(ValidationError):
         ledger.publish(1, step=0)
     ledger.publish(0, step=0)
@@ -1847,9 +1845,7 @@ def _compare_channels(left: list[Any], right: list[Any]) -> None:
 def test_a_restored_sequence_run_continues_with_the_same_channels_and_order() -> None:
     def run(interrupt: bool) -> list[Any]:
         evaluator = _GatedEvaluator(
-            lambda request, problem: SerialEvaluator().evaluate_request(
-                request, problem
-            )
+            lambda request, problem: Serial().evaluate_request(request, problem)
         )
         problem = symbol_sequence_problem()
         ledger = _EvaluationLedger(
@@ -2111,7 +2107,7 @@ def test_capacity_for_rows_reflects_slots_rows_cost_and_holds() -> None:
 
 
 def test_an_empty_plan_does_not_read_the_candidate_container() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     ticket = ledger.issue(EvaluationPlan(), None, owner=ledger_owner(), step=0)
     assert ticket.settled
     assert ledger.poll() == []
@@ -2267,7 +2263,7 @@ def test_an_ack_failure_does_not_starve_other_requests() -> None:
 
 
 def test_a_synchronous_result_is_delivered_by_the_next_poll() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     ticket = ledger.issue(
         grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
     )
@@ -3109,7 +3105,7 @@ def _result_for(
         request.outputs,
         request.metadata,
     )
-    result = SerialEvaluator().evaluate_request(nested, problem)
+    result = Serial().evaluate_request(nested, problem)
     result.candidate_ids = values
     result.__post_init__()
     return result

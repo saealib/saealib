@@ -29,10 +29,10 @@ from saealib.surrogate._learning_state import (
 )
 from saealib.surrogate._manager import (
     _MANAGER_OWNER,
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
+    Composite,
+    Global,
+    Local,
+    Pairwise,
     SurrogateManager,
     _call_post_fit,
     _has_post_fit,
@@ -280,8 +280,8 @@ class _ConstraintShapeFallbackError(Exception):
 
 
 _CONSTRAINT_FALLBACK_ADVICE = (
-    "Use LocalSurrogateManager(model) to keep objective-only learning without the "
-    "warning, or PerObjectiveSurrogate([...]) to learn the constraints too."
+    "Use Local(model) to keep objective-only learning without the "
+    "warning, or PerObjective([...]) to learn the constraints too."
 )
 
 
@@ -996,7 +996,7 @@ def _predict_targeted(
 
 
 @register()
-class SingleSurrogateManager(SurrogateManager):
+class Single(SurrogateManager):
     """Fit one model on full ``"f"`` and ``"g"`` targets and predict channels.
 
     ``rows`` selects the learning rows and ``fit_scope`` sets ``"shared"`` or
@@ -1042,11 +1042,11 @@ class SingleSurrogateManager(SurrogateManager):
 
 
 __all__ = [
-    "CompositeSurrogateManager",
-    "GlobalSurrogateManager",
-    "LocalSurrogateManager",
-    "PairwiseSurrogateManager",
-    "SingleSurrogateManager",
+    "Composite",
+    "Global",
+    "Local",
+    "Pairwise",
+    "Single",
     "SurrogateManager",
     "product_combine",
     "rank_weighted_combine",

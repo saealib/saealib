@@ -2018,9 +2018,9 @@ class _CommitPoint:
 
     def _pymoo_rule_refusals(self) -> list[_RejectionError]:
         """Return the refusals of ranking changes an external engine owns."""
-        from saealib.algorithm.deap_algorithm import DeapGenerateUpdateAlgorithm
+        from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
         from saealib.algorithm.pymoo_algorithm import (
-            PymooAlgorithm,
+            Pymoo,
             _pymoo_rule_supported,
         )
         from saealib.comparator.constraint_rule import ConstraintRule
@@ -2039,8 +2039,8 @@ class _CommitPoint:
             if part is None:
                 return None
             for name, algorithm in (
-                ("pymoo", PymooAlgorithm),
-                ("deap", DeapGenerateUpdateAlgorithm),
+                ("pymoo", Pymoo),
+                ("deap", DeapGenerateUpdate),
             ):
                 if any(
                     isinstance(part.tree[position], algorithm)
@@ -2142,7 +2142,7 @@ class _CommitPoint:
                 and not _pymoo_rule_supported(new_rule)
             ):
                 message = (
-                    "PymooAlgorithm supports only FeasibilityFirst and Penalty "
+                    "Pymoo supports only FeasibilityFirst and Penalty "
                     f"constraint rules, not {type(new_rule).__name__}"
                 )
             else:

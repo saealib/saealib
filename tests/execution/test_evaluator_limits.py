@@ -26,21 +26,19 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import (
-    GA,
-    AsyncEvaluator,
-    JoblibEvaluator,
-    SerialEvaluator,
-)
+from saealib import GA
 from saealib.callback import PostEvaluationRequestEvent
-from saealib.evaluation_planner import RepeatedEvaluation
+from saealib.evaluation_planner import Repeated
 from saealib.evaluator import (
+    Async,
     EvaluationLimits,
     EvaluationRequest,
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
+    Joblib,
+    Serial,
 )
 from saealib.exceptions import (
     EvaluationError,
@@ -55,14 +53,14 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import (
-    LHSInitializer,
-    RandomInitializer,
+    LHS,
+    Random,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
 from saealib.strategy.direct import (
-    DirectStrategy,
-    SteadyStateStrategy,
+    Direct,
+    SteadyState,
 )
 from saealib.termination import max_fe, max_gen
 
@@ -125,30 +123,28 @@ def _direct_root(n: int = 2, *, archive: int | None = None) -> Any:
         survivor_selection=_ga_operators()[3],
     )
     return Optimizer(
-        strategy=DirectStrategy(n, algorithm=algorithm),
-        initializer=LHSInitializer(size, n, seed=7),
+        strategy=Direct(n, algorithm=algorithm),
+        initializer=LHS(size, n, seed=7),
         termination=max_fe(2 * max(n, size)),
     )
 
 
 def _ga_operators() -> tuple[Any, ...]:
-    from saealib import (
-        CrossoverBLXAlpha,
-        MutationUniform,
-        SequentialSelection,
-        TruncationSelection,
-    )
+    from saealib.crossover import BLXAlpha
+    from saealib.mutation import Uniform
+    from saealib.parent_selection import Sequential
+    from saealib.survivor_selection import Truncation
 
     return (
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
 
 
 def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None:
-    class CountingLimits(SerialEvaluator):
+    class CountingLimits(Serial):
         def __init__(self) -> None:
             self.current_limits = EvaluationLimits(max_pending=2)
             self.reads = 0
@@ -181,7 +177,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
         timeout = 0.000001
 
         def evaluate_batch(self, x: Any, problem: Any) -> Any:
-            return SerialEvaluator().evaluate_batch(x, problem)
+            return Serial().evaluate_batch(x, problem)
 
     user = UserLimits()
     runtime = _Runtime(
@@ -226,22 +222,22 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
         )
 
     with pytest.raises(ValidationError, match="wrap"):
-        AsyncEvaluator(SerialEvaluator(retry_limit=1))
+        Async(Serial(retry_limit=1))
 
     limits = EvaluationLimits(max_pending=3, timeout=2.0, retry_limit=1)
     with pytest.raises(FrozenInstanceError):
         setattr(limits, "max_pending", 4)
-    assert SerialEvaluator(retry_limit=2, on_failure="skip").evaluation_limits == (
+    assert Serial(retry_limit=2, on_failure="skip").evaluation_limits == (
         EvaluationLimits(retry_limit=2, on_failure="skip")
     )
-    assert JoblibEvaluator(retry_limit=1, on_failure="skip").evaluation_limits == (
+    assert Joblib(retry_limit=1, on_failure="skip").evaluation_limits == (
         EvaluationLimits(retry_limit=1, on_failure="skip")
     )
-    assert AsyncEvaluator(SerialEvaluator(), max_workers=3).evaluation_limits == (
+    assert Async(Serial(), max_workers=3).evaluation_limits == (
         EvaluationLimits(max_pending=3)
     )
-    assert AsyncEvaluator(
-        SerialEvaluator(),
+    assert Async(
+        Serial(),
         max_workers=3,
         max_pending=5,
         timeout=1.0,
@@ -254,7 +250,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
         on_failure="skip",
     )
 
-    class BareSerial(SerialEvaluator):
+    class BareSerial(Serial):
         def __init__(self) -> None:
             pass
 
@@ -302,8 +298,8 @@ def test_async_evaluator_alone_runs_four_at_once_and_matches_serial() -> None:
         finally:
             runtime.close()
 
-    serial_obs, serial_x, serial_f = run(SerialEvaluator())
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=4)
+    serial_obs, serial_x, serial_f = run(Serial())
+    evaluator = Async(Serial(), max_workers=4)
     barrier = threading.Barrier(4, timeout=5.0)
     try:
         _, async_x, async_f = run(evaluator, barrier)
@@ -338,8 +334,8 @@ def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out(
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     problem = _row_problem(objective)
-    evaluator = AsyncEvaluator(
-        SerialEvaluator(),
+    evaluator = Async(
+        Serial(),
         max_workers=2,
         max_pending=4,
         timeout=0.05,
@@ -419,8 +415,8 @@ def test_one_hung_slot_still_computes_waiting_work(
                 active["now"] -= 1
 
     problem = _row_problem(objective)
-    evaluator = AsyncEvaluator(
-        SerialEvaluator(),
+    evaluator = Async(
+        Serial(),
         max_workers=4,
         max_pending=8,
         timeout=0.05,
@@ -478,8 +474,8 @@ def test_all_hung_slots_stop_the_run_also_when_skipping(
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     problem = _row_problem(objective)
-    evaluator = AsyncEvaluator(
-        SerialEvaluator(),
+    evaluator = Async(
+        Serial(),
         max_workers=4,
         max_pending=8,
         timeout=0.05,
@@ -527,7 +523,7 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
         release.wait(5.0)
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+    evaluator = Async(Serial(), max_workers=1)
     request = EvaluationRequest(
         np.int64(1),
         np.asarray([0], dtype=np.int64),
@@ -565,7 +561,7 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
         expired["value"] = not hung_release.wait(5.0)
         return 0.0
 
-    hung_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+    hung_evaluator = Async(Serial(), max_workers=1)
     try:
         hung_handle = hung_evaluator.submit(request, _row_problem(hung))
         assert hung_started.wait(5.0)
@@ -579,7 +575,8 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
 
     script = (
         "import threading, numpy as np\n"
-        "from saealib import AsyncEvaluator, Problem, SerialEvaluator\n"
+        "from saealib import Problem\n"
+        "from saealib.evaluator import Async, Serial\n"
         "from saealib.evaluator import EvaluationRequest\n"
         "from saealib.population.genome import DenseVectorBatch\n"
         "started = threading.Event()\n"
@@ -592,7 +589,7 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
         "    func=f, dim=2, n_obj=1, direction=np.array([-1.0]),\n"
         "    lb=[-5.0] * 2, ub=[5.0] * 2,\n"
         ")\n"
-        "ev = AsyncEvaluator(SerialEvaluator(), max_workers=1)\n"
+        "ev = Async(Serial(), max_workers=1)\n"
         "req = EvaluationRequest(\n"
         "    np.int64(1), np.array([0], dtype=np.int64),\n"
         "    DenseVectorBatch(np.array([[0.5, 0.5]])),\n"
@@ -614,9 +611,9 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
 
     problem = _row_problem(objective)
     for evaluator in (
-        SerialEvaluator(),
-        JoblibEvaluator(n_jobs=2, backend="threading"),
-        AsyncEvaluator(SerialEvaluator(), max_workers=2),
+        Serial(),
+        Joblib(n_jobs=2, backend="threading"),
+        Async(Serial(), max_workers=2),
     ):
         runtime = _Runtime(
             scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
@@ -630,7 +627,7 @@ def test_final_failure_raises_the_original_object_or_evaluation_error() -> None:
             assert raised.value is failure
         finally:
             runtime.close()
-            if isinstance(evaluator, AsyncEvaluator):
+            if isinstance(evaluator, Async):
                 evaluator.close()
 
     evaluator = ScriptedEvaluator()
@@ -666,8 +663,8 @@ def test_timeout_is_retried_then_raises_timeout_error(
         release.wait(5.0)
         return 0.0
 
-    evaluator = AsyncEvaluator(
-        SerialEvaluator(),
+    evaluator = Async(
+        Serial(),
         max_workers=2,
         timeout=0.02,
         retry_limit=1,
@@ -704,7 +701,7 @@ def test_transient_failure_retries_the_batch_and_partial_failure_retries_the_res
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         problem,
-        SerialEvaluator(retry_limit=1),
+        Serial(retry_limit=1),
         seed=17,
     )
     try:
@@ -873,7 +870,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
                     strategy.inner,
                     key="retry",
                     problem=given,
-                    evaluator=SerialEvaluator(retry_limit=1),
+                    evaluator=Serial(retry_limit=1),
                 )
             )
 
@@ -909,7 +906,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
                 strategy.inner,
                 key="rows",
                 problem=receive_problem,
-                evaluator=SerialEvaluator(retry_limit=1),
+                evaluator=Serial(retry_limit=1),
             )
             copied.receive(received)
             while copied.step_once() is not StepStatus.FINISHED:
@@ -940,7 +937,7 @@ def test_branch_and_commit_evaluations_follow_their_evaluators_limits() -> None:
             raise RuntimeError("commit row failed once")
         return np.array([float(np.sum(values**2))])
 
-    commit_evaluator = SerialEvaluator(retry_limit=1)
+    commit_evaluator = Serial(retry_limit=1)
     commit_runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(5)),
         _row_problem(commit_score),
@@ -972,8 +969,8 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
     replacement = recording_ga(problem)
     replacement._allows_concurrent_asks = False
     root = Optimizer(
-        strategy=SteadyStateStrategy(algorithm=first),
-        initializer=RandomInitializer(8, 5),
+        strategy=SteadyState(algorithm=first),
+        initializer=Random(8, 5),
         termination=max_gen(3),
     )
 
@@ -992,15 +989,15 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
                 if status is not StepStatus.WAITING:
                     break
         assert status is not StepStatus.WAITING
-        assert root_strategy(runtime, SteadyStateStrategy).algorithm is first
+        assert root_strategy(runtime, SteadyState).algorithm is first
         assert all(component is not replacement for component in runtime.tree.values())
         _drive(runtime)
     finally:
         runtime.close()
 
     second_root = Optimizer(
-        strategy=SteadyStateStrategy(algorithm=recording_ga(problem)),
-        initializer=RandomInitializer(8, 5),
+        strategy=SteadyState(algorithm=recording_ga(problem)),
+        initializer=Random(8, 5),
         termination=max_gen(3),
     )
     stopping = _Runtime(
@@ -1020,7 +1017,7 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
         )
         with pytest.raises(ReplacementRejectedError, match="updates every row"):
             stopping.step()
-        assert root_strategy(stopping, SteadyStateStrategy).algorithm is not replacement
+        assert root_strategy(stopping, SteadyState).algorithm is not replacement
     finally:
         stopping.close()
 
@@ -1043,7 +1040,7 @@ def test_islands_refuse_an_algorithm_that_takes_no_rows_under_migration() -> Non
             problem,
             rows,
             generations=2,
-            strategy=DirectStrategy(1, algorithm=algorithm),
+            strategy=Direct(1, algorithm=algorithm),
         )
 
     first = island(base.derive(), [[0.0, 0.0], [1.0, 0.0]])
@@ -1089,7 +1086,7 @@ def test_async_collect_delivers_a_finished_job_while_slots_are_stalled() -> None
         return value
 
     problem = _row_problem(objective)
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, timeout=0.02)
+    evaluator = Async(Serial(), max_workers=2, timeout=0.02)
     from saealib.population.genome import DenseVectorBatch
 
     def request(request_id: int, value: float) -> EvaluationRequest:
@@ -1168,18 +1165,18 @@ def _limited_run_setup(
         survivor_selection=operators[3],
     )
     strategy = (
-        DirectStrategy(8, algorithm=algorithm)
+        Direct(8, algorithm=algorithm)
         if kind == "batch"
-        else SteadyStateStrategy(algorithm=algorithm)
+        else SteadyState(algorithm=algorithm)
     )
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(8, 8), termination=max_fe(40)
+        strategy=strategy, initializer=Random(8, 8), termination=max_fe(40)
     )
     evaluator: Evaluator
     if kind == "batch":
-        evaluator = SerialEvaluator()
+        evaluator = Serial()
     else:
-        evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=4, max_pending=1)
+        evaluator = Async(Serial(), max_workers=4, max_pending=1)
     runtime = _Runtime(root, problem, evaluator, seed=1)
     return runtime, calls, evaluator
 
@@ -1322,7 +1319,7 @@ def test_a_branch_receive_row_failure_retries_on_the_next_step(own: bool) -> Non
             strategy.inner,
             key="rows",
             problem=given,
-            evaluator=SerialEvaluator() if own else None,
+            evaluator=Serial() if own else None,
         )
         copied.receive(received)
         while copied.step_once() is not StepStatus.FINISHED:
@@ -1379,11 +1376,9 @@ def test_a_base_exception_from_an_objective_retries(
 
     evaluator: Evaluator
     if kind == "serial":
-        evaluator = SerialEvaluator(on_failure=on_failure)
+        evaluator = Serial(on_failure=on_failure)
     else:
-        evaluator = AsyncEvaluator(
-            SerialEvaluator(), max_workers=2, on_failure=on_failure
-        )
+        evaluator = Async(Serial(), max_workers=2, on_failure=on_failure)
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=2), max_fe(2)),
         _row_problem(objective),
@@ -1400,7 +1395,7 @@ def test_a_base_exception_from_an_objective_retries(
         assert len(runtime.optimization.observation.archive) == 2
     finally:
         runtime.close()
-        if isinstance(evaluator, AsyncEvaluator):
+        if isinstance(evaluator, Async):
             evaluator.close()
 
 
@@ -1422,7 +1417,7 @@ def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
             DenseVectorBatch(np.asarray([[0.5, 0.25]])),
         )
 
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+    evaluator = Async(Serial(), max_workers=1)
     try:
         running = evaluator.submit(request(1), problem)
         queued = evaluator.submit(request(2), problem)
@@ -1444,7 +1439,7 @@ def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     closed_problem = _row_problem(closed_objective)
-    closing = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+    closing = Async(Serial(), max_workers=1)
     try:
         running = closing.submit(request(1), closed_problem)
         queued = closing.submit(request(2), closed_problem)
@@ -1490,7 +1485,7 @@ def test_a_budget_refusal_of_a_retry_raises_the_budget_failure() -> None:
             ub=[5.0, 5.0],
             hard_max_fe=4,
         ),
-        SerialEvaluator(retry_limit=1),
+        Serial(retry_limit=1),
         seed=2,
     )
     try:
@@ -1507,7 +1502,7 @@ def test_a_budget_refusal_of_a_retry_raises_the_budget_failure() -> None:
         runtime.close()
 
 
-class _RecordingSerial(SerialEvaluator):
+class _RecordingSerial(Serial):
     """Serial evaluator that records submitted requests through a wrapper hook."""
 
     def __init__(self, **options: Any) -> None:
@@ -1538,11 +1533,11 @@ class _DelegatingEvaluator(Evaluator):
         return self._limits
 
     def evaluate_batch(self, x: Any, problem: Problem) -> Any:
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
 
 def _close_evaluator(evaluator: Any) -> None:
-    if isinstance(evaluator, AsyncEvaluator):
+    if isinstance(evaluator, Async):
         evaluator.close()
 
 
@@ -1685,7 +1680,7 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
 FAILING_ROWS = np.array([[-1.0, 0.2], [0.8, -0.3], [0.2, 0.4], [0.9, 0.1]])
 
 
-class _FixedRows(RandomInitializer):
+class _FixedRows(Random):
     def __init__(self) -> None:
         super().__init__(len(FAILING_ROWS), len(FAILING_ROWS))
 
@@ -1719,7 +1714,7 @@ def _joblib_run(fail: Any, evaluator: Any, *, steps: int = 0) -> Any:
     return Optimizer(
         _row_problem(objective),
         algorithm=GA(*_ga_operators()),
-        strategy=DirectStrategy(2),
+        strategy=Direct(2),
         initializer=_FixedRows(),
         termination=max_gen(steps),
     ).create_runtime(seed=1, evaluator=evaluator)
@@ -1740,7 +1735,7 @@ def _first_values(runtime: Any) -> list[float]:
 def test_joblib_loses_only_the_rows_that_raise(
     backend: str, fail: Any, message: str
 ) -> None:
-    evaluator = JoblibEvaluator(n_jobs=2, backend=backend, on_failure="skip")
+    evaluator = Joblib(n_jobs=2, backend=backend, on_failure="skip")
     with (
         _joblib_run(fail, evaluator) as runtime,
         pytest.warns(RuntimeWarning, match=message),
@@ -1760,7 +1755,7 @@ def test_joblib_raise_keeps_every_computed_row_for_the_next_step(tmp_path: Any) 
             except KeyError as error:
                 raise RuntimeError(f"row exploded at {x[0]}") from error
 
-    evaluator = JoblibEvaluator(n_jobs=2, backend="loky")
+    evaluator = Joblib(n_jobs=2, backend="loky")
     with _joblib_run(fail_once, evaluator) as runtime:
         with pytest.raises(RuntimeError, match=r"row exploded at 0\.8") as raised:
             runtime.step()
@@ -1781,7 +1776,7 @@ def test_joblib_refuses_an_objective_with_too_few_values() -> None:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
     )
-    evaluator = JoblibEvaluator(n_jobs=2, backend="threading")
+    evaluator = Joblib(n_jobs=2, backend="threading")
     with pytest.raises(ValueError, match=r"1 objective value.*defines 2"):
         evaluator.evaluate_batch(FAILING_ROWS, problem)
 
@@ -1813,7 +1808,7 @@ def _numbered_run(evaluator: Any, problem: Problem, replicates: int = 1) -> Any:
     return Optimizer(
         problem,
         algorithm=GA(*_ga_operators()),
-        strategy=DirectStrategy(2, evaluation_planner=RepeatedEvaluation(replicates)),
+        strategy=Direct(2, evaluation_planner=Repeated(replicates)),
         initializer=_NumberedRows(),
         termination=max_gen(0),
     ).create_runtime(seed=1, evaluator=evaluator)
@@ -1849,7 +1844,7 @@ def test_joblib_rows_in_completion_order_keep_their_own_values(
             raise RuntimeError("row exploded")
         return _numbered_values(x)
 
-    evaluator = JoblibEvaluator(
+    evaluator = Joblib(
         2, "threading", return_as="generator_unordered", batch_size=1, retry_limit=1
     )
     with _numbered_run(evaluator, _numbered_problem(objective), replicates) as runtime:
@@ -1867,9 +1862,7 @@ def test_joblib_raises_the_first_failure_in_row_order() -> None:
             last_row_failed.set()
         raise RuntimeError(f"row {int(x[0])}")
 
-    evaluator = JoblibEvaluator(
-        2, "threading", return_as="generator_unordered", batch_size=1
-    )
+    evaluator = Joblib(2, "threading", return_as="generator_unordered", batch_size=1)
     rows = np.array([[float(i), 0.0] for i in range(4)])
     with pytest.raises(RuntimeError, match="row 0"):
         evaluator.evaluate_batch(rows, _numbered_problem(objective))
@@ -1883,7 +1876,7 @@ def test_a_surrounding_joblib_backend_does_not_change_the_worker_count() -> None
         both_started.wait()
         return _numbered_values(x)
 
-    evaluator = JoblibEvaluator(2, "threading", batch_size=1)
+    evaluator = Joblib(2, "threading", batch_size=1)
     rows = np.array([[0.0, 0.0], [1.0, 0.0]])
     with joblib.parallel_backend("threading", n_jobs=1):
         result = evaluator.evaluate_batch(rows, _numbered_problem(objective))
@@ -1918,11 +1911,11 @@ class _ForwardedRequest:
 
 
 def _bundled_options(bundled: Any) -> dict[str, Any]:
-    return {"n_jobs": 1} if bundled is JoblibEvaluator else {}
+    return {"n_jobs": 1} if bundled is Joblib else {}
 
 
 @pytest.mark.parametrize("wrapped", (False, True))
-@pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
+@pytest.mark.parametrize("bundled", (Serial, Joblib))
 def test_a_run_uses_an_overridden_evaluation_method(
     bundled: Any, wrapped: bool
 ) -> None:
@@ -1945,7 +1938,7 @@ def test_a_run_uses_an_overridden_evaluation_method(
         (both(**options), 55.0),
     ]
     for evaluator, value in expected:
-        used = AsyncEvaluator(evaluator) if wrapped else evaluator
+        used = Async(evaluator) if wrapped else evaluator
         with _numbered_run(used, _numbered_problem()) as runtime:
             runtime.run()
             values = runtime.optimizer.observation.archive.get_array("f")
@@ -1961,7 +1954,7 @@ class _DoubledValue:
 
 
 @pytest.mark.parametrize("forwarded", (False, True))
-@pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
+@pytest.mark.parametrize("bundled", (Serial, Joblib))
 def test_a_failed_override_leaves_no_unchanged_value(
     bundled: Any, forwarded: bool
 ) -> None:
@@ -2019,7 +2012,7 @@ def test_an_adapter_reads_the_running_request_through_an_override() -> None:
         adapter = _RecordingAdapter()
         problem = _numbered_problem()
         problem.evaluation_adapter = adapter
-        evaluator = type("Used", (*bases, SerialEvaluator), {})()
+        evaluator = type("Used", (*bases, Serial), {})()
         with _numbered_run(evaluator, problem, 3) as runtime:
             runtime.run()
             _assert_numbered_archive(runtime, 12)
@@ -2038,7 +2031,7 @@ def test_an_adapter_reads_the_running_request_through_an_override() -> None:
 def test_simultaneous_requests_give_the_adapter_their_own_candidate_ids() -> None:
     both_running = threading.Barrier(2, timeout=10)
 
-    class Waiting(SerialEvaluator):
+    class Waiting(Serial):
         def evaluate_batch(self, x: Any, problem: Any) -> EvaluationResult:
             both_running.wait()
             result = super().evaluate_batch(x, problem)
@@ -2048,7 +2041,7 @@ def test_simultaneous_requests_give_the_adapter_their_own_candidate_ids() -> Non
     problem = _numbered_problem()
     adapter = _RecordingAdapter()
     problem.evaluation_adapter = cast(Any, adapter)
-    evaluator = AsyncEvaluator(Waiting(), max_workers=2)
+    evaluator = Async(Waiting(), max_workers=2)
     try:
         handles = [
             evaluator.submit(
@@ -2064,7 +2057,7 @@ def test_simultaneous_requests_give_the_adapter_their_own_candidate_ids() -> Non
     assert sorted(adapter.queries) == [(1, [4, 7], {}), (2, [5, 9], {})]
 
 
-@pytest.mark.parametrize("bundled", (SerialEvaluator, JoblibEvaluator))
+@pytest.mark.parametrize("bundled", (Serial, Joblib))
 def test_an_override_that_only_counts_rows_changes_no_result(bundled: Any) -> None:
     counted: list[int] = []
 
@@ -2103,8 +2096,8 @@ class _WrongBatchObjective(Problem):
 @pytest.mark.parametrize(
     "evaluator",
     (
-        SerialEvaluator(on_failure="skip"),
-        JoblibEvaluator(2, "threading", on_failure="skip"),
+        Serial(on_failure="skip"),
+        Joblib(2, "threading", on_failure="skip"),
     ),
     ids=("serial", "joblib"),
 )
@@ -2136,7 +2129,7 @@ def test_a_row_with_a_wrong_number_of_values_fails_alone(
 def test_a_batch_problem_row_with_a_wrong_number_of_values_fails_alone() -> None:
     problem = _numbered_problem(kind=_WrongBatchObjective)
     with (
-        _numbered_run(SerialEvaluator(on_failure="skip"), problem) as runtime,
+        _numbered_run(Serial(on_failure="skip"), problem) as runtime,
         pytest.warns(RuntimeWarning, match=r"1 objective value.*defines 2"),
     ):
         runtime.run()
@@ -2147,8 +2140,15 @@ def test_a_batch_problem_row_with_a_wrong_number_of_values_fails_alone() -> None
 _POOL_SCRIPT = """
 import os, sys
 import numpy as np
-from saealib import (DirectStrategy, InequalityConstraint, JoblibEvaluator,
-    Optimizer, Problem, RandomInitializer, max_gen)
+from saealib.strategy import Direct
+from saealib import (
+    InequalityConstraint,
+    Optimizer,
+    Problem,
+    max_gen,
+)
+from saealib.evaluator import Joblib
+from saealib.initializer import Random
 
 def objective(x):
     if x[0] == 1 and sys.argv[1] in ("fail", "run"):
@@ -2158,15 +2158,15 @@ def objective(x):
 def constraint(x):
     return x[0] - 2
 
-class FixedRows(RandomInitializer):
+class FixedRows(Random):
     def initial_candidates(self, population, archive, *, limit):
         rows = population.empty_like(capacity=4)
         rows.extend({"x": np.array([[float(i), 0.0] for i in range(4)])})
         return rows
 
 def run(problem):
-    evaluator = JoblibEvaluator(2, "multiprocessing", on_failure="skip")
-    optimizer = Optimizer(problem, strategy=DirectStrategy(2),
+    evaluator = Joblib(2, "multiprocessing", on_failure="skip")
+    optimizer = Optimizer(problem, strategy=Direct(2),
         initializer=FixedRows(4, 4), termination=max_gen(0))
     with optimizer.create_runtime(seed=1, evaluator=evaluator) as runtime:
         runtime.run()
@@ -2184,7 +2184,7 @@ if __name__ == "__main__":
         run(problem)
         sys.exit()
     try:
-        result = JoblibEvaluator(2, "multiprocessing").evaluate_batch(rows, problem)
+        result = Joblib(2, "multiprocessing").evaluate_batch(rows, problem)
     except Exception as error:
         print(type(error).__name__, error, error.__cause__)
     else:
@@ -2228,7 +2228,7 @@ def test_a_dead_worker_fails_its_request_and_the_retry_gets_a_new_one(
             return
         os._exit(3)
 
-    evaluator = JoblibEvaluator(n_jobs=2, backend="loky", retry_limit=1)
+    evaluator = Joblib(n_jobs=2, backend="loky", retry_limit=1)
     with _joblib_run(die_once, evaluator) as runtime:
         runtime.step()
         assert _first_values(runtime) == [-1.0, 0.2, 0.8, 0.9]
@@ -2253,7 +2253,7 @@ def test_vector_batch_row_failure_keeps_successes_and_retries_only_failed_row() 
         [-1.0, -1.0],
         [1.0, 1.0],
     )
-    evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
+    evaluator = Serial(on_failure="skip", retry_limit=1)
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=5), max_fe(15)),
         problem,
@@ -2293,7 +2293,7 @@ def test_vector_batch_function_failure_fails_the_whole_submission() -> None:
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=3), max_fe(3)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     try:
@@ -2316,8 +2316,8 @@ def test_async_serial_skip_runs_later_rows_of_a_multi_row_request() -> None:
             raise ValueError("first row failed")
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
-    evaluator = AsyncEvaluator(
-        SerialEvaluator(),
+    evaluator = Async(
+        Serial(),
         max_workers=1,
         max_pending=2,
         on_failure="skip",
@@ -2350,7 +2350,7 @@ def test_async_serial_retry_last_attempt_stops_at_first_failing_row() -> None:
         return float(np.sum(np.asarray(x, dtype=float) ** 2))
 
     inner = _RecordingSerial()
-    evaluator = AsyncEvaluator(
+    evaluator = Async(
         inner,
         max_workers=1,
         max_pending=2,
@@ -2411,8 +2411,8 @@ def _nan_evaluator(kind: str, *, mode: str, retry_limit: int = 0) -> Any:
     if kind == "serial":
         return _RecordingSerial(on_failure=mode, retry_limit=retry_limit)
     if kind == "async":
-        return AsyncEvaluator(
-            SerialEvaluator(),
+        return Async(
+            Serial(),
             max_workers=3,
             max_pending=2,
             on_failure=mode,

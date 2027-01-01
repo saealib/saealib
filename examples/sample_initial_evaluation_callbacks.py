@@ -9,7 +9,7 @@ Two callbacks are registered on the runtime:
          objective value exceeds mean + 2 * std. The archive an event
          carries is read-only, so the callback observes it.
 
-A ``JoblibEvaluator`` is used so the initial batch evaluation runs in
+A ``Joblib`` is used so the initial batch evaluation runs in
 parallel across all available cores.
 """
 
@@ -18,21 +18,10 @@ import logging
 import numpy as np
 from opfunu.cec_based import cec2015
 
+import saealib as sl
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    JoblibEvaluator,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MutationUniform,
     Optimizer,
     Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
 )
 from saealib.callback import InitialEvaluationEndEvent, InitialEvaluationStartEvent
@@ -99,22 +88,22 @@ def main():
 
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(n_init_archive=5 * dim, n_init_population=4 * dim),
-        algorithm=GA(
-            crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.3),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+        initializer=sl.initializer.LHS(n_init_archive=5 * dim, n_init_population=4 * dim),
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+            mutation=sl.mutation.Uniform(prob_var=0.3),
+            parent_selection=sl.parent_selection.Sequential(),
+            survivor_selection=sl.survivor_selection.Truncation(),
         ),
         termination=max_fe(200 * dim),
-        surrogate=LocalSurrogateManager(
-            RBFSurrogate(kernel=GaussianKernel()),
-            training_set=KNNObjectiveSet(n_neighbors=knn),
+        surrogate=sl.surrogate.manager.Local(
+            sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()),
+            training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn),
         ),
-        strategy=IndividualBasedStrategy(evaluation_ratio=rsm),
+        strategy=sl.strategy.IndividualBased(evaluation_ratio=rsm),
     )
 
-    with optimizer.create_runtime(seed=seed, evaluator=JoblibEvaluator()) as runtime:
+    with optimizer.create_runtime(seed=seed, evaluator=sl.evaluator.Joblib()) as runtime:
         runtime.callbacks.register(
             InitialEvaluationStartEvent, on_initial_evaluation_start
         )

@@ -15,20 +15,20 @@ from _support.transform_probes import (
 
 from saealib import InequalityConstraint, Problem
 from saealib.surrogate import (
-    PerObjectiveSurrogate,
+    PerObjective,
     PredictionChannel,
     SurrogatePrediction,
 )
 from saealib.surrogate.manager import (
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
+    Composite,
+    Global,
+    Local,
 )
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    ConstraintObjectiveSet,
-    KNNObjectiveSet,
-    LevelBasedSet,
+    ArchiveObjective,
+    ConstraintObjective,
+    KNNObjective,
+    LevelBased,
 )
 from saealib.transform import (
     RangeScaling,
@@ -82,9 +82,7 @@ def test_two_scalings_in_a_row_are_changed_back_together(checked_runtime: Any) -
 
 
 def test_a_local_surrogate_is_scaled_by_the_archive(checked_runtime: Any) -> None:
-    manager = LocalSurrogateManager(
-        ProbeSurrogate().with_transform(f=RangeScaling()), KNNObjectiveSet(3)
-    )
+    manager = Local(ProbeSurrogate().with_transform(f=RangeScaling()), KNNObjective(3))
     strategy, f = _run(checked_runtime, probe_optimizer(manager=manager))
     fits = strategy.surrogate_manager.surrogate.fitted[:12]
     assert all(len(y) == 3 for _, y in fits)
@@ -100,7 +98,7 @@ def test_each_objective_is_scaled_by_its_own_values(checked_runtime: Any) -> Non
     children = [ProbeSurrogate().with_transform(f=RangeScaling()) for _ in range(2)]
     strategy, f = _run(
         checked_runtime,
-        probe_optimizer(PerObjectiveSurrogate(children), problem=probe_problem(2)),
+        probe_optimizer(PerObjective(children), problem=probe_problem(2)),
     )
     held = strategy.surrogate_manager.surrogate.surrogates
     for index, child in enumerate(held):
@@ -109,7 +107,7 @@ def test_each_objective_is_scaled_by_its_own_values(checked_runtime: Any) -> Non
         np.testing.assert_allclose(y, (rows - rows.min()) / np.ptp(rows))
 
 
-@pytest.mark.parametrize("training_set", [ConstraintObjectiveSet, LevelBasedSet])
+@pytest.mark.parametrize("training_set", [ConstraintObjective, LevelBased])
 def test_constraints_and_labels_are_never_scaled(
     training_set: Any, checked_runtime: Any
 ) -> None:
@@ -122,12 +120,10 @@ def test_constraints_and_labels_are_never_scaled(
         ub=[100.0, 100.0],
         constraints=[InequalityConstraint(lambda x: float(x[0] - 50.0))],
     )
-    manager = CompositeSurrogateManager(
+    manager = Composite(
         {
-            "objective": GlobalSurrogateManager(
-                ProbeSurrogate(), ArchiveObjectiveSet()
-            ),
-            "other": GlobalSurrogateManager(ProbeSurrogate(), training_set()),
+            "objective": Global(ProbeSurrogate(), ArchiveObjective()),
+            "other": Global(ProbeSurrogate(), training_set()),
         }
     )
     optimizer = probe_optimizer(problem=problem, manager=manager)

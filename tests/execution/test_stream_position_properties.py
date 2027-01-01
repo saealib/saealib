@@ -10,13 +10,13 @@ from hypothesis import strategies as st
 from saealib import (
     EvaluationResult,
     Evaluator,
-    LHSInitializer,
     Optimizer,
     Problem,
     max_steps,
 )
 from saealib.component import Component
 from saealib.execution.driving import Proposal, StepStatus
+from saealib.initializer import LHS
 from saealib.strategy import OptimizationStrategy
 
 _PROBLEM = Problem(
@@ -101,7 +101,7 @@ def _run(seed, steps, count, **options):
     optimizer = Optimizer(
         _PROBLEM,
         strategy=_StreamStrategy(count, **options),
-        initializer=LHSInitializer(2, 1),
+        initializer=LHS(2, 1),
         termination=max_steps(steps),
     )
     runtime = optimizer.create_runtime(seed=seed, evaluator=_FastEvaluator())

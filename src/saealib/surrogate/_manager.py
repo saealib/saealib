@@ -7,13 +7,13 @@ Responsibility split:
 
 Classes
 -------
-GlobalSurrogateManager
+Global
     Fits once on the full archive; batch predict.
-LocalSurrogateManager
+Local
     Fits a local KNN model per candidate.
-CompositeSurrogateManager
+Composite
     Composes named predictions from multiple sub-managers.
-PairwiseSurrogateManager
+Pairwise
     Fits a pairwise classifier and predicts per-candidate win rates.
 
 Combine functions
@@ -69,10 +69,10 @@ from saealib.surrogate.prediction import (
     _with_kinds,
 )
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
-    PairwiseComparisonSet,
+    ArchiveObjective,
+    KNNConstraintObjective,
+    KNNObjective,
+    PairwiseComparison,
     TrainingData,
     TrainingSet,
     _collection_features,
@@ -119,7 +119,7 @@ def rank_weighted_combine(
     -------
     callable
         A function ``(list[np.ndarray]) -> np.ndarray`` suitable for
-        ``CompositeAcquisition``.
+        ``Composite``.
     """
     if weights is not None:
         w = np.asarray(weights, dtype=float)
@@ -217,7 +217,7 @@ def _matches_default_manager_settings(manager: Any) -> bool:
     from saealib.component._transforms import _own_setting
     from saealib.surrogate.base import ComparisonSurrogate
     from saealib.surrogate.fit_scope import PerCandidate
-    from saealib.surrogate.rows import NearestRows
+    from saealib.surrogate.rows import Nearest
 
     if not isinstance(manager, SurrogateManager):
         return False
@@ -239,7 +239,7 @@ def _matches_default_manager_settings(manager: Any) -> bool:
         scope = getattr(manager, "fit_scope", None)
         return (
             getattr(manager, "targets", None) == ["f", "g"]
-            and isinstance(rows, NearestRows)
+            and isinstance(rows, Nearest)
             and getattr(rows, "k", None) == 50
             and getattr(rows, "around", None) is None
             and _own_setting(rows) is None
@@ -1001,14 +1001,13 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
         if (
             name != "objective"
             or own.predict is not SurrogateManager.predict
-            or own._predict
-            not in (GlobalSurrogateManager._predict, LocalSurrogateManager._predict)
+            or own._predict not in (Global._predict, Local._predict)
         ):
             return None
         return self._prediction_kind()
 
 
-class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
+class Global(_SingleSurrogateManagerComponent):
     """Fit once on the full archive and predict all candidates in one batch."""
 
     def __init__(
@@ -1022,8 +1021,7 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
         if targets is not None:
             if training_set is not None:
                 raise ValidationError(
-                    "GlobalSurrogateManager cannot use targets and "
-                    "training_set together"
+                    "Global cannot use targets and training_set together"
                 )
             from saealib.surrogate.fit_scope import Shared
             from saealib.surrogate.manager import _configure_targeted
@@ -1042,7 +1040,7 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
             surrogate=surrogate,
             training_set=training_set
             if training_set is not None
-            else ArchiveObjectiveSet(),
+            else ArchiveObjective(),
             accuracy_evaluator=accuracy_evaluator,
         )
 
@@ -1071,11 +1069,11 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
 
 
 @register()
-class LocalSurrogateManager(_SingleSurrogateManagerComponent):
+class Local(_SingleSurrogateManagerComponent):
     """Fit one local model per candidate and predict each individually.
 
-    ``n_neighbors`` (default 50) sets the default ``KNNObjectiveSet`` or the
-    ``NearestRows`` with ``targets``; it cannot be given with ``training_set``.
+    ``n_neighbors`` (default 50) sets the default ``KNNObjective`` or the
+    ``Nearest`` with ``targets``; it cannot be given with ``training_set``.
     """
 
     def __init__(
@@ -1091,30 +1089,30 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         if targets is not None:
             if training_set is not None:
                 raise ValidationError(
-                    "LocalSurrogateManager cannot use targets and training_set together"
+                    "Local cannot use targets and training_set together"
                 )
             from saealib.surrogate.fit_scope import PerCandidate
             from saealib.surrogate.manager import _configure_targeted
-            from saealib.surrogate.rows import NearestRows
+            from saealib.surrogate.rows import Nearest
 
             _configure_targeted(
                 self,
                 surrogate,
                 targets,
-                rows=NearestRows(neighbors),
+                rows=Nearest(neighbors),
                 fit_scope=PerCandidate(),
                 accuracy_evaluator=accuracy_evaluator,
             )
             return
         if training_set is not None and n_neighbors is not None:
             raise ValidationError(
-                "LocalSurrogateManager cannot use n_neighbors and training_set together"
+                "Local cannot use n_neighbors and training_set together"
             )
         super().__init__(
             surrogate=surrogate,
             training_set=training_set
             if training_set is not None
-            else KNNObjectiveSet(n_neighbors=neighbors),
+            else KNNObjective(n_neighbors=neighbors),
             accuracy_evaluator=accuracy_evaluator,
         )
 
@@ -1142,7 +1140,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         kind = _target_kind_of(self.training_set)
         if kind != _OBJECTIVE_TARGET and not (
             kind == _CONSTRAINT_TARGET
-            and isinstance(self.training_set, KNNConstraintObjectiveSet)
+            and isinstance(self.training_set, KNNConstraintObjective)
         ):
             data = self._training_data(
                 archive, population, None, comparator, feature_encoder
@@ -1196,7 +1194,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         return _with_kinds(prediction, {"objective": self._prediction_kind()})
 
 
-class CompositeSurrogateManager(SurrogateManager):
+class Composite(SurrogateManager):
     """Compose named prediction channels from several child managers."""
 
     _child_roles: ClassVar[Mapping[str, str]] = {"managers": "surrogate_manager"}
@@ -1204,9 +1202,7 @@ class CompositeSurrogateManager(SurrogateManager):
 
     def __init__(self, managers: dict[str, SurrogateManager]) -> None:
         if not managers:
-            raise ValidationError(
-                "CompositeSurrogateManager requires at least one manager."
-            )
+            raise ValidationError("Composite requires at least one manager.")
         self.managers = {
             name: cast(
                 SurrogateManager,
@@ -1248,7 +1244,7 @@ class CompositeSurrogateManager(SurrogateManager):
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
-            or own._predict is not CompositeSurrogateManager._predict
+            or own._predict is not Composite._predict
         ):
             return None
         managers = self.managers
@@ -1267,7 +1263,7 @@ class CompositeSurrogateManager(SurrogateManager):
             manager.on_generation_end(gen, archive)
 
 
-class PairwiseSurrogateManager(SurrogateManager):
+class Pairwise(SurrogateManager):
     """Fit a pairwise comparison surrogate and predict mean win rates."""
 
     _child_roles: ClassVar[Mapping[str, str]] = {
@@ -1282,7 +1278,7 @@ class PairwiseSurrogateManager(SurrogateManager):
         n_ref: int | float = 10,
     ) -> None:
         if training_set is None:
-            training_set = PairwiseComparisonSet()
+            training_set = PairwiseComparison()
         checked = _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
         self.surrogate = cast(
             ComparisonSurrogate,
@@ -1310,7 +1306,7 @@ class PairwiseSurrogateManager(SurrogateManager):
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
-            or own._predict is not PairwiseSurrogateManager._predict
+            or own._predict is not Pairwise._predict
         ):
             return None
         return {"objective": "", "win_rate": _SCORE_TARGET}.get(name)
@@ -1425,7 +1421,7 @@ def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool 
             chosen = {name: current}
         if (
             providers is None
-            and isinstance(current, PairwiseSurrogateManager)
+            and isinstance(current, Pairwise)
             and isinstance(predicts, str)
             and name == "objective"
         ):
@@ -1461,7 +1457,7 @@ def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool 
                 providers,
                 None if whole else _lacking_objective_in(provider),
             )
-        if not (isinstance(current, CompositeSurrogateManager) and predicts is None):
+        if not (isinstance(current, Composite) and predicts is None):
             return
         if name not in current.managers:
             return
@@ -1512,7 +1508,7 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
     """Stack per-sample SurrogatePrediction objects into one batched prediction.
 
     Inverse of :func:`_split_prediction`. Every prediction in *predictions*
-    must share the same channel names (e.g. ``LocalSurrogateManager`` always
+    must share the same channel names (e.g. ``Local`` always
     predicts through the same ``self.surrogate.predict()``, so this always
     holds in practice). ``covariance``/``samples`` are not stacked (they are
     implementation-specific joint quantities that do not concatenate

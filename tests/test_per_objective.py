@@ -1,5 +1,5 @@
 """
-Tests for PerObjectiveSurrogate.
+Tests for PerObjective.
 
 Covers:
 - Empty surrogates raises ValueError
@@ -8,7 +8,7 @@ Covers:
 - n_obj mismatch raises ValueError at fit time
 - provides_uncertainty: False when any surrogate lacks it
 - provides_uncertainty: True when all surrogates provide it, std is populated
-- Integration with GlobalSurrogateManager
+- Integration with Global
 """
 
 from types import SimpleNamespace
@@ -22,12 +22,15 @@ from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
 from saealib.surrogate.base import Surrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.per_objective import PerObjectiveSurrogate
+from saealib.surrogate.manager import Global
+from saealib.surrogate.per_objective import PerObjective
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.sklearn_surrogate import SklearnRFRSurrogate, SklearnSVMSurrogate
+from saealib.surrogate.rbf import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.sklearn_surrogate import (
+    SklearnRFR,
+    SklearnSVM,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -86,18 +89,18 @@ class _StubSurrogateWithUncertainty(Surrogate):
 
 
 # ===========================================================================
-# PerObjectiveSurrogate Tests
+# PerObjective Tests
 # ===========================================================================
 class TestPerObjectiveSurrogate:
     def test_empty_surrogates_raises(self) -> None:
         with pytest.raises(ValueError, match="at least one"):
-            PerObjectiveSurrogate([])
+            PerObjective([])
 
     def test_fit_predict_1obj_single_surrogate(
         self, single_objective_training_data, test_x
     ) -> None:
         X, y = single_objective_training_data
-        s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+        s = PerObjective([RBF(Gaussian())])
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
@@ -106,31 +109,27 @@ class TestPerObjectiveSurrogate:
         self, two_objective_training_data, test_x
     ) -> None:
         X, y = two_objective_training_data
-        s = PerObjectiveSurrogate(
-            [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-        )
+        s = PerObjective([RBF(Gaussian()), RBF(Gaussian())])
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 2)
 
     def test_mixed_surrogate_types(self, two_objective_training_data, test_x) -> None:
         X, y = two_objective_training_data
-        s = PerObjectiveSurrogate(
-            [SklearnSVMSurrogate(), SklearnRFRSurrogate(n_estimators=5, random_state=0)]
-        )
+        s = PerObjective([SklearnSVM(), SklearnRFR(n_estimators=5, random_state=0)])
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 2)
 
     def test_nobj_mismatch_raises(self, two_objective_training_data) -> None:
         X, y = two_objective_training_data
-        s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+        s = PerObjective([RBF(Gaussian())])
         with pytest.raises(ValueError, match="n_obj=2"):
             s.fit(X, y)
 
     def test_predict_1d_input(self, single_objective_training_data) -> None:
         X, y = single_objective_training_data
-        s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+        s = PerObjective([RBF(Gaussian())])
         s.fit(X, y)
         pred = s.predict(X[0])
         assert pred.value.shape == (1, 1)
@@ -139,20 +138,16 @@ class TestPerObjectiveSurrogate:
         self, two_objective_training_data, test_x
     ) -> None:
         X, y = two_objective_training_data
-        s = PerObjectiveSurrogate(
-            [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-        )
+        s = PerObjective([RBF(Gaussian()), RBF(Gaussian())])
         s.fit(X, y)
         assert s.predict(test_x).std is None
 
     def test_provides_uncertainty_false_if_any_missing(self) -> None:
-        s = PerObjectiveSurrogate(
-            [_StubSurrogateWithUncertainty(), RBFSurrogate(GaussianKernel())]
-        )
+        s = PerObjective([_StubSurrogateWithUncertainty(), RBF(Gaussian())])
         assert s.provides_uncertainty is False
 
     def test_provides_uncertainty_true_if_all_provide(self) -> None:
-        s = PerObjectiveSurrogate(
+        s = PerObjective(
             [_StubSurrogateWithUncertainty(), _StubSurrogateWithUncertainty()]
         )
         assert s.provides_uncertainty is True
@@ -162,7 +157,7 @@ class TestPerObjectiveSurrogate:
         X = rng.uniform(-1.0, 1.0, size=(10, DIM))
         y = np.column_stack([np.ones(10), np.zeros(10)])
 
-        s = PerObjectiveSurrogate(
+        s = PerObjective(
             [_StubSurrogateWithUncertainty(), _StubSurrogateWithUncertainty()]
         )
         s.fit(X, y)
@@ -173,7 +168,7 @@ class TestPerObjectiveSurrogate:
     def test_1d_train_y_accepted(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
         assert y.ndim == 1
-        s = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+        s = PerObjective([RBF(Gaussian())])
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 1)
 
@@ -182,23 +177,21 @@ class TestPerObjectiveSurrogate:
     ) -> None:
         """prediction.x must be set from test_x regardless of the wrapped
         surrogates, so acquisition functions like CORSDistance still work
-        when an RBFSurrogate is wrapped in PerObjectiveSurrogate."""
+        when an RBF is wrapped in PerObjective."""
         X, y = two_objective_training_data
-        s = PerObjectiveSurrogate(
-            [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-        )
+        s = PerObjective([RBF(Gaussian()), RBF(Gaussian())])
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.x is not None
         np.testing.assert_array_equal(pred.x, test_x)
 
     def test_x_populated_even_when_wrapped_surrogates_lack_it(self, test_x) -> None:
-        """SklearnSVMSurrogate doesn't populate prediction.x itself; the wrapper
+        """SklearnSVM doesn't populate prediction.x itself; the wrapper
         must still set it from its own test_x argument."""
         rng = np.random.default_rng(0)
         X = rng.uniform(-1.0, 1.0, size=(10, DIM))
         y = np.ones(10)
-        s = PerObjectiveSurrogate([SklearnSVMSurrogate()])
+        s = PerObjective([SklearnSVM()])
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.x is not None
@@ -206,18 +199,18 @@ class TestPerObjectiveSurrogate:
 
 
 # ===========================================================================
-# Integration: GlobalSurrogateManager
+# Integration: Global
 # ===========================================================================
 class TestPerObjectiveSurrogateIntegration:
     def test_global_manager_2obj(self, archive_2obj, candidates) -> None:
-        s = PerObjectiveSurrogate(
+        s = PerObjective(
             [
-                SklearnSVMSurrogate(),
-                SklearnRFRSurrogate(n_estimators=10, random_state=0),
+                SklearnSVM(),
+                SklearnRFR(n_estimators=10, random_state=0),
             ]
         )
         acquisition = MeanPrediction()
-        manager = GlobalSurrogateManager(s)
+        manager = Global(s)
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),

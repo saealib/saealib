@@ -53,30 +53,19 @@ optimizer = Optimizer(problem, termination=max_fe(100))
 `minimize`は各コンポーネントを既定の組み合わせで配線しますが、個々のパラメータは調整できません。
 コンポーネントを個別にインスタンス化して`Optimizer`に渡せば、この制約は外れます。
 
-`surrogate`は`Surrogate`または`SurrogateManager`を受け取ります。
-素の`Surrogate`は、問題に合わせた既定のmanagerで包まれます。学習データの作り方を選ぶには`LocalSurrogateManager`または`GlobalSurrogateManager`を渡してください。
+`surrogate`は`sl.surrogate.Surrogate`または`sl.surrogate.manager.SurrogateManager`を受け取ります。
+素の`sl.surrogate.Surrogate`は、問題に合わせた既定のmanagerで包まれます。学習データの作り方を選ぶには`sl.surrogate.manager.Local`または`sl.surrogate.manager.Global`を渡してください。
 獲得関数は別の引数です。両者を同じコンストラクタ引数として扱わないでください。
 
 ```python
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    GA,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
     Problem,
     max_fe,
 )
-from saealib.acquisition import MeanPrediction
-from saealib.crossover import CrossoverBLXAlpha
-from saealib.mutation import MutationUniform
-from saealib.parent_selection import SequentialSelection
-from saealib.survivor_selection import TruncationSelection
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import KNNObjectiveSet
-from saealib.surrogate.manager import LocalSurrogateManager
-from saealib.surrogate import RBFSurrogate
 
 DIM = 10
 
@@ -89,25 +78,25 @@ problem = Problem(
     ub=[5.0] * DIM,
 )
 
-algorithm = GA(
-    crossover=CrossoverBLXAlpha(0.7, 0.4),
-    mutation=MutationUniform(prob_var=0.3),
-    parent_selection=SequentialSelection(),
-    survivor_selection=TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+    mutation=sl.mutation.Uniform(prob_var=0.3),
+    parent_selection=sl.parent_selection.Sequential(),
+    survivor_selection=sl.survivor_selection.Truncation(),
 )
 
-surrogate_manager = LocalSurrogateManager(
-    RBFSurrogate(kernel=GaussianKernel()),
-    training_set=KNNObjectiveSet(n_neighbors=50),
+surrogate_manager = sl.surrogate.manager.Local(
+    sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()),
+    training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=50),
 )
 
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(n_init_archive=5 * DIM, n_init_population=4 * DIM),
+    initializer=sl.initializer.LHS(n_init_archive=5 * DIM, n_init_population=4 * DIM),
     algorithm=algorithm,
     surrogate=surrogate_manager,
-    acquisition=MeanPrediction(),
-    strategy=IndividualBasedStrategy(evaluation_ratio=0.1),
+    acquisition=sl.acquisition.MeanPrediction(),
+    strategy=sl.strategy.IndividualBased(evaluation_ratio=0.1),
     termination=max_fe(500),
 )
 
@@ -122,25 +111,30 @@ print("Evaluations:", result.fe)
 ```
 
 乱数シードはoptimizerではなく実行に属します。`create_runtime(seed=...)`に渡してください。
-`LHSInitializer`にも省略可能な`seed`があります。コンポーネントに明示した`seed`は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら、この`seed`と、`branch()`/`solve()`の引数`common`をどちらも省略し、異なるキーを使ってください。
+`sl.initializer.LHS`にも省略可能な`seed`があります。コンポーネントに明示した`seed`は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら、この`seed`と、`branch()`/`solve()`の引数`common`をどちらも省略し、異なるキーを使ってください。
 
 ## 終了条件を組み合わせる
 
-`Termination`は複数の条件を受け取れます。
+`sl.termination.Termination`は複数の条件を受け取れます。
 
 列挙した条件のうち1つでも満たされた時点で実行が終わります（論理和）。
 
 ```python
-from saealib import Termination, max_fe, max_gen
+import saealib as sl
+from saealib import (
+    max_fe,
+    max_gen,
+)
 
-termination = Termination(max_fe(500), max_gen(200))
+termination = sl.termination.Termination(max_fe(500), max_gen(200))
 ```
 
 lambdaで独自の条件を追加することもできます。
 条件は、実行が公開した観測値を受け取ります。
 
 ```python
-termination = Termination(
+import saealib as sl
+termination = sl.termination.Termination(
     max_fe(500),
     lambda state: state.archive.get_array("f")[:, 0].min() < 1e-4,
 )
@@ -186,7 +180,7 @@ print("Evaluations:", result.fe)
 実行中にコンポーネントやパラメータを変えるときは、直接書き込まないでください。
 `SetParameter`または`ReplaceComponent`を使って`runtime.request(...)`で依頼するか、`runtime.add_controller(...)`でコントローラを登録します。実行は次のコミット点で変更を適用します。
 ルートのoptimizerでは、`runtime.optimizer.pending.name = value`が同じコミット点まで変更を保持します。
-コマンドは[Runtime](../framework/runtime.md)、実行中の戦略の差し替えは[OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)を参照してください。
+コマンドは[Runtime](../framework/runtime.md)、実行中の戦略の差し替えは[sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)を参照してください。
 実行の保存と再開は[チェックポイント](checkpoint.md)で扱います。
 
 ## 関連する概念とリファレンス
@@ -195,9 +189,9 @@ print("Evaluations:", result.fe)
 - [Runtime](../framework/runtime.md)
 - [Optimizerリファレンス](../api/optimizer.md)
 - [Terminationリファレンス](../api/termination.md)
-- {py:class}`saealib.LocalSurrogateManager`
-- {py:class}`saealib.RBFSurrogate`
-- {py:class}`saealib.MeanPrediction`
-- {py:class}`saealib.LHSInitializer`
-- {py:class}`saealib.IndividualBasedStrategy`
-- {py:class}`saealib.Termination` / {py:func}`saealib.max_fe` / {py:func}`saealib.max_gen`
+- {py:class}`saealib.surrogate.manager.Local`
+- {py:class}`saealib.surrogate.RBF`
+- {py:class}`sl.acquisition.MeanPrediction`
+- {py:class}`saealib.initializer.LHS`
+- {py:class}`saealib.strategy.IndividualBased`
+- {py:class}`sl.termination.Termination` / {py:func}`saealib.max_fe` / {py:func}`saealib.max_gen`

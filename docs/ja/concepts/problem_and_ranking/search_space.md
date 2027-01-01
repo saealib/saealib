@@ -65,7 +65,7 @@ page_type: concept
 
 - [Problem](problem.md)：目的関数、制約、最適化方向とSearchSpaceを組み合わせます。
 - [Population](../observation_and_state/population.md)：`GenomeBatch`と個体の評価結果を扱います。
-- [SurrogateManager](../surrogate_modeling/surrogate_manager.md)：`FeatureEncoder`サービスを要求します。
+- [sl.surrogate.manager.SurrogateManager](../surrogate_modeling/surrogate_manager.md)：`FeatureEncoder`サービスを要求します。
 
 ## 参照
 

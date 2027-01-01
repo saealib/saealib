@@ -12,11 +12,11 @@ from saealib.population.genome import GenomeBatch, PermutationBatch
 from saealib.registry import register
 from saealib.space.representation import RepresentationSpec
 
-__all__ = ["OrderCrossover"]
+__all__ = ["Order"]
 
 
 @register()
-class OrderCrossover(_CheckedProbabilityCrossover):
+class Order(_CheckedProbabilityCrossover):
     """Order crossover (OX) for fixed-length permutations.
 
     ``crossover_batch`` accepts the usual NumPy shape ``(n, 2, length)`` and
@@ -36,16 +36,12 @@ class OrderCrossover(_CheckedProbabilityCrossover):
         if as_batch:
             parents = parents_batch.array
             if len(parents) % 2:
-                raise ValidationError(
-                    "OrderCrossover requires an even number of parent rows"
-                )
+                raise ValidationError("Order requires an even number of parent rows")
             parents = parents.reshape(-1, 2, parents.shape[1])
         else:
             parents = np.asarray(parents_batch)
             if parents.ndim != 3 or parents.shape[1] != 2:
-                raise ValidationError(
-                    "OrderCrossover parents must have shape (n, 2, length)"
-                )
+                raise ValidationError("Order parents must have shape (n, 2, length)")
         n_pairs, _, length = parents.shape
         children = np.empty((n_pairs, 2, length), dtype=np.int64)
         for pair in range(n_pairs):

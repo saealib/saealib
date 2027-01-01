@@ -19,7 +19,11 @@ from _support.run_components import (
 )
 from _support.run_model import same
 from _support.values import check_publication, recorded_problem
-from saealib import AsyncEvaluator, GenerationEndEvent, Islands
+from saealib import (
+    GenerationEndEvent,
+    Islands,
+)
+from saealib.evaluator import Async
 from saealib.execution.driving import StepStatus
 
 GENERATIONS = 2
@@ -148,7 +152,7 @@ class NestedRun:
                 self.script, shared, generations=GENERATIONS, strategy=strategy
             )
         scoped = ScopedEvaluator(self.script)
-        evaluator = AsyncEvaluator(scoped, max_workers=1) if asynchronous else scoped
+        evaluator = Async(scoped, max_workers=1) if asynchronous else scoped
         self.runtime = root.create_runtime(
             seed=1,
             evaluator=evaluator,

@@ -33,7 +33,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 | `problem` | 読み取り専用の`ProblemView`。目的評価の直接入口は拒否され、制約は読み取り専用参照です |
 | `direction` | 読み取り専用の目的方向配列 |
 | `n_obj` | 目的数 |
-| `comparator` | 最適化向けに解決された`Comparator` |
+| `comparator` | 最適化向けに解決された`sl.comparator.Comparator` |
 | `tree` | 最適化の読み取り専用コンポーネントツリー |
 | `surrogate_accuracy` | コンポーネント位置から報告精度への読み取り専用マップ |
 | `key` | 最適化のbranch/solveキー、なければ`None` |
@@ -72,7 +72,13 @@ mainアーカイブに範囲内の真の答えがない場合、`Result.x`と`Re
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
+from saealib import (
+    GenerationEndEvent,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 problem = Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
@@ -84,7 +90,7 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
+    initializer=sl.initializer.LHS(8, 4),
     termination=max_fe(20),
 )
 counts = []
@@ -103,11 +109,11 @@ print(final.fe, result.x.shape, len(counts) > 0)
 | 境界 | 渡す値 | 利用者 |
 |---|---|---|
 | コールバックと終了条件への観測 | 読み取り専用の`OptimizationState` | `CallbackManager`ハンドラー、終了条件、コントローラー |
-| 戦略のロール | 作業用の`Population`と`Archive`引数 | `OptimizationStrategy.propose()` / `apply_results()` |
-| アルゴリズムのロール | 作業コレクションと`FeedbackResult` | `Algorithm.ask()` / `tell()` |
+| 戦略のロール | 作業用の`Population`と`Archive`引数 | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
+| アルゴリズムのロール | 作業コレクションと`FeedbackResult` | `sl.algorithm.Algorithm.ask()` / `tell()` |
 | 公開コレクション | `get_array()`、`get()`、`extract()`を持つ読み取り専用ビュー | 利用者の確認と結果選択 |
 
-実行時の変更は`runtime.request(SetParameter(...))`、`runtime.request(ReplaceComponent(...))`、`Controller`、`component.pending.name = value`で行い、公開状態を変更するのではなく次のコミットポイントで適用します。
+実行時の変更は`runtime.request(SetParameter(...))`、`runtime.request(ReplaceComponent(...))`、`sl.controller.Controller`、`component.pending.name = value`で行い、公開状態を変更するのではなく次のコミットポイントで適用します。
 
 ## 関連コンポーネント
 

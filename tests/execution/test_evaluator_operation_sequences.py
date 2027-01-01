@@ -21,14 +21,16 @@ from hypothesis.stateful import (
 )
 
 from saealib import (
-    AsyncEvaluator,
     EvaluationProtocolError,
     EvaluationRequest,
     EvaluationResult,
     EvaluationStatus,
     Evaluator,
     Problem,
-    SerialEvaluator,
+)
+from saealib.evaluator import (
+    Async,
+    Serial,
 )
 
 _RUN = {"running", "detached_running"}
@@ -42,7 +44,7 @@ class _GatedEvaluator(Evaluator):
         self.calls: list[int] = []
 
     def evaluate_batch(self, x, problem):
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
     def evaluate_request(self, request, problem):
         job = self.jobs[int(request.request_id)]
@@ -102,7 +104,7 @@ class _AsyncEvaluatorMachine(RuleBasedStateMachine):
         self.problem, self.jobs = _problem(), []
         self.by_request = {}
         self.inner = _GatedEvaluator(self.by_request)
-        self.evaluator = AsyncEvaluator(self.inner, max_workers=2, max_pending=3)
+        self.evaluator = Async(self.inner, max_workers=2, max_pending=3)
         self.next_request, self.next_candidate = 1, 100
         self.closing = False
         self.close_done = threading.Event()
@@ -404,7 +406,7 @@ def _wait_for(predicate, timeout=5.0):
 def test_close_cancels_queued_work_waits_for_attached_and_not_detached_work():
     jobs, by_request = [], {}
     inner = _GatedEvaluator(by_request)
-    evaluator = AsyncEvaluator(inner, max_workers=2, max_pending=3)
+    evaluator = Async(inner, max_workers=2, max_pending=3)
     problem = _problem()
     close_done = threading.Event()
     close_errors: list[BaseException] = []
@@ -493,7 +495,7 @@ def test_close_cancels_queued_work_waits_for_attached_and_not_detached_work():
 def test_submitted_jobs_respect_limits_and_each_run_once():
     jobs, by_request = [], {}
     inner = _GatedEvaluator(by_request)
-    evaluator = AsyncEvaluator(inner, max_workers=2, max_pending=3)
+    evaluator = Async(inner, max_workers=2, max_pending=3)
     problem = _problem()
     try:
         for rid in (1, 2, 3, 4):
@@ -527,7 +529,7 @@ def test_submitted_jobs_respect_limits_and_each_run_once():
 
 
 def test_detaching_a_completed_evaluation_keeps_its_state_and_result():
-    evaluator = AsyncEvaluator(SerialEvaluator())
+    evaluator = Async(Serial())
     handles = [
         evaluator.submit(
             EvaluationRequest(

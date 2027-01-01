@@ -6,12 +6,12 @@ page_type: concept
 
 # Initializer
 
-At the start of a run, `Optimizer` delegates the proposal of the initial candidate rows to `Initializer`.
+At the start of a run, `Optimizer` delegates the proposal of the initial candidate rows to `sl.initializer.Initializer`.
 To change the sampling method, pass a different Initializer to `Optimizer(problem, initializer=...)`.
 
 ## Initializer's role
 
-The implementation boundary for `Initializer` is:
+The implementation boundary for `sl.initializer.Initializer` is:
 
 ```python
 initial_candidates(
@@ -24,7 +24,7 @@ initial_candidates(
 
 The initializer returns candidate rows only. It does not evaluate them or count evaluations: the runtime repairs and evaluates the rows that do not carry objective values in one plan for step 0, then ranks the archive through the resolved comparator and keeps the head of that order as the initial population.
 `limit` is the number of rows the step may add to the hard evaluation budget, or `None` when there is no hard budget; built-in initializers draw at most `min(n_init_archive, limit)` candidates.
-With `RepeatedEvaluation(k)` as the strategy's planner, every initial candidate is evaluated `k` times as well: `limit` is the budget divided by `k`, and a hard budget below `k * n_init_population` is refused before the run starts.
+With `sl.evaluation_planner.Repeated(k)` as the strategy's planner, every initial candidate is evaluated `k` times as well: `limit` is the budget divided by `k`, and a hard budget below `k * n_init_population` is refused before the run starts.
 
 Components read the step counters of step 0 as `self.progress`.
 
@@ -32,17 +32,17 @@ Components read the step counters of step 0 as `self.progress`.
 
 | Class | Sampling method |
 |---|---|
-| `GenomeInitializer` | Samples Genomes with `Problem.space.sample()` and validates them |
-| `LHSInitializer` | `scipy.stats.qmc.LatinHypercube` samples in vector `x` form |
-| `RandomInitializer` | `rng.uniform` samples in vector `x` form |
-| `SobolInitializer` | `scipy.stats.qmc.Sobol(scramble=True)` samples in vector `x` form |
+| `sl.initializer.Genome` | Samples Genomes with `Problem.space.sample()` and validates them |
+| `sl.initializer.LHS` | `scipy.stats.qmc.LatinHypercube` samples in vector `x` form |
+| `sl.initializer.Random` | `rng.uniform` samples in vector `x` form |
+| `sl.initializer.Sobol` | `scipy.stats.qmc.Sobol(scramble=True)` samples in vector `x` form |
 
 All four share the constructor `(n_init_archive, n_init_population, seed=None)`.
-The three vector initializers sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises `ValidationError` before the first evaluation. `GenomeInitializer` needs finite bounds only when the space's `sample()` draws between the bounds. Use finite bounds or an initializer of your own that does not sample between the bounds.
-The vector initializers write candidates into the population's `x` column; `GenomeInitializer` writes `genome` through the problem's `SearchSpace`.
+The three vector initializers sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises `ValidationError` before the first evaluation. `sl.initializer.Genome` needs finite bounds only when the space's `sample()` draws between the bounds. Use finite bounds or an initializer of your own that does not sample between the bounds.
+The vector initializers write candidates into the population's `x` column; `sl.initializer.Genome` writes `genome` through the problem's `SearchSpace`.
 The runtime applies the archive and population sizes after ranking, using `n_init_population` to keep the top candidates.
 Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to `n_init_population`.
-`n_init_archive` and `n_init_population` count only the initialization step. Later generations follow the algorithm's own runtime `population_size` (for `GA`, an optional positive integer that can be changed with `SetParameter` or `ParameterSchedule`), so the initial row count and the runtime size can differ.
+`n_init_archive` and `n_init_population` count only the initialization step. Later generations follow the algorithm's own runtime `population_size` (for `sl.algorithm.GA`, an optional positive integer that can be changed with `SetParameter` or `sl.controller.ParameterSchedule`), so the initial row count and the runtime size can differ.
 
 ## How the runtime treats initial rows
 
@@ -67,15 +67,15 @@ An acquisition function or training set of your own that looks for the best row 
 
 ## Implementing a custom Initializer
 
-To add a custom sampling scheme, subclass `Initializer` and implement `initial_candidates()`.
+To add a custom sampling scheme, subclass `sl.initializer.Initializer` and implement `initial_candidates()`.
 Return a `Population` with the same schema as the argument `population`, for example with `population.empty_like(capacity=...)` and `extend({"x": rows})`.
 
 ```python
 import numpy as np
-from saealib import Initializer
+import saealib as sl
 
 
-class StoredSolutions(Initializer):
+class StoredSolutions(sl.initializer.Initializer):
     """Start a run from stored decision vectors."""
 
     def __init__(self, x: np.ndarray) -> None:
@@ -92,10 +92,10 @@ To reuse solutions that were evaluated before, pass their objective values as `f
 
 ```python
 import numpy as np
-from saealib import Initializer
+import saealib as sl
 
 
-class EvaluatedSolutions(Initializer):
+class EvaluatedSolutions(sl.initializer.Initializer):
     """Start a run from solutions with known values."""
 
     def __init__(self, x: np.ndarray, f: np.ndarray) -> None:
@@ -121,7 +121,12 @@ Keep the candidate ID and Genome through the initial proposal instead of convert
 Select the initializer with the `Optimizer` constructor:
 
 ```python
-from saealib import LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
+from saealib import (
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 problem = Problem(
     lambda x: float(sum(v * v for v in x)),
@@ -133,7 +138,7 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
+    initializer=sl.initializer.LHS(8, 4),
     termination=max_fe(16),
 )
 ```
@@ -142,14 +147,14 @@ optimizer = Optimizer(
 
 - [OptimizationState](../observation_and_state/optimization_state.md): The state the run publishes after each step
 - [Population](../observation_and_state/population.md): The `Population`/`Archive`/`ParetoArchive` collections
-- [Evaluator](evaluation.md): Evaluates the initial candidates
+- [sl.evaluator.Evaluator](evaluation.md): Evaluates the initial candidates
 - [CallbackManager](../observation_and_state/callbacks.md): Observing `InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`
-- [Comparator](../problem_and_ranking/comparators.md): Ranks the initial archive
+- [sl.comparator.Comparator](../problem_and_ranking/comparators.md): Ranks the initial archive
 
 ## References
 
-- {py:class}`saealib.Initializer`
-- {py:class}`saealib.GenomeInitializer`
-- {py:class}`saealib.LHSInitializer`
-- {py:class}`saealib.RandomInitializer`
-- {py:class}`saealib.SobolInitializer`
+- {py:class}`sl.initializer.Initializer`
+- {py:class}`saealib.initializer.Genome`
+- {py:class}`saealib.initializer.LHS`
+- {py:class}`saealib.initializer.Random`
+- {py:class}`saealib.initializer.Sobol`

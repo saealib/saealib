@@ -13,14 +13,14 @@ This page lists the extension targets and the checks each needs.
 
 | Target | Role | Public API |
 |---|---|---|
-| Search algorithm | Generate candidates and update the working population | `Algorithm.ask()` / `Algorithm.tell()` |
-| Optimization strategy | Propose candidates, evaluation plans, and feedback handling | `OptimizationStrategy.propose()` / `apply_results()` |
-| Initializer | Produce step-0 candidate rows | `Initializer.initial_candidates()` |
-| Surrogate / manager / acquisition | Predict and score candidates | `Surrogate`, `SurrogateManager`, `AcquisitionFunction` |
-| Operator | Crossover, mutation, selection, repair, or duplicate elimination | `Crossover`, `Mutation`, `ParentSelection`, `SurvivorSelection` |
-| Evaluator | Evaluate a batch of candidates | `Evaluator.evaluate_batch()` |
-| Comparator | Rank a population or compare two points | `Comparator` |
-| Controller | Decide committed-step parameter or component changes | `Controller.decide()` |
+| Search algorithm | Generate candidates and update the working population | `sl.algorithm.Algorithm.ask()` / `sl.algorithm.Algorithm.tell()` |
+| Optimization strategy | Propose candidates, evaluation plans, and feedback handling | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
+| Initializer | Produce step-0 candidate rows | `sl.initializer.Initializer.initial_candidates()` |
+| Surrogate / manager / acquisition | Predict and score candidates | `sl.surrogate.Surrogate`, `sl.surrogate.manager.SurrogateManager`, `sl.acquisition.AcquisitionFunction` |
+| Operator | Crossover, mutation, selection, repair, or duplicate elimination | `sl.crossover.Crossover`, `sl.mutation.Mutation`, `sl.parent_selection.ParentSelection`, `sl.survivor_selection.SurvivorSelection` |
+| Evaluator | Evaluate a batch of candidates | `sl.evaluator.Evaluator.evaluate_batch()` |
+| Comparator | Rank a population or compare two points | `sl.comparator.Comparator` |
+| Controller | Decide committed-step parameter or component changes | `sl.controller.Controller.decide()` |
 | Transition | Run work and stage columns at a replacement commit point | `Transition.apply()` |
 | SearchSpace | Provide genome representation and services | `SearchSpace` |
 
@@ -32,12 +32,12 @@ For concrete component examples, see [Add a custom component to an existing cont
 A component subclasses `Component` and keeps configuration in ordinary attributes.
 `rng` and `problem` are supplied by the bound run and cannot be assigned or declared.
 A setting that may change during a run must be declared with `@runtime_parameters(...)`; a multi-value update uses `@updates(...)`.
-Return a new `Proposal` from `OptimizationStrategy.propose()` and return the next `Population` from `OptimizationStrategy.apply_results()` or `Algorithm.tell()`, leaving the given populations and arrays unchanged.
+Return a new `Proposal` from `sl.strategy.OptimizationStrategy.propose()` and return the next `Population` from `sl.strategy.OptimizationStrategy.apply_results()` or `sl.algorithm.Algorithm.tell()`, leaving the given populations and arrays unchanged.
 Do not keep a reference to a published collection across steps: use the working collection passed to the role method.
 
 ## Controllers and transitions
 
-A `Controller.decide(state)` runs once per committed step and returns commands such as `SetParameter(position, name, value)` or `ReplaceComponent(position, component, transition)`.
+A `sl.controller.Controller.decide(state)` runs once per committed step and returns commands such as `SetParameter(position, name, value)` or `ReplaceComponent(position, component, transition)`.
 Use positions shown by `Optimizer.describe()`, such as `"strategy.algorithm.crossover"`.
 
 A `Transition.apply(tctx)` can stage column additions or drops on `tctx.population`, `tctx.archive`, and `tctx.pareto_archive` with `add_columns()` / `drop_columns()`, and can yield `EvaluateRequest(candidate_ids)` to evaluate population rows at the commit point.

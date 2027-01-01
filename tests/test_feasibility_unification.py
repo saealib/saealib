@@ -12,14 +12,14 @@ from saealib import (
     linear_epsilon_schedule,
 )
 from saealib.comparator import (
-    NSGA2Comparator,
-    SingleObjectiveComparator,
+    NSGA2,
+    SingleObjective,
 )
 from saealib.decomposition import (
     DecompositionComparator,
-    TchebycheffDecomposition,
+    Tchebycheff,
 )
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.execution._derivation import aggregate_violations, violation_amounts
 from saealib.population import ParetoArchive, PopulationAttribute
 from saealib.problem import PymooProblem
@@ -129,7 +129,7 @@ def test_batch_evaluation_returns_raw_values_and_runtime_uses_aggregator() -> No
         constraints=_constraints(),
     )
     batch_points = np.array([[0.0, 0.0], [0.5, 1e-4], [0.5, 5e-4]])
-    result = SerialEvaluator().evaluate_batch(batch_points, problem)
+    result = Serial().evaluate_batch(batch_points, problem)
     assert not hasattr(result, "cv")
     np.testing.assert_allclose(result.g, batch_points)
     np.testing.assert_allclose(
@@ -174,11 +174,11 @@ def test_epsilon_formula_is_a_function_of_violations_x_and_raw_g() -> None:
 
 
 def test_comparator_archive_and_decomposition_share_one_default() -> None:
-    decomposition = TchebycheffDecomposition()
+    decomposition = Tchebycheff()
     archive = ParetoArchive(_attrs(), 4, direction=np.array([-1.0]))
 
-    assert SingleObjectiveComparator().constraint_rule.eps_cv == pytest.approx(0.0)
-    assert NSGA2Comparator().constraint_rule.eps_cv == pytest.approx(0.0)
+    assert SingleObjective().constraint_rule.eps_cv == pytest.approx(0.0)
+    assert NSGA2().constraint_rule.eps_cv == pytest.approx(0.0)
     comparator = DecompositionComparator(decomposition, np.array([0.5, 0.5]))
     assert comparator.constraint_rule.eps_cv == pytest.approx(0.0)
     assert archive.eps_cv == pytest.approx(0.0)

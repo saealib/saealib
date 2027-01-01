@@ -8,17 +8,11 @@ import numpy as np
 import pytest
 
 from saealib import (
-    AsyncEvaluator,
-    DirectStrategy,
     EpsilonSchedule,
-    GenerationBasedStrategy,
     InequalityConstraint,
-    LHSInitializer,
     Optimizer,
     Problem,
     ReplaceComponent,
-    SerialEvaluator,
-    SingleObjectiveComparator,
     linear_epsilon_schedule,
     max_gen,
 )
@@ -27,12 +21,22 @@ from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
 )
+from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import (
     ConstraintRule,
     FeasibilityFirst,
 )
+from saealib.evaluator import (
+    Async,
+    Serial,
+)
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.initializer import LHS
 from saealib.registry import build, to_spec
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+)
 
 
 def halving(index: int) -> float:
@@ -43,7 +47,7 @@ def halving(index: int) -> float:
 _SCHEDULE = linear_epsilon_schedule(eps0=0.4, n_gen=5)
 
 
-class _RecordingComparator(SingleObjectiveComparator):
+class _RecordingComparator(SingleObjective):
     def __init__(self) -> None:
         super().__init__()
         self.selections: list[float] = []
@@ -80,11 +84,11 @@ def _optimizer(
     generations: int = 5,
     schedule: Any = _SCHEDULE,
 ) -> Optimizer:
-    strategy = GenerationBasedStrategy(gen_ctrl=1) if surrogate else DirectStrategy()
+    strategy = GenerationBased(gen_ctrl=1) if surrogate else Direct()
     return Optimizer(
         _problem(constrained=constrained, schedule=schedule),
         strategy=strategy,
-        initializer=LHSInitializer(6, 4, 7),
+        initializer=LHS(6, 4, 7),
         termination=max_gen(generations),
         comparator=comparator,
     )
@@ -250,7 +254,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
     asynchronous: bool,
 ) -> None:
     schedule = linear_epsilon_schedule(eps0=0.4, n_gen=3)
-    evaluator = AsyncEvaluator(SerialEvaluator()) if asynchronous else None
+    evaluator = Async(Serial()) if asynchronous else None
     runtime = _optimizer(generations=3, schedule=schedule).create_runtime(
         seed=11, evaluator=evaluator, on_rejection="stop"
     )
@@ -271,7 +275,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
     def on_end(event: Any) -> None:
         if event.ctx.gen == 1:
             replaced_from.append(runtime.optimizer.comparator)
-            runtime.request(ReplaceComponent("comparator", SingleObjectiveComparator()))
+            runtime.request(ReplaceComponent("comparator", SingleObjective()))
 
     runtime.callbacks.register(GenerationStartEvent, on_start)
     runtime.callbacks.register(GenerationEndEvent, on_end)
@@ -289,7 +293,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
     for _, observed, scheduled in thresholds:
         assert observed == pytest.approx(scheduled)
     assert replaced_from and comparator is not replaced_from[0]
-    assert settings is SingleObjectiveComparator
+    assert settings is SingleObjective
     assert epsilon == pytest.approx(float(schedule(final.gen)))
 
 
@@ -324,10 +328,10 @@ def test_epsilon_schedule_refuses_a_rule_without_eps_cv_at_registration() -> Non
     problem = _problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(6, 4, 7),
+        strategy=Direct(),
+        initializer=LHS(6, 4, 7),
         termination=max_gen(2),
-        comparator=SingleObjectiveComparator(constraint_rule=NoRelaxation()),
+        comparator=SingleObjective(constraint_rule=NoRelaxation()),
     )
     runtime = optimizer.create_runtime(seed=7)
     try:

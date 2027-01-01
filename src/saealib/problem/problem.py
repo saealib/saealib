@@ -203,13 +203,13 @@ class Problem:
             dimensions; otherwise, the array must have length dim.
             Required when *variables* is not provided. The bundled vector
             initializers sample between the bounds and need finite bounds;
-            ``GenomeInitializer`` needs them when the space samples them.
+            ``Genome`` needs them when the space samples them.
         ub : array_like, optional
             Upper bounds for design variables. A scalar is broadcast to all
             dimensions; otherwise, the array must have length dim.
             Required when *variables* is not provided. The bundled vector
             initializers sample between the bounds and need finite bounds;
-            ``GenomeInitializer`` needs them when the space samples them.
+            ``Genome`` needs them when the space samples them.
         constraints : list[InequalityConstraint], optional
             List of inequality constraint definitions. Default: empty list.
         variables : list[Variable], optional

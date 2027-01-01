@@ -1,13 +1,9 @@
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    PSO,
-    DirectStrategy,
     EvaluationResult,
-    LHSInitializer,
     Optimizer,
-    RepeatedEvaluation,
-    SerialEvaluator,
     max_fe,
 )
 
@@ -17,7 +13,7 @@ except ModuleNotFoundError:
     from _support import reference_problem
 
 
-class SeededNoiseEvaluator(SerialEvaluator):
+class SeededNoiseEvaluator(sl.evaluator.Serial):
     """Example evaluator that adds reproducible objective noise."""
 
     def __init__(self, seed: int, scale: float = 0.01):
@@ -50,9 +46,9 @@ def main():
     evaluator = SeededNoiseEvaluator(seed=17, scale=0.02)
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(2, 2, 17),
-        strategy=DirectStrategy(
-            n_offspring=2, algorithm=PSO(), evaluation_planner=RepeatedEvaluation(3)
+        initializer=sl.initializer.LHS(2, 2, 17),
+        strategy=sl.strategy.Direct(
+            n_offspring=2, algorithm=sl.algorithm.PSO(), evaluation_planner=sl.evaluation_planner.Repeated(3)
         ),
         termination=max_fe(8),
     )

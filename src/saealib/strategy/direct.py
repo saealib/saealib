@@ -19,7 +19,7 @@ from saealib.execution._active import _current_optimization
 from saealib.execution.driving import Proposal
 from saealib.feedback import (
     FeedbackResult,
-    TrueOnlyFeedback,
+    TrueOnly,
     _set_objective_source,
 )
 from saealib.population.population import (
@@ -38,12 +38,12 @@ def _refill_algorithm_refusal(strategy: Any) -> str:
         f"a refilling {type(strategy).__name__} lets a plan outlive the step "
         "that proposed it and cannot run an algorithm that has a single "
         "pending ask or updates every row of the working population; "
-        "DirectStrategy() waits for its proposal and can run such an algorithm"
+        "Direct() waits for its proposal and can run such an algorithm"
     )
 
 
 @register()
-class DirectStrategy(OptimizationStrategy):
+class Direct(OptimizationStrategy):
     """Plain EA strategy without surrogate scoring.
 
     Every candidate produced by :meth:`~saealib.algorithm.Algorithm.ask` is
@@ -97,13 +97,12 @@ class DirectStrategy(OptimizationStrategy):
                 evaluation_planner, "evaluation_planner", owner=owner
             )
         if feedback_builder is None:
-            feedback_builder = TrueOnlyFeedback()
+            feedback_builder = TrueOnly()
             provenance.append(
                 (
                     "feedback_builder",
                     "framework default",
-                    f"TrueOnlyFeedback is the default feedback builder "
-                    f"for {strategy_name}.",
+                    f"TrueOnly is the default feedback builder for {strategy_name}.",
                     id(feedback_builder),
                 )
             )
@@ -231,7 +230,7 @@ class DirectStrategy(OptimizationStrategy):
 
 
 @register()
-class SteadyStateStrategy(DirectStrategy):
+class SteadyState(Direct):
     """Evaluate one candidate per step and refill asynchronous worker slots."""
 
     supports_async_refill: bool = True

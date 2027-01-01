@@ -18,15 +18,16 @@ from _support.transform_probes import (
     probe_problem,
 )
 
-from saealib import KNNObjectiveSet, LocalSurrogateManager, ValidationError
+from saealib import ValidationError
 from saealib.acquisition import MeanPrediction
 from saealib.surrogate import (
     PredictionChannel,
     SurrogatePrediction,
 )
-from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.manager import Global, Local
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
+    ArchiveObjective,
+    KNNObjective,
     TrainingData,
     TrainingSet,
 )
@@ -165,15 +166,15 @@ class _ObjectiveRows(TrainingSet):
 
 @pytest.mark.parametrize(
     "training_set, kind",
-    [(ArchiveObjectiveSet, "score"), (_ObjectiveRows, "objective")],
+    [(ArchiveObjective, "score"), (_ObjectiveRows, "objective")],
     ids=["bundled", "declared"],
 )
 def test_a_comparison_surrogate_reads_no_objective_steps(
     training_set: Any, kind: str, checked_runtime: Any
 ) -> None:
-    manager = GlobalSurrogateManager(
-        RecordingComparison([]), training_set()
-    ).with_transform(f=RangeScaling())
+    manager = Global(RecordingComparison([]), training_set()).with_transform(
+        f=RangeScaling()
+    )
     archive = archive_from_rows(
         np.array([[10.0, 0.0], [11.0, 100.0], [14.0, 0.0]]),
         f=np.array([[0.0], [10.0], [20.0]]),
@@ -190,7 +191,7 @@ def test_a_comparison_surrogate_reads_no_objective_steps(
     assert prediction.channels["objective"].value[0, 0] == 0.75
 
     own = RecordingComparison().with_transform(f=RangeScaling())
-    optimizer = probe_optimizer(manager=GlobalSurrogateManager(own, training_set()))
+    optimizer = probe_optimizer(manager=Global(own, training_set()))
     errors = [d for d in optimizer.diagnose() if d.code == "transform_not_applicable"]
     assert errors and "does not learn objective values" in errors[0].message
 
@@ -206,7 +207,7 @@ class _TwoUnmarkedChannels(ProbeSurrogate):
         )
 
 
-class _DeclaresProbScore(GlobalSurrogateManager):
+class _DeclaresProbScore(Global):
     predicts = {"objective": "objective", "prob": "score"}  # noqa: RUF012
     provides_uncertainty = False
 
@@ -216,7 +217,7 @@ def test_an_unmarked_auxiliary_channel_follows_the_manager_declaration(
 ) -> None:
     manager = _DeclaresProbScore(
         _TwoUnmarkedChannels().with_transform(f=RangeScaling()),
-        ArchiveObjectiveSet(),
+        ArchiveObjective(),
     )
     optimizer = probe_optimizer(manager=manager, acquisition=_Keeps())
     with checked_runtime(optimizer, seed=0) as run:
@@ -228,7 +229,7 @@ def test_an_unmarked_auxiliary_channel_follows_the_manager_declaration(
     assert channels["prob"].value[0, 0] == 0.5
 
 
-class _NarrowedLocal(LocalSurrogateManager):
+class _NarrowedLocal(Local):
     predicts = "objective"
     provides_uncertainty = True
 
@@ -250,7 +251,7 @@ def test_a_nested_manager_call_with_another_archive_uses_its_own_source(
     )
     surrogate = ProbeSurrogate().with_transform(x=None, f=None)
     manager = _NarrowedLocal(
-        surrogate, KNNObjectiveSet(1).with_transform(x=RangeScaling())
+        surrogate, KNNObjective(1).with_transform(x=RangeScaling())
     )
     optimizer = probe_optimizer(manager=manager)
     with checked_runtime(optimizer, seed=0) as run:
@@ -260,7 +261,7 @@ def test_a_nested_manager_call_with_another_archive_uses_its_own_source(
     np.testing.assert_array_equal(fitted[0][0], [[10.0, 0.0]])
 
 
-class _ForwardingKwarg(LocalSurrogateManager):
+class _ForwardingKwarg(Local):
     predicts = "objective"
     provides_uncertainty = True
 
@@ -295,7 +296,7 @@ def test_a_kwargs_override_passing_an_encoder_uses_a_new_frame(
         np.array([[10.0, 0.0], [14.0, 0.0]]),
         f=np.array([[0.0], [1.0]]),
     )
-    manager = _KwargLocal(ProbeSurrogate(), ArchiveObjectiveSet())
+    manager = _KwargLocal(ProbeSurrogate(), ArchiveObjective())
     optimizer = probe_optimizer(manager=manager)
     candidates = np.array([[30.0, 0.0]])
     with checked_runtime(optimizer, seed=0) as run:
@@ -311,7 +312,7 @@ class _KeepsScores(_Keeps):
     accepts = ("score",)
 
 
-class _ScoreOutput(GlobalSurrogateManager):
+class _ScoreOutput(Global):
     predicts = "score"
     provides_uncertainty = False
 
@@ -330,7 +331,7 @@ def test_a_single_predicts_value_does_not_describe_unmarked_channels(
 ) -> None:
     manager = _ScoreOutput(
         _TwoUnmarkedChannels().with_transform(f=RangeScaling()),
-        ArchiveObjectiveSet(),
+        ArchiveObjective(),
     )
     optimizer = probe_optimizer(manager=manager, acquisition=_KeepsScores())
     with checked_runtime(optimizer, seed=0) as run:

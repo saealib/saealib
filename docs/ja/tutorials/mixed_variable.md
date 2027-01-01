@@ -29,7 +29,7 @@ def func(x):
 ```
 
 `x[2]`は3つのカテゴリ(`0`, `1`, `2`)のいずれかを表す値で、`1`を選んだときだけペナルティが付きません。
-連続変数と整数変数だけを含む問題では`x`は浮動小数点配列なので、整数が必要な箇所では`int(x[i])`で整数にします。すべての変数が`IntegerVariable`の問題では、目的関数と制約関数に渡される`x`は整数配列です。`f`を持つ初期行、保存済みの行、`Problem.evaluate`/`Problem.evaluate_constraints`に直接渡す値は整数値である必要があり、小数は丸めずに拒否します。`ask()`が返した候補と`f`を持たない初期行は、評価の前に整数へ丸めます。`EvaluationAdapter`が返した行は変換も丸めもせずそのまま渡します。`GradientRepair`は浮動小数点配列を摂動できるため連続変数だけの問題と連続・整数の混合問題で動作し、整数変数だけの問題は実行前と直接の修復呼び出しで拒否します。
+連続変数と整数変数だけを含む問題では`x`は浮動小数点配列なので、整数が必要な箇所では`int(x[i])`で整数にします。すべての変数が`IntegerVariable`の問題では、目的関数と制約関数に渡される`x`は整数配列です。`f`を持つ初期行、保存済みの行、`Problem.evaluate`/`Problem.evaluate_constraints`に直接渡す値は整数値である必要があり、小数は丸めずに拒否します。`ask()`が返した候補と`f`を持たない初期行は、評価の前に整数へ丸めます。`EvaluationAdapter`が返した行は変換も丸めもせずそのまま渡します。`sl.repair.Gradient`は浮動小数点配列を摂動できるため連続変数だけの問題と連続・整数の混合問題で動作し、整数変数だけの問題は実行前と直接の修復呼び出しで拒否します。
 
 ## 変数の定義
 
@@ -71,52 +71,42 @@ result = minimize(problem, max_fe=500, seed=0)
 print(result.x, result.f)
 ```
 
-`GA`は、変数の型ごとに専用の交叉と突然変異の演算子（整数用の`CrossoverIntegerSBX`/`MutationIntegerUniform`、カテゴリ変数用の`CrossoverCategorical`/`MutationCategorical`）を既定で備えており、`variables`を渡すだけで型に応じた探索が行われます。
-`GA`は構築時に、整数・カテゴリ用の既定の交叉演算子に`crossover.prob`を、突然変異演算子に`mutation.prob_var`をコピーします。ただし同梱の演算子が値を受け付けない場合、それらの既定値は`prob=1.0`と`prob_var=None`になります。`mutation.prob`はコピーしません。構築後に基準値を直接または`SetParameter`で変更しても、コピー済みの属性は変わりません。
+`sl.algorithm.GA`は、変数の型ごとに専用の交叉と突然変異の演算子（整数用の`sl.crossover.IntegerSBX`/`sl.mutation.IntegerUniform`、カテゴリ変数用の`sl.crossover.Categorical`/`sl.mutation.Categorical`）を既定で備えており、`variables`を渡すだけで型に応じた探索が行われます。
+`sl.algorithm.GA`は構築時に、整数・カテゴリ用の既定の交叉演算子に`crossover.prob`を、突然変異演算子に`mutation.prob_var`をコピーします。ただし同梱の演算子が値を受け付けない場合、それらの既定値は`prob=1.0`と`prob_var=None`になります。`mutation.prob`はコピーしません。構築後に基準値を直接または`SetParameter`で変更しても、コピー済みの属性は変わりません。
 
 交叉を行うかどうかは、親の組ごとに、全型に共通の現在の`crossover.prob`で決まります。組み込みの整数・カテゴリ用交叉演算子に別の`prob`を指定しても、この判定は変わりません。型ごとの突然変異確率を設定するには、`integer_mutation`や`categorical_mutation`を明示的に渡してください。整数交叉の変数ごとの確率は、`integer_crossover`に渡す演算子の`prob_var`で設定します。
 
-`PSO`は速度に基づく更新方式のため、整数変数とカテゴリ変数を正しく扱えません。
+`sl.algorithm.PSO`は速度に基づく更新方式のため、整数変数とカテゴリ変数を正しく扱えません。
 
 混合変数問題では`algorithm='GA'`（既定）のまま使ってください。
 
 ## 演算子のカスタマイズ
 
-整数変数用とカテゴリ変数用の演算子も、`GA`のキーワード引数で個別に指定できます。
+整数変数用とカテゴリ変数用の演算子も、`sl.algorithm.GA`のキーワード引数で個別に指定できます。
 
 ```python
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-    CrossoverIntegerSBX,
-    CrossoverCategorical,
-    MutationIntegerUniform,
-    MutationCategorical,
-)
+import saealib as sl
 
-ga = GA(
-    crossover=CrossoverBLXAlpha(0.7, 0.4),
-    mutation=MutationUniform(prob_var=0.3),
-    parent_selection=SequentialSelection(),
-    survivor_selection=TruncationSelection(),
-    integer_crossover=CrossoverIntegerSBX(0.7, eta=15.0),
-    integer_mutation=MutationIntegerUniform(prob_var=0.3),
-    categorical_crossover=CrossoverCategorical(0.7),
-    categorical_mutation=MutationCategorical(prob_var=0.3),
+ga = sl.algorithm.GA(
+    crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+    mutation=sl.mutation.Uniform(prob_var=0.3),
+    parent_selection=sl.parent_selection.Sequential(),
+    survivor_selection=sl.survivor_selection.Truncation(),
+    integer_crossover=sl.crossover.IntegerSBX(0.7, eta=15.0),
+    integer_mutation=sl.mutation.IntegerUniform(prob_var=0.3),
+    categorical_crossover=sl.crossover.Categorical(0.7),
+    categorical_mutation=sl.mutation.Categorical(prob_var=0.3),
 )
 
 result = minimize(problem, algorithm=ga, max_fe=500, seed=0)
 ```
 
-各演算子の詳細は[Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
+各演算子の詳細は[sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
 
 ## 関連するConceptとReference
 
 - {py:class}`saealib.Problem`
 - {py:class}`saealib.ContinuousVariable` / {py:class}`saealib.IntegerVariable` / {py:class}`saealib.CategoricalVariable`
-- {py:class}`saealib.GA`
+- {py:class}`sl.algorithm.GA`
 - {py:func}`saealib.minimize`
 

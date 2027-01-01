@@ -10,13 +10,13 @@ from saealib.acquisition import MeanPrediction
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
-    CompositeAcquisition,
+    Composite,
     PointwiseAcquisition,
 )
 from saealib.acquisition.batch import BatchExpectedImprovement
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
-from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.manager import Global
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 
@@ -49,10 +49,10 @@ def test_prediction_rejects_channel_row_mismatch() -> None:
 
 
 def test_manager_does_not_own_acquisition_and_provider_can_exchange_it() -> None:
-    from saealib.surrogate import RBFSurrogate
-    from saealib.surrogate.rbf_kernel import GaussianKernel
+    from saealib.surrogate import RBF
+    from saealib.surrogate.rbf_kernel import Gaussian
 
-    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Global(RBF(Gaussian()))
     assert not hasattr(manager, "acquisition")
     assert not hasattr(manager, "iter_acquisitions")
     first = MeanPrediction()
@@ -84,9 +84,7 @@ def test_pointwise_empty_batch_is_owned_float64_and_does_not_prepare() -> None:
 
 
 def test_composite_rejects_missing_channel_before_combining() -> None:
-    acq = CompositeAcquisition(
-        {"constraint": MeanPrediction()}, lambda scores: scores[0]
-    )
+    acq = Composite({"constraint": MeanPrediction()}, lambda scores: scores[0])
     pred = SurrogatePrediction.objective(np.zeros((2, 1)))
     with pytest.raises(ValidationError, match="missing configured channel"):
         acq.evaluate(np.zeros((2, 1)), pred, _archive(), **acquisition_call_arguments())
@@ -148,28 +146,26 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
 
     prediction = SurrogatePrediction.objective(np.zeros((2, 1)))
     with pytest.raises(ValidationError, match="returned no scores"):
-        CompositeAcquisition(
-            {"objective": NoScores()}, lambda values: values[0]
-        ).evaluate(candidates, prediction, archive, **acquisition_call_arguments())
+        Composite({"objective": NoScores()}, lambda values: values[0]).evaluate(
+            candidates, prediction, archive, **acquisition_call_arguments()
+        )
     with pytest.raises(ValidationError, match="returned scores of shape"):
-        CompositeAcquisition(
-            {"objective": BadCombiner()}, lambda values: values[0]
-        ).evaluate(candidates, prediction, archive, **acquisition_call_arguments())
+        Composite({"objective": BadCombiner()}, lambda values: values[0]).evaluate(
+            candidates, prediction, archive, **acquisition_call_arguments()
+        )
     with pytest.raises(TypeError, match="requires a prediction"):
-        CompositeAcquisition(
-            {"objective": MeanPrediction()}, lambda values: values[0]
-        ).evaluate(candidates, None, archive, **acquisition_call_arguments())
+        Composite({"objective": MeanPrediction()}, lambda values: values[0]).evaluate(
+            candidates, None, archive, **acquisition_call_arguments()
+        )
 
 
 def test_composite_rejects_empty_and_invalid_combined_scores() -> None:
     with pytest.raises(ValueError, match="at least one"):
-        CompositeAcquisition({}, lambda values: np.empty(0))
+        Composite({}, lambda values: np.empty(0))
 
     candidates = np.zeros((2, 1), dtype=np.float64)
     prediction = SurrogatePrediction.objective(np.zeros((2, 1)))
-    acq = CompositeAcquisition(
-        {"objective": MeanPrediction()}, lambda values: np.zeros(1)
-    )
+    acq = Composite({"objective": MeanPrediction()}, lambda values: np.zeros(1))
     with pytest.raises(ValidationError, match="combine_fn returned shape"):
         acq.evaluate(candidates, prediction, _archive(), **acquisition_call_arguments())
 

@@ -25,32 +25,30 @@ from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
     GA,
-    CrossoverSBX,
-    DirectStrategy,
     EvaluationPlan,
-    FidelityEvaluation,
     FidelityPromotion,
     InequalityConstraint,
     Islands,
-    MutationPolynomial,
     Optimizer,
     Problem,
-    RandomInitializer,
     ReplaceInPopulation,
-    SerialEvaluator,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
     maximize,
     minimize,
 )
 from saealib.algorithm.base import Algorithm
+from saealib.crossover import SBX
+from saealib.evaluation_planner import Fidelity
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.initializer import (
-    GenomeInitializer,
+    Genome,
     Initializer,
+    Random,
 )
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import (
     ObjectBatch,
     Population,
@@ -59,7 +57,8 @@ from saealib.population import (
 )
 from saealib.space import ObjectSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import Direct, OptimizationStrategy
+from saealib.survivor_selection import Truncation
 
 
 def _sphere_problem(*, hard_max_fe: int | None = None) -> Problem:
@@ -128,7 +127,7 @@ def _alternating_optimizer(
             )
             return population
 
-    class FailingApply(DirectStrategy):
+    class FailingApply(Direct):
         def apply_results(
             self, results: Any, population: Any, archive: Any, *, comparator: Any = None
         ) -> Population:
@@ -151,7 +150,7 @@ def _alternating_optimizer(
             hard_max_fe=hard_max_fe,
         ),
         strategy=FailingApply(2, algorithm=AlternatingAlgorithm()),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     return optimizer, selection
@@ -237,13 +236,13 @@ def test_failed_evaluation_is_retained_only_in_evaluation_history(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             1,
             algorithm=GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             ),
         ),
         initializer=FixedInitializer(rows),
@@ -252,7 +251,7 @@ def test_failed_evaluation_is_retained_only_in_evaluation_history(
     with checked_runtime(
         optimizer,
         seed=1,
-        evaluator=SerialEvaluator(on_failure="skip"),
+        evaluator=Serial(on_failure="skip"),
         history_channels=("evaluation",),
     ) as runtime:
         runtime.run()
@@ -313,8 +312,8 @@ def test_exact_budget_evaluates_the_whole_plan(checked_runtime: Any) -> None:
     evaluator = ScriptedEvaluator()
     optimizer = Optimizer(
         _sphere_problem(hard_max_fe=4),
-        strategy=DirectStrategy(2, algorithm=_FixedCountAlgorithm(3)),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(2, algorithm=_FixedCountAlgorithm(3)),
+        initializer=Random(1, 1),
         termination=max_gen(10),
     )
     with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
@@ -334,8 +333,8 @@ def test_over_budget_plan_stops_before_evaluating_without_truncating(
     evaluator = ScriptedEvaluator()
     optimizer = Optimizer(
         _sphere_problem(hard_max_fe=3),
-        strategy=DirectStrategy(2, algorithm=_FixedCountAlgorithm(3)),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(2, algorithm=_FixedCountAlgorithm(3)),
+        initializer=Random(1, 1),
         termination=max_gen(10),
     )
     with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
@@ -357,8 +356,8 @@ def test_migration_of_external_prediction_gets_fresh_id_and_stays_out_of_main(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
     seen: dict[str, Any] = {}
@@ -406,8 +405,8 @@ def test_migration_rejects_an_existing_id_for_another_point(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
     seen: dict[str, Any] = {}
@@ -583,7 +582,7 @@ def test_migration_duplicate_protects_receiver_row_and_merged_archive_keeps_alia
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -624,7 +623,7 @@ def test_migration_duplicate_protects_receiver_row_and_merged_archive_keeps_alia
 
     first = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.1, 0.1], [0.9, 0.9]]),
         termination=max_gen(1),
     )
@@ -640,7 +639,7 @@ def test_migration_rejects_rows_from_another_run(checked_runtime: Any) -> None:
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -677,7 +676,7 @@ def test_repeated_migration_rebinds_the_source_alias_to_the_current_row(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -742,7 +741,7 @@ def test_two_migrated_rows_with_one_point_keep_the_archived_row_and_both_aliases
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -804,7 +803,7 @@ def test_migration_uses_archive_same_point_for_repeated_alias(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.0, 0.5], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -869,7 +868,7 @@ def test_migration_matches_receiver_point_within_archive_tolerance(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.0, 0.5], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -909,7 +908,7 @@ def test_migration_with_duplicate_receiver_rows_replaces_the_free_row(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(5),
     )
@@ -969,9 +968,9 @@ def test_fidelity_planners_take_positional_and_keyword_levels() -> None:
         },
         preserve_ids=True,
     )
-    plan = FidelityEvaluation(1).plan(candidates, None)
+    plan = Fidelity(1).plan(candidates, None)
     assert plan.requests[0].fidelity == 1
-    keyword_plan = FidelityEvaluation(fidelity=1).plan(candidates, None)
+    keyword_plan = Fidelity(fidelity=1).plan(candidates, None)
     assert keyword_plan.requests[0].fidelity == 1
     promotion = FidelityPromotion(0, 1, promotion_count=1).plan(candidates, None)
     assert promotion.completion_rule == "fidelity_promotion"
@@ -1116,7 +1115,7 @@ def test_initializer_prediction_cannot_enter_the_main_archive(
     problem = _sphere_problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=initializer,
         termination=max_gen(0),
     )
@@ -1146,7 +1145,7 @@ def test_identical_points_keep_the_first_delivered_request_value(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.2, 0.2]]),
         termination=max_gen(0),
     )
@@ -1280,7 +1279,7 @@ def test_migrated_duplicate_keeps_its_alias_in_the_pareto_archive(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -1323,7 +1322,7 @@ def test_migration_refreshes_present_ids_of_a_row_after_archive_id_rewrite(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
         termination=max_gen(4),
     )
@@ -1488,7 +1487,7 @@ def test_initializer_predicted_constraint_cannot_enter_the_main_archive(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=WritingPredictedConstraint([[0.2, 0.2]]),
         termination=max_gen(0),
     )
@@ -1506,8 +1505,8 @@ def test_migration_assigns_fresh_id_to_same_run_row_with_unassigned_id(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
     seen: dict[str, Any] = {}
@@ -1553,8 +1552,8 @@ def test_migration_compares_sequence_elements_and_unhashable_objects(
     problem = long_sequence_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=sequence_genome_algorithm(problem)),
-        initializer=GenomeInitializer(2, 2),
+        strategy=Direct(1, algorithm=sequence_genome_algorithm(problem)),
+        initializer=Genome(2, 2),
         termination=max_gen(4),
     )
     seen: dict[str, Any] = {}
@@ -1611,8 +1610,8 @@ def test_migration_rejects_reusing_an_archived_id_for_another_point(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
     seen: dict[str, Any] = {}
@@ -1681,7 +1680,7 @@ def test_migration_archives_only_true_external_rows(
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedInitializer([[0.1, 0.1], [0.9, 0.9]]),
         termination=max_gen(4),
     )
@@ -1879,11 +1878,11 @@ def test_retry_budget_exhaustion_keeps_the_evaluated_population(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=RandomInitializer(8, 8),
+        strategy=Direct(),
+        initializer=Random(8, 8),
         termination=max_gen(2),
     )
-    evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
+    evaluator = Serial(on_failure="skip", retry_limit=1)
     with checked_runtime(optimizer, seed=0, evaluator=evaluator) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation

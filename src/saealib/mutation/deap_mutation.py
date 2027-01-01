@@ -21,7 +21,7 @@ class _DeapMutationLike(Protocol):
     def __call__(self, individual: MutableSequence[float]) -> tuple[object]: ...
 
 
-class DeapMutation(Mutation):
+class Deap(Mutation):
     """
     Wrap a registered DEAP mutation callable.
 
@@ -52,8 +52,7 @@ class DeapMutation(Mutation):
             del _deap
         except ImportError as exc:
             raise ImportError(
-                "DeapMutation requires DEAP; install it with "
-                "pip install 'saealib[deap]'"
+                "Deap requires DEAP; install it with pip install 'saealib[deap]'"
             ) from exc
         self.operator = operator
         self.prob = _probability("prob", prob)
@@ -94,9 +93,9 @@ class DeapMutation(Mutation):
         try:
             candidates = np.asarray(candidates_batch, dtype=float)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("DeapMutation candidates must be numeric.") from exc
+            raise ValidationError("Deap candidates must be numeric.") from exc
         if candidates.ndim != 2:
-            raise ValidationError("DeapMutation expects shape (n, dim).")
+            raise ValidationError("Deap expects shape (n, dim).")
         n, dim = candidates.shape
         result = candidates.copy()
         gated = rng.random(n) < self.prob
@@ -114,15 +113,11 @@ class DeapMutation(Mutation):
     def _validate_result(result: object, dim: int) -> np.ndarray:
         """Validate and coerce the individual returned by DEAP."""
         if not isinstance(result, tuple) or len(result) != 1:
-            raise ValidationError("DeapMutation operator must return a 1-tuple.")
+            raise ValidationError("Deap operator must return a 1-tuple.")
         try:
             individual = np.asarray(result[0], dtype=float)
         except (TypeError, ValueError) as exc:
-            raise ValidationError(
-                "DeapMutation returned a non-numeric individual."
-            ) from exc
+            raise ValidationError("Deap returned a non-numeric individual.") from exc
         if individual.shape != (dim,):
-            raise ValidationError(
-                "DeapMutation returned an individual with the wrong shape."
-            )
+            raise ValidationError("Deap returned an individual with the wrong shape.")
         return individual

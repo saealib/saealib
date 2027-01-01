@@ -10,9 +10,14 @@ from typing import Any
 
 import pytest
 
-from saealib import CrossoverBLXAlpha, LHSInitializer, Termination, registry
+from saealib import (
+    Termination,
+    registry,
+)
 from saealib.component import Component
 from saealib.component.base import ComponentMeta
+from saealib.crossover import BLXAlpha
+from saealib.initializer import LHS
 from saealib.termination import stalled
 
 
@@ -22,7 +27,7 @@ class _KeywordOnlySettings(Component):
         self.scale = scale
 
 
-class _PresetInitializer(LHSInitializer):
+class _PresetInitializer(LHS):
     __signature__ = Signature(
         [inspect.Parameter("size", inspect.Parameter.KEYWORD_ONLY)]
     )
@@ -44,7 +49,7 @@ setattr(
 )
 
 
-class _ConfiguredInitializer(LHSInitializer):
+class _ConfiguredInitializer(LHS):
     __signature__ = Signature(
         [inspect.Parameter("preset", inspect.Parameter.KEYWORD_ONLY)]
     )
@@ -75,7 +80,7 @@ class _ForwardingMeta(ComponentMeta):
     __call__ = _ForwardingCall()
 
 
-class _ForwardedTokenComponent(LHSInitializer, metaclass=_ForwardingMeta):
+class _ForwardedTokenComponent(LHS, metaclass=_ForwardingMeta):
     def __init__(self, *, size):
         self.token = size
         super().__init__(size, 3, seed=0)
@@ -183,8 +188,8 @@ def _built_from_reported_names(component_type: type, values: dict[str, Any]) -> 
 @pytest.mark.parametrize(
     "component_type, arguments",
     [
-        (LHSInitializer, {"n_init_archive": 6, "n_init_population": 2}),
-        (CrossoverBLXAlpha, {"prob": 0.5, "alpha": 0.2}),
+        (LHS, {"n_init_archive": 6, "n_init_population": 2}),
+        (BLXAlpha, {"prob": 0.5, "alpha": 0.2}),
         (Termination, {"conditions": (stalled(20),)}),
         (_KeywordOnlySettings, {"size": 4}),
     ],
@@ -265,8 +270,8 @@ def test_an_unreadable_constructor_reports_the_metaclass_call(
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: LHSInitializer(8, 3, seed=0),
-        lambda: CrossoverBLXAlpha(prob=0.5, alpha=0.2),
+        lambda: LHS(8, 3, seed=0),
+        lambda: BLXAlpha(prob=0.5, alpha=0.2),
         lambda: Termination(stalled(20)),
         lambda: _ConfiguredInitializer(8),
     ],

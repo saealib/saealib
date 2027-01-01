@@ -21,20 +21,20 @@ from _support.strategy_builders import (
 from saealib import Problem, max_gen
 from saealib.acquisition import MeanPrediction
 from saealib.comparator import (
-    NSGA3Comparator,
-    SingleObjectiveComparator,
+    NSGA3,
+    SingleObjective,
 )
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Severity
 from saealib.evaluator import (
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import (
     validate_preparation,
 )
-from saealib.initializer import RandomInitializer as DrivenRandom
+from saealib.initializer import Random as DrivenRandom
 from saealib.strategy import OptimizationStrategy
 
 
@@ -54,7 +54,7 @@ class _CompleteEvaluator(_PartialEvaluator):
         super().acknowledge(handle, sequence)
 
 
-class _BadWeightsComparator(SingleObjectiveComparator):
+class _BadWeightsComparator(SingleObjective):
     def __init__(self) -> None:
         super().__init__()
         self.weights = np.array([-1.0, -1.0])
@@ -164,7 +164,7 @@ def test_inconsistent_evaluator_lifecycle_is_reported() -> None:
     assert validate_preparation(root, problem, evaluator=partial) == [str(diagnostic)]
     for evaluator in (
         None,
-        SerialEvaluator(),
+        Serial(),
         _CompleteEvaluator(),
         IndependentEvaluator(),
     ):
@@ -239,7 +239,7 @@ def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
     valid_root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        SingleObjectiveComparator(),
+        SingleObjective(),
     )
     _assert_valid(valid_root, problem, "objective_count_mismatch")
 
@@ -249,7 +249,7 @@ def test_reference_points_dimension_mismatch_is_reported() -> None:
     root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        NSGA3Comparator(reference_points=np.full((4, 3), 1.0 / 3.0)),
+        NSGA3(reference_points=np.full((4, 3), 1.0 / 3.0)),
     )
 
     diagnostics = diagnostics_for_code(
@@ -265,6 +265,6 @@ def test_reference_points_dimension_mismatch_is_reported() -> None:
     valid_root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        NSGA3Comparator(reference_points=np.full((4, 2), 0.5)),
+        NSGA3(reference_points=np.full((4, 2), 0.5)),
     )
     _assert_valid(valid_root, problem, "reference_points_dimension_mismatch")

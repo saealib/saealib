@@ -1,7 +1,7 @@
 from saealib.repair.repair import (
     BoundReflect,
     BoundReinit,
-    GradientRepair,
+    Gradient,
     Repair,
     repair_candidates,
     repair_clipping,
@@ -10,7 +10,7 @@ from saealib.repair.repair import (
 __all__ = [
     "BoundReflect",
     "BoundReinit",
-    "GradientRepair",
+    "Gradient",
     "Repair",
     "repair_candidates",
     "repair_clipping",

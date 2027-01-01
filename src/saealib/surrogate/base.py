@@ -338,7 +338,7 @@ class PostFitSurrogate(Surrogate):
         return _wrapper_deepcopy(self, memo)
 
 
-class PostFitComparisonSurrogate(PostFitSurrogate, ComparisonSurrogate):
+class PostFitComparison(PostFitSurrogate, ComparisonSurrogate):
     """Comparison surrogate that applies hooks after each fit.
 
     Parameters

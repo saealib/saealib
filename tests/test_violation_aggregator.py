@@ -8,11 +8,9 @@ import numpy as np
 import pytest
 
 from saealib import (
-    DirectStrategy,
     EqualityConstraint,
     InequalityConstraint,
     Initializer,
-    LHSInitializer,
     Optimizer,
     Problem,
     SetParameter,
@@ -20,15 +18,17 @@ from saealib import (
     max_fe,
     max_gen,
 )
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.component import Component, runtime_parameters
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
 from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
 from saealib.execution.transition import EvaluateRequest, Transition
 from saealib.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
+from saealib.strategy import Direct
 
 
 def _problem(*, equality: bool = False, constrained: bool = True) -> Problem:
@@ -115,16 +115,14 @@ def test_aggregator_errors_name_shape_and_non_finite_values() -> None:
 
 def test_evaluator_returns_raw_values_and_runtime_derives_cv() -> None:
     problem = _problem()
-    batch = SerialEvaluator().evaluate_batch(
-        np.array([[1.0, 1.0], [0.0, 0.0]]), problem
-    )
+    batch = Serial().evaluate_batch(np.array([[1.0, 1.0], [0.0, 0.0]]), problem)
     assert not hasattr(batch, "cv")
     np.testing.assert_allclose(batch.f.ravel(), [2.0, 0.0])
     np.testing.assert_allclose(batch.g.ravel(), [1.6, -0.4])
 
     with Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     ).create_runtime(seed=1) as runtime:
         state = runtime.run()
@@ -163,13 +161,13 @@ def test_replacing_or_retuning_aggregator_recomputes_without_evaluations() -> No
     problem = _problem()
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
         violation_aggregator=_Scaled(2.0),
     )
     control = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
         violation_aggregator=_Scaled(2.0),
     )
@@ -205,7 +203,7 @@ def test_bad_aggregator_replacement_rolls_back_without_evaluations() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
     )
     with root.create_runtime(seed=1, on_rejection="stop") as runtime:
@@ -223,7 +221,7 @@ def test_unconstrained_rows_keep_zero_cv() -> None:
     problem = _problem(constrained=False)
     with Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
         violation_aggregator=lambda violations, x, g: np.zeros(len(violations)),
     ).create_runtime(seed=1) as runtime:
@@ -262,7 +260,7 @@ def test_aggregator_receives_matching_x_and_raw_g_without_evaluations() -> None:
     aggregator = _RecordingScaled(2.0)
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
         violation_aggregator=aggregator,
     )
@@ -282,7 +280,7 @@ def test_replacing_aggregator_with_plain_function_at_runtime() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
 
@@ -319,8 +317,8 @@ def test_each_received_row_is_aggregated_once() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(),
+        initializer=LHS(4, 4),
         termination=max_fe(12),
         violation_aggregator=count,
     )
@@ -411,8 +409,8 @@ def test_replacing_aggregator_binds_problem_and_rng_before_recompute() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
     )
 
@@ -466,8 +464,8 @@ def test_replacing_aggregator_recomputes_pso_personal_bests() -> None:
     root = Optimizer(
         problem,
         algorithm=PSO(),
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(),
+        initializer=LHS(6, 6),
         termination=max_gen(4),
         violation_aggregator=weighted(1.0, 1.0),
     )
@@ -508,8 +506,8 @@ def test_aggregator_change_rebuilds_pareto_archive_from_the_archive() -> None:
 
     with Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(8, 8),
+        strategy=Direct(),
+        initializer=LHS(8, 8),
         termination=max_gen(6),
         violation_aggregator=old,
     ).create_runtime(seed=1) as runtime:
@@ -537,8 +535,8 @@ def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
     def island(aggregator) -> Optimizer:
         return Optimizer(
             problem,
-            strategy=DirectStrategy(),
-            initializer=LHSInitializer(4, 4),
+            strategy=Direct(),
+            initializer=LHS(4, 4),
             termination=max_gen(2),
             violation_aggregator=aggregator,
         )
@@ -567,8 +565,8 @@ def test_islands_merge_warns_for_separate_equal_aggregators_and_not_for_none() -
     def island(aggregator) -> Optimizer:
         return Optimizer(
             problem,
-            strategy=DirectStrategy(),
-            initializer=LHSInitializer(4, 4),
+            strategy=Direct(),
+            initializer=LHS(4, 4),
             termination=max_gen(2),
             violation_aggregator=aggregator,
         )
@@ -610,8 +608,8 @@ def test_replacement_parts_must_carry_their_role() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
     with root.create_runtime(seed=1, on_rejection="stop") as runtime:
@@ -682,8 +680,8 @@ def _constrained_runtime(aggregator=None, *, comparator=None, on_rejection="stop
     )
     return Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(),
+        initializer=LHS(6, 6),
         termination=max_gen(3),
         comparator=comparator,
         violation_aggregator=aggregator,
@@ -717,7 +715,7 @@ def test_aggregator_change_with_a_transition_request_is_refused_before_evaluatio
 def test_a_rejected_aggregator_change_undoes_every_parameter_write(
     on_rejection: str,
 ) -> None:
-    comparator = SingleObjectiveComparator(
+    comparator = SingleObjective(
         constraint_rule=__import__(
             "saealib.comparator.constraint_rule", fromlist=["FeasibilityFirst"]
         ).FeasibilityFirst(eps_cv=0.0),
@@ -774,15 +772,13 @@ def test_a_transition_failure_after_parameter_writes_stops_the_run(
 ) -> None:
     with _constrained_runtime(
         _Scaled(1.0),
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
         on_rejection=on_rejection,
     ) as runtime:
         runtime.step()
         runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
         transition = _Raising()
-        runtime.request(
-            ReplaceComponent("comparator", SingleObjectiveComparator(), transition)
-        )
+        runtime.request(ReplaceComponent("comparator", SingleObjective(), transition))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -909,7 +905,7 @@ def test_initial_rows_with_stored_values_get_the_aggregate_of_the_run() -> None:
 
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=PartlyStored(),
         termination=max_fe(2),
         violation_aggregator=_double_sum,
@@ -923,7 +919,7 @@ def test_initial_rows_with_stored_values_get_the_aggregate_of_the_run() -> None:
 
 
 def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
-    class SolveThenTake(DirectStrategy):
+    class SolveThenTake(Direct):
         def __init__(self, inner: Optimizer) -> None:
             super().__init__()
             self.inner = inner
@@ -947,14 +943,14 @@ def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
         )
 
     inner = Optimizer(
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(8, 8),
+        strategy=Direct(),
+        initializer=LHS(8, 8),
         termination=max_gen(1),
     )
     root = Optimizer(
         _problem(),
         strategy=SolveThenTake(inner),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_gen(1),
         violation_aggregator=_double_sum,
     )

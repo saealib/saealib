@@ -12,7 +12,7 @@ from saealib import (
 )
 from saealib.execution._component_streams import _standalone
 from saealib.space import VectorSpace
-from saealib.surrogate.training_set import ConstraintObjectiveSet
+from saealib.surrogate.training_set import ConstraintObjective
 
 # ---------------------------------------------------------------------------
 # G01 benchmark definition
@@ -55,10 +55,10 @@ _CIRCLE_R2 = 0.04
 
 
 class TestConstraintSurrogateBackwardCompat:
-    """Zero-constraint problems work as before; ConstraintObjectiveSet raises."""
+    """Zero-constraint problems work as before; ConstraintObjective raises."""
 
     def test_constraint_objective_set_raises_on_zero_constraints(self) -> None:
-        """ConstraintObjectiveSet raises ValueError when archive has no g columns."""
+        """ConstraintObjective raises ValueError when archive has no g columns."""
         from saealib.population import Archive, PopulationAttribute
 
         attrs = [
@@ -72,7 +72,7 @@ class TestConstraintSurrogateBackwardCompat:
         for _ in range(5):
             arc.add(x=rng.uniform(size=3), f=np.array([1.0]), cv=0.0)
 
-        ts = ConstraintObjectiveSet()
+        ts = ConstraintObjective()
         problem = SimpleNamespace(
             space=VectorSpace(3, [-1.0] * 3, [1.0] * 3), direction=(-1.0,), n_obj=1
         )

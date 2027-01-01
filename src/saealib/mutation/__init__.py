@@ -1,26 +1,26 @@
-from saealib.mutation.deap_mutation import DeapMutation
+from saealib.mutation.deap_mutation import Deap
 from saealib.mutation.mutation import (
+    Categorical,
+    Gaussian,
+    IntegerUniform,
     Mutation,
-    MutationCategorical,
-    MutationGaussian,
-    MutationIntegerUniform,
-    MutationPolynomial,
-    MutationUniform,
-    PostMutation,
+    Polynomial,
+    Post,
+    Uniform,
 )
-from saealib.mutation.pymoo_mutation import PymooMutation
-from saealib.mutation.representation import SequenceMutation, SwapMutation
+from saealib.mutation.pymoo_mutation import Pymoo
+from saealib.mutation.representation import Sequence, Swap
 
 __all__ = [
-    "DeapMutation",
+    "Categorical",
+    "Deap",
+    "Gaussian",
+    "IntegerUniform",
     "Mutation",
-    "MutationCategorical",
-    "MutationGaussian",
-    "MutationIntegerUniform",
-    "MutationPolynomial",
-    "MutationUniform",
-    "PostMutation",
-    "PymooMutation",
-    "SequenceMutation",
-    "SwapMutation",
+    "Polynomial",
+    "Post",
+    "Pymoo",
+    "Sequence",
+    "Swap",
+    "Uniform",
 ]

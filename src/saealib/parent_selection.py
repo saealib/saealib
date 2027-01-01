@@ -85,7 +85,7 @@ register_role(
 )
 
 
-class TournamentSelection(ParentSelection):
+class Tournament(ParentSelection):
     """
     Tournament selection operator.
 
@@ -144,7 +144,7 @@ class TournamentSelection(ParentSelection):
         n_pop = len(population)
         if n_pop < self.tournament_size:
             raise ValidationError(
-                f"TournamentSelection(tournament_size={self.tournament_size}) "
+                f"Tournament(tournament_size={self.tournament_size}) "
                 f"needs at least {self.tournament_size} candidates, but the "
                 f"population has {n_pop}; lower tournament_size to at most {n_pop}"
             )
@@ -171,7 +171,7 @@ class TournamentSelection(ParentSelection):
 
 
 @register()
-class SequentialSelection(ParentSelection):
+class Sequential(ParentSelection):
     """Sequential selection operator."""
 
     def __init__(self):
@@ -219,7 +219,7 @@ class SequentialSelection(ParentSelection):
         return selected_idx
 
 
-class LinearRankSelection(ParentSelection):
+class LinearRank(ParentSelection):
     """
     Parent selection using linear rank-based probabilities.
 
@@ -275,8 +275,8 @@ class LinearRankSelection(ParentSelection):
 
 
 __all__ = [
-    "LinearRankSelection",
+    "LinearRank",
     "ParentSelection",
-    "SequentialSelection",
-    "TournamentSelection",
+    "Sequential",
+    "Tournament",
 ]

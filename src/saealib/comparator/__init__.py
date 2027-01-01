@@ -3,16 +3,16 @@
 import saealib.comparator.constraint_rule as constraint_rule
 import saealib.comparator.dominator as dominator
 from saealib.comparator._comparator import (
+    NSGA2,
+    NSGA3,
+    RNSGA2,
+    SPEA2,
     Comparator,
-    EpsilonDominanceComparator,
-    HypervolumeComparator,
-    NSGA2Comparator,
-    NSGA3Comparator,
+    EpsilonDominance,
+    Hypervolume,
     ParetoComparator,
-    RNSGA2Comparator,
-    SingleObjectiveComparator,
-    SPEA2Comparator,
-    WeightedSumComparator,
+    SingleObjective,
+    WeightedSum,
     default_comparator,
 )
 from saealib.comparator._nds import (
@@ -25,17 +25,17 @@ from saealib.comparator._nds import (
 )
 
 __all__ = [
+    "NSGA2",
+    "NSGA3",
+    "RNSGA2",
+    "SPEA2",
     "Comparator",
-    "EpsilonDominanceComparator",
-    "HypervolumeComparator",
-    "NSGA2Comparator",
-    "NSGA3Comparator",
+    "EpsilonDominance",
+    "Hypervolume",
     "NonDominatedSorter",
     "ParetoComparator",
-    "RNSGA2Comparator",
-    "SPEA2Comparator",
-    "SingleObjectiveComparator",
-    "WeightedSumComparator",
+    "SingleObjective",
+    "WeightedSum",
     "crowding_distance",
     "crowding_distance_all_fronts",
     "dda_non_dominated_sort",

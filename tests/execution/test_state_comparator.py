@@ -10,14 +10,19 @@ import pytest
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SetParameter, max_fe, max_gen
+from saealib import (
+    SetParameter,
+    max_fe,
+    max_gen,
+)
 from saealib.comparator import (
-    NSGA2Comparator,
+    NSGA2,
     ParetoComparator,
-    SingleObjectiveComparator,
+    SingleObjective,
 )
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import Optimizer
+from saealib.initializer import Random
 from saealib.problem import Problem
 
 
@@ -40,7 +45,7 @@ def _problem() -> Problem:
 def _runtime(problem: Problem, comparator: Any = None) -> _Runtime:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         comparator=comparator,
     )
@@ -69,7 +74,7 @@ def test_the_default_run_reports_the_root_comparator_it_ranks_with() -> None:
         runtime.step()
         state = runtime.optimization.observation
         assert state.comparator is runtime.optimization.root.comparator
-        assert isinstance(state.comparator, NSGA2Comparator)
+        assert isinstance(state.comparator, NSGA2)
         assert state.comparator.direction.tolist() == [-1.0, -1.0]
 
 
@@ -87,7 +92,7 @@ def _single_objective_problem() -> Problem:
 def test_an_explicit_optimizer_comparator_is_copied_and_reported(
     checked_runtime,
 ) -> None:
-    explicit = SingleObjectiveComparator(eps_obj=0.123)
+    explicit = SingleObjective(eps_obj=0.123)
     problem = _single_objective_problem()
     with checked_runtime(
         Optimizer(
@@ -108,7 +113,7 @@ def test_an_explicit_optimizer_comparator_is_copied_and_reported(
 def test_runtime_changes_to_an_explicit_comparator_are_kept(
     checked_runtime,
 ) -> None:
-    marker = SingleObjectiveComparator(eps_obj=0.123)
+    marker = SingleObjective(eps_obj=0.123)
     problem = _single_objective_problem()
     with checked_runtime(
         Optimizer(problem, comparator=marker, termination=max_fe(30)), seed=0

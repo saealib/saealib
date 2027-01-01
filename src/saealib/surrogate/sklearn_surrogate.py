@@ -134,7 +134,7 @@ class SklearnSurrogate(RegressionSurrogate):
 
     Wraps any estimator that implements ``fit(X, y)`` and ``predict(X)``.
     Multi-objective problems are handled by fitting one cloned estimator
-    per objective, following the same pattern as ``RBFSurrogate``.
+    per objective, following the same pattern as ``RBF``.
 
     Parameters
     ----------
@@ -250,7 +250,7 @@ class SklearnSurrogate(RegressionSurrogate):
         return SurrogatePrediction.objective(value=value)
 
 
-class SklearnSVMSurrogate(SklearnSurrogate):
+class SklearnSVM(SklearnSurrogate):
     """
     Support Vector Regression surrogate.
 
@@ -270,7 +270,7 @@ class SklearnSVMSurrogate(SklearnSurrogate):
         super().__init__(SVR(**kwargs))
 
 
-class SklearnNNSurrogate(SklearnSurrogate):
+class SklearnNN(SklearnSurrogate):
     """
     Multi-layer Perceptron surrogate.
 
@@ -290,7 +290,7 @@ class SklearnNNSurrogate(SklearnSurrogate):
         super().__init__(MLPRegressor(**kwargs))
 
 
-class SklearnRFRSurrogate(SklearnSurrogate):
+class SklearnRFR(SklearnSurrogate):
     """
     Random Forest Regressor surrogate.
 
@@ -311,7 +311,7 @@ class SklearnRFRSurrogate(SklearnSurrogate):
         super().__init__(RandomForestRegressor(**kwargs))
 
 
-class SklearnGPRSurrogate(SklearnSurrogate):
+class SklearnGPR(SklearnSurrogate):
     """
     Gaussian Process Regressor surrogate.
 
@@ -377,7 +377,7 @@ class SklearnGPRSurrogate(SklearnSurrogate):
         return SurrogatePrediction.objective(value=value, std=std)
 
 
-class SklearnXGBSurrogate(SklearnSurrogate):
+class SklearnXGB(SklearnSurrogate):
     """
     XGBoost surrogate.
 
@@ -400,14 +400,14 @@ class SklearnXGBSurrogate(SklearnSurrogate):
             from xgboost import XGBRegressor
         except ImportError as e:
             raise ImportError(
-                "xgboost is required for SklearnXGBSurrogate. "
+                "xgboost is required for SklearnXGB. "
                 "Install it with: pip install saealib[xgboost]"
             ) from e
         self.kwargs = kwargs
         super().__init__(XGBRegressor(**kwargs))
 
 
-class SklearnLGBMSurrogate(SklearnSurrogate):
+class SklearnLGBM(SklearnSurrogate):
     """
     LightGBM surrogate.
 
@@ -430,7 +430,7 @@ class SklearnLGBMSurrogate(SklearnSurrogate):
             from lightgbm import LGBMRegressor
         except ImportError as e:
             raise ImportError(
-                "lightgbm is required for SklearnLGBMSurrogate. "
+                "lightgbm is required for SklearnLGBM. "
                 "Install it with: pip install saealib[lightgbm]"
             ) from e
         self.kwargs = kwargs
@@ -566,7 +566,7 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
         return SurrogatePrediction.objective(value=proba[:, 1:2])
 
 
-class SklearnSVCClassificationSurrogate(SklearnClassificationSurrogate):
+class SklearnSVCClassification(SklearnClassificationSurrogate):
     """
     Support Vector Classification surrogate.
 
@@ -588,7 +588,7 @@ class SklearnSVCClassificationSurrogate(SklearnClassificationSurrogate):
         super().__init__(SVC(**kwargs))
 
 
-class SklearnRFCClassificationSurrogate(SklearnClassificationSurrogate):
+class SklearnRFCClassification(SklearnClassificationSurrogate):
     """
     Random Forest Classification surrogate.
 

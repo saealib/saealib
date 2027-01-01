@@ -72,7 +72,7 @@ class _PymooAlgorithmLike(Protocol):
         ...
 
 
-class PymooAlgorithm(Algorithm):
+class Pymoo(Algorithm):
     """The pymoo adapter as a driven-run algorithm component.
 
     Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
@@ -203,7 +203,7 @@ class PymooAlgorithm(Algorithm):
         engine = self._working_engine
         pending = self._infills
         if pending is None:
-            raise ConfigurationError("PymooAlgorithm.tell() called before ask()")
+            raise ConfigurationError("Pymoo.tell() called before ask()")
         problem = self.problem
         idx = _validate_idx(offspring.get_array("pymoo_idx"), len(pending))
         infills = _tell_targets(
@@ -271,7 +271,7 @@ def _pymoo_rule_error(rule: Any) -> ConfigurationError:
     """Return the refusal of a constraint rule pymoo cannot rank with."""
     name = type(rule).__name__ if rule is not None else "None"
     return ConfigurationError(
-        "PymooAlgorithm supports only FeasibilityFirst and Penalty constraint "
+        "Pymoo supports only FeasibilityFirst and Penalty constraint "
         f"rules (with FeasibilityFirst's eps_cv), not {name}"
     )
 
@@ -379,13 +379,13 @@ def _tell_targets(
         return pymoo_pop
     if not allow_partial_tell:
         raise ConfigurationError(
-            f"PymooAlgorithm.tell() received {len(idx)} of "
+            f"Pymoo.tell() received {len(idx)} of "
             f"{len(pymoo_pop)} candidates ask() produced. This happens "
-            "with PreSelectionStrategy's top-k truncation; index-coupled "
+            "with PreSelection's top-k truncation; index-coupled "
             "pymoo algorithms (e.g. differential evolution) would silently "
             "misalign parents and offspring under a partial tell. Pass "
             "allow_partial_tell=True to opt in anyway, or use "
-            "DirectStrategy/IndividualBasedStrategy instead."
+            "Direct/IndividualBased instead."
         )
     infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
     infills.set("X", x)

@@ -14,19 +14,19 @@ import pytest
 from matplotlib.figure import Figure
 
 from saealib import (
-    DirectStrategy,
     Problem,
     max_gen,
 )
 from saealib.algorithm import GenomeGA
-from saealib.crossover import OrderCrossover
+from saealib.crossover import Order
 from saealib.execution.driving import Optimizer
-from saealib.initializer import GenomeInitializer
-from saealib.mutation import SwapMutation
-from saealib.parent_selection import SequentialSelection
+from saealib.initializer import Genome
+from saealib.mutation import Swap
+from saealib.parent_selection import Sequential
 from saealib.result import HistorySeries, Result
 from saealib.space import PermutationSpace
-from saealib.survivor_selection import TruncationSelection
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 from saealib.viz import plot_history
 
 
@@ -96,15 +96,15 @@ def test_non_dense_state_best_history_plot_succeeds():
         space=space,
     )
     ga = GenomeGA(
-        OrderCrossover(),
-        SwapMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
+        Order(),
+        Swap(),
+        Sequential(),
+        Truncation(),
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=ga),
-        initializer=GenomeInitializer(24, 24),
+        strategy=Direct(algorithm=ga),
+        initializer=Genome(24, 24),
         termination=max_gen(3),
     )
     with optimizer.create_runtime(seed=1, history_channels=("summary", "front")) as rt:

@@ -15,7 +15,7 @@ from saealib.evaluator import (
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.problem import Problem
 
@@ -39,7 +39,7 @@ class ScriptedEvaluator(Evaluator):
         self.collects = 0
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         if self.fail_submit is not None:
@@ -133,7 +133,7 @@ class ScriptedEvaluator(Evaluator):
             request.outputs,
             request.metadata,
         )
-        result = SerialEvaluator().evaluate_request(nested, problem)
+        result = Serial().evaluate_request(nested, problem)
         result.candidate_ids = np.array(ids, dtype=np.int64)
         result.__post_init__()
         return result

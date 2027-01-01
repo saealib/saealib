@@ -16,7 +16,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
 from saealib.feedback import (
     ComparatorWorstFallback,
-    MixedFeedback,
+    Mixed,
     NoFeedback,
 )
 from saealib.population import Population, PopulationAttribute
@@ -82,7 +82,7 @@ class Wrapping(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.builder = ComparatorWorstFallback(MixedFeedback())
+        self.builder = ComparatorWorstFallback(Mixed())
 
     def _propose(self, population, limit):
         candidates = _candidates()

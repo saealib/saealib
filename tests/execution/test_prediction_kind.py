@@ -12,85 +12,87 @@ from _support.component_fakes import RecordingComparison, archive_from_rows
 from _support.problems import optional_constraint_sphere_problem
 from _support.surrogate_fixtures import acquisition_call_arguments
 
+import saealib.acquisition as _sl_acquisition
+import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
     GA,
     PSO,
-    DirectStrategy,
     EvaluationPlan,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     InequalityConstraint,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RandomInitializer,
-    RBFSurrogate,
     ReplaceComponent,
     ReplacementRejectedError,
     SetParameter,
-    SklearnGPRSurrogate,
     max_fe,
     max_gen,
     max_steps,
 )
 from saealib.acquisition import (
+    EHVI,
+    SMSEGO,
     AcquisitionFunction,
     AcquisitionResult,
     BatchExpectedImprovement,
-    CompositeAcquisition,
     CORSDistance,
-    EHVIAcquisition,
     ExpectedImprovement,
     LowerConfidenceBound,
     MaxUncertainty,
     MeanPrediction,
-    ParEGOAcquisition,
+    ParEGO,
     PointwiseAcquisition,
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
-    SMSEGOAcquisition,
-    WinRateAcquisition,
+    WinRate,
 )
 from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,
-    RatioEvaluation,
-    TopKEvaluation,
+    Ratio,
+    TopK,
 )
 from saealib.exceptions import ConfigurationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
     ComparatorWorstFallback,
-    MixedFeedback,
+    Mixed,
     NoFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
+    Predicted,
+    TrueOnly,
+)
+from saealib.initializer import Random
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
 )
 from saealib.surrogate import (
+    RBF,
     ComparisonSurrogate,
     PredictionChannel,
+    SklearnGPR,
     Surrogate,
     SurrogatePrediction,
 )
 from saealib.surrogate.manager import (
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
+    Global,
+    Local,
+    Pairwise,
     product_combine,
 )
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
-    LevelBasedSet,
-    PairwiseComparisonSet,
-    ReferencePointComparisonSet,
-    TopKBipartitionSet,
+    ArchiveObjective,
+    ConstraintObjective,
+    FeasibilityClassification,
+    KNNConstraintObjective,
+    KNNObjective,
+    LevelBased,
+    PairwiseComparison,
+    ReferencePointComparison,
+    TopKBipartition,
     TrainingData,
     TrainingSet,
 )
@@ -158,27 +160,23 @@ class _OracleClassifier(_RankOracle, ComparisonSurrogate):
 
 
 LABEL_MANAGERS = {
-    "top_k": lambda: GlobalSurrogateManager(_RankOracle(), TopKBipartitionSet()),
-    "level": lambda: GlobalSurrogateManager(
-        _RankOracle(), LevelBasedSet(source="archive", n_levels=5)
+    "top_k": lambda: Global(_RankOracle(), TopKBipartition()),
+    "level": lambda: Global(_RankOracle(), LevelBased(source="archive", n_levels=5)),
+    "reference": lambda: Global(
+        _RankOracle(), ReferencePointComparison("archive_best")
     ),
-    "reference": lambda: GlobalSurrogateManager(
-        _RankOracle(), ReferencePointComparisonSet("archive_best")
+    "local_level": lambda: Local(
+        _RankOracle(), LevelBased(source="archive", n_levels=5)
     ),
-    "local_level": lambda: LocalSurrogateManager(
-        _RankOracle(), LevelBasedSet(source="archive", n_levels=5)
-    ),
-    "pairwise": lambda: PairwiseSurrogateManager(_WinnerOracle()),
-    "classifier": lambda: GlobalSurrogateManager(
-        _OracleClassifier(), _WorstRowsAreZero()
-    ),
-    "composite": lambda: CompositeSurrogateManager(
-        {"objective": GlobalSurrogateManager(_RankOracle(), TopKBipartitionSet())}
+    "pairwise": lambda: Pairwise(_WinnerOracle()),
+    "classifier": lambda: Global(_OracleClassifier(), _WorstRowsAreZero()),
+    "composite": lambda: _sl_surrogate_manager.Composite(
+        {"objective": Global(_RankOracle(), TopKBipartition())}
     ),
 }
 STRATEGIES = {
-    "ib": lambda **kw: IndividualBasedStrategy(0.2, **kw),
-    "ps": lambda **kw: PreSelectionStrategy(12, 2, **kw),
+    "ib": lambda **kw: IndividualBased(0.2, **kw),
+    "ps": lambda **kw: PreSelection(12, 2, **kw),
 }
 
 
@@ -214,7 +212,7 @@ def _run(checked_runtime, strategy, *, sign=1.0, constrained=False, budget=30, s
     root = Optimizer(
         problem,
         strategy=strategy,
-        initializer=RandomInitializer(12, 8),
+        initializer=Random(12, 8),
         termination=max_fe(budget),
     )
     with checked_runtime(root, seed=seed) as runtime:
@@ -240,8 +238,8 @@ def test_labels_guide_both_directions_and_never_enter_the_population(
     checked_runtime: Any, kind: str, strategy: str, constrained: bool
 ) -> None:
     acquisition = {
-        "pairwise": WinRateAcquisition,
-        "composite": lambda: CompositeAcquisition(
+        "pairwise": WinRate,
+        "composite": lambda: _sl_acquisition.Composite(
             {"objective": MeanPrediction()}, product_combine
         ),
     }.get(kind, MeanPrediction)
@@ -264,21 +262,17 @@ def test_labels_guide_both_directions_and_never_enter_the_population(
     _assert_guided(requested[0])
 
 
-@pytest.mark.parametrize("training_set", (ConstraintObjectiveSet, lambda: None))
+@pytest.mark.parametrize("training_set", (ConstraintObjective, lambda: None))
 def test_constraint_values_never_enter_the_population(
     checked_runtime: Any, training_set: Any
 ) -> None:
-    chosen = training_set() or KNNConstraintObjectiveSet(6)
-    manager_type = (
-        LocalSurrogateManager
-        if isinstance(chosen, KNNConstraintObjectiveSet)
-        else GlobalSurrogateManager
-    )
+    chosen = training_set() or KNNConstraintObjective(6)
+    manager_type = Local if isinstance(chosen, KNNConstraintObjective) else Global
     _, population = _run(
         checked_runtime,
-        IndividualBasedStrategy(
+        IndividualBased(
             0.2,
-            surrogate_manager=manager_type(SklearnGPRSurrogate(), chosen),
+            surrogate_manager=manager_type(SklearnGPR(), chosen),
             acquisition=ProbabilityOfFeasibility(),
         ),
         constrained=True,
@@ -312,7 +306,7 @@ class _EvaluateNothing(EvaluationPlanner):
         return EvaluationPlan()
 
 
-class _KeepFeedback(MixedFeedback):
+class _KeepFeedback(Mixed):
     """Record the channels a feedback builder can read."""
 
     def build(
@@ -339,22 +333,22 @@ class _KeepFeedback(MixedFeedback):
 
 
 def _told(checked_runtime, algorithm, planner=None, *, manager="top_k", feedback=None):
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.25,
         algorithm=algorithm,
         surrogate_manager=(
-            GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+            Global(RBF(Gaussian()))
             if manager == "objective"
             else LABEL_MANAGERS[manager]()
         ),
-        acquisition=WinRateAcquisition() if manager == "pairwise" else None,
+        acquisition=WinRate() if manager == "pairwise" else None,
         evaluation_planner=planner,
         feedback_builder=feedback,
     )
     root = Optimizer(
         _problem(1.0, False, []),
         strategy=strategy,
-        initializer=RandomInitializer(12, 8),
+        initializer=Random(12, 8),
         termination=max_steps(3),
     )
     with checked_runtime(root, seed=5) as runtime:
@@ -364,18 +358,16 @@ def _told(checked_runtime, algorithm, planner=None, *, manager="top_k", feedback
 
 
 def _recording_ga() -> _RecordingGA:
-    from saealib import (
-        CrossoverBLXAlpha,
-        MutationUniform,
-        SequentialSelection,
-        TruncationSelection,
-    )
+    from saealib.crossover import BLXAlpha
+    from saealib.mutation import Uniform
+    from saealib.parent_selection import Sequential
+    from saealib.survivor_selection import Truncation
 
     return _RecordingGA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=Uniform(prob_var=0.3),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -465,20 +457,20 @@ def _constrained_two_objectives(n_obj: int = 1) -> Problem:
     )
 
 
-def _gpr(training_set: Any) -> GlobalSurrogateManager:
-    return GlobalSurrogateManager(SklearnGPRSurrogate(), training_set)
+def _gpr(training_set: Any) -> Global:
+    return Global(SklearnGPR(), training_set)
 
 
 def _nest(acquisition: Any, name: str = "objective", depth: int = 2) -> Any:
     for level in range(depth):
-        acquisition = CompositeAcquisition(
+        acquisition = _sl_acquisition.Composite(
             {name if level == depth - 1 else "objective": acquisition}, product_combine
         )
     return acquisition
 
 
-def _pairwise() -> PairwiseSurrogateManager:
-    return PairwiseSurrogateManager(RecordingComparison())
+def _pairwise() -> Pairwise:
+    return Pairwise(RecordingComparison())
 
 
 def _optimizer(strategy: Any, n_obj: int = 1, **options: Any) -> Optimizer:
@@ -486,7 +478,7 @@ def _optimizer(strategy: Any, n_obj: int = 1, **options: Any) -> Optimizer:
     return Optimizer(
         _constrained_two_objectives(n_obj),
         strategy=strategy,
-        initializer=RandomInitializer(8, 6),
+        initializer=Random(8, 6),
         **options,
     )
 
@@ -495,8 +487,8 @@ ADVICE = {
     "labels": "MeanPrediction",
     "pairs": "MeanPrediction",
     "nested": "MeanPrediction",
-    "constraints": "SklearnGPRSurrogate, and ProbabilityOfFeasibility",
-    "win_rate": "WinRateAcquisition",
+    "constraints": "SklearnGPR, and ProbabilityOfFeasibility",
+    "win_rate": "WinRate",
     "no_objective_channel": "a manager named 'objective'",
 }
 
@@ -517,30 +509,32 @@ def _assert_refused(
 
 
 OTHER_VALUES = {
-    "labels": lambda: _gpr(TopKBipartitionSet()),
-    "constraints": lambda: _gpr(ConstraintObjectiveSet()),
-    "pairs": lambda: _gpr(PairwiseComparisonSet()),
-    "nested": lambda: CompositeSurrogateManager(
+    "labels": lambda: _gpr(TopKBipartition()),
+    "constraints": lambda: _gpr(ConstraintObjective()),
+    "pairs": lambda: _gpr(PairwiseComparison()),
+    "nested": lambda: _sl_surrogate_manager.Composite(
         {
-            "objective": CompositeSurrogateManager(
-                {"objective": _gpr(LevelBasedSet(source="archive"))}
+            "objective": _sl_surrogate_manager.Composite(
+                {"objective": _gpr(LevelBased(source="archive"))}
             )
         }
     ),
     "win_rate": _pairwise,
-    "no_objective_channel": lambda: CompositeSurrogateManager(
-        {"other": _gpr(ArchiveObjectiveSet())}
+    "no_objective_channel": lambda: _sl_surrogate_manager.Composite(
+        {"other": _gpr(ArchiveObjective())}
     ),
 }
 
 
 def _reader_of(kind: str) -> Any:
     if kind == "win_rate":
-        return WinRateAcquisition()
+        return WinRate()
     if kind == "no_objective_channel":
-        return CompositeAcquisition({"other": MeanPrediction()}, product_combine)
+        return _sl_acquisition.Composite({"other": MeanPrediction()}, product_combine)
     if kind == "nested":
-        return CompositeAcquisition({"objective": MeanPrediction()}, product_combine)
+        return _sl_acquisition.Composite(
+            {"objective": MeanPrediction()}, product_combine
+        )
     return MeanPrediction()
 
 
@@ -548,13 +542,13 @@ def _reader_of(kind: str) -> Any:
 def test_surrogate_generations_need_objective_predictions(kind: str) -> None:
     _assert_refused(
         _optimizer(
-            GenerationBasedStrategy(
+            GenerationBased(
                 2,
                 surrogate_manager=OTHER_VALUES[kind](),
                 acquisition=_reader_of(kind),
             )
         ),
-        "GenerationBasedStrategy with gen_ctrl > 0",
+        "GenerationBased with gen_ctrl > 0",
         kind,
     )
 
@@ -564,15 +558,15 @@ def test_surrogate_generations_need_objective_predictions(kind: str) -> None:
 def test_predicted_feedback_needs_objective_predictions(
     kind: str, strategy: str
 ) -> None:
-    build = {**STRATEGIES, "gb": lambda **kw: GenerationBasedStrategy(0, **kw)}
+    build = {**STRATEGIES, "gb": lambda **kw: GenerationBased(0, **kw)}
     _assert_refused(
         _optimizer(
             build[strategy](
                 surrogate_manager=OTHER_VALUES[kind](),
                 acquisition=_reader_of(kind),
-                feedback_builder=ComparatorWorstFallback(PredictedFeedback())
+                feedback_builder=ComparatorWorstFallback(Predicted())
                 if strategy == "ib"
-                else PredictedFeedback(),
+                else Predicted(),
             )
         ),
         "feeds predicted objective values back",
@@ -586,15 +580,15 @@ def test_predicted_feedback_needs_objective_predictions(
     [
         (ExpectedImprovement, 1),
         (BatchExpectedImprovement, 1),
-        (ParEGOAcquisition, 2),
-        (EHVIAcquisition, 2),
-        (SMSEGOAcquisition, 2),
+        (ParEGO, 2),
+        (EHVI, 2),
+        (SMSEGO, 2),
     ],
 )
 def test_acquisitions_with_an_archive_incumbent_need_objective_predictions(
     acquisition: Any, n_obj: int, kind: str
 ) -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6, 2, surrogate_manager=OTHER_VALUES[kind](), acquisition=acquisition()
     )
     _assert_refused(_optimizer(strategy, n_obj), acquisition.__name__, kind)
@@ -608,8 +602,8 @@ def test_the_advised_pair_for_constraint_values_prefers_small_violations(
     points, population = _run(
         checked_runtime,
         STRATEGIES[strategy](
-            surrogate_manager=GlobalSurrogateManager(
-                SklearnGPRSurrogate(normalize_y=True), ConstraintObjectiveSet()
+            surrogate_manager=Global(
+                SklearnGPR(normalize_y=True), ConstraintObjective()
             ),
             acquisition=ProbabilityOfFeasibility(),
         ),
@@ -623,14 +617,14 @@ def test_the_advised_pair_for_constraint_values_prefers_small_violations(
 
 
 def test_the_advised_objective_manager_makes_a_composite_work() -> None:
-    manager = CompositeSurrogateManager(
-        {"objective": _gpr(ArchiveObjectiveSet()), "other": _gpr(TopKBipartitionSet())}
+    manager = _sl_surrogate_manager.Composite(
+        {"objective": _gpr(ArchiveObjective()), "other": _gpr(TopKBipartition())}
     )
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {"objective": MeanPrediction(), "other": MeanPrediction()}, product_combine
     )
     with _optimizer(
-        GenerationBasedStrategy(2, surrogate_manager=manager, acquisition=acquisition)
+        GenerationBased(2, surrogate_manager=manager, acquisition=acquisition)
     ).create_runtime(seed=0) as runtime:
         runtime.run()
 
@@ -638,16 +632,16 @@ def test_the_advised_objective_manager_makes_a_composite_work() -> None:
 def test_an_incumbent_acquisition_is_checked_per_channel() -> None:
     def build(objective: Any, feasibility: Any) -> Optimizer:
         return _optimizer(
-            PreSelectionStrategy(
+            PreSelection(
                 6,
                 2,
-                surrogate_manager=CompositeSurrogateManager(
+                surrogate_manager=_sl_surrogate_manager.Composite(
                     {
-                        "objective": _gpr(ArchiveObjectiveSet()),
-                        "feasibility": _gpr(ConstraintObjectiveSet()),
+                        "objective": _gpr(ArchiveObjective()),
+                        "feasibility": _gpr(ConstraintObjective()),
                     }
                 ),
-                acquisition=CompositeAcquisition(
+                acquisition=_sl_acquisition.Composite(
                     {"objective": objective, "feasibility": feasibility},
                     product_combine,
                 ),
@@ -670,11 +664,11 @@ DIRECTED = (MeanPrediction, CORSDistance, LowerConfidenceBound)
 def test_constraint_values_are_not_read_in_the_direction_of_the_objectives(
     acquisition: Any, strategy: str
 ) -> None:
-    build = {**STRATEGIES, "gb": lambda **kw: GenerationBasedStrategy(0, **kw)}
+    build = {**STRATEGIES, "gb": lambda **kw: GenerationBased(0, **kw)}
     _assert_refused(
         _optimizer(
             build[strategy](
-                surrogate_manager=_gpr(ConstraintObjectiveSet()),
+                surrogate_manager=_gpr(ConstraintObjective()),
                 acquisition=acquisition(),
             )
         ),
@@ -687,11 +681,11 @@ def test_constraint_values_are_not_read_in_the_direction_of_the_objectives(
 def test_the_default_acquisition_is_refused_for_constraint_values(
     omitted: str, sign: float
 ) -> None:
-    manager = _gpr(ConstraintObjectiveSet())
+    manager = _gpr(ConstraintObjective())
     parts: dict[str, Any] = (
         {"surrogate": manager}
         if omitted == "strategy"
-        else {"strategy": PreSelectionStrategy(6, 2, surrogate_manager=manager)}
+        else {"strategy": PreSelection(6, 2, surrogate_manager=manager)}
     )
     root = Optimizer(_problem(sign, True, []), termination=max_gen(2), **parts)
     _assert_refused(root, "reads only objective values")
@@ -700,18 +694,18 @@ def test_the_default_acquisition_is_refused_for_constraint_values(
 @pytest.mark.parametrize("acquisition", DIRECTED)
 def test_a_directed_acquisition_is_checked_per_channel(acquisition: Any) -> None:
     def build(feasibility: Any) -> Optimizer:
-        inner = CompositeSurrogateManager(
+        inner = _sl_surrogate_manager.Composite(
             {
-                "objective": _gpr(ArchiveObjectiveSet()),
-                "feasibility": _gpr(ConstraintObjectiveSet()),
+                "objective": _gpr(ArchiveObjective()),
+                "feasibility": _gpr(ConstraintObjective()),
             }
         )
         return _optimizer(
-            PreSelectionStrategy(
+            PreSelection(
                 6,
                 2,
                 surrogate_manager=inner,
-                acquisition=CompositeAcquisition(
+                acquisition=_sl_acquisition.Composite(
                     {"objective": acquisition(), "feasibility": feasibility},
                     product_combine,
                 ),
@@ -744,12 +738,10 @@ def test_a_custom_acquisition_may_read_constraint_values(
 ) -> None:
     points, _ = _run(
         checked_runtime,
-        PreSelectionStrategy(
+        PreSelection(
             12,
             2,
-            surrogate_manager=GlobalSurrogateManager(
-                RBFSurrogate(GaussianKernel()), ConstraintObjectiveSet()
-            ),
+            surrogate_manager=Global(RBF(Gaussian()), ConstraintObjective()),
             acquisition=_SmallConstraint(),
         ),
         sign=sign,
@@ -763,11 +755,11 @@ def test_a_change_to_constraint_values_read_by_direction_is_refused(
     change: str,
 ) -> None:
     constraints = change == "acquisition"
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6,
         2,
         surrogate_manager=_gpr(
-            ConstraintObjectiveSet() if constraints else ArchiveObjectiveSet()
+            ConstraintObjective() if constraints else ArchiveObjective()
         ),
         acquisition=ProbabilityOfFeasibility() if constraints else MeanPrediction(),
     )
@@ -775,7 +767,7 @@ def test_a_change_to_constraint_values_read_by_direction_is_refused(
         ReplaceComponent("strategy.acquisition", MeanPrediction())
         if constraints
         else ReplaceComponent(
-            "strategy.surrogate_manager.training_set", ConstraintObjectiveSet()
+            "strategy.surrogate_manager.training_set", ConstraintObjective()
         )
     )
     with _optimizer(strategy, termination=max_gen(5)).create_runtime(
@@ -795,17 +787,13 @@ def test_a_change_to_constraint_values_read_by_direction_is_refused(
 def test_objectives_and_labels_without_an_incumbent_are_accepted(
     acquisition: Any,
 ) -> None:
-    surrogate = (
-        RBFSurrogate(GaussianKernel())
-        if acquisition is CORSDistance
-        else SklearnGPRSurrogate()
-    )
-    for training_set in (ArchiveObjectiveSet(), TopKBipartitionSet()):
+    surrogate = RBF(Gaussian()) if acquisition is CORSDistance else SklearnGPR()
+    for training_set in (ArchiveObjective(), TopKBipartition()):
         with _optimizer(
-            PreSelectionStrategy(
+            PreSelection(
                 6,
                 2,
-                surrogate_manager=GlobalSurrogateManager(surrogate, training_set),
+                surrogate_manager=Global(surrogate, training_set),
                 acquisition=acquisition(),
             )
         ).create_runtime(seed=0) as runtime:
@@ -814,7 +802,7 @@ def test_objectives_and_labels_without_an_incumbent_are_accepted(
 
 CHANGES = {
     "gen_ctrl": SetParameter("strategy", "gen_ctrl", 2),
-    "feedback": ReplaceComponent("strategy.feedback_builder", PredictedFeedback()),
+    "feedback": ReplaceComponent("strategy.feedback_builder", Predicted()),
     "acquisition": ReplaceComponent("strategy.acquisition", ExpectedImprovement()),
 }
 
@@ -823,11 +811,11 @@ CHANGES = {
 def test_a_change_during_a_run_is_refused_like_the_first_configuration(
     change: str,
 ) -> None:
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         0,
-        surrogate_manager=_gpr(TopKBipartitionSet()),
+        surrogate_manager=_gpr(TopKBipartition()),
         acquisition=MeanPrediction(),
-        feedback_builder=TrueOnlyFeedback(),
+        feedback_builder=TrueOnly(),
     )
     root = _optimizer(strategy, termination=max_gen(5))
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
@@ -842,15 +830,13 @@ def test_a_change_during_a_run_is_refused_like_the_first_configuration(
 
 @pytest.mark.parametrize("reader", ("gen_ctrl", "feedback", "acquisition"))
 def test_a_new_training_set_is_checked_against_its_readers(reader: str) -> None:
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         2 if reader == "gen_ctrl" else 0,
-        surrogate_manager=_gpr(ArchiveObjectiveSet()),
+        surrogate_manager=_gpr(ArchiveObjective()),
         acquisition=ExpectedImprovement()
         if reader == "acquisition"
         else MeanPrediction(),
-        feedback_builder=PredictedFeedback()
-        if reader == "feedback"
-        else TrueOnlyFeedback(),
+        feedback_builder=Predicted() if reader == "feedback" else TrueOnly(),
     )
     with _optimizer(strategy, termination=max_gen(9)).create_runtime(
         seed=0, on_rejection="stop"
@@ -858,7 +844,7 @@ def test_a_new_training_set_is_checked_against_its_readers(reader: str) -> None:
         runtime.step()
         runtime.request(
             ReplaceComponent(
-                "strategy.surrogate_manager.training_set", TopKBipartitionSet()
+                "strategy.surrogate_manager.training_set", TopKBipartition()
             )
         )
         with pytest.raises(ReplacementRejectedError, match="labels or ranks"):
@@ -866,7 +852,7 @@ def test_a_new_training_set_is_checked_against_its_readers(reader: str) -> None:
         strategy = runtime.optimizer.strategy
         assert strategy is not None
         manager = strategy.surrogate_manager
-        assert isinstance(manager.training_set, ArchiveObjectiveSet)
+        assert isinstance(manager.training_set, ArchiveObjective)
 
 
 def test_a_pairwise_manager_without_a_strategy_gets_the_win_rate_acquisition() -> None:
@@ -877,7 +863,7 @@ def test_a_pairwise_manager_without_a_strategy_gets_the_win_rate_acquisition() -
     )
     with root.create_runtime(seed=0) as runtime:
         acquisition = runtime.optimizer.strategy.acquisition
-        assert isinstance(acquisition, WinRateAcquisition)
+        assert isinstance(acquisition, WinRate)
         runtime.run()
 
 
@@ -966,15 +952,13 @@ class _NestedRun(_Directed):
         self.mode = mode
         self.inner = Optimizer(
             _problem(1.0, False, []),
-            strategy=PreSelectionStrategy(
+            strategy=PreSelection(
                 12,
                 2,
-                surrogate_manager=GlobalSurrogateManager(
-                    RBFSurrogate(GaussianKernel())
-                ),
+                surrogate_manager=Global(RBF(Gaussian())),
                 acquisition=_Directed("inner"),
             ),
-            initializer=RandomInitializer(12, 8),
+            initializer=Random(12, 8),
             termination=max_fe(14),
         )
 
@@ -1003,8 +987,10 @@ class _Threaded(_Directed):
             return pool.submit(lambda: prediction.value @ direction).result()
 
 
-def _inside_a_composite() -> CompositeAcquisition:
-    return CompositeAcquisition({"objective": _DirectedEvaluate()}, product_combine)
+def _inside_a_composite() -> _sl_acquisition.Composite:
+    return _sl_acquisition.Composite(
+        {"objective": _DirectedEvaluate()}, product_combine
+    )
 
 
 @pytest.mark.parametrize(
@@ -1024,7 +1010,7 @@ def test_an_acquisition_reading_its_direction_ranks_labels_upwards(
     for sign in (1.0, -1.0):
         points, _ = _run(
             checked_runtime,
-            PreSelectionStrategy(
+            PreSelection(
                 12,
                 2,
                 surrogate_manager=LABEL_MANAGERS["level"](),
@@ -1038,10 +1024,10 @@ def test_an_acquisition_reading_its_direction_ranks_labels_upwards(
 def _drive(acquisition: Any, manager: Any, *, error: bool = False) -> Any:
     root = Optimizer(
         _problem(1.0, False, []),
-        strategy=PreSelectionStrategy(
+        strategy=PreSelection(
             12, 2, surrogate_manager=manager, acquisition=acquisition
         ),
-        initializer=RandomInitializer(12, 8),
+        initializer=Random(12, 8),
         termination=max_fe(14),
     )
     with root.create_runtime(seed=0) as runtime:
@@ -1089,13 +1075,13 @@ def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
             _Directed.seen.append((self.name, np.array(self.direction).tolist()))
             return AcquisitionResult(scores=prediction.value @ self.direction)
 
-    objective = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    objective = Global(RBF(Gaussian()))
     _drive(
-        CompositeAcquisition(
+        _sl_acquisition.Composite(
             {"objective": Recording("label"), "value": Recording("value")},
             product_combine,
         ),
-        CompositeSurrogateManager(
+        _sl_surrogate_manager.Composite(
             {"objective": LABEL_MANAGERS["level"](), "value": objective}
         ),
     )
@@ -1104,19 +1090,19 @@ def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
 
 def test_each_channel_of_nested_composites_has_its_own_direction() -> None:
     _drive(
-        CompositeAcquisition(
+        _sl_acquisition.Composite(
             {
-                "objective": CompositeAcquisition(
+                "objective": _sl_acquisition.Composite(
                     {"objective": _Directed("label")}, product_combine
                 ),
                 "value": _Directed("value"),
             },
             product_combine,
         ),
-        CompositeSurrogateManager(
+        _sl_surrogate_manager.Composite(
             {
                 "objective": LABEL_MANAGERS["level"](),
-                "value": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+                "value": Global(RBF(Gaussian())),
             }
         ),
     )
@@ -1130,7 +1116,9 @@ def test_one_acquisition_on_two_channels_follows_each_channel() -> None:
         channels={"label": label, "value": PredictionChannel(np.array([[1.0], [2.0]]))}
     )
     shared = _Directed()
-    result = CompositeAcquisition({"label": shared, "value": shared}, sum).evaluate(
+    result = _sl_acquisition.Composite(
+        {"label": shared, "value": shared}, sum
+    ).evaluate(
         np.zeros((2, DIM)),
         prediction,
         archive_from_rows([[0.0] * DIM], f=[[0.0]]),
@@ -1145,32 +1133,30 @@ def test_one_label_column_is_scored_on_a_multi_objective_problem() -> None:
     problem = _constrained_two_objectives(2)
     with Optimizer(
         problem,
-        strategy=PreSelectionStrategy(
+        strategy=PreSelection(
             6,
             2,
-            surrogate_manager=_gpr(TopKBipartitionSet()),
+            surrogate_manager=_gpr(TopKBipartition()),
             acquisition=MeanPrediction(),
         ),
-        initializer=RandomInitializer(8, 6),
+        initializer=Random(8, 6),
         termination=max_gen(1),
     ).create_runtime(seed=0) as runtime:
         runtime.run()
 
 
 def test_a_run_without_a_surrogate_is_not_checked() -> None:
-    with _optimizer(DirectStrategy()).create_runtime(seed=0) as runtime:
+    with _optimizer(Direct()).create_runtime(seed=0) as runtime:
         runtime.run()
 
 
 def _misspelled() -> TrainingSet:
-    own = type(
-        "Own", (TopKBipartitionSet,), {"target_kind": property(lambda _: "label")}
-    )
+    own = type("Own", (TopKBipartition,), {"target_kind": property(lambda _: "label")})
     return own()
 
 
-def _misspelled_pairs() -> PairwiseComparisonSet:
-    training_set = PairwiseComparisonSet()
+def _misspelled_pairs() -> PairwiseComparison:
+    training_set = PairwiseComparison()
     training_set.target_kind = "label"
     return training_set
 
@@ -1185,13 +1171,13 @@ def _assert_names_the_kinds(refusal: Any) -> None:
     "manager",
     (
         lambda: _gpr(_misspelled()),
-        lambda: CompositeSurrogateManager({"objective": _gpr(_misspelled())}),
-        lambda: PairwiseSurrogateManager(_WinnerOracle(), _misspelled_pairs()),
+        lambda: _sl_surrogate_manager.Composite({"objective": _gpr(_misspelled())}),
+        lambda: Pairwise(_WinnerOracle(), _misspelled_pairs()),
     ),
     ids=("global", "composite", "pairwise"),
 )
 def test_an_unknown_target_kind_is_refused(manager: Any) -> None:
-    root = _optimizer(PreSelectionStrategy(6, 2, surrogate_manager=manager()))
+    root = _optimizer(PreSelection(6, 2, surrogate_manager=manager()))
     with pytest.raises(ConfigurationError) as refusal:
         root.create_runtime(seed=0)
     assert refusal.value.code == "unknown_declared_value"
@@ -1199,9 +1185,7 @@ def test_an_unknown_target_kind_is_refused(manager: Any) -> None:
 
 
 def test_an_unknown_target_kind_is_refused_during_a_run() -> None:
-    root = _optimizer(
-        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(TopKBipartitionSet()))
-    )
+    root = _optimizer(PreSelection(6, 2, surrogate_manager=_gpr(TopKBipartition())))
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(
@@ -1215,15 +1199,15 @@ def test_an_unknown_target_kind_is_refused_during_a_run() -> None:
 @pytest.mark.parametrize(
     "bundled, kind",
     [
-        (ArchiveObjectiveSet, "objective"),
-        (KNNObjectiveSet, "objective"),
-        (FeasibilityClassificationSet, "score"),
-        (TopKBipartitionSet, "score"),
-        (LevelBasedSet, "score"),
-        (PairwiseComparisonSet, "score"),
-        (ReferencePointComparisonSet, "score"),
-        (ConstraintObjectiveSet, "constraint"),
-        (KNNConstraintObjectiveSet, "constraint"),
+        (ArchiveObjective, "objective"),
+        (KNNObjective, "objective"),
+        (FeasibilityClassification, "score"),
+        (TopKBipartition, "score"),
+        (LevelBased, "score"),
+        (PairwiseComparison, "score"),
+        (ReferencePointComparison, "score"),
+        (ConstraintObjective, "constraint"),
+        (KNNConstraintObjective, "constraint"),
     ],
 )
 def test_a_subclass_that_builds_the_same_inherits_the_target_kind(
@@ -1256,13 +1240,13 @@ def _own_build(base: Any, **attributes: Any) -> Any:
     (
         (TrainingSet, ""),
         (
-            ArchiveObjectiveSet,
-            "\nIf it keeps what ArchiveObjectiveSet does, copy the parent's line: "
+            ArchiveObjective,
+            "\nIf it keeps what ArchiveObjective does, copy the parent's line: "
             "target_kind = 'objective'",
         ),
         (
-            TopKBipartitionSet,
-            "\nIf it keeps what TopKBipartitionSet does, copy the parent's line: "
+            TopKBipartition,
+            "\nIf it keeps what TopKBipartition does, copy the parent's line: "
             "target_kind = 'score'",
         ),
     ),
@@ -1287,13 +1271,13 @@ def test_the_hook_of_the_bundled_sets_needs_a_target_kind_too() -> None:
         raise NotImplementedError
 
     with pytest.raises(ConfigurationError, match=r"Own defines _build\(\) but"):
-        type("Own", (TopKBipartitionSet,), {"_build": rows})
+        type("Own", (TopKBipartition,), {"_build": rows})
 
 
 def test_a_mixin_cannot_hand_its_build_to_a_set() -> None:
     mixin = type("Mixin", (), {"build": _build, "target_kind": "score"})
     with pytest.raises(ConfigurationError) as refusal:
-        type("Own", (mixin, TopKBipartitionSet), {})
+        type("Own", (mixin, TopKBipartition), {})
     assert refusal.value.code == "role_definition_location"
 
 
@@ -1310,13 +1294,13 @@ def test_an_unknown_target_kind_is_refused_when_the_class_is_defined(
 
 
 def _kind_removed() -> TrainingSet:
-    own = _own_build(TopKBipartitionSet, target_kind="score")
+    own = _own_build(TopKBipartition, target_kind="score")
     del own.target_kind
     return own()
 
 
 def _build_assigned() -> TrainingSet:
-    class Own(TopKBipartitionSet):
+    class Own(TopKBipartition):
         accepts = ("objective", "score")
         requires_uncertainty = False
         pass
@@ -1328,16 +1312,14 @@ def _build_assigned() -> TrainingSet:
 def test_build_and_target_kind_of_two_sets_need_a_declaration() -> None:
     objective = _own_build(TrainingSet, target_kind="objective")
     with pytest.raises(ConfigurationError) as refusal:
-        type("Mixed", (TopKBipartitionSet, objective), {})
+        type("Mixed", (TopKBipartition, objective), {})
     assert refusal.value.code == "missing_declaration"
     assert str(refusal.value).startswith(
-        "Mixed takes build() from Own and target_kind from TopKBipartitionSet, "
+        "Mixed takes build() from Own and target_kind from TopKBipartition, "
         "so it does not declare what train_y holds."
     )
-    first = type("First", (objective, TopKBipartitionSet), {})
-    stated = type(
-        "Stated", (TopKBipartitionSet, objective), {"target_kind": "objective"}
-    )
+    first = type("First", (objective, TopKBipartition), {})
+    stated = type("Stated", (TopKBipartition, objective), {"target_kind": "objective"})
     kinds = [_gpr(cls())._prediction_kind() for cls in (first, stated)]
     assert kinds == ["objective", "objective"]
 
@@ -1346,7 +1328,7 @@ def _mixed_later() -> TrainingSet:
     class Other(TrainingSet):
         pass
 
-    class Own(TopKBipartitionSet, Other):
+    class Own(TopKBipartition, Other):
         pass
 
     Other.build = _build
@@ -1355,12 +1337,12 @@ def _mixed_later() -> TrainingSet:
 
 def _broken_property() -> TrainingSet:
     return type(
-        "Own", (TopKBipartitionSet,), {"target_kind": property(lambda self: self.gone)}
+        "Own", (TopKBipartition,), {"target_kind": property(lambda self: self.gone)}
     )()
 
 
 def _empty_slot() -> TrainingSet:
-    return type("Own", (TopKBipartitionSet,), {"__slots__": ("target_kind",)})()
+    return type("Own", (TopKBipartition,), {"__slots__": ("target_kind",)})()
 
 
 @pytest.mark.parametrize("training_set", (_broken_property, _empty_slot))
@@ -1372,14 +1354,10 @@ def test_an_unreadable_target_kind_is_refused_wherever_it_is_read(
     with pytest.raises(ConfigurationError, match=message):
         manager._prediction_kind()
     with pytest.raises(ConfigurationError, match=message) as refusal:
-        _optimizer(
-            PreSelectionStrategy(6, 2, surrogate_manager=manager)
-        ).create_runtime(seed=0)
+        _optimizer(PreSelection(6, 2, surrogate_manager=manager)).create_runtime(seed=0)
     assert refusal.value.code == "unknown_declared_value"
 
-    root = _optimizer(
-        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(TopKBipartitionSet()))
-    )
+    root = _optimizer(PreSelection(6, 2, surrogate_manager=_gpr(TopKBipartition())))
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(
@@ -1405,7 +1383,7 @@ def _nothing_built() -> TrainingSet:
         (
             _mixed_later,
             "Own takes build() from Other and target_kind from "
-            "TopKBipartitionSet, so it does not",
+            "TopKBipartition, so it does not",
         ),
     ),
 )
@@ -1413,17 +1391,13 @@ def test_a_class_left_without_a_target_kind_is_refused_at_the_start_and_at_a_cha
     training_set: Any, subject: str
 ) -> None:
     message = f"{subject} declare what train_y holds."
-    root = _optimizer(
-        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(training_set()))
-    )
+    root = _optimizer(PreSelection(6, 2, surrogate_manager=_gpr(training_set())))
     with pytest.raises(ConfigurationError) as refusal:
         root.create_runtime(seed=0)
     assert refusal.value.code == "missing_declaration"
     assert message in str(refusal.value)
 
-    root = _optimizer(
-        PreSelectionStrategy(6, 2, surrogate_manager=_gpr(TopKBipartitionSet()))
-    )
+    root = _optimizer(PreSelection(6, 2, surrogate_manager=_gpr(TopKBipartition())))
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(
@@ -1435,7 +1409,7 @@ def test_a_class_left_without_a_target_kind_is_refused_at_the_start_and_at_a_cha
 
 
 def _kind_assigned() -> TrainingSet:
-    own = _own_build(TopKBipartitionSet, target_kind="objective")
+    own = _own_build(TopKBipartition, target_kind="objective")
     own.target_kind = "score"
     return own()
 
@@ -1468,7 +1442,7 @@ def test_a_target_kind_given_later_is_the_one_in_use(training_set: Any) -> None:
 
 
 def test_a_derived_label_set_is_still_read_as_labels() -> None:
-    class Derived(TopKBipartitionSet):
+    class Derived(TopKBipartition):
         pass
 
     _assert_refused(
@@ -1482,12 +1456,10 @@ def test_a_declared_label_set_guides_a_regression_surrogate(
 ) -> None:
     points, _ = _run(
         checked_runtime,
-        PreSelectionStrategy(
+        PreSelection(
             20,
             2,
-            surrogate_manager=GlobalSurrogateManager(
-                _RankOracle(), _WorstRowsAreZero()
-            ),
+            surrogate_manager=Global(_RankOracle(), _WorstRowsAreZero()),
         ),
         sign=sign,
     )
@@ -1539,13 +1511,13 @@ def test_weights_choose_the_row_calculated_by_hand(
     options = {} if weighted is MeanPrediction else {"search_pattern": (0.0,)}
     root = Optimizer(
         _two_objectives(sign, requested),
-        strategy=PreSelectionStrategy(
+        strategy=PreSelection(
             2,
             1,
-            surrogate_manager=GlobalSurrogateManager(_TwoRows()),
+            surrogate_manager=Global(_TwoRows()),
             acquisition=wrap(weighted(weights=weights, **options)),
         ),
-        initializer=RandomInitializer(8, 8),
+        initializer=Random(8, 8),
         termination=max_gen(1),
     )
     with root.create_runtime(seed=0) as runtime:
@@ -1558,13 +1530,13 @@ def test_weights_choose_the_row_calculated_by_hand(
 def _weighing(acquisition: Any, manager: Any = None) -> Optimizer:
     return Optimizer(
         _constrained_two_objectives(2),
-        strategy=PreSelectionStrategy(
+        strategy=PreSelection(
             6,
             2,
-            surrogate_manager=manager or _gpr(ArchiveObjectiveSet()),
+            surrogate_manager=manager or _gpr(ArchiveObjective()),
             acquisition=acquisition,
         ),
-        initializer=RandomInitializer(8, 8),
+        initializer=Random(8, 8),
         termination=max_gen(2),
     )
 
@@ -1611,12 +1583,12 @@ def test_weights_of_an_acquisition_with_its_own_scoring_are_left_alone() -> None
 @pytest.mark.parametrize("weighted", (MeanPrediction, MaxUncertainty))
 def test_weights_of_the_objectives_do_not_apply_to_labels(weighted: Any) -> None:
     with _weighing(
-        weighted(weights=[2.0, 1.0]), _gpr(TopKBipartitionSet())
+        weighted(weights=[2.0, 1.0]), _gpr(TopKBipartition())
     ).create_runtime(seed=0) as runtime:
         runtime.run()
 
 
-class _OwnConstraintSet(ConstraintObjectiveSet):
+class _OwnConstraintSet(ConstraintObjective):
     """Hand over the constraint value twice."""
 
     target_kind = "constraint"
@@ -1637,20 +1609,20 @@ class _OwnConstraintSet(ConstraintObjectiveSet):
 def _weighing_constraints(training_set: Any, weights: list, nested: bool) -> Optimizer:
     manager = _gpr(training_set)
     if nested:
-        manager = CompositeSurrogateManager({"objective": manager})
+        manager = _sl_surrogate_manager.Composite({"objective": manager})
     return _weighing(
-        CompositeAcquisition(
+        _sl_acquisition.Composite(
             {"objective": MeanPrediction(), "g": MaxUncertainty(weights=weights)},
             product_combine,
         ),
-        CompositeSurrogateManager(
-            {"objective": _gpr(ArchiveObjectiveSet()), "g": manager}
+        _sl_surrogate_manager.Composite(
+            {"objective": _gpr(ArchiveObjective()), "g": manager}
         ),
     )
 
 
 CONSTRAINT_SETS = pytest.mark.parametrize(
-    "training_set", (ConstraintObjectiveSet, KNNConstraintObjectiveSet)
+    "training_set", (ConstraintObjective, KNNConstraintObjective)
 )
 
 
@@ -1669,7 +1641,7 @@ def test_uncertainty_weights_on_a_constraint_channel_count_constraints(
 
 
 def test_a_wrong_number_of_constraint_weights_is_refused_during_a_run() -> None:
-    root = _weighing(MaxUncertainty(weights=[1.0]), _gpr(ConstraintObjectiveSet()))
+    root = _weighing(MaxUncertainty(weights=[1.0]), _gpr(ConstraintObjective()))
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(SetParameter("strategy.acquisition", "weights", [1.0, 2.0]))
@@ -1681,7 +1653,7 @@ def test_a_wrong_number_of_constraint_weights_is_refused_during_a_run() -> None:
 
 
 def test_weights_are_not_counted_where_the_acquisition_is_refused() -> None:
-    root = _weighing(MeanPrediction(weights=[2.0, 1.0]), _gpr(ConstraintObjectiveSet()))
+    root = _weighing(MeanPrediction(weights=[2.0, 1.0]), _gpr(ConstraintObjective()))
     with pytest.raises(ConfigurationError) as refusal:
         root.create_runtime(seed=0)
     assert [item.code for item in refusal.value.diagnostics] == [
@@ -1695,7 +1667,7 @@ def test_constraint_values_of_a_custom_set_may_have_other_columns() -> None:
         runtime.run()
 
 
-class _DeclaredObjective(ArchiveObjectiveSet):
+class _DeclaredObjective(ArchiveObjective):
     target_kind = "objective"
 
 
@@ -1704,21 +1676,21 @@ class _InheritedObjective(_DeclaredObjective):
 
 
 def _declared_on_the_instance() -> TrainingSet:
-    training_set = ArchiveObjectiveSet()
+    training_set = ArchiveObjective()
     training_set.target_kind = "objective"
     return training_set
 
 
-class _DeclaredNeighbors(KNNObjectiveSet):
+class _DeclaredNeighbors(KNNObjective):
     target_kind = "objective"
 
 
 def test_the_bundled_neighbors_count_as_labels_with_a_comparison_surrogate() -> None:
     def root(training_set: Any) -> Optimizer:
-        manager = LocalSurrogateManager(_OracleClassifier(), training_set)
-        return _optimizer(GenerationBasedStrategy(1, surrogate_manager=manager))
+        manager = Local(_OracleClassifier(), training_set)
+        return _optimizer(GenerationBased(1, surrogate_manager=manager))
 
-    _assert_refused(root(KNNObjectiveSet()), "gen_ctrl", "labels")
+    _assert_refused(root(KNNObjective()), "gen_ctrl", "labels")
     root(_DeclaredNeighbors()).create_runtime(seed=0).close()
 
 
@@ -1746,20 +1718,20 @@ class _TwoProbabilities(ComparisonSurrogate):
         (_InheritedObjective, 1.0, 0),
         (_declared_on_the_instance, 1.0, 0),
         (_DeclaredObjective, -1.0, 1),
-        (ArchiveObjectiveSet, 1.0, 1),
+        (ArchiveObjective, 1.0, 1),
     ],
 )
 def test_a_declared_objective_stays_one_with_a_comparison_surrogate(
     training_set: Any, sign: float, chosen: int, nested: bool
 ) -> None:
     requested: list[np.ndarray] = []
-    manager: Any = GlobalSurrogateManager(_TwoProbabilities(), training_set())
+    manager: Any = Global(_TwoProbabilities(), training_set())
     if nested:
-        manager = CompositeSurrogateManager({"objective": manager})
+        manager = _sl_surrogate_manager.Composite({"objective": manager})
     root = Optimizer(
         _problem(sign, False, requested),
-        strategy=PreSelectionStrategy(2, 1, surrogate_manager=manager),
-        initializer=RandomInitializer(8, 8),
+        strategy=PreSelection(2, 1, surrogate_manager=manager),
+        initializer=Random(8, 8),
         termination=max_gen(1),
     )
     with root.create_runtime(seed=0) as runtime:
@@ -1777,23 +1749,23 @@ class _DirectedReference(_Directed):
         self.seen.append((f"{self.name} reference", np.array(self.direction).tolist()))
 
 
-class _OwnPrepare(CompositeAcquisition):
+class _OwnPrepare(_sl_acquisition.Composite):
     def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
         return super().prepare(archive, rng)
 
 
-def _label_and(value: Any) -> CompositeSurrogateManager:
-    return CompositeSurrogateManager(
+def _label_and(value: Any) -> _sl_surrogate_manager.Composite:
+    return _sl_surrogate_manager.Composite(
         {"objective": LABEL_MANAGERS["level"](), "value": value}
     )
 
 
-@pytest.mark.parametrize("composite", (CompositeAcquisition, _OwnPrepare))
+@pytest.mark.parametrize("composite", (_sl_acquisition.Composite, _OwnPrepare))
 def test_the_reference_of_each_channel_uses_its_own_direction(composite: Any) -> None:
     channels = {name: _DirectedReference(name) for name in ("objective", "value")}
     _drive(
         composite(channels, product_combine),
-        _label_and(GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))),
+        _label_and(Global(RBF(Gaussian()))),
     )
     assert _Directed.seen == [
         ("objective reference", [1.0]),
@@ -1810,14 +1782,16 @@ def test_a_label_channel_does_not_change_expected_improvement(
     alone, beside_labels = (
         _run(
             checked_runtime,
-            PreSelectionStrategy(12, 2, surrogate_manager=manager, acquisition=reader),
+            PreSelection(12, 2, surrogate_manager=manager, acquisition=reader),
             sign=sign,
         )[0]
         for manager, reader in (
-            (_gpr(ArchiveObjectiveSet()), ExpectedImprovement()),
+            (_gpr(ArchiveObjective()), ExpectedImprovement()),
             (
-                _label_and(_gpr(ArchiveObjectiveSet())),
-                CompositeAcquisition({"value": ExpectedImprovement()}, product_combine),
+                _label_and(_gpr(ArchiveObjective())),
+                _sl_acquisition.Composite(
+                    {"value": ExpectedImprovement()}, product_combine
+                ),
             ),
         )
     )
@@ -1831,7 +1805,7 @@ def test_a_projected_win_rate_is_larger_is_better(
     direct, projected = (
         _run(
             checked_runtime,
-            PreSelectionStrategy(
+            PreSelection(
                 12,
                 2,
                 surrogate_manager=LABEL_MANAGERS["pairwise"](),
@@ -1840,17 +1814,17 @@ def test_a_projected_win_rate_is_larger_is_better(
             sign=sign,
         )[0]
         for acquisition in (
-            WinRateAcquisition(),
-            CompositeAcquisition({"win_rate": MeanPrediction()}, product_combine),
+            WinRate(),
+            _sl_acquisition.Composite({"win_rate": MeanPrediction()}, product_combine),
         )
     )
     np.testing.assert_array_equal(direct, projected)
 
 
 NESTED_MISMATCHES = {
-    "labels": (lambda: _gpr(TopKBipartitionSet()), ExpectedImprovement, "objective"),
+    "labels": (lambda: _gpr(TopKBipartition()), ExpectedImprovement, "objective"),
     "constraints": (
-        lambda: _gpr(ConstraintObjectiveSet()),
+        lambda: _gpr(ConstraintObjective()),
         MeanPrediction,
         "objective",
     ),
@@ -1866,7 +1840,7 @@ def test_a_nested_reader_is_checked_against_the_channel_it_reads(
     manager, reader, channel = NESTED_MISMATCHES[kind]
     _assert_refused(
         _optimizer(
-            PreSelectionStrategy(
+            PreSelection(
                 6,
                 2,
                 surrogate_manager=manager(),
@@ -1879,13 +1853,13 @@ def test_a_nested_reader_is_checked_against_the_channel_it_reads(
 
 
 def test_a_nested_reader_of_an_objective_channel_is_accepted() -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6,
         2,
-        surrogate_manager=CompositeSurrogateManager(
+        surrogate_manager=_sl_surrogate_manager.Composite(
             {
-                "objective": _gpr(TopKBipartitionSet()),
-                "value": _gpr(ArchiveObjectiveSet()),
+                "objective": _gpr(TopKBipartition()),
+                "value": _gpr(ArchiveObjective()),
             }
         ),
         acquisition=_nest(ExpectedImprovement(), "value"),
@@ -1895,8 +1869,8 @@ def test_a_nested_reader_of_an_objective_channel_is_accepted() -> None:
 
 
 def test_a_change_to_a_nested_reader_is_refused() -> None:
-    strategy = PreSelectionStrategy(
-        6, 2, surrogate_manager=_gpr(TopKBipartitionSet()), acquisition=MeanPrediction()
+    strategy = PreSelection(
+        6, 2, surrogate_manager=_gpr(TopKBipartition()), acquisition=MeanPrediction()
     )
     with _optimizer(strategy, termination=max_gen(5)).create_runtime(
         seed=0, on_rejection="stop"
@@ -1909,7 +1883,7 @@ def test_a_change_to_a_nested_reader_is_refused() -> None:
             runtime.step()
 
 
-class _Forwarding(GlobalSurrogateManager):
+class _Forwarding(Global):
     """Forward ``predict``, so that its meaning is not known in advance."""
 
     predicts = "unknown"
@@ -1937,21 +1911,21 @@ class _Holder(AcquisitionFunction):
 @pytest.mark.parametrize(
     "training_set, acquisition",
     [
-        (TopKBipartitionSet, ExpectedImprovement),
-        (TopKBipartitionSet, BatchExpectedImprovement),
-        (TopKBipartitionSet, lambda: _nest(ExpectedImprovement())),
-        (TopKBipartitionSet, lambda: _Holder(ExpectedImprovement())),
-        (TopKBipartitionSet, lambda: _Holder(BatchExpectedImprovement())),
-        (ConstraintObjectiveSet, MeanPrediction),
+        (TopKBipartition, ExpectedImprovement),
+        (TopKBipartition, BatchExpectedImprovement),
+        (TopKBipartition, lambda: _nest(ExpectedImprovement())),
+        (TopKBipartition, lambda: _Holder(ExpectedImprovement())),
+        (TopKBipartition, lambda: _Holder(BatchExpectedImprovement())),
+        (ConstraintObjective, MeanPrediction),
     ],
 )
 def test_the_returned_channel_is_checked_when_the_manager_does_not_tell(
     training_set: Any, acquisition: Any
 ) -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6,
         2,
-        surrogate_manager=_Forwarding(SklearnGPRSurrogate(), training_set()),
+        surrogate_manager=_Forwarding(SklearnGPR(), training_set()),
         acquisition=acquisition(),
     )
     with (
@@ -1990,12 +1964,12 @@ class _RenamedMean(MeanPrediction):
 
 @pytest.mark.parametrize(
     "training_set, acquisition",
-    [(ConstraintObjectiveSet, _SmallMean), (TopKBipartitionSet, _OwnComparison)],
+    [(ConstraintObjective, _SmallMean), (TopKBipartition, _OwnComparison)],
 )
 def test_a_subclass_with_its_own_scoring_is_not_refused(
     training_set: Any, acquisition: Any
 ) -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6, 2, surrogate_manager=_gpr(training_set()), acquisition=acquisition()
     )
     with _optimizer(strategy).create_runtime(seed=0) as runtime:
@@ -2042,15 +2016,15 @@ def _own_prepare(base: Any) -> Any:
 
 COMPARING = (
     (ExpectedImprovement, 1),
-    (EHVIAcquisition, 2),
-    (SMSEGOAcquisition, 2),
-    (ParEGOAcquisition, 2),
+    (EHVI, 2),
+    (SMSEGO, 2),
+    (ParEGO, 2),
 )
 
 
 def _reading_labels(acquisition: Any, n_obj: int, training_set: Any) -> Optimizer:
     return _optimizer(
-        PreSelectionStrategy(
+        PreSelection(
             6, 2, surrogate_manager=_gpr(training_set()), acquisition=acquisition
         ),
         n_obj,
@@ -2064,7 +2038,7 @@ def test_a_subclass_that_keeps_half_of_the_comparison_is_refused(
 ) -> None:
     subclass = change(base)
     _assert_refused(
-        _reading_labels(subclass(), n_obj, TopKBipartitionSet),
+        _reading_labels(subclass(), n_obj, TopKBipartition),
         subclass.__name__,
         "labels",
     )
@@ -2075,7 +2049,7 @@ def test_a_subclass_that_keeps_half_of_the_comparison_is_refused(
     (lambda base: _scaled(_fixed(base)), _own_prepare),
     ids=("score", "reference"),
 )
-@pytest.mark.parametrize("training_set", (TopKBipartitionSet, ConstraintObjectiveSet))
+@pytest.mark.parametrize("training_set", (TopKBipartition, ConstraintObjective))
 @pytest.mark.parametrize("base, n_obj", COMPARING)
 def test_entering_the_bundled_comparison_through_super_is_refused(
     base: Any, n_obj: int, training_set: Any, change: Any
@@ -2123,9 +2097,7 @@ def test_a_subclass_of_joint_improvement_calling_it_is_refused() -> None:
             return super().evaluate(candidates_x, prediction, archive, rng)
 
     with (
-        _reading_labels(Joint(), 1, TopKBipartitionSet).create_runtime(
-            seed=0
-        ) as runtime,
+        _reading_labels(Joint(), 1, TopKBipartition).create_runtime(seed=0) as runtime,
         pytest.raises(ConfigurationError, match="Joint compares"),
     ):
         runtime.run()
@@ -2133,7 +2105,7 @@ def test_a_subclass_of_joint_improvement_calling_it_is_refused() -> None:
 
 def test_a_fixed_reference_with_its_own_score_is_not_refused() -> None:
     acquisition = _own_score(ExpectedImprovement)(reference=0.5)
-    with _reading_labels(acquisition, 1, TopKBipartitionSet).create_runtime(
+    with _reading_labels(acquisition, 1, TopKBipartition).create_runtime(
         seed=0
     ) as runtime:
         runtime.run()
@@ -2141,17 +2113,17 @@ def test_a_fixed_reference_with_its_own_score_is_not_refused() -> None:
 
 def test_a_subclass_that_compares_objectives_still_runs() -> None:
     acquisition = _scaled(ExpectedImprovement)()
-    with _reading_labels(acquisition, 1, ArchiveObjectiveSet).create_runtime(
+    with _reading_labels(acquisition, 1, ArchiveObjective).create_runtime(
         seed=0
     ) as runtime:
         runtime.run()
 
 
 def test_a_subclass_that_keeps_the_scoring_is_refused() -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6,
         2,
-        surrogate_manager=_gpr(ConstraintObjectiveSet()),
+        surrogate_manager=_gpr(ConstraintObjective()),
         acquisition=_RenamedMean(),
     )
     _assert_refused(_optimizer(strategy), "_RenamedMean")
@@ -2160,15 +2132,15 @@ def test_a_subclass_that_keeps_the_scoring_is_refused() -> None:
 @pytest.mark.parametrize(
     "training_set, acquisition, recorded",
     [
-        (ArchiveObjectiveSet, MeanPrediction, True),
-        (TopKBipartitionSet, MeanPrediction, False),
-        (ConstraintObjectiveSet, ProbabilityOfFeasibility, False),
+        (ArchiveObjective, MeanPrediction, True),
+        (TopKBipartition, MeanPrediction, False),
+        (ConstraintObjective, ProbabilityOfFeasibility, False),
     ],
 )
 def test_history_records_only_objective_predictions(
     training_set: Any, acquisition: Any, recorded: bool
 ) -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6, 2, surrogate_manager=_gpr(training_set()), acquisition=acquisition()
     )
     with _optimizer(strategy).create_runtime(
@@ -2194,18 +2166,16 @@ def test_history_records_only_objective_predictions(
 
 def _pymoo(partial: bool, count: int = 8) -> Any:
     ga = pytest.importorskip("pymoo.algorithms.soo.nonconvex.ga")
-    from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
+    from saealib.algorithm.pymoo_algorithm import Pymoo
 
-    return PymooAlgorithm(
-        ga.GA(pop_size=8, n_offsprings=count), allow_partial_tell=partial
-    )
+    return Pymoo(ga.GA(pop_size=8, n_offsprings=count), allow_partial_tell=partial)
 
 
 def _deap(partial: bool, count: int = 8) -> Any:
     cma = pytest.importorskip("deap.cma")
-    from saealib.algorithm.deap_algorithm import DeapGenerateUpdateAlgorithm
+    from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
 
-    return DeapGenerateUpdateAlgorithm(
+    return DeapGenerateUpdate(
         cma.Strategy([0.0] * DIM, 1.0, lambda_=count, mu=max(1, count // 2)),
         allow_partial_tell=partial,
     )
@@ -2217,22 +2187,22 @@ def _adapted(
     *,
     partial: bool = False,
     count: int = 8,
-    training_set: Any = TopKBipartitionSet,
-    manager: Any = GlobalSurrogateManager,
+    training_set: Any = TopKBipartition,
+    manager: Any = Global,
     hard_max_fe: int | None = None,
     **options: Any,
 ) -> tuple[Optimizer, list]:
     requested: list = []
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         ratio,
         algorithm=adapter(partial, count),
-        surrogate_manager=manager(SklearnGPRSurrogate(), training_set()),
+        surrogate_manager=manager(SklearnGPR(), training_set()),
         **options,
     )
     root = Optimizer(
         _problem(1.0, False, requested, hard_max_fe),
         strategy=strategy,
-        initializer=RandomInitializer(8, 8),
+        initializer=Random(8, 8),
         termination=max_gen(3),
     )
     return root, requested
@@ -2243,10 +2213,10 @@ SKIPPING = pytest.mark.parametrize(
     "options",
     (
         {},
-        {"evaluation_planner": RatioEvaluation(0.5)},
-        {"evaluation_planner": TopKEvaluation(4)},
-        {"feedback_builder": TrueOnlyFeedback()},
-        {"feedback_builder": ComparatorWorstFallback(TrueOnlyFeedback())},
+        {"evaluation_planner": Ratio(0.5)},
+        {"evaluation_planner": TopK(4)},
+        {"feedback_builder": TrueOnly()},
+        {"feedback_builder": ComparatorWorstFallback(TrueOnly())},
     ),
     ids=("default", "ratio", "top_k", "true_only", "fallback_without_rows"),
 )
@@ -2291,7 +2261,7 @@ def test_an_open_number_of_candidates_is_refused_before_evaluating_them(
 @ADAPTERS
 @pytest.mark.parametrize(
     "count, planner",
-    [(1, None), (1, RatioEvaluation(0.5)), (4, TopKEvaluation(4))],
+    [(1, None), (1, Ratio(0.5)), (4, TopK(4))],
     ids=("one", "one_by_ratio", "top_k"),
 )
 def test_a_plan_that_covers_every_candidate_is_accepted(
@@ -2311,7 +2281,7 @@ def test_a_plan_that_covers_every_candidate_is_accepted(
         (0.5, 20, {"partial": True}),
         (0.5, 20, {"feedback_builder": ComparatorWorstFallback()}),
         (0.5, 20, {"feedback_builder": NoFeedback()}),
-        (0.5, 20, {"training_set": ArchiveObjectiveSet}),
+        (0.5, 20, {"training_set": ArchiveObjective}),
         (0.5, 32, {"evaluation_planner": EvaluateAll()}),
     ],
     ids=("all", "partial", "fallback", "no_feedback", "objectives", "planner"),

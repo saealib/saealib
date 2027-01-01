@@ -10,12 +10,18 @@ import numpy as np
 import pytest
 from _support.problems import callable_sphere_problem
 
-from saealib import DirectStrategy, Initializer, Optimizer, Problem, max_gen
+from saealib import (
+    Initializer,
+    Optimizer,
+    Problem,
+    max_gen,
+)
 from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import StepStatus
 from saealib.population import Archive, Population, PopulationAttribute
+from saealib.strategy import Direct
 
 
 class _Unorderable:
@@ -98,7 +104,7 @@ def test_archive_write_outside_a_step_is_refused(checked_runtime: Any) -> None:
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=_Steady()),
+        strategy=Direct(1, algorithm=_Steady()),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
@@ -134,7 +140,7 @@ def test_archive_assignment_accepts_a_published_observation_view(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=AssignFromView()),
+        strategy=Direct(1, algorithm=AssignFromView()),
         initializer=_RowsInitializer([[0.2, 0.3], [0.7, 0.8]]),
         termination=max_gen(2),
     )
@@ -221,7 +227,7 @@ def test_archive_assignment_rejects_invalid_rows(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Assign()),
+        strategy=Direct(1, algorithm=Assign()),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
@@ -396,7 +402,7 @@ def test_archive_assignment_refuses_mismatched_columns_like_row_insertion(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Assigns()),
+        strategy=Direct(1, algorithm=Assigns()),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
@@ -494,7 +500,7 @@ def test_archive_assignment_refuses_object_per_row_shape_for_scalar_declaration(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(2, algorithm=Keeps()),
+        strategy=Direct(2, algorithm=Keeps()),
         initializer=_RowsInitializer([[0.1, 0.2], [0.3, 0.4]]),
         termination=max_gen(2),
     )
@@ -548,7 +554,7 @@ def test_archive_assignment_refuses_broadcastable_objective_shape(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(2, algorithm=Keeps()),
+        strategy=Direct(2, algorithm=Keeps()),
         initializer=_RowsInitializer([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8]]),
         termination=max_gen(2),
     )
@@ -656,7 +662,7 @@ def test_duplicate_assignment_compares_columns_before_warning(
         initial_tags = np.array([first], dtype=attribute.dtype)
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=AssignDuplicates()),
+        strategy=Direct(1, algorithm=AssignDuplicates()),
         initializer=_RowsInitializer([[0.3, 0.4]], tag=initial_tags),
         termination=max_gen(2),
     )
@@ -715,7 +721,7 @@ def test_archive_assignment_refuses_uncopyable_object_cells(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=AssignLock()),
+        strategy=Direct(1, algorithm=AssignLock()),
         initializer=_RowsInitializer(
             [[0.2, 0.3]], label=np.array([{"ok": True}], dtype=object)
         ),

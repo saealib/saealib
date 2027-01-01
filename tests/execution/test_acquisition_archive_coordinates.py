@@ -11,17 +11,19 @@ from _support.component_fakes import ScalingEncoder
 from saealib import (
     AcquisitionFunction,
     AcquisitionResult,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RBFSurrogate,
     max_gen,
 )
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.initializer import LHS
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
 
 SCALE = np.array([100.0, 1.0])
 
@@ -59,14 +61,14 @@ class _Reader(AcquisitionFunction):
 
 def _optimizer(strategy: type, encoder: Any, also: Any = None) -> Optimizer:
     options: dict[str, Any] = {
-        "surrogate_manager": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        "surrogate_manager": Global(RBF(Gaussian())),
         "acquisition": _Reader(also).with_transform(x=None),
         "feature_encoder": encoder,
     }
     built: dict[type, Any] = {
-        IndividualBasedStrategy: lambda: IndividualBasedStrategy(0.25, **options),
-        PreSelectionStrategy: lambda: PreSelectionStrategy(12, 3, **options),
-        GenerationBasedStrategy: lambda: GenerationBasedStrategy(1, **options),
+        IndividualBased: lambda: IndividualBased(0.25, **options),
+        PreSelection: lambda: PreSelection(12, 3, **options),
+        GenerationBased: lambda: GenerationBased(1, **options),
     }
     return Optimizer(
         Problem(
@@ -78,12 +80,12 @@ def _optimizer(strategy: type, encoder: Any, also: Any = None) -> Optimizer:
             ub=[1.0, 1.0],
         ),
         strategy=built[strategy](),
-        initializer=LHSInitializer(12, 12, 0),
+        initializer=LHS(12, 12, 0),
         termination=max_gen(3),
     )
 
 
-STRATEGIES = (IndividualBasedStrategy, PreSelectionStrategy, GenerationBasedStrategy)
+STRATEGIES = (IndividualBased, PreSelection, GenerationBased)
 
 
 @pytest.mark.parametrize("strategy", STRATEGIES)
@@ -120,7 +122,7 @@ def test_an_encoded_archive_refuses_what_would_hand_out_the_variables(
         with pytest.raises(ValueError, match="read-only"):
             archive.x[0, 0] = 1.0
 
-    optimizer = _optimizer(IndividualBasedStrategy, ScalingEncoder(SCALE), read)
+    optimizer = _optimizer(IndividualBased, ScalingEncoder(SCALE), read)
     with checked_runtime(optimizer, seed=0) as run:
         run.step()
         run.step()

@@ -31,7 +31,7 @@ from _support.strategy_nodes import CapturingStrategy, RefillingStrategy
 import saealib.execution._driver as driver
 from saealib.evaluator import (
     EvaluationUpdate,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import (
     ConfigurationError,
@@ -98,7 +98,7 @@ class Scripted:
         return list(self.commands)
 
 
-class Recording(SerialEvaluator):
+class Recording(Serial):
     """Record every submitted request."""
 
     def __init__(self) -> None:
@@ -427,7 +427,7 @@ def _initializer_row(problem: Problem) -> _Runtime:
     return _runtime_configured(
         Optimizer(strategy=Strategy(), initializer=InitialRows()),
         problem,
-        SerialEvaluator(),
+        Serial(),
     )
 
 
@@ -874,7 +874,7 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
         return propose(self, population, archive, limit=limit)
 
     runtime = _runtime_configured(
-        ProposingScriptedOptimizer(strategy=node), problem, SerialEvaluator(), seed=11
+        ProposingScriptedOptimizer(strategy=node), problem, Serial(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -938,7 +938,7 @@ def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=Empty()),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -1027,7 +1027,7 @@ def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
             strategy=CapturingStrategy(), termination=lambda state: True
         ),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:

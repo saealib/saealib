@@ -2,12 +2,12 @@
 Tests for the Evaluator abstraction.
 
 Tests cover:
-- SerialEvaluator: batch shapes for f / g / cv
+- Serial: batch shapes for f / g / cv
 - Equivalence with per-candidate Problem.evaluate / evaluate_constraints
 - No-constraint problems (g shape (n, 0), cv all zeros)
 - Single-row input handling
 - Optimizer wiring: default evaluator and set_evaluator chaining
-- SerialEvaluator's Problem.evaluate_batch fast path: call
+- Serial's Problem.evaluate_batch fast path: call
   counting, numerical equivalence with the row-loop fallback, and the
   empty-batch edge case
 """
@@ -19,14 +19,18 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib import EvaluationResult, Evaluator, SerialEvaluator
+from saealib import (
+    EvaluationResult,
+    Evaluator,
+)
 from saealib.evaluator import (
     EvaluationQuery,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
-    JoblibEvaluator,
+    Joblib,
     PendingEvaluation,
+    Serial,
 )
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.population.genome import DenseVectorBatch
@@ -92,12 +96,12 @@ class _CountedBatchSphereProblem(Problem):
 
 class TestSerialEvaluator:
     def test_is_evaluator_subclass(self):
-        assert issubclass(SerialEvaluator, Evaluator)
+        assert issubclass(Serial, Evaluator)
 
     def test_batch_shapes_with_constraints(self):
         p = _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
         x = np.array([[0.0, 0.0], [2.0, 0.0]])
-        result = SerialEvaluator().evaluate_batch(x, p)
+        result = Serial().evaluate_batch(x, p)
         assert isinstance(result, EvaluationResult)
         assert result.f.shape == (2, 1)
         assert result.g.shape == (2, 1)
@@ -106,7 +110,7 @@ class TestSerialEvaluator:
     def test_values_match_per_candidate(self):
         p = _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
         x = np.array([[0.0, 0.0], [2.0, 0.0], [-3.0, 1.0]])
-        result = SerialEvaluator().evaluate_batch(x, p)
+        result = Serial().evaluate_batch(x, p)
         for i, xi in enumerate(x):
             assert result.f[i] == pytest.approx(p.evaluate(xi))
             g_i = p.evaluate_constraints(xi)
@@ -115,18 +119,18 @@ class TestSerialEvaluator:
     def test_raw_constraint_values(self):
         p = _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
         x = np.array([[0.0, 0.0], [2.0, 0.0]])
-        result = SerialEvaluator().evaluate_batch(x, p)
+        result = Serial().evaluate_batch(x, p)
         np.testing.assert_allclose(result.g, [[-1.0], [1.0]])
 
     def test_no_constraints(self):
         p = _sphere_problem()
         x = np.array([[0.0, 0.0], [2.0, 0.0]])
-        result = SerialEvaluator().evaluate_batch(x, p)
+        result = Serial().evaluate_batch(x, p)
         assert result.g.shape == (2, 0)
 
     def test_single_row_input(self):
         p = _sphere_problem()
-        result = SerialEvaluator().evaluate_batch(np.array([[3.0, 4.0]]), p)
+        result = Serial().evaluate_batch(np.array([[3.0, 4.0]]), p)
         assert result.f.shape == (1, 1)
         assert result.f[0, 0] == pytest.approx(25.0)
 
@@ -239,34 +243,34 @@ class TestEvaluatorBoundaryValidation:
 
 
 class TestSerialEvaluatorBatchHook:
-    """SerialEvaluator's fast path via Problem.evaluate_batch."""
+    """Serial's fast path via Problem.evaluate_batch."""
 
     def test_evaluate_batch_called_once_no_row_calls(self):
         p = _CountedBatchSphereProblem(
             constraints=[InequalityConstraint(lambda x: x[0] - 1.0)]
         )
         x = np.array([[0.0, 0.0], [2.0, 0.0], [-3.0, 1.0]])
-        SerialEvaluator().evaluate_batch(x, p)
+        Serial().evaluate_batch(x, p)
         assert p.n_evaluate_batch_calls == 1
         assert p.n_evaluate_calls == 0
         assert p.n_evaluate_constraints_calls == 0
 
     def test_values_match_row_loop_fallback_no_constraints(self):
         x = np.array([[0.0, 0.0], [2.0, 0.0], [-3.0, 1.0]])
-        hooked = SerialEvaluator().evaluate_batch(x, _CountedBatchSphereProblem())
-        fallback = SerialEvaluator().evaluate_batch(x, _sphere_problem())
+        hooked = Serial().evaluate_batch(x, _CountedBatchSphereProblem())
+        fallback = Serial().evaluate_batch(x, _sphere_problem())
         np.testing.assert_allclose(hooked.f, fallback.f)
         np.testing.assert_allclose(hooked.g, fallback.g)
 
     def test_values_match_row_loop_fallback_with_constraints(self):
         x = np.array([[0.0, 0.0], [2.0, 0.0], [-3.0, 1.0]])
-        hooked = SerialEvaluator().evaluate_batch(
+        hooked = Serial().evaluate_batch(
             x,
             _CountedBatchSphereProblem(
                 constraints=[InequalityConstraint(lambda x: x[0] - 1.0)]
             ),
         )
-        fallback = SerialEvaluator().evaluate_batch(
+        fallback = Serial().evaluate_batch(
             x, _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
         )
         np.testing.assert_allclose(hooked.f, fallback.f)
@@ -274,7 +278,7 @@ class TestSerialEvaluatorBatchHook:
 
     def test_empty_batch_no_constraints(self):
         p = _CountedBatchSphereProblem()
-        result = SerialEvaluator().evaluate_batch(np.empty((0, 2)), p)
+        result = Serial().evaluate_batch(np.empty((0, 2)), p)
         assert result.f.shape == (0, 1)
         assert result.g.shape == (0, 0)
 
@@ -282,7 +286,7 @@ class TestSerialEvaluatorBatchHook:
         p = _CountedBatchSphereProblem(
             constraints=[InequalityConstraint(lambda x: x[0] - 1.0)]
         )
-        result = SerialEvaluator().evaluate_batch(np.empty((0, 2)), p)
+        result = Serial().evaluate_batch(np.empty((0, 2)), p)
         assert result.f.shape == (0, 1)
         assert result.g.shape == (0, 1)
 
@@ -303,53 +307,53 @@ class TestJoblibEvaluator:
 
         monkeypatch.setattr(builtins, "__import__", mock_import)
         with pytest.raises(ImportError, match="saealib\\[parallel\\]"):
-            JoblibEvaluator()
+            Joblib()
 
     def test_is_evaluator_subclass(self):
-        assert issubclass(JoblibEvaluator, Evaluator)
+        assert issubclass(Joblib, Evaluator)
 
     def test_default_properties(self):
-        ev = JoblibEvaluator()
+        ev = Joblib()
         assert ev.n_jobs == -1
         assert ev.backend == "loky"
 
     def test_custom_properties(self):
-        ev = JoblibEvaluator(n_jobs=2, backend="threading")
+        ev = Joblib(n_jobs=2, backend="threading")
         assert ev.n_jobs == 2
         assert ev.backend == "threading"
 
     def test_results_match_serial(self):
         p = _sphere_problem(constraints=[InequalityConstraint(lambda x: x[0] - 1.0)])
         x = np.array([[0.0, 0.0], [2.0, 0.0], [-3.0, 1.0]])
-        serial = SerialEvaluator().evaluate_batch(x, p)
-        parallel = JoblibEvaluator(n_jobs=2, backend="loky").evaluate_batch(x, p)
+        serial = Serial().evaluate_batch(x, p)
+        parallel = Joblib(n_jobs=2, backend="loky").evaluate_batch(x, p)
         assert parallel.f == pytest.approx(serial.f)
         assert parallel.g == pytest.approx(serial.g)
 
     def test_no_constraints_shape(self):
         p = _sphere_problem()
         x = np.array([[1.0, 2.0], [3.0, 4.0]])
-        result = JoblibEvaluator(n_jobs=2, backend="loky").evaluate_batch(x, p)
+        result = Joblib(n_jobs=2, backend="loky").evaluate_batch(x, p)
         assert result.f.shape == (2, 1)
         assert result.g.shape == (2, 0)
 
     def test_threading_backend(self):
         p = _sphere_problem()
         x = np.array([[1.0, 0.0], [0.0, 1.0]])
-        serial = SerialEvaluator().evaluate_batch(x, p)
-        parallel = JoblibEvaluator(n_jobs=2, backend="threading").evaluate_batch(x, p)
+        serial = Serial().evaluate_batch(x, p)
+        parallel = Joblib(n_jobs=2, backend="threading").evaluate_batch(x, p)
         assert parallel.f == pytest.approx(serial.f)
 
     def test_result_is_evaluation_result(self):
         p = _sphere_problem()
         x = np.array([[1.0, 1.0]])
-        result = JoblibEvaluator(n_jobs=1, backend="loky").evaluate_batch(x, p)
+        result = Joblib(n_jobs=1, backend="loky").evaluate_batch(x, p)
         assert isinstance(result, EvaluationResult)
 
     def test_lazy_import_accessible_via_saealib(self):
         import saealib
 
-        assert saealib.JoblibEvaluator is JoblibEvaluator
+        assert saealib.evaluator.Joblib is Joblib
 
 
 class _AddingColumnAdapter:
@@ -392,10 +396,8 @@ def test_joblib_adapter_matches_serial_for_batch_and_request() -> None:
     serial_problem = _adapter_problem(serial_adapter)
     joblib_adapter = _AddingColumnAdapter()
     joblib_problem = _adapter_problem(joblib_adapter)
-    serial_batch = SerialEvaluator().evaluate_batch(x, serial_problem)
-    parallel_batch = JoblibEvaluator(n_jobs=2, backend="loky").evaluate_batch(
-        x, joblib_problem
-    )
+    serial_batch = Serial().evaluate_batch(x, serial_problem)
+    parallel_batch = Joblib(n_jobs=2, backend="loky").evaluate_batch(x, joblib_problem)
     np.testing.assert_array_equal(parallel_batch.f, serial_batch.f)
     assert len(serial_adapter.calls) == 1
     assert len(joblib_adapter.calls) == 1
@@ -415,8 +417,8 @@ def test_joblib_adapter_matches_serial_for_batch_and_request() -> None:
     serial_request_problem = _adapter_problem(serial_request_adapter)
     joblib_request_adapter = _AddingColumnAdapter()
     joblib_request_problem = _adapter_problem(joblib_request_adapter)
-    serial_request = SerialEvaluator().evaluate_request(request, serial_request_problem)
-    parallel_request = JoblibEvaluator(n_jobs=2, backend="threading").evaluate_request(
+    serial_request = Serial().evaluate_request(request, serial_request_problem)
+    parallel_request = Joblib(n_jobs=2, backend="threading").evaluate_request(
         request, joblib_request_problem
     )
     np.testing.assert_array_equal(parallel_request.f, serial_request.f)
@@ -463,26 +465,24 @@ def test_joblib_adapter_evaluates_object_batch_rows() -> None:
         ub=[5.0, 5.0],
         evaluation_adapter=PairAdapter(),
     )
-    serial = SerialEvaluator().evaluate_batch(x, serial_problem)
-    parallel = JoblibEvaluator(n_jobs=2, backend="threading").evaluate_batch(
-        x, joblib_problem
-    )
+    serial = Serial().evaluate_batch(x, serial_problem)
+    parallel = Joblib(n_jobs=2, backend="threading").evaluate_batch(x, joblib_problem)
     np.testing.assert_array_equal(parallel.f, serial.f)
 
 
 def test_joblib_adapter_retries_and_async_match_serial(checked_runtime) -> None:
     from saealib import (
         GA,
-        AsyncEvaluator,
-        CrossoverBLXAlpha,
-        MutationUniform,
         Optimizer,
-        RandomInitializer,
-        SequentialSelection,
-        TruncationSelection,
         max_gen,
     )
-    from saealib.strategy import DirectStrategy
+    from saealib.crossover import BLXAlpha
+    from saealib.evaluator import Async
+    from saealib.initializer import Random
+    from saealib.mutation import Uniform
+    from saealib.parent_selection import Sequential
+    from saealib.strategy import Direct
+    from saealib.survivor_selection import Truncation
 
     results = []
     for kind in ("serial", "joblib", "async"):
@@ -507,26 +507,26 @@ def test_joblib_adapter_retries_and_async_match_serial(checked_runtime) -> None:
             ub=[1.0, 1.0],
             evaluation_adapter=adapter,
         )
-        inner = JoblibEvaluator(n_jobs=2, backend="threading")
+        inner = Joblib(n_jobs=2, backend="threading")
         if kind == "serial":
-            evaluator = SerialEvaluator(retry_limit=1)
+            evaluator = Serial(retry_limit=1)
         elif kind == "joblib":
-            evaluator = JoblibEvaluator(n_jobs=2, backend="threading", retry_limit=1)
+            evaluator = Joblib(n_jobs=2, backend="threading", retry_limit=1)
         else:
-            evaluator = AsyncEvaluator(inner, max_workers=2, retry_limit=1)
-        strategy = DirectStrategy(
+            evaluator = Async(inner, max_workers=2, retry_limit=1)
+        strategy = Direct(
             3,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-                MutationUniform(prob_var=0.1),
-                SequentialSelection(),
-                TruncationSelection(),
+                BLXAlpha(prob=0.9, alpha=0.4),
+                Uniform(prob_var=0.1),
+                Sequential(),
+                Truncation(),
             ),
         )
         optimizer = Optimizer(
             problem,
             strategy=strategy,
-            initializer=RandomInitializer(3, 3, seed=0),
+            initializer=Random(3, 3, seed=0),
             termination=max_gen(0),
         )
         try:
@@ -616,8 +616,8 @@ def test_integer_only_adapter_outputs_reach_functions_unchanged() -> None:
         return float(row[0] - 0.5)
 
     for evaluator in (
-        SerialEvaluator(),
-        JoblibEvaluator(n_jobs=1, backend="threading"),
+        Serial(),
+        Joblib(n_jobs=1, backend="threading"),
     ):
         dict_adapter = DictAdapter()
         dict_problem = Problem(
@@ -733,7 +733,7 @@ def test_joblib_evaluator_passes_integers_to_integer_only_problem(call: str) -> 
         variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
         constraints=[InequalityConstraint(lambda x: float(x[0]))],
     )
-    evaluator = JoblibEvaluator(n_jobs=1, backend="threading")
+    evaluator = Joblib(n_jobs=1, backend="threading")
     x = np.array([[0.0, 0.0], [1.0, -1.0]])
     if call == "batch":
         evaluator.evaluate_batch(x, problem)

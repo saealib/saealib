@@ -149,7 +149,7 @@ class Dominator(ABC):
         return ()
 
 
-class ParetoDominator(Dominator):
+class Pareto(Dominator):
     """
     Pareto dominance predicate.
 
@@ -241,7 +241,7 @@ class ParetoDominator(Dominator):
         return (type(self),)
 
 
-class EpsilonDominator(Dominator):
+class Epsilon(Dominator):
     """
     ε-dominance predicate (Laumanns et al., 2002).
 
@@ -290,7 +290,7 @@ class EpsilonDominator(Dominator):
     multiplicative rule is numerically stable for small ``eps``.
 
     The dominance-matrix and one-vs-many computations delegate entirely to an
-    internal :class:`ParetoDominator` instance operating on the quantized box
+    internal :class:`Pareto` instance operating on the quantized box
     coordinates. This keeps the two required primitives consistent.
 
     References
@@ -317,7 +317,7 @@ class EpsilonDominator(Dominator):
         self._eps = eps_arr
         self._mode = mode
         # Internal delegate: Pareto dominance on box coordinates.
-        self._pareto = ParetoDominator()
+        self._pareto = Pareto()
 
     @property
     def eps(self) -> np.ndarray:
@@ -350,7 +350,7 @@ class EpsilonDominator(Dominator):
         np.ndarray
             Integer box-index matrix, shape (n, n_obj), dtype float64
             (floor of real-valued box coordinates; kept as float so that
-            ParetoDominator can operate on them without type issues).
+            Pareto can operate on them without type issues).
 
         Raises
         ------
@@ -376,7 +376,7 @@ class EpsilonDominator(Dominator):
         Compute the NxN ε-dominance matrix.
 
         Quantizes *f* into ε-box coordinates and delegates to
-        :class:`ParetoDominator` on those coordinates so that direction
+        :class:`Pareto` on those coordinates so that direction
         handling and the accumulation logic are not duplicated.
 
         ``D[i, j]`` is True if row i ε-dominates row j.
@@ -408,7 +408,7 @@ class EpsilonDominator(Dominator):
         f_matrix: np.ndarray,
         direction: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Quantize both sides into eps-box coordinates, delegate to ParetoDominator."""
+        """Quantize both sides into eps-box coordinates, delegate to Pareto."""
         fa_q = self._quantize(np.asarray(fa, dtype=float))
         f_q = self._quantize(np.asarray(f_matrix, dtype=float))
         return self._pareto.dominates_many(fa_q, f_q, direction)
@@ -416,6 +416,6 @@ class EpsilonDominator(Dominator):
 
 __all__ = [
     "Dominator",
-    "EpsilonDominator",
-    "ParetoDominator",
+    "Epsilon",
+    "Pareto",
 ]

@@ -10,9 +10,9 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Initializer
-   saealib.GenomeInitializer
-   saealib.LHSInitializer
-   saealib.RandomInitializer
-   saealib.SobolInitializer
+   saealib.initializer.Initializer
+   saealib.initializer.Genome
+   saealib.initializer.LHS
+   saealib.initializer.Random
+   saealib.initializer.Sobol
 ```

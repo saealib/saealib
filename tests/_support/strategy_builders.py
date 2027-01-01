@@ -12,30 +12,36 @@ from _support.problems import Problem
 from saealib import (
     GA,
     PSO,
-    CrossoverBLXAlpha,
-    GenerationBasedStrategy,
     GenomeGA,
-    IndividualBasedStrategy,
-    MutationUniform,
-    PreSelectionStrategy,
-    RandomInitializer,
-    SequentialSelection,
-    TournamentSelection,
-    TruncationSelection,
 )
 from saealib.acquisition import MeanPrediction
 from saealib.component.position import Position
-from saealib.crossover import OrderCrossover
+from saealib.crossover import BLXAlpha, Order
 from saealib.crossover.crossover import Crossover
 from saealib.diagnostics import Severity
 from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.mutation import SequenceMutation, SwapMutation
+from saealib.initializer import Random
+from saealib.mutation import (
+    Sequence,
+    Swap,
+    Uniform,
+)
 from saealib.mutation.mutation import Mutation
-from saealib.strategy.direct import DirectStrategy
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.parent_selection import (
+    Sequential,
+    Tournament,
+)
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+)
+from saealib.strategy.direct import Direct
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen
 
 GA_OPERATOR_FIELDS = (
@@ -59,30 +65,24 @@ def baseline_ga(
     deterministic: bool = False,
     **options: Any,
 ) -> Any:
-    crossover = (
-        MeanCrossover() if deterministic else CrossoverBLXAlpha(prob=1.0, alpha=0.4)
-    )
-    mutation = ShiftMutation() if deterministic else MutationUniform(prob_var=0.5)
-    base = GA(crossover, mutation, SequentialSelection(), TruncationSelection())
+    crossover = MeanCrossover() if deterministic else BLXAlpha(prob=1.0, alpha=0.4)
+    mutation = ShiftMutation() if deterministic else Uniform(prob_var=0.5)
+    base = GA(crossover, mutation, Sequential(), Truncation())
     values = {name: getattr(base, name) for name in GA_OPERATOR_FIELDS}
     return base if cls is GA and not options else cls(**values, **options)
 
 
 def plain_ga(*, crossover: Any = None, mutation: Any = None) -> GA:
     return GA(
-        crossover=(
-            CrossoverBLXAlpha(prob=1.0, alpha=0.4) if crossover is None else crossover
-        ),
-        mutation=MutationUniform(prob_var=0.5) if mutation is None else mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=(BLXAlpha(prob=1.0, alpha=0.4) if crossover is None else crossover),
+        mutation=Uniform(prob_var=0.5) if mutation is None else mutation,
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
 def tournament_genome_algorithm(problem: Problem) -> Any:
-    return GenomeGA(
-        OrderCrossover(), SwapMutation(), TournamentSelection(2), TruncationSelection()
-    )
+    return GenomeGA(Order(), Swap(), Tournament(2), Truncation())
 
 
 def partial_population_pso(problem: Problem) -> Any:
@@ -103,8 +103,8 @@ def partial_population_pso(problem: Problem) -> Any:
 def rbf_surrogate_manager(
     surrogate: Any = None, *, recording: bool = False, end_failures: Any = ()
 ) -> Any:
-    surrogate = RBFSurrogate(GaussianKernel()) if surrogate is None else surrogate
-    base = GlobalSurrogateManager(surrogate)
+    surrogate = RBF(Gaussian()) if surrogate is None else surrogate
+    base = Global(surrogate)
     if recording or end_failures:
         return FaultyGlobalManager(
             surrogate=base.surrogate,
@@ -123,8 +123,8 @@ def individual_strategy(
     acquisition: Any = None,
     ratio: float = 0.4,
     **options: Any,
-) -> IndividualBasedStrategy:
-    return IndividualBasedStrategy(
+) -> IndividualBased:
+    return IndividualBased(
         ratio,
         algorithm=baseline_ga(problem) if algorithm is None else algorithm,
         surrogate_manager=rbf_surrogate_manager() if manager is None else manager,
@@ -135,7 +135,7 @@ def individual_strategy(
 
 def preparation_errors(strategy: Any, problem: Problem) -> tuple[Any, ...]:
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(8, 5), termination=max_gen(2)
+        strategy=strategy, initializer=Random(8, 5), termination=max_gen(2)
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     return tuple(d for d in diagnostics if d.severity is Severity.ERROR)
@@ -143,7 +143,7 @@ def preparation_errors(strategy: Any, problem: Problem) -> tuple[Any, ...]:
 
 def encoder_diagnostics(strategy: Any, problem: Problem) -> tuple[Any, ...]:
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(8, 5), termination=max_gen(2)
+        strategy=strategy, initializer=Random(8, 5), termination=max_gen(2)
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     return tuple(
@@ -171,7 +171,7 @@ def generation_strategy(
     acquisition: Any = _DEFAULT,
     **options: Any,
 ) -> Any:
-    return GenerationBasedStrategy(
+    return GenerationBased(
         gen_ctrl,
         algorithm=baseline_ga(problem) if algorithm is None else algorithm,
         surrogate_manager=rbf_surrogate_manager() if manager is _DEFAULT else manager,
@@ -190,7 +190,7 @@ def preselection_strategy(
     n_select: Any = 3,
     **options: Any,
 ):
-    return PreSelectionStrategy(
+    return PreSelection(
         n_candidates,
         n_select,
         algorithm=baseline_ga(problem) if algorithm is None else algorithm,
@@ -202,10 +202,10 @@ def preselection_strategy(
 
 def genome_ga(crossover: Any = None, mutation: Any = None) -> GenomeGA:
     return GenomeGA(
-        OrderCrossover() if crossover is None else crossover,
-        SwapMutation() if mutation is None else mutation,
-        SequentialSelection(),
-        TruncationSelection(),
+        Order() if crossover is None else crossover,
+        Swap() if mutation is None else mutation,
+        Sequential(),
+        Truncation(),
     )
 
 
@@ -216,9 +216,9 @@ def genome_algorithm(problem: Problem, mutation: Any = None) -> Any:
 def sequence_genome_algorithm(problem: Problem) -> Any:
     return GenomeGA(
         PairSwapCrossover(),
-        SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
-        SequentialSelection(),
-        TruncationSelection(),
+        Sequence(alphabet=tuple(range(8)), min_length=2, max_length=6),
+        Sequential(),
+        Truncation(),
     )
 
 
@@ -238,7 +238,7 @@ def configured_swarm(problem: Problem, cls: type = PSO, **options: Any) -> Any:
 def direct_strategy_for_algorithm(
     algorithm: Any, n_offspring: int | None = 3, **options: Any
 ) -> Any:
-    return DirectStrategy(n_offspring=n_offspring, algorithm=algorithm, **options)
+    return Direct(n_offspring=n_offspring, algorithm=algorithm, **options)
 
 
 def direct_ga(
@@ -249,8 +249,8 @@ def direct_ga(
     return GA(
         crossover=MeanCrossover() if crossover is None else crossover,
         mutation=ShiftMutation() if mutation is None else mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -265,12 +265,12 @@ def driven_direct_strategy(
 ) -> Any:
     if algorithm is None:
         algorithm = direct_ga(crossover=crossover, mutation=mutation)
-    return DirectStrategy(n_offspring=n_offspring, algorithm=algorithm, **options)
+    return Direct(n_offspring=n_offspring, algorithm=algorithm, **options)
 
 
 def strategy_of_kind(kind: str, problem: Problem) -> Any:
     if kind == "direct":
-        return DirectStrategy(n_offspring=3, algorithm=baseline_ga(problem))
+        return Direct(n_offspring=3, algorithm=baseline_ga(problem))
     if kind == "ib":
         return individual_strategy(problem)
     if kind == "ps":
@@ -282,7 +282,7 @@ def strategy_of_kind(kind: str, problem: Problem) -> Any:
 def diagnostics_root(strategy, initializer=None):
     return Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        initializer=Random(8, 5) if initializer is None else initializer,
         termination=max_gen(2),
     )
 

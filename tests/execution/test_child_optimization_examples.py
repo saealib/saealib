@@ -10,12 +10,16 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyDict
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import Problem, RandomInitializer, max_gen
+from saealib import (
+    Problem,
+    max_gen,
+)
 from saealib.execution.driving import (
     Optimizer,
     Proposal,
     StepStatus,
 )
+from saealib.initializer import Random
 
 
 class _Alternating(Optimizer):
@@ -58,13 +62,13 @@ def _problem(dim: int, func: Any | None = None) -> Problem:
 def test_two_children_of_different_dimensions_advance_alternately() -> None:
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=_problem(3),
     )
@@ -152,13 +156,13 @@ def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
 
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=_problem(2, block(0)),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=_problem(2, block(2)),
     )

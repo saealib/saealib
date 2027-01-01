@@ -14,8 +14,8 @@ from saealib.algorithm.base import (
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic
 from saealib.evaluation_planner import (
-    RatioEvaluation,
-    TopKEvaluation,
+    Ratio,
+    TopK,
     _StrategyRatioPlanner,
     select_ratio,
 )
@@ -29,8 +29,8 @@ from saealib.execution.driving import Proposal
 from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackResult,
-    MixedFeedback,
-    TrueOnlyFeedback,
+    Mixed,
+    TrueOnly,
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from saealib.problem import Problem
     from saealib.problem.view import ProblemView
 
-_OWNER = "a driven IndividualBasedStrategy"
+_OWNER = "a driven IndividualBased"
 
 
 def _require_feature_encoder(encoder: Any, owner: str) -> None:
@@ -123,8 +123,8 @@ def _without_valueless_rows(feedback: FeedbackResult) -> FeedbackResult:
 def _drops_unevaluated_rows(feedback_builder: Any) -> bool:
     """Return whether rows without a value are known not to reach the algorithm."""
     if type(feedback_builder) is ComparatorWorstFallback:
-        return type(feedback_builder.inner) is TrueOnlyFeedback
-    return type(feedback_builder) in (MixedFeedback, TrueOnlyFeedback)
+        return type(feedback_builder.inner) is TrueOnly
+    return type(feedback_builder) in (Mixed, TrueOnly)
 
 
 def _needs_every_candidate(strategy: Any) -> bool:
@@ -369,7 +369,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
 
 
 @register()
-class IndividualBasedStrategy(_ScoredStrategyComponent):
+class IndividualBased(_ScoredStrategyComponent):
     """Individual-based strategy with surrogate scoring of every offspring.
 
     Parameters
@@ -414,19 +414,17 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
                 (
                     "evaluation_planner",
                     "framework default",
-                    "RatioEvaluation is the default evaluation planner for "
-                    "IndividualBasedStrategy.",
+                    "Ratio is the default evaluation planner for IndividualBased.",
                     id(evaluation_planner),
                 )
             )
         if feedback_builder is None:
-            feedback_builder = MixedFeedback()
+            feedback_builder = Mixed()
             provenance.append(
                 (
                     "feedback_builder",
                     "framework default",
-                    "MixedFeedback is the default feedback builder for "
-                    "IndividualBasedStrategy.",
+                    "Mixed is the default feedback builder for IndividualBased.",
                     id(feedback_builder),
                 )
             )
@@ -479,11 +477,11 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
     def _planned_count(self, n: int) -> int | None:
         """Return how many of ``n`` candidates a bundled planner evaluates."""
         planner = self.evaluation_planner
-        if type(planner) is TopKEvaluation:
+        if type(planner) is TopK:
             return min(planner.k, n)
         if isinstance(planner, _StrategyRatioPlanner):
             ratio = self.evaluation_ratio
-        elif type(planner) is RatioEvaluation:
+        elif type(planner) is Ratio:
             ratio = planner.ratio
         else:
             return None

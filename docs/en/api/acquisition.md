@@ -12,7 +12,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.AcquisitionFunction
+   saealib.acquisition.AcquisitionFunction
 ```
 
 ## Implementations
@@ -22,18 +22,18 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.ExpectedImprovement
-   saealib.BatchExpectedImprovement
-   saealib.LowerConfidenceBound
-   saealib.MaxUncertainty
-   saealib.MeanPrediction
-   saealib.CORSDistance
+   saealib.acquisition.ExpectedImprovement
+   saealib.acquisition.BatchExpectedImprovement
+   saealib.acquisition.LowerConfidenceBound
+   saealib.acquisition.MaxUncertainty
+   saealib.acquisition.MeanPrediction
+   saealib.acquisition.CORSDistance
    saealib.acquisition.CORSReference
-   saealib.ProbabilityOfFeasibility
-   saealib.ProductOfFeasibility
-   saealib.EHVIAcquisition
-   saealib.ParEGOAcquisition
-   saealib.SMSEGOAcquisition
+   saealib.acquisition.ProbabilityOfFeasibility
+   saealib.acquisition.ProductOfFeasibility
+   saealib.acquisition.EHVI
+   saealib.acquisition.ParEGO
+   saealib.acquisition.SMSEGO
 ```
 
 ```{eval-rst}
@@ -42,7 +42,7 @@ related_layers: [layer3]
 
 ## CORSDistance
 
-`CORSDistance` applies the CORS distance constraint to predicted-mean scores.
+`sl.acquisition.CORSDistance` applies the CORS distance constraint to predicted-mean scores.
 `prepare(archive, rng=None)` selects the beta value from
 `self.progress.decision_count` and returns a `CORSReference` carrying it alongside
 the evaluated points, so the first decision uses the first search-pattern entry
@@ -50,8 +50,8 @@ and later decisions repeat the pattern cyclically. `evaluate()` uses
 `prediction.x` when present and otherwise the candidate coordinates passed to
 `evaluate()`; a direct `score()` call requires `prediction.x`. The canonical
 source-faithful configuration sends one candidate to true evaluation per
-decision, for example with `PreSelectionStrategy(..., n_select=1)` or
-`TopKEvaluation(1)`.
+decision, for example with `sl.strategy.PreSelection(..., n_select=1)` or
+`sl.evaluation_planner.TopK(1)`.
 
 With `delta=None`, the distance scale is approximated from the current
 candidate pool as the maximum minimum distance to the evaluated archive. A

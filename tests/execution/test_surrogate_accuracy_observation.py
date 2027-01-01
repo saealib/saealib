@@ -15,31 +15,32 @@ from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
     MeanPrediction,
-    MixedFeedback,
-    MutationUniform,
     Optimizer,
     Problem,
-    RatioEvaluation,
-    RBFSurrogate,
-    SequentialSelection,
-    SerialEvaluator,
-    TruncationSelection,
     max_gen,
 )
 from saealib.component import Component
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import Ratio
+from saealib.evaluator import Serial
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution.driving import Optimizer as DrivingOptimizer
 from saealib.execution.islands import Islands
+from saealib.feedback import Mixed
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import IndividualBased
+from saealib.surrogate import RBF
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective, KNNObjective
+from saealib.survivor_selection import Truncation
 
 
 class _Reported(Component):
@@ -65,21 +66,21 @@ def _problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.1),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.1),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
-def _ib_strategy(manager: Any) -> IndividualBasedStrategy:
-    return IndividualBasedStrategy(
+def _ib_strategy(manager: Any) -> IndividualBased:
+    return IndividualBased(
         0.5,
         surrogate_manager=manager,
         algorithm=_ga(),
         acquisition=MeanPrediction(),
-        evaluation_planner=RatioEvaluation(0.5, sanitize_nonfinite=True),
-        feedback_builder=MixedFeedback(),
+        evaluation_planner=Ratio(0.5, sanitize_nonfinite=True),
+        feedback_builder=Mixed(),
     )
 
 
@@ -87,7 +88,7 @@ def _ib_optimizer(manager: Any) -> Optimizer:
     return Optimizer(
         _problem(),
         strategy=_ib_strategy(manager),
-        initializer=LHSInitializer(4, 2),
+        initializer=LHS(4, 2),
         termination=max_gen(2),
     )
 
@@ -110,9 +111,9 @@ def test_a_default_ib_run_reports_its_manager_key_as_read_only() -> None:
 def test_reported_accuracies_are_keyed_by_position_and_detached_from_later_fits() -> (
     None
 ):
-    manager = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        ArchiveObjectiveSet(),
+    manager = Global(
+        RBF(Gaussian()),
+        ArchiveObjective(),
         accuracy_evaluator=FixedAccuracyEvaluator(0.8),
     )
     runtime = _ib_optimizer(manager).create_runtime(seed=1)
@@ -163,8 +164,8 @@ def test_an_island_observation_reports_its_own_subtree_accuracy() -> None:
         )
 
     root = Islands([island(), island()], migration_interval=0)
-    root.islands[0].strategy.surrogate_manager = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
+    root.islands[0].strategy.surrogate_manager = Global(
+        RBF(Gaussian()), ArchiveObjective()
     )
     runtime = _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=1)
     try:
@@ -181,9 +182,9 @@ def test_an_island_observation_reports_its_own_subtree_accuracy() -> None:
 
 
 def test_a_local_manager_reports_its_accuracy_at_its_position() -> None:
-    manager = LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        KNNObjectiveSet(3),
+    manager = Local(
+        RBF(Gaussian()),
+        KNNObjective(3),
         accuracy_evaluator=FixedAccuracyEvaluator(0.6),
     )
     runtime = _ib_optimizer(manager).create_runtime(seed=1)
@@ -198,14 +199,14 @@ def test_a_local_manager_reports_its_accuracy_at_its_position() -> None:
 
 
 def test_a_branch_and_solve_copy_report_its_own_subtree_accuracy() -> None:
-    manager = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        ArchiveObjectiveSet(),
+    manager = Global(
+        RBF(Gaussian()),
+        ArchiveObjective(),
         accuracy_evaluator=FixedAccuracyEvaluator(0.8),
     )
     inner = DrivingOptimizer(
         strategy=_ib_strategy(manager),
-        initializer=LHSInitializer(4, 2),
+        initializer=LHS(4, 2),
         termination=max_gen(2),
     )
     _fill_defaults(inner, _problem())
@@ -222,14 +223,14 @@ def test_a_branch_and_solve_copy_report_its_own_subtree_accuracy() -> None:
                 strategy.inner,
                 key="solve",
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         )
         copied = strategy.branch(
             strategy.inner,
             key="branch",
             problem=problem,
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         while copied.step_once().value != "finished":
             pass

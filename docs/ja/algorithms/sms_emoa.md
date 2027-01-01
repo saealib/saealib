@@ -39,12 +39,12 @@ SMS-EMOAは、この超体積指標を評価用途にとどめず、選択演算
 ```{mermaid}
 flowchart TD
     INIT["Initializer<br/>Generate initial population P0 of μ individuals<br/>(L1)"] --> GEN
-    subgraph GEN["One generation (SteadyStateStrategy.step)"]
+    subgraph GEN["One generation (sl.strategy.SteadyState.step)"]
         direction TB
         ASK["GA.ask(n_offspring=1)<br/>Randomly select parent →<br/>SBX crossover →<br/>Polynomial mutation to generate one new individual q_t+1<br/>(手順 L2)"] --> EVAL["True evaluation<br/>(no surrogate involved)"]
         EVAL --> COMB["GA.tell()<br/>Combine Q = Pt ∪ {q_t+1}<br/>(L3)"]
-        COMB --> SORT["HypervolumeComparator.sort_population()<br/>Non-dominated sorting →<br/>HV contribution within front<br/>(L3〜5)"]
-        SORT --> TRUNC["TruncationSelection<br/>Cull the last individual<br/>(smallest contribution in the lowest front)<br/>(L4〜6)"]
+        COMB --> SORT["sl.comparator.Hypervolume.sort_population()<br/>Non-dominated sorting →<br/>HV contribution within front<br/>(L3〜5)"]
+        SORT --> TRUNC["sl.survivor_selection.Truncation<br/>Cull the last individual<br/>(smallest contribution in the lowest front)<br/>(L4〜6)"]
     end
     GEN --> TERM{"Termination condition<br/>reached?"}
     TERM -- "Not yet (L7)" --> GEN
@@ -55,47 +55,38 @@ flowchart TD
 
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
-| 探索アルゴリズム本体 | `GA`（`ask(n_offspring=1)`で新個体を1体だけ生成、`tell()`で $Q=P_t\cup\{q_{t+1}\}$ の結合と生存選択を実行） | L2〜3、L6 |
-| 親選択 | `TournamentSelection(tournament_size=1)`（比較処理を伴わない一様ランダム選択。論文は親選択方式を明記していない） | 手順 L2 |
-| 交叉 | `CrossoverSBX(prob=0.9, eta=20.0)` | 手順 L2 |
-| 突然変異 | `MutationPolynomial(eta=20.0)` | 手順 L2 |
-| 非優越ソート＋フロント内HV寄与度 | `HypervolumeComparator`（`sort_population`が内部で非優越ソートと`hypervolume_contributions`を呼ぶ） | L3〜5 |
-| 生存選択 | `TruncationSelection()`（`comparator.sort_population`の末尾1個体、すなわち最下位フロントで寄与度最小の個体を淘汰） | L4〜6 |
-| 評価戦略 | `SteadyStateStrategy`と`SerialEvaluator`（逐次評価、`max_workers=1`、`max_pending=1`相当） | L2, L6-7（世代内の評価） |
+| 探索アルゴリズム本体 | `sl.algorithm.GA`（`ask(n_offspring=1)`で新個体を1体だけ生成、`tell()`で $Q=P_t\cup\{q_{t+1}\}$ の結合と生存選択を実行） | L2〜3、L6 |
+| 親選択 | `sl.parent_selection.Tournament(tournament_size=1)`（比較処理を伴わない一様ランダム選択。論文は親選択方式を明記していない） | 手順 L2 |
+| 交叉 | `sl.crossover.SBX(prob=0.9, eta=20.0)` | 手順 L2 |
+| 突然変異 | `sl.mutation.Polynomial(eta=20.0)` | 手順 L2 |
+| 非優越ソート＋フロント内HV寄与度 | `sl.comparator.Hypervolume`（`sort_population`が内部で非優越ソートと`hypervolume_contributions`を呼ぶ） | L3〜5 |
+| 生存選択 | `sl.survivor_selection.Truncation()`（`comparator.sort_population`の末尾1個体、すなわち最下位フロントで寄与度最小の個体を淘汰） | L4〜6 |
+| 評価戦略 | `sl.strategy.SteadyState`と`sl.evaluator.Serial`（逐次評価、`max_workers=1`、`max_pending=1`相当） | L2, L6-7（世代内の評価） |
 
-`SteadyStateStrategy`は1ステップに1候補を要求します。以下の忠実な構成例は逐次評価を行い、非同期評価は別の拡張として説明します。
+`sl.strategy.SteadyState`は1ステップに1候補を要求します。以下の忠実な構成例は逐次評価を行い、非同期評価は別の拡張として説明します。
 
 ```python
-from saealib import (
-    GA,
-    HypervolumeComparator,
-    Optimizer,
-    SerialEvaluator,
-    SteadyStateStrategy,
-)
+import saealib as sl
+from saealib import Optimizer
 from saealib.benchmarks import zdt1
-from saealib.crossover import CrossoverSBX
-from saealib.mutation import MutationPolynomial
-from saealib.parent_selection import TournamentSelection
-from saealib.survivor_selection import TruncationSelection
 from saealib.termination import max_fe
 
 
 problem = zdt1(n_var=10)
 
-algorithm = GA(
-    CrossoverSBX(prob=0.9, eta=20.0),
-    MutationPolynomial(eta=20.0),
-    TournamentSelection(tournament_size=1),
-    TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    sl.crossover.SBX(prob=0.9, eta=20.0),
+    sl.mutation.Polynomial(eta=20.0),
+    sl.parent_selection.Tournament(tournament_size=1),
+    sl.survivor_selection.Truncation(),
 )
-evaluator = SerialEvaluator()
+evaluator = sl.evaluator.Serial()
 
 opt = Optimizer(
     problem,
-    comparator=HypervolumeComparator(),
+    comparator=sl.comparator.Hypervolume(),
     algorithm=algorithm,
-    strategy=SteadyStateStrategy(),
+    strategy=sl.strategy.SteadyState(),
     termination=max_fe(2000),
 )
 with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
@@ -104,19 +95,19 @@ with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
 _, pareto_f = result.front()
 ```
 
-`comparator=HypervolumeComparator()`の指定は省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。
+`comparator=sl.comparator.Hypervolume()`の指定は省略できません。 NSGA-IIでは`sl.comparator.NSGA2`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。
 
-**非同期拡張**：評価時間が異なる場合は、`SteadyStateStrategy`を`AsyncEvaluator`（例：`max_workers=2`、`max_pending=2`）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。同じシードでも完了順によって結果が変わるため、固定シードでの再現性が必要な場合は逐次構成を使ってください。現在のランタイムは非同期結果の適用順序とまとまりを記録・再生しません。
+**非同期拡張**：評価時間が異なる場合は、`sl.strategy.SteadyState`を`sl.evaluator.Async`（例：`max_workers=2`、`max_pending=2`）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。同じシードでも完了順によって結果が変わるため、固定シードでの再現性が必要な場合は逐次構成を使ってください。現在のランタイムは非同期結果の適用順序とまとまりを記録・再生しません。
 
 ```python
-from saealib import AsyncEvaluator
+import saealib as sl
 
-async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+async_evaluator = sl.evaluator.Async(sl.evaluator.Serial(), max_workers=2, max_pending=2)
 async_opt = Optimizer(
     problem,
-    comparator=HypervolumeComparator(),
+    comparator=sl.comparator.Hypervolume(),
     algorithm=algorithm,
-    strategy=SteadyStateStrategy(),
+    strategy=sl.strategy.SteadyState(),
 )
 with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
     runtime.run()
@@ -125,7 +116,7 @@ with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
 
 ## 原法との差分
 
-原法のSMS-EMOAは一度に1個体を評価する定常状態手続きを使います。この設計により、最下位フロントのハイパーボリューム計算は最大でも$\mu+1$個に制限されます。上の構成も`SteadyStateStrategy`で一度に1個体を生成します。代わりに`DirectStrategy`が世代ごとに複数個体を生成すると、`HypervolumeComparator`は全フロントにわたるハイパーボリューム寄与を順位付けするため、最下位フロントだけを対象とする原法の手続きには従わなくなります。原法は親選択を指定していないため、例では比較を行わない`TournamentSelection(tournament_size=1)`を使います。`HypervolumeComparator`は論文に記載されたSMS-EMOAのdp変種も実装しておらず、基本的なハイパーボリューム寄与だけを提供します。
+原法のSMS-EMOAは一度に1個体を評価する定常状態手続きを使います。この設計により、最下位フロントのハイパーボリューム計算は最大でも$\mu+1$個に制限されます。上の構成も`sl.strategy.SteadyState`で一度に1個体を生成します。代わりに`sl.strategy.Direct`が世代ごとに複数個体を生成すると、`sl.comparator.Hypervolume`は全フロントにわたるハイパーボリューム寄与を順位付けするため、最下位フロントだけを対象とする原法の手続きには従わなくなります。原法は親選択を指定していないため、例では比較を行わない`sl.parent_selection.Tournament(tournament_size=1)`を使います。`sl.comparator.Hypervolume`は論文に記載されたSMS-EMOAのdp変種も実装しておらず、基本的なハイパーボリューム寄与だけを提供します。
 
 ## パラメータと変種
 
@@ -135,22 +126,22 @@ with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
 
 排他的寄与度は1点抜きでサイズ$k$のフロントに対し$k$回のHV計算を要するため、フロント1つ分の計算は$O(k^{m} \log k)$になります。 論文の削減手順は最下位フロント（サイズ高々$\mu+1$）だけにこれを適用するため、1世代あたり$O(\mu^{m} \log \mu)$に収まります{cite}`beume2007smsemoa`。
 
-`HypervolumeComparator`は全フロントに対して寄与度を計算する一般化を行いますが、フロントサイズの総和は$\mu+1$を超えないため、漸近的な上界は$O(\mu^{m} \log \mu)$のまま変わりません。
+`sl.comparator.Hypervolume`は全フロントに対して寄与度を計算する一般化を行いますが、フロントサイズの総和は$\mu+1$を超えないため、漸近的な上界は$O(\mu^{m} \log \mu)$のまま変わりません。
 
 **代替のreduce手続き（"SMS-EMOA dp"）**：論文は、超体積寄与度の代わりに支配点数$d(s, P(t))$を使う高速な変種も提案しています。
 
-**参照点の扱い**：`HypervolumeComparator(reference_point=...)`では固定値を指定できます。`None`の場合は、論文の定義どおり各目的の最悪値に1.0を加えて、各世代の各フロントの参照点を計算します。2目的の場合は、参照点を計算せずに両端の境界解を残す論文の扱いに従います。
+**参照点の扱い**：`sl.comparator.Hypervolume(reference_point=...)`では固定値を指定できます。`None`の場合は、論文の定義どおり各目的の最悪値に1.0を加えて、各世代の各フロントの参照点を計算します。2目的の場合は、参照点を計算せずに両端の境界解を残す論文の扱いに従います。
 
-**支配述語の差し替え**：`HypervolumeComparator(reference_point=..., dominator=...)`で、既定の`ParetoDominator`以外の[Dominator](../concepts/problem_and_ranking/dominance.md)を注入できます。非劣ソートの結果が変わるため、フロント分割と寄与度計算の対象となる個体群もこの支配述語に依存します。
+**支配述語の差し替え**：`sl.comparator.Hypervolume(reference_point=..., dominator=...)`で、既定の`sl.comparator.dominator.Pareto`以外の[sl.comparator.dominator.Dominator](../concepts/problem_and_ranking/dominance.md)を注入できます。非劣ソートの結果が変わるため、フロント分割と寄与度計算の対象となる個体群もこの支配述語に依存します。
 
 ## 関連
 
 - [文献リファレンス](../references.md)：出典の完全な書誌情報
-- [Comparator](../concepts/problem_and_ranking/comparators.md)：`HypervolumeComparator`の詳しい仕様、個体群相対的なComparatorの扱い
-- [Crossover](../concepts/search_algorithms/crossover.md): `CrossoverSBX`を含む交叉演算子の一覧
-- [Mutation](../concepts/search_algorithms/mutation.md): `MutationPolynomial`を含む突然変異演算子の一覧
-- [ParentSelection](../concepts/search_algorithms/parent_selection.md)：`TournamentSelection`の詳しい使い方
-- [SurvivorSelection](../concepts/search_algorithms/survivor_selection.md)：`TruncationSelection`の詳しい使い方
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)：独自Strategyの実装方法、`ask()`の`n_offspring`引数
+- [sl.comparator.Comparator](../concepts/problem_and_ranking/comparators.md)：`sl.comparator.Hypervolume`の詳しい仕様、個体群相対的なComparatorの扱い
+- [sl.crossover.Crossover](../concepts/search_algorithms/crossover.md): `sl.crossover.SBX`を含む交叉演算子の一覧
+- [sl.mutation.Mutation](../concepts/search_algorithms/mutation.md): `sl.mutation.Polynomial`を含む突然変異演算子の一覧
+- [sl.parent_selection.ParentSelection](../concepts/search_algorithms/parent_selection.md)：`sl.parent_selection.Tournament`の詳しい使い方
+- [sl.survivor_selection.SurvivorSelection](../concepts/search_algorithms/survivor_selection.md)：`sl.survivor_selection.Truncation`の詳しい使い方
+- [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)：独自Strategyの実装方法、`ask()`の`n_offspring`引数
 - [NonDominatedSorting](../concepts/problem_and_ranking/nondominated_sorting.md)：非劣ソートの実装詳細
-- [Dominator](../concepts/problem_and_ranking/dominance.md)：`dominator`引数で差し替えられる支配述語の一覧
+- [sl.comparator.dominator.Dominator](../concepts/problem_and_ranking/dominance.md)：`dominator`引数で差し替えられる支配述語の一覧

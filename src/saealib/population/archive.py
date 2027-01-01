@@ -1136,7 +1136,7 @@ class ParetoMixin:
         Per-objective direction (+1 maximize, -1 minimize).
         ``None`` defaults to all-minimize.
     dominator : Dominator or None, optional
-        Dominance predicate.  ``None`` defaults to ``ParetoDominator()``.
+        Dominance predicate.  ``None`` defaults to ``Pareto()``.
     eps_cv : float, optional
         Fallback feasibility threshold on ``cv``, used only when the archive
         cannot decide feasibility from the constraints. Default: 0.0, which
@@ -1191,12 +1191,10 @@ class ParetoMixin:
             raise ValidationError(f"key_attr '{key_attr}' is not defined in attrs")
 
         # Import here to avoid circular imports at module load time.
-        from saealib.comparator.dominator import ParetoDominator
+        from saealib.comparator.dominator import Pareto
 
         self.direction = direction
-        self.dominator: Dominator = (
-            dominator if dominator is not None else ParetoDominator()
-        )
+        self.dominator: Dominator = dominator if dominator is not None else Pareto()
         self.eps_cv = eps_cv
         self.constraints = list(constraints) if constraints else None
         self.key_attr = key_attr

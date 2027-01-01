@@ -1,16 +1,8 @@
 """Run asynchronous steady-state evaluation."""
 
+import saealib as sl
 from saealib import (
-    GA,
-    AsyncEvaluator,
-    CrossoverBLXAlpha,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
-    SequentialSelection,
-    SerialEvaluator,
-    SteadyStateStrategy,
-    TruncationSelection,
     max_fe,
 )
 
@@ -23,18 +15,18 @@ except ModuleNotFoundError:
 def main():
     """Run bounded asynchronous evaluation and return its final observation."""
     problem = reference_problem()
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+    evaluator = sl.evaluator.Async(sl.evaluator.Serial(), max_workers=2, max_pending=2)
     optimizer = Optimizer(
         problem,
-        strategy=SteadyStateStrategy(
-            algorithm=GA(
-                crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-                mutation=MutationUniform(prob_var=0.3),
-                parent_selection=SequentialSelection(),
-                survivor_selection=TruncationSelection(),
+        strategy=sl.strategy.SteadyState(
+            algorithm=sl.algorithm.GA(
+                crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+                mutation=sl.mutation.Uniform(prob_var=0.3),
+                parent_selection=sl.parent_selection.Sequential(),
+                survivor_selection=sl.survivor_selection.Truncation(),
             )
         ),
-        initializer=LHSInitializer(2, 2, seed=31),
+        initializer=sl.initializer.LHS(2, 2, seed=31),
         termination=max_fe(6),
     )
     with optimizer.create_runtime(seed=31, evaluator=evaluator) as runtime:

@@ -46,7 +46,7 @@ class _PymooCrossoverLike(Protocol):
         ...
 
 
-class PymooCrossover(_CheckedProbabilityCrossover):
+class Pymoo(_CheckedProbabilityCrossover):
     """
     Adapter wrapping a pymoo crossover operator as a saealib ``Crossover``.
 

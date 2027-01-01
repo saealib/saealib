@@ -9,8 +9,13 @@ import numpy as np
 
 from _support.component_fixtures import FixedDrawer, FixedInitializer
 from _support.strategy_nodes import FixedStrategy, ScriptedStrategy
-from saealib import RandomInitializer, ReplaceInPopulation, max_fe, max_gen
+from saealib import (
+    ReplaceInPopulation,
+    max_fe,
+    max_gen,
+)
 from saealib.execution.driving import Optimizer, Proposal
+from saealib.initializer import Random
 from saealib.problem import Problem
 
 
@@ -130,7 +135,7 @@ def child_optimizer_and_strategy(
     strategy = ScriptedStrategy(n=n)
     child = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(n, n),
+        initializer=Random(n, n),
         termination=max_gen(5) if termination is None else termination,
         problem=problem,
     )

@@ -9,25 +9,25 @@ from _support.run_copies import run_copy
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
-    IndividualBasedStrategy,
-    MutationUniform,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
 )
-from saealib.evaluator import SerialEvaluator
+from saealib.crossover import BLXAlpha
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.initializer import RandomInitializer
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import IndividualBased
+from saealib.survivor_selection import Truncation
 
 
-class _CountingSelection(SequentialSelection):
+class _CountingSelection(Sequential):
     def __init__(self) -> None:
         super().__init__()
         self.calls = 0
@@ -48,34 +48,32 @@ def _problem() -> Problem:
     )
 
 
-def _ga(selection: SequentialSelection | None = None) -> GA:
+def _ga(selection: Sequential | None = None) -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection() if selection is None else selection,
-        TruncationSelection(),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential() if selection is None else selection,
+        Truncation(),
     )
 
 
 def _runtime(problem: Problem) -> _Runtime:
     root = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.4),
-        initializer=RandomInitializer(6, 4),
+        strategy=IndividualBased(0.4),
+        initializer=Random(6, 4),
         termination=max_gen(4),
     )
     _fill_defaults(root, problem)
-    return _Runtime(root, problem, SerialEvaluator(), seed=1)
+    return _Runtime(root, problem, Serial(), seed=1)
 
 
-def _apply_replacement(
-    runtime: _Runtime, path: str, selection: SequentialSelection
-) -> None:
+def _apply_replacement(runtime: _Runtime, path: str, selection: Sequential) -> None:
     algorithm = _ga(selection)
     if path == "request":
         runtime.request(ReplaceComponent("strategy.algorithm", algorithm))
     elif path == "pending":
-        strategy = root_strategy(runtime, IndividualBasedStrategy)
+        strategy = root_strategy(runtime, IndividualBased)
         strategy.pending.algorithm = algorithm
     else:
 
@@ -104,7 +102,7 @@ def test_replacing_the_algorithm_runs_its_selection(
         selection = _CountingSelection()
         _apply_replacement(runtime, path, selection)
         assert runtime.step() is StepStatus.ADVANCED
-        algorithm = root_strategy(runtime, IndividualBasedStrategy).algorithm
+        algorithm = root_strategy(runtime, IndividualBased).algorithm
         assert isinstance(algorithm, GA)
         placed = algorithm.parent_selection
         assert isinstance(placed, _CountingSelection)
@@ -123,7 +121,7 @@ def test_replacing_with_a_driven_component_keeps_its_identity() -> None:
         runtime.request(ReplaceComponent("strategy.algorithm", driven))
         assert runtime.step() is StepStatus.ADVANCED
         driven = run_copy(runtime, driven)
-        assert root_strategy(runtime, IndividualBasedStrategy).algorithm is driven
+        assert root_strategy(runtime, IndividualBased).algorithm is driven
     finally:
         runtime.close()
 
@@ -133,8 +131,8 @@ def test_rejected_request_leaves_a_driven_component_unchanged() -> None:
     runtime = _runtime(problem)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        strategy = root_strategy(runtime, IndividualBasedStrategy)
-        caller = IndividualBasedStrategy(
+        strategy = root_strategy(runtime, IndividualBased)
+        caller = IndividualBased(
             0.1,
             algorithm=_ga(),
             surrogate_manager=strategy.surrogate_manager,

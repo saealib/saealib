@@ -7,7 +7,7 @@ page_type: reference
 # 最適化戦略
 
 組み込みStrategyは、候補生成、評価計画、Feedback、Population更新を構成します。
-独自Strategyは`OptimizationStrategy`を継承し、`propose()`と`apply_results()`を実装して、ランタイムの提案型を返し、受け取ります。
+独自Strategyは`sl.strategy.OptimizationStrategy`を継承し、`propose()`と`apply_results()`を実装して、ランタイムの提案型を返し、受け取ります。
 
 ## 基底
 
@@ -16,7 +16,7 @@ page_type: reference
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.OptimizationStrategy
+   saealib.strategy.OptimizationStrategy
 ```
 
 ## 実装
@@ -26,11 +26,11 @@ page_type: reference
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.GenerationBasedStrategy
-   saealib.IndividualBasedStrategy
-   saealib.PreSelectionStrategy
-   saealib.DirectStrategy
-   saealib.SteadyStateStrategy
+   saealib.strategy.GenerationBased
+   saealib.strategy.IndividualBased
+   saealib.strategy.PreSelection
+   saealib.strategy.Direct
+   saealib.strategy.SteadyState
 ```
 
 ## Island実行

@@ -13,23 +13,25 @@ from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
 from saealib import (
     GA,
     AcquisitionResult,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
-    LHSInitializer,
     MeanPrediction,
     Optimizer,
-    PreSelectionStrategy,
-    SerialEvaluator,
     max_fe,
 )
 from saealib.evaluation_planner import (
     EvaluateAll,
-    RatioEvaluation,
-    TopKEvaluation,
+    Ratio,
+    TopK,
 )
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import StepStatus
+from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+)
 from saealib.surrogate.manager import SurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -40,8 +42,8 @@ from saealib.surrogate.prediction import SurrogatePrediction
 @pytest.mark.parametrize(
     "planner",
     [
-        pytest.param(lambda: TopKEvaluation(3), id="top-k"),
-        pytest.param(lambda: RatioEvaluation(0.5), id="ratio"),
+        pytest.param(lambda: TopK(3), id="top-k"),
+        pytest.param(lambda: Ratio(0.5), id="ratio"),
         pytest.param(EvaluateAll, id="all"),
     ],
 )
@@ -57,9 +59,9 @@ def test_remaining_budget_limits_every_bundled_planner(
         "evaluation_planner": planner(),
     }
     strategy = {
-        "ib": lambda: IndividualBasedStrategy(0.5, **parts),
-        "ps": lambda: PreSelectionStrategy(8, 3, **parts),
-        "gb": lambda: GenerationBasedStrategy(1, **parts),
+        "ib": lambda: IndividualBased(0.5, **parts),
+        "ps": lambda: PreSelection(8, 3, **parts),
+        "gb": lambda: GenerationBased(1, **parts),
     }[kind]()
     evaluator = ScriptedEvaluator()
     with checked_runtime(
@@ -73,13 +75,13 @@ def test_remaining_budget_limits_every_bundled_planner(
 
 @pytest.mark.parametrize(
     "planner",
-    [lambda: TopKEvaluation(3), lambda: RatioEvaluation(0.5), EvaluateAll],
+    [lambda: TopK(3), lambda: Ratio(0.5), EvaluateAll],
 )
 def test_generation_strategy_caps_k_when_budget_reduces_candidates(
     planner: Any, checked_runtime: Any
 ) -> None:
     problem = sphere_problem_bounded_by_five()
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         1,
         algorithm=baseline_ga(problem),
         surrogate_manager=rbf_surrogate_manager(),
@@ -100,18 +102,18 @@ def test_k_larger_than_candidates_with_an_unused_budget_is_still_refused(
     checked_runtime: Any,
 ) -> None:
     problem = sphere_problem_bounded_by_five()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         2,
         2,
         algorithm=baseline_ga(problem),
         surrogate_manager=rbf_surrogate_manager(),
         acquisition=MeanPrediction(),
-        evaluation_planner=TopKEvaluation(5),
+        evaluation_planner=TopK(5),
     )
     optimizer = Optimizer(
         problem.derive(hard_max_fe=100),
         strategy=strategy,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_fe(100),
     )
     with checked_runtime(optimizer, seed=7, evaluator=ScriptedEvaluator()) as runtime:
@@ -124,12 +126,12 @@ def _optimizer(problem: Any, strategy: Any) -> Any:
     return Optimizer(
         problem.derive(hard_max_fe=9),
         strategy=strategy,
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(100),
     )
 
 
-class _OverridingTopK(TopKEvaluation):
+class _OverridingTopK(TopK):
     def plan(self, candidates, acquisition, *, k=None):
         return super().plan(candidates, acquisition, k=k)
 
@@ -138,7 +140,7 @@ def test_a_subclass_that_overrides_plan_is_still_refused_over_budget(
     checked_runtime: Any,
 ) -> None:
     problem = sphere_problem_bounded_by_five()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         8,
         3,
         algorithm=baseline_ga(problem),
@@ -181,7 +183,7 @@ class _ProposalRecordingGA(GA):
         return candidates
 
 
-class _RecordingSerial(SerialEvaluator):
+class _RecordingSerial(Serial):
     def __init__(self) -> None:
         self.inputs: list[list[float]] = []
 
@@ -226,8 +228,8 @@ def test_evaluate_all_keeps_candidate_order_and_ignores_scores() -> None:
 @pytest.mark.parametrize(
     ("planner", "expected"),
     [
-        pytest.param(TopKEvaluation(2), [11, 13], id="top-k"),
-        pytest.param(RatioEvaluation(0.5), [11, 13], id="ratio"),
+        pytest.param(TopK(2), [11, 13], id="top-k"),
+        pytest.param(Ratio(0.5), [11, 13], id="ratio"),
         pytest.param(EvaluateAll(), [10, 11, 12, 13], id="all"),
     ],
 )
@@ -256,8 +258,8 @@ def test_planners_select_the_best_scoring_rows(
 @pytest.mark.parametrize(
     "planner",
     [
-        pytest.param(lambda: TopKEvaluation(3), id="top-k"),
-        pytest.param(lambda: RatioEvaluation(0.5), id="ratio"),
+        pytest.param(lambda: TopK(3), id="top-k"),
+        pytest.param(lambda: Ratio(0.5), id="ratio"),
         pytest.param(EvaluateAll, id="all"),
     ],
 )
@@ -272,9 +274,9 @@ def test_planners_stop_when_their_plan_exceeds_the_budget(
         "evaluation_planner": planner(),
     }
     strategy = {
-        "ib": lambda: IndividualBasedStrategy(0.5, **parts),
-        "ps": lambda: PreSelectionStrategy(8, 3, **parts),
-        "gb": lambda: GenerationBasedStrategy(1, **parts),
+        "ib": lambda: IndividualBased(0.5, **parts),
+        "ps": lambda: PreSelection(8, 3, **parts),
+        "gb": lambda: GenerationBased(1, **parts),
     }[kind]()
     evaluator = _RecordingSerial()
     _ProposalRecordingGA.proposed_x.clear()

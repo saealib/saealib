@@ -16,21 +16,20 @@ _KIND_NAMES = {
 _COMPARES = "compares predictions with the objective values of the archive"
 _WORKING_PAIRS = {
     "": (
-        "For example, add a manager named 'objective' that trains on "
-        "ArchiveObjectiveSet."
+        "For example, add a manager named 'objective' that trains on ArchiveObjective."
     ),
     "score": (
-        "For example, use PreSelectionStrategy or IndividualBasedStrategy with its "
+        "For example, use PreSelection or IndividualBased with its "
         "default feedback builder and MeanPrediction, or train the surrogate on "
-        "ArchiveObjectiveSet."
+        "ArchiveObjective."
     ),
     "constraint": (
-        "For example, use PreSelectionStrategy or IndividualBasedStrategy with its "
-        "default feedback builder, SklearnGPRSurrogate, and ProbabilityOfFeasibility, "
-        "or train the surrogate on ArchiveObjectiveSet."
+        "For example, use PreSelection or IndividualBased with its "
+        "default feedback builder, SklearnGPR, and ProbabilityOfFeasibility, "
+        "or train the surrogate on ArchiveObjective."
     ),
 }
-_BUNDLED_SETS = {"score": "TopKBipartitionSet", "constraint": "ConstraintObjectiveSet"}
+_BUNDLED_SETS = {"score": "TopKBipartition", "constraint": "ConstraintObjective"}
 
 # The attributes an acquisition function uses to state its prediction channels.
 _CHANNEL_ATTRIBUTE = "channels"

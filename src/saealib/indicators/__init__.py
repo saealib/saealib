@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib.comparator.dominator import ParetoDominator
+from saealib.comparator.dominator import Pareto
 from saealib.exceptions import ValidationError
 from saealib.indicators.weight_vectors import uniform_weight_vectors
 
@@ -495,7 +495,7 @@ def _non_dominated(f: np.ndarray) -> np.ndarray:
         return f
     # dom[i, j] = True iff row i dominates row j; a row is dominated when any
     # column of dom is True for it (i.e. dom.any(axis=0)[j] is True).
-    dom = ParetoDominator().dominance_matrix(f)
+    dom = Pareto().dominance_matrix(f)
     dominated = dom.any(axis=0)
     return f[~dominated]
 

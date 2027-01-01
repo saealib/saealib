@@ -30,7 +30,7 @@ from saealib.execution.preparation._report import (
     _check_weights,
 )
 from saealib.problem.constraint import _feasible_intervals
-from saealib.repair import GradientRepair
+from saealib.repair import Gradient
 
 __all__ = ["_component_checks"]
 
@@ -463,14 +463,12 @@ def _pymoo_constraint_rule_diagnostics(
 ) -> tuple[Diagnostic, ...]:
     """Refuse a constraint rule a pymoo algorithm cannot rank with."""
     from saealib.algorithm.pymoo_algorithm import (
-        PymooAlgorithm,
+        Pymoo,
         _pymoo_rule_error,
         _pymoo_rule_supported,
     )
 
-    if not any(
-        isinstance(part.tree[position], PymooAlgorithm) for position in part.positions
-    ):
+    if not any(isinstance(part.tree[position], Pymoo) for position in part.positions):
         return ()
     comparator_position = part.root.child_attribute("comparator")
     comparator = part.tree.get(comparator_position)
@@ -493,7 +491,7 @@ def _pymoo_constraint_rule_diagnostics(
             code="pymoo_unsupported_constraint_rule",
             message=str(error),
             path=path,
-            resolutions=("Use FeasibilityFirst or Penalty for a PymooAlgorithm run.",),
+            resolutions=("Use FeasibilityFirst or Penalty for a Pymoo run.",),
         ),
     )
 
@@ -769,7 +767,7 @@ def _repair_interval_diagnostics(
     integer_only = _integer_only_problem(problem)
     found: list[Diagnostic] = []
     for position in part.positions:
-        if not isinstance(part.tree[position], GradientRepair):
+        if not isinstance(part.tree[position], Gradient):
             continue
         if integer_only:
             found.append(
@@ -777,14 +775,13 @@ def _repair_interval_diagnostics(
                     severity=Severity.ERROR,
                     code="gradient_repair_integer_only",
                     message=(
-                        "GradientRepair cannot repair an integer-only problem: "
+                        "Gradient cannot repair an integer-only problem: "
                         "constraint functions receive integer arrays and "
                         "finite-difference gradients need fractional perturbations."
                     ),
                     path=position,
                     resolutions=(
-                        "Drop GradientRepair, or use continuous variables for the "
-                        "problem.",
+                        "Drop Gradient, or use continuous variables for the problem.",
                     ),
                 )
             )

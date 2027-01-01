@@ -29,8 +29,8 @@ from saealib.comparator.constraint_rule import (
 from saealib.comparator.constraint_rule import _IdentityKey as _IdentityKey
 from saealib.comparator.dominator import (
     Dominator,
-    EpsilonDominator,
-    ParetoDominator,
+    Epsilon,
+    Pareto,
 )
 from saealib.component._direction import (
     _Directed,
@@ -55,16 +55,16 @@ if TYPE_CHECKING:
     from saealib.problem import Problem
 
 __all__ = [
+    "NSGA2",
+    "NSGA3",
+    "RNSGA2",
+    "SPEA2",
     "Comparator",
-    "EpsilonDominanceComparator",
-    "HypervolumeComparator",
-    "NSGA2Comparator",
-    "NSGA3Comparator",
+    "EpsilonDominance",
+    "Hypervolume",
     "ParetoComparator",
-    "RNSGA2Comparator",
-    "SPEA2Comparator",
-    "SingleObjectiveComparator",
-    "WeightedSumComparator",
+    "SingleObjective",
+    "WeightedSum",
     "default_comparator",
 ]
 
@@ -129,9 +129,9 @@ def _pair_dominance_signs(
     direction: np.ndarray | None,
 ) -> np.ndarray | None:
     """Return ``-1``, ``1``, or ``0`` for each pair under dominance."""
-    if type(dominator) is ParetoDominator:
+    if type(dominator) is Pareto:
         quantize = None
-    elif type(dominator) is EpsilonDominator:
+    elif type(dominator) is Epsilon:
         quantize = dominator._quantize
     else:
         return None
@@ -943,7 +943,7 @@ register_role(
 )
 
 
-class SingleObjectiveComparator(Comparator):
+class SingleObjective(Comparator):
     """Comparator for single-objective optimization.
 
     Parameters
@@ -975,7 +975,7 @@ class SingleObjectiveComparator(Comparator):
         if f.ndim != 2 or f.shape[1] != 1:
             columns = f.shape[1] if f.ndim == 2 else 0
             raise ValidationError(
-                f"SingleObjectiveComparator cannot rank {columns} value columns; "
+                f"SingleObjective cannot rank {columns} value columns; "
                 "use a multi-objective comparator for extra columns"
             )
         return f
@@ -1032,7 +1032,7 @@ class SingleObjectiveComparator(Comparator):
         return _scalar_signs(first[:, 0] * d, second[:, 0] * d, self.eps_obj)
 
 
-class WeightedSumComparator(Comparator):
+class WeightedSum(Comparator):
     """Comparator for multi-objective optimization via weighted scalarization.
 
     The score of a row is the sum over the objectives of direction x weight x
@@ -1133,7 +1133,7 @@ class ParetoComparator(Comparator):
     NaN objective values are treated as non-dominating and placed last within
     the feasible block (consistent with non_dominated_sort).
 
-    This class is a concrete base for Pareto-based comparators. NSGA2Comparator
+    This class is a concrete base for Pareto-based comparators. NSGA2
     inherits from it and overrides sort_population to add crowding-distance-based
     secondary ordering within each front.
 
@@ -1157,9 +1157,7 @@ class ParetoComparator(Comparator):
     ):
         super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
         self._sorter = sorter
-        self._dominator: Dominator = (
-            dominator if dominator is not None else ParetoDominator()
-        )
+        self._dominator: Dominator = dominator if dominator is not None else Pareto()
 
     @property
     def sorter(self) -> NonDominatedSorter:
@@ -1202,7 +1200,7 @@ class ParetoComparator(Comparator):
         )
 
 
-class NSGA2Comparator(ParetoComparator):
+class NSGA2(ParetoComparator):
     """Comparator for multi-objective optimization via NSGA-II style ranking.
 
     Extends ParetoComparator with crowding-distance-based secondary ordering:
@@ -1309,7 +1307,7 @@ class NSGA2Comparator(ParetoComparator):
         return super()._fast_pair_signs(first, second)
 
 
-class SPEA2Comparator(Comparator):
+class SPEA2(Comparator):
     """Comparator implementing SPEA2 fitness-based ranking (Zitzler et al., 2001).
 
     SPEA2 fitness ``F(i) = R(i) + D(i)`` is computed over the **entire feasible
@@ -1343,7 +1341,7 @@ class SPEA2Comparator(Comparator):
     eps_obj : float
         Epsilon for objective-value equality (stored for interface compatibility).
     dominator : Dominator or None
-        Dominance predicate.  ``None`` defaults to :class:`ParetoDominator`.
+        Dominance predicate.  ``None`` defaults to :class:`Pareto`.
 
     References
     ----------
@@ -1367,9 +1365,7 @@ class SPEA2Comparator(Comparator):
         constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
-        self._dominator: Dominator = (
-            dominator if dominator is not None else ParetoDominator()
-        )
+        self._dominator: Dominator = dominator if dominator is not None else Pareto()
 
     @property
     def dominator(self) -> Dominator:
@@ -1573,7 +1569,7 @@ def _hv_default_reference_point(
     return worst + offset
 
 
-class HypervolumeComparator(ParetoComparator):
+class Hypervolume(ParetoComparator):
     """Comparator using front rank and exclusive HV contribution (SMS-EMOA style).
 
     Ordering rules:
@@ -1644,7 +1640,7 @@ class HypervolumeComparator(ParetoComparator):
     sorter : NonDominatedSorter
         Non-dominated sorting callable.
     dominator : Dominator or None
-        Dominance predicate.  ``None`` defaults to :class:`ParetoDominator`.
+        Dominance predicate.  ``None`` defaults to :class:`Pareto`.
 
     References
     ----------
@@ -1828,10 +1824,10 @@ class HypervolumeComparator(ParetoComparator):
         return signs
 
 
-class EpsilonDominanceComparator(ParetoComparator):
+class EpsilonDominance(ParetoComparator):
     """Comparator using ε-box dominance instead of standard Pareto dominance.
 
-    Wraps :class:`EpsilonDominator` and injects it into the
+    Wraps :class:`Epsilon` and injects it into the
     :class:`ParetoComparator` dominance seam via the ``dominator=`` argument.
     Front ranking, infeasibility handling, and constraint-domination logic are
     all inherited unchanged from :class:`ParetoComparator`.
@@ -1861,7 +1857,7 @@ class EpsilonDominanceComparator(ParetoComparator):
         shape ``(n_obj,)`` sets per-objective widths.  All values must be
         strictly positive (> 0).
     mode : {"additive", "multiplicative"}
-        Quantization mode passed to :class:`EpsilonDominator`.
+        Quantization mode passed to :class:`Epsilon`.
         ``"additive"`` (default): box index = ``floor(f_i / eps_i)``.
         ``"multiplicative"``: box index = ``floor(log f_i / log(1 + eps_i))``;
         requires strictly positive objective values.
@@ -1886,18 +1882,18 @@ class EpsilonDominanceComparator(ParetoComparator):
         super().__init__(
             eps_obj=eps_obj,
             sorter=sorter,
-            dominator=EpsilonDominator(eps, mode),
+            dominator=Epsilon(eps, mode),
             constraint_rule=constraint_rule,
         )
 
     @property
     def eps(self) -> float | np.ndarray:
-        """Box size(s) used by the underlying EpsilonDominator."""
+        """Box size(s) used by the underlying Epsilon."""
         return self._dominator.eps  # ty: ignore[missing-attribute]
 
     @property
     def mode(self) -> str:
-        """Quantization mode of the underlying EpsilonDominator."""
+        """Quantization mode of the underlying Epsilon."""
         return self._dominator.mode  # ty: ignore[missing-attribute]
 
 
@@ -2036,7 +2032,7 @@ def _niche_count_select(
     return np.array(selected, dtype=int)
 
 
-class NSGA3Comparator(ParetoComparator):
+class NSGA3(ParetoComparator):
     """Comparator for many-objective optimization via NSGA-III style ranking.
 
     Extends ParetoComparator with reference-point-based niche preservation:
@@ -2182,7 +2178,7 @@ class NSGA3Comparator(ParetoComparator):
         return np.asarray(sorted_rows, dtype=np.intp)
 
 
-class RNSGA2Comparator(ParetoComparator):
+class RNSGA2(ParetoComparator):
     """Comparator for multi-objective optimization via R-NSGA-II style ranking.
 
     Extends ParetoComparator with reference-point-based secondary ordering:
@@ -2387,15 +2383,15 @@ def default_comparator(
     Returns
     -------
     Comparator
-        ``SingleObjectiveComparator`` when ``n_obj == 1``, otherwise
-        ``NSGA2Comparator``.
+        ``SingleObjective`` when ``n_obj == 1``, otherwise
+        ``NSGA2``.
     """
     if n_obj == 1:
-        return SingleObjectiveComparator(
+        return SingleObjective(
             eps_obj=eps_obj,
             constraint_rule=constraint_rule,
         )
-    return NSGA2Comparator(
+    return NSGA2(
         eps_obj=eps_obj,
         constraint_rule=constraint_rule,
     )

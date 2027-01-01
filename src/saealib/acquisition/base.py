@@ -134,10 +134,7 @@ def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) 
         return
 
     for name in _channels(acquisition):
-        if (
-            isinstance(acquisition, CompositeAcquisition)
-            and name not in acquisition.acquisitions
-        ):
+        if isinstance(acquisition, Composite) and name not in acquisition.acquisitions:
             continue
         channel = prediction.channels.get(name)
         if channel is None:
@@ -932,11 +929,11 @@ class PointwiseAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=scores)
 
 
-class CompositeAcquisition(AcquisitionFunction):
+class Composite(AcquisitionFunction):
     """
     Combine per-channel acquisition scores from a multi-channel prediction.
 
-    Pairs with :class:`~saealib.surrogate.manager.CompositeSurrogateManager`
+    Pairs with :class:`~saealib.surrogate.manager.Composite`
     The manager only composes predictions (one named ``PredictionChannel`` per
     sub-manager); this acquisition composes the
     *scores*. It never stores or invokes a ``SurrogateManager`` -- it only
@@ -966,9 +963,7 @@ class CompositeAcquisition(AcquisitionFunction):
         combine_fn: Callable[[list[np.ndarray]], np.ndarray],
     ):
         if not acquisitions:
-            raise ValidationError(
-                "CompositeAcquisition requires at least one acquisition."
-            )
+            raise ValidationError("Composite requires at least one acquisition.")
         self.acquisitions = acquisitions
         self.combine_fn = combine_fn
 
@@ -1086,9 +1081,7 @@ class CompositeAcquisition(AcquisitionFunction):
         projections: dict[str, SurrogatePrediction] = {}
         for name in self.acquisitions:
             if name not in prediction.channels:
-                raise ValidationError(
-                    f"CompositeAcquisition: missing configured channel {name!r}"
-                )
+                raise ValidationError(f"Composite: missing configured channel {name!r}")
             projections[name] = prediction.select_channel(name)
         passed = self._passed_on()
         prepared_map = prepared
@@ -1116,18 +1109,18 @@ class CompositeAcquisition(AcquisitionFunction):
                 )
             if result.scores is None:
                 raise ValidationError(
-                    f"CompositeAcquisition: acquisition {name!r} returned no scores"
+                    f"Composite: acquisition {name!r} returned no scores"
                 )
             if result.scores.shape != (n,):
                 raise ValidationError(
-                    f"CompositeAcquisition: acquisition {name!r} returned scores of "
+                    f"Composite: acquisition {name!r} returned scores of "
                     f"shape {result.scores.shape}, expected ({n},)"
                 )
             score_list.append(result.scores)
         combined = np.array(self.combine_fn(score_list), dtype=np.float64, copy=True)
         if combined.shape != (n,):
             raise ValidationError(
-                f"CompositeAcquisition: combine_fn returned shape {combined.shape}, "
+                f"Composite: combine_fn returned shape {combined.shape}, "
                 f"expected ({n},)"
             )
         return AcquisitionResult(scores=combined)
@@ -1136,7 +1129,7 @@ class CompositeAcquisition(AcquisitionFunction):
 def _hands_on_channels(acquisition: Any) -> bool:
     """Return whether each part of ``acquisition`` gets the channel of its name."""
     return (
-        isinstance(acquisition, CompositeAcquisition)
-        and type(acquisition).evaluate is CompositeAcquisition.evaluate
+        isinstance(acquisition, Composite)
+        and type(acquisition).evaluate is Composite.evaluate
         and isinstance(acquisition.acquisitions, Mapping)
     )

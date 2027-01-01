@@ -6,7 +6,7 @@ import numpy as np
 
 from saealib.comparator.dominator import (
     Dominator,
-    ParetoDominator,
+    Pareto,
 )
 
 
@@ -41,7 +41,7 @@ def non_dominated_sort(
         None defaults to minimization for all objectives.
     dominator : Dominator or None
         Dominance predicate to use.  ``None`` defaults to
-        ``ParetoDominator`` (standard Pareto dominance).
+        ``Pareto`` (standard Pareto dominance).
 
     Returns
     -------
@@ -58,7 +58,7 @@ def non_dominated_sort(
     182-197.
     """
     use_default_pareto = dominator is None
-    _dom = dominator if dominator is not None else ParetoDominator()
+    _dom = dominator if dominator is not None else Pareto()
 
     n = len(f)
     nan_mask = np.any(np.isnan(f), axis=1)
@@ -188,7 +188,7 @@ def dda_non_dominated_sort(
         ``None`` defaults to minimization for all objectives.
     dominator : Dominator or None
         Dominance predicate to use.  ``None`` defaults to
-        ``ParetoDominator`` (standard Pareto dominance).
+        ``Pareto`` (standard Pareto dominance).
 
     Returns
     -------
@@ -198,7 +198,7 @@ def dda_non_dominated_sort(
     fronts : list[list[int]]
         ``fronts[i]`` contains the global indices of individuals in front i.
     """
-    _dom = dominator if dominator is not None else ParetoDominator()
+    _dom = dominator if dominator is not None else Pareto()
 
     n = len(f)
     nan_mask = np.any(np.isnan(f), axis=1)
@@ -280,7 +280,7 @@ class NonDominatedSorter(Protocol):
         ``None`` defaults to minimization for all objectives.
     dominator : Dominator or None
         Dominance predicate to use.  ``None`` defaults to
-        ``ParetoDominator``.
+        ``Pareto``.
 
     Returns
     -------
@@ -425,7 +425,7 @@ def spea2_fitness(
         :class:`ParetoComparator`).
     dominator : Dominator or None
         Dominance predicate used to build the dominance matrix.  ``None``
-        defaults to :class:`ParetoDominator` (standard Pareto dominance).
+        defaults to :class:`Pareto` (standard Pareto dominance).
 
     Returns
     -------
@@ -444,7 +444,7 @@ def spea2_fitness(
     if n_pts == 0:
         return np.empty(0, dtype=float)
 
-    _dom = dominator if dominator is not None else ParetoDominator()
+    _dom = dominator if dominator is not None else Pareto()
 
     # --- Strength and raw fitness ---
     # dom_mat[i, j] = True iff i dominates j

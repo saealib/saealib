@@ -11,44 +11,48 @@ from _support.problems import sphere_problem_bounded_by_five
 from saealib import (
     GA,
     Algorithm,
-    ArchiveObjectiveSet,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    GaussianKernel,
-    GenerationBasedStrategy,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    LHSInitializer,
     MeanPrediction,
-    MutationPolynomial,
     Optimizer,
     Problem,
-    RandomInitializer,
-    RBFSurrogate,
     Repair,
     SetParameter,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
     runtime_parameters,
 )
+from saealib.crossover import BLXAlpha
 from saealib.exceptions import ReplacementRejectedError, ValidationError
+from saealib.initializer import (
+    LHS,
+    Random,
+)
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.survivor_selection import Truncation
 
 
 def _ga(*, population_size: int | None = None) -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationPolynomial(eta=20),
-        TournamentSelection(2),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
         population_size=population_size,
     )
 
 
-def _surrogate_manager() -> GlobalSurrogateManager:
-    return GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        ArchiveObjectiveSet(),
+def _surrogate_manager() -> Global:
+    return Global(
+        RBF(Gaussian()),
+        ArchiveObjective(),
     )
 
 
@@ -88,15 +92,15 @@ def _population_size_algorithm(
 
 def _strategy(kind: str, algorithm: Algorithm) -> Any:
     if kind == "direct":
-        return DirectStrategy(algorithm=algorithm)
+        return Direct(algorithm=algorithm)
     if kind == "individual":
-        return IndividualBasedStrategy(
+        return IndividualBased(
             1.0,
             algorithm=algorithm,
             surrogate_manager=_surrogate_manager(),
             acquisition=MeanPrediction(),
         )
-    return GenerationBasedStrategy(
+    return GenerationBased(
         1,
         algorithm=algorithm,
         surrogate_manager=_surrogate_manager(),
@@ -114,7 +118,7 @@ def test_undeclared_population_size_attribute_does_not_change_requested_count(
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=_strategy(kind, algorithm_type()),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_gen(5),
     )
     with checked_runtime(optimizer, seed=21) as runtime:
@@ -136,7 +140,7 @@ def test_declared_runtime_population_size_controls_requested_count(
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=_strategy(kind, algorithm_type()),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_gen(5),
     )
     with checked_runtime(optimizer, seed=22) as runtime:
@@ -164,21 +168,21 @@ def test_generation_inner_and_outer_requests_use_declared_population_size(
             )
 
     algorithm = RecordingGA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationPolynomial(eta=20),
-        TournamentSelection(2),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
         population_size=2,
     )
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=GenerationBasedStrategy(
+        strategy=GenerationBased(
             1,
             algorithm=algorithm,
             surrogate_manager=_surrogate_manager(),
             acquisition=MeanPrediction(),
         ),
-        initializer=RandomInitializer(3, 3),
+        initializer=Random(3, 3),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=23) as runtime:
@@ -219,13 +223,13 @@ def test_individual_strategy_uses_runtime_population_size_and_repair(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             1.0,
             algorithm=_ga(population_size=2),
             surrogate_manager=_surrogate_manager(),
             acquisition=MeanPrediction(),
         ),
-        initializer=RandomInitializer(3, 3),
+        initializer=Random(3, 3),
         termination=max_gen(2),
         repair=HalfRepair(),
     )
@@ -249,8 +253,8 @@ def test_initialization_count_and_runtime_population_size_are_separate(
     algorithm = _ga(population_size=3)
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=LHSInitializer(6, 4),
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(6, 4),
         termination=max_gen(3),
     )
     with checked_runtime(optimizer, seed=17) as runtime:
@@ -269,8 +273,8 @@ def test_runtime_rejects_invalid_population_size_change_without_advancing(
 ) -> None:
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(algorithm=_ga(population_size=3)),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(algorithm=_ga(population_size=3)),
+        initializer=LHS(4, 4),
         termination=max_gen(10),
     )
     with checked_runtime(optimizer, seed=19, on_rejection="stop") as runtime:
@@ -291,16 +295,16 @@ def test_population_below_tournament_size_raises_clear_validation_error(
     checked_runtime,
 ) -> None:
     ga = GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationPolynomial(eta=20),
-        TournamentSelection(3),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(3),
+        Truncation(),
         population_size=6,
     )
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(algorithm=ga),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(algorithm=ga),
+        initializer=LHS(6, 6),
         termination=max_gen(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -310,7 +314,7 @@ def test_population_below_tournament_size_raises_clear_validation_error(
         with pytest.raises(
             ValidationError,
             match=(
-                r"TournamentSelection\(tournament_size=3\).*population has 2; "
+                r"Tournament\(tournament_size=3\).*population has 2; "
                 r"lower tournament_size to at most 2"
             ),
         ):
@@ -319,7 +323,7 @@ def test_population_below_tournament_size_raises_clear_validation_error(
         with pytest.raises(
             ValidationError,
             match=(
-                r"TournamentSelection\(tournament_size=3\).*population has 2; "
+                r"Tournament\(tournament_size=3\).*population has 2; "
                 r"lower tournament_size to at most 2"
             ),
         ):
@@ -336,16 +340,16 @@ def test_runtime_rejects_invalid_tournament_size_change_without_advancing(
     checked_runtime, bad: Any
 ) -> None:
     ga = GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationPolynomial(eta=20),
-        TournamentSelection(3),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(3),
+        Truncation(),
         population_size=6,
     )
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(algorithm=ga),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(algorithm=ga),
+        initializer=LHS(6, 6),
         termination=max_gen(4),
     )
     with checked_runtime(optimizer, seed=18, on_rejection="stop") as runtime:

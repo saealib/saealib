@@ -24,15 +24,12 @@ from saealib import (
     GA,
     PSO,
     EvaluateAll,
-    RandomInitializer,
-    SequentialSelection,
-    SerialEvaluator,
-    TruncationSelection,
     max_gen,
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithm import pso as pso_module
-from saealib.comparator import SPEA2Comparator
+from saealib.comparator import SPEA2
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan
@@ -42,22 +39,25 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
-from saealib.feedback import TrueOnlyFeedback
+from saealib.feedback import TrueOnly
 from saealib.initializer import (
-    GenomeInitializer,
+    Genome,
     Initializer,
+    Random,
 )
+from saealib.parent_selection import Sequential
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.strategy import (
-    GenerationBasedStrategy,
+    GenerationBased,
     OptimizationStrategy,
 )
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
 from saealib.strategy.ib import _apply_completed_results
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 @contextmanager
@@ -137,8 +137,8 @@ class _EmptyStrategy(OptimizationStrategy):
 
 def _pso_template(initializer: Any = None) -> Optimizer:
     return Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
-        initializer=RandomInitializer(2, 2) if initializer is None else initializer,
+        strategy=Direct(n_offspring=2, algorithm=PSO()),
+        initializer=Random(2, 2) if initializer is None else initializer,
         termination=max_gen(2),
     )
 
@@ -179,7 +179,7 @@ def test_branch_population_keeps_values_columns_duplicates_and_identity() -> Non
                     self.inner,
                     key="seeded",
                     problem=inner_problem,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                     population=source,
                 )
                 source.update_array("x", x_values + 10.0)
@@ -225,11 +225,9 @@ def test_branch_population_keeps_values_columns_duplicates_and_identity() -> Non
     caller = Seeded(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(4, 4), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(4, 4), termination=max_gen(1)),
         branch_sphere_problem(2),
-        SerialEvaluator(),
+        Serial(),
         seed=4,
     )
     with _open(runtime):
@@ -271,7 +269,7 @@ def test_branch_population_accepts_observation_population_without_sharing_rows()
                 strategy.inner,
                 key="first",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             first.step_once()
             first_observations.append(first.observation)
@@ -279,7 +277,7 @@ def test_branch_population_accepts_observation_population_without_sharing_rows()
                 strategy.inner,
                 key="second",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
                 population=first.observation.population,
             )
             copy.step_once()
@@ -305,8 +303,8 @@ def test_branch_population_accepts_observation_population_without_sharing_rows()
 def test_branch_population_copies_a_permutation_population() -> None:
     problem = weighted_permutation_problem()
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=genome_algorithm(problem)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(n_offspring=2, algorithm=genome_algorithm(problem)),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     found: list[Any] = []
@@ -336,11 +334,9 @@ def test_branch_population_copies_a_permutation_population() -> None:
     caller = Seeded(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=GenomeInitializer(4, 4), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Genome(4, 4), termination=max_gen(1)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=9,
     )
     with _open(runtime):
@@ -355,7 +351,7 @@ def test_branch_population_refuses_bad_rows_before_copying_the_template(
 ) -> None:
     inner = Optimizer(
         strategy=_NoCopyStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     errors: list[Exception] = []
@@ -390,7 +386,7 @@ def test_branch_population_refuses_bad_rows_before_copying_the_template(
                         self.inner,
                         key="bad",
                         problem=branch_problem,
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                         population=value,
                     )
                 errors.append(raised.value)
@@ -406,11 +402,9 @@ def test_branch_population_refuses_bad_rows_before_copying_the_template(
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(2, 2), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(2, 2), termination=max_gen(1)),
         branch_sphere_problem(2),
-        SerialEvaluator(),
+        Serial(),
         seed=2,
     )
     with _open(runtime):
@@ -430,7 +424,7 @@ def test_branch_population_refuses_bad_rows_before_copying_the_template(
 def test_branch_population_refuses_a_template_that_cannot_start_from_rows() -> None:
     island = Optimizer(
         strategy=_NoCopyStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     template = Islands([island])
@@ -444,7 +438,7 @@ def test_branch_population_refuses_a_template_that_cannot_start_from_rows() -> N
                     self.branch(
                         self.tmpl,
                         key="islands",
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                         population=source,
                     )
                 errors.append(raised.value)
@@ -460,11 +454,9 @@ def test_branch_population_refuses_a_template_that_cannot_start_from_rows() -> N
     caller = Action(lambda strategy, progress: None)
     caller.tmpl = template
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(1)),
         branch_sphere_problem(2),
-        SerialEvaluator(),
+        Serial(),
         seed=3,
     )
     with _open(runtime):
@@ -495,7 +487,7 @@ def test_branch_population_refuses_a_shared_column_of_another_kind(
                         self.inner,
                         key="bad-shape",
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                         population=source,
                     )
                 errors.append(raised.value)
@@ -504,7 +496,7 @@ def test_branch_population_refuses_a_shared_column_of_another_kind(
                     self.inner,
                     key="bad-shape",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                     population=source,
                 )
                 good.step_once()
@@ -521,11 +513,9 @@ def test_branch_population_refuses_a_shared_column_of_another_kind(
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(2, 2), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(2, 2), termination=max_gen(1)),
         branch_sphere_problem(2),
-        SerialEvaluator(),
+        Serial(),
         seed=5,
     )
     with _open(runtime):
@@ -552,13 +542,11 @@ def test_ordinary_start_takes_declared_columns_from_the_proposal_candidates() ->
             return candidates
 
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
+        strategy=Direct(n_offspring=2, algorithm=PSO()),
         initializer=VelocityRows(),
         termination=max_gen(1),
     )
-    runtime = _runtime_configured(
-        inner, branch_sphere_problem(2), SerialEvaluator(), seed=1
-    )
+    runtime = _runtime_configured(inner, branch_sphere_problem(2), Serial(), seed=1)
     with _open(runtime):
         assert runtime.step() is StepStatus.ADVANCED
         observation = runtime.optimization.observation
@@ -600,9 +588,7 @@ def test_ordinary_start_keeps_a_column_of_python_objects() -> None:
     root = Optimizer(
         strategy=strategy, initializer=LabelledRows(), termination=max_gen(1)
     )
-    runtime = _runtime_configured(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=1
-    )
+    runtime = _runtime_configured(root, branch_sphere_problem(2), Serial(), seed=1)
     with _open(runtime):
         assert runtime.step() is StepStatus.ADVANCED
         population = runtime.optimization.observation.population
@@ -624,13 +610,11 @@ def test_ordinary_start_keeps_declared_columns_of_rows_it_evaluates() -> None:
             return candidates
 
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
+        strategy=Direct(n_offspring=2, algorithm=PSO()),
         initializer=MovingRows(),
         termination=max_gen(1),
     )
-    runtime = _runtime_configured(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=1
-    )
+    runtime = _runtime_configured(root, branch_sphere_problem(2), Serial(), seed=1)
     with _open(runtime):
         assert runtime.step() is StepStatus.ADVANCED
         population = runtime.optimization.observation.population
@@ -666,13 +650,11 @@ def test_ordinary_start_keeps_defaults_for_archive_rows_absent_from_candidates()
             return candidates
 
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
+        strategy=Direct(n_offspring=2, algorithm=PSO()),
         initializer=ExtraArchiveRow(),
         termination=max_gen(1),
     )
-    runtime = _runtime_configured(
-        inner, branch_sphere_problem(2), SerialEvaluator(), seed=1
-    )
+    runtime = _runtime_configured(inner, branch_sphere_problem(2), Serial(), seed=1)
     with _open(runtime):
         assert runtime.step() is StepStatus.ADVANCED
         population = runtime.optimization.observation.population
@@ -689,7 +671,7 @@ def test_ordinary_start_keeps_defaults_for_archive_rows_absent_from_candidates()
 
 
 def test_ordinary_start_keeps_a_comparator_column_from_the_archive() -> None:
-    comparator = SPEA2Comparator()
+    comparator = SPEA2()
 
     def objective(x: Any) -> np.ndarray:
         values = np.asarray(x, dtype=float)
@@ -710,11 +692,11 @@ def test_ordinary_start_keeps_a_comparator_column_from_the_archive() -> None:
     )
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(6, 3),
+        initializer=Random(6, 3),
         termination=max_gen(1),
         comparator=comparator,
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, problem, Serial(), seed=5)
     with _open(runtime):
         assert runtime.step() is StepStatus.ADVANCED
         observation = runtime.optimization.observation
@@ -748,7 +730,7 @@ def test_rows_received_before_the_first_step_leave_the_start_rows_in_place(
             strategy.inner,
             key="received",
             problem=shifted_maximise_sphere_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
             population=start,
         )
         run.receive([0.5, 0.5], target=target)
@@ -767,12 +749,8 @@ def test_rows_received_before_the_first_step_leave_the_start_rows_in_place(
 
     caller = Starting(action)
     caller.inner = branch_template(2, 3)
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(3, 3), termination=max_gen(1)
-    )
-    runtime = _runtime_configured(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=5
-    )
+    root = Optimizer(strategy=caller, initializer=Random(3, 3), termination=max_gen(1))
+    runtime = _runtime_configured(root, branch_sphere_problem(2), Serial(), seed=5)
     with _open(runtime):
         drive_to_finish(runtime)
     observation = found[0]
@@ -788,7 +766,7 @@ def test_rows_received_before_the_first_step_leave_the_start_rows_in_place(
 
 def test_a_child_without_an_initializer_starts_from_the_rows_it_received() -> None:
     child = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=_deterministic_ga()),
+        strategy=Direct(n_offspring=2, algorithm=_deterministic_ga()),
         initializer=None,
         termination=max_gen(2),
         problem=shifted_maximise_sphere_problem(),
@@ -814,12 +792,10 @@ def test_a_child_without_an_initializer_starts_from_the_rows_it_received() -> No
 
     root = Optimizer(
         strategy=Parent(child),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(4),
     )
-    runtime = _runtime_configured(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=5
-    )
+    runtime = _runtime_configured(root, branch_sphere_problem(2), Serial(), seed=5)
     with _open(runtime):
         drive_to_finish(runtime)
         assert child.observation.finish_reason == "termination"
@@ -832,25 +808,25 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit(
     local: bool,
 ) -> None:
     from saealib.acquisition import MeanPrediction
-    from saealib.strategy import GenerationBasedStrategy
-    from saealib.surrogate import RBFSurrogate
+    from saealib.strategy import GenerationBased
+    from saealib.surrogate import RBF
     from saealib.surrogate.manager import (
-        GlobalSurrogateManager,
-        LocalSurrogateManager,
+        Global,
+        Local,
     )
-    from saealib.surrogate.rbf_kernel import GaussianKernel
+    from saealib.surrogate.rbf_kernel import Gaussian
 
-    manager = LocalSurrogateManager if local else GlobalSurrogateManager
-    algorithm = DirectStrategy(n_offspring=2, algorithm=PSO()).algorithm
-    surrogate_strategy = GenerationBasedStrategy(
+    manager = Local if local else Global
+    algorithm = Direct(n_offspring=2, algorithm=PSO()).algorithm
+    surrogate_strategy = GenerationBased(
         1,
         algorithm=algorithm,
-        surrogate_manager=manager(RBFSurrogate(GaussianKernel())),
+        surrogate_manager=manager(RBF(Gaussian())),
         acquisition=MeanPrediction(),
     )
     inner = Optimizer(
         strategy=surrogate_strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(3),
     )
 
@@ -875,11 +851,9 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit(
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(2, 2), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(2, 2), termination=max_gen(1)),
         branch_sphere_problem(2),
-        SerialEvaluator(),
+        Serial(),
         seed=8,
     )
     with _open(runtime):
@@ -937,11 +911,9 @@ def test_warm_start_local_search_does_not_count_start_rows_and_take_adds_new_one
     caller = Warm(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(4, 4), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(4, 4), termination=max_gen(1)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=12,
     )
     with _open(runtime):
@@ -975,7 +947,7 @@ def test_kept_ids_are_evaluated_again_for_the_copy_also_after_a_retry(
     else:
         inner = Optimizer(
             strategy=_EmptyStrategy(),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(3),
         )
 
@@ -1025,11 +997,9 @@ def test_kept_ids_are_evaluated_again_for_the_copy_also_after_a_retry(
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(1)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=13,
     )
     with _open(runtime):
@@ -1077,7 +1047,7 @@ def test_a_start_with_a_given_evaluator_retries_like_the_uninterrupted_run() -> 
                         self.inner,
                         key="retry",
                         problem=inner_problem,
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                         population=source,
                     )
                     snapshots.append(
@@ -1106,11 +1076,11 @@ def test_a_start_with_a_given_evaluator_retries_like_the_uninterrupted_run() -> 
         runtime = _runtime_configured(
             Optimizer(
                 strategy=caller,
-                initializer=RandomInitializer(2, 2),
+                initializer=Random(2, 2),
                 termination=max_gen(1),
             ),
             branch_sphere_problem(2),
-            SerialEvaluator(),
+            Serial(),
             seed=14,
         )
         failures: list[str] = []
@@ -1160,8 +1130,8 @@ def _deterministic_ga() -> Any:
     return GA(
         MeanCrossover(),
         ShiftMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
+        Sequential(),
+        Truncation(),
     )
 
 
@@ -1172,7 +1142,7 @@ def _algorithm(kind: str) -> Any:
 
 
 def _surrogate_manager() -> Any:
-    return GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    return Global(RBF(Gaussian()))
 
 
 class _GenerationBasedFlow(OptimizationStrategy):
@@ -1183,7 +1153,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
         self.inner = inner
         self.surrogate_manager = _surrogate_manager()
         self.planner = EvaluateAll()
-        self.feedback = TrueOnlyFeedback()
+        self.feedback = TrueOnly()
 
     def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         count = len(population)
@@ -1210,7 +1180,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
             self.inner,
             key="generations",
             problem=problem,
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
             population=population,
         )
         rows = result.population
@@ -1265,10 +1235,10 @@ def _run_evaluated_points(
     )
     root = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(n, n),
+        initializer=Random(n, n),
         termination=max_gen(generations),
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=seed)
+    runtime = _runtime_configured(root, problem, Serial(), seed=seed)
     with _open(runtime):
         drive_to_finish(runtime)
     return points
@@ -1299,12 +1269,12 @@ def test_generation_based_flow_matches_the_built_in_strategy(
             ),
         )
     inner = Optimizer(
-        strategy=DirectStrategy(algorithm=_algorithm(kind)),
+        strategy=Direct(algorithm=_algorithm(kind)),
         initializer=None,
         termination=max_gen(generations),
     )
     flow = _GenerationBasedFlow(_algorithm(kind), inner)
-    built_in = GenerationBasedStrategy(
+    built_in = GenerationBased(
         generations,
         algorithm=_algorithm(kind),
         surrogate_manager=_surrogate_manager(),

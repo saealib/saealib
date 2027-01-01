@@ -4,9 +4,9 @@ Decomposition strategies and DecompositionComparator for MOEA/D-style optimizati
 This module provides:
 
 - :class:`Decomposition` — ABC for scalarization functions.
-- :class:`WeightedSumDecomposition` — linear weighted sum.
-- :class:`TchebycheffDecomposition` — Tchebycheff (Chebyshev) scalarization.
-- :class:`PBIDecomposition` — Penalty-Based Boundary Intersection.
+- :class:`WeightedSum` — linear weighted sum.
+- :class:`Tchebycheff` — Tchebycheff (Chebyshev) scalarization.
+- :class:`PBI` — Penalty-Based Boundary Intersection.
 - :class:`DecompositionComparator` — :class:`~saealib.comparator.Comparator`
   that ranks solutions by their decomposition score.
 
@@ -61,7 +61,7 @@ class Decomposition(ABC):
         Non-negative weight vector, shape ``(n_obj,)``.
     ideal_point : np.ndarray
         Reference minimum per objective, shape ``(n_obj,)``. For methods that
-        do not use the ideal point (e.g. :class:`WeightedSumDecomposition`),
+        do not use the ideal point (e.g. :class:`WeightedSum`),
         this argument is accepted but ignored.
 
     Returns
@@ -102,7 +102,7 @@ class Decomposition(ABC):
 # ---------------------------------------------------------------------------
 
 
-class WeightedSumDecomposition(Decomposition):
+class WeightedSum(Decomposition):
     """
     Linear weighted-sum scalarization.
 
@@ -110,7 +110,7 @@ class WeightedSumDecomposition(Decomposition):
 
     The ideal point is not used.  This is the simplest decomposition but
     cannot reach non-convex parts of the Pareto front — use
-    :class:`TchebycheffDecomposition` or :class:`PBIDecomposition` for
+    :class:`Tchebycheff` or :class:`PBI` for
     non-convex problems.
 
     References
@@ -146,7 +146,7 @@ class WeightedSumDecomposition(Decomposition):
         return np.asarray(f, dtype=float) @ np.asarray(weights, dtype=float)
 
 
-class TchebycheffDecomposition(Decomposition):
+class Tchebycheff(Decomposition):
     """
     Tchebycheff (Chebyshev) scalarization.
 
@@ -200,7 +200,7 @@ class TchebycheffDecomposition(Decomposition):
         return (w * np.abs(f - z)).max(axis=1)
 
 
-class PBIDecomposition(Decomposition):
+class PBI(Decomposition):
     """
     Penalty-Based Boundary Intersection (PBI) scalarization.
 
@@ -299,7 +299,7 @@ class DecompositionComparator(Comparator):
     Parameters
     ----------
     decomposition : Decomposition
-        Scalarization function (e.g. :class:`TchebycheffDecomposition`).
+        Scalarization function (e.g. :class:`Tchebycheff`).
     weights : np.ndarray
         Importance of each objective, shape ``(n_obj,)``. Values are finite and
         not negative, and at least one is positive.
@@ -392,9 +392,9 @@ class DecompositionComparator(Comparator):
 
 
 __all__ = [
+    "PBI",
     "Decomposition",
     "DecompositionComparator",
-    "PBIDecomposition",
-    "TchebycheffDecomposition",
-    "WeightedSumDecomposition",
+    "Tchebycheff",
+    "WeightedSum",
 ]

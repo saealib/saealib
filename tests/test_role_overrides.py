@@ -7,29 +7,31 @@ import numpy as np
 from saealib import (
     GA,
     PSO,
-    CrossoverBLXAlpha,
-    DirectStrategy,
     GenomeGA,
-    GenomeInitializer,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.crossover import OrderCrossover
+from saealib.crossover import BLXAlpha, Order
 from saealib.evaluation_planner import EvaluateAll
-from saealib.evaluator import SerialEvaluator
-from saealib.mutation import SwapMutation
+from saealib.evaluator import Serial
+from saealib.initializer import (
+    LHS,
+    Genome,
+)
+from saealib.mutation import Swap, Uniform
+from saealib.parent_selection import Sequential
 from saealib.space import PermutationSpace
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.strategy import (
+    Direct,
+    IndividualBased,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.survivor_selection import Truncation
 
 
 def _problem() -> Problem:
@@ -45,10 +47,10 @@ def _problem() -> Problem:
 
 def _algorithm() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=Uniform(prob_var=0.3),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -90,7 +92,7 @@ class _RecordingPSO(PSO):
         )
 
 
-class _RecordingTrainingSet(ArchiveObjectiveSet):
+class _RecordingTrainingSet(ArchiveObjective):
     target_kind = "objective"
     calls = 0
 
@@ -113,7 +115,7 @@ class _RecordingTrainingSet(ArchiveObjectiveSet):
         )
 
 
-class _RecordingManager(GlobalSurrogateManager):
+class _RecordingManager(Global):
     predicts = "training_set"
     provides_uncertainty = "unknown"
     calls = 0
@@ -143,27 +145,25 @@ def _run(strategy) -> None:
     optimizer = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=LHSInitializer(8, 4),
+        initializer=LHS(8, 4),
         termination=max_fe(16),
     )
-    with optimizer.create_runtime(seed=1, evaluator=SerialEvaluator()) as runtime:
+    with optimizer.create_runtime(seed=1, evaluator=Serial()) as runtime:
         list(runtime.iterate())
 
 
 def test_planner_subclass_override_runs_in_optimizer() -> None:
     _RecordingPlanner.calls = 0
-    _run(DirectStrategy(algorithm=_algorithm(), evaluation_planner=_RecordingPlanner()))
+    _run(Direct(algorithm=_algorithm(), evaluation_planner=_RecordingPlanner()))
     assert _RecordingPlanner.calls > 0
 
 
 def _run_with_surrogate() -> None:
     _RecordingManager.calls = 0
     _RecordingTrainingSet.calls = 0
-    manager = _RecordingManager(
-        RBFSurrogate(GaussianKernel()), training_set=_RecordingTrainingSet()
-    )
+    manager = _RecordingManager(RBF(Gaussian()), training_set=_RecordingTrainingSet())
     _run(
-        IndividualBasedStrategy(
+        IndividualBased(
             algorithm=_algorithm(),
             surrogate_manager=manager,
             acquisition=MeanPrediction(),
@@ -184,20 +184,18 @@ def test_training_set_subclass_override_runs_in_optimizer() -> None:
 def test_ga_subclass_override_runs_in_optimizer() -> None:
     _RecordingGA.calls = 0
     algorithm = _RecordingGA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
-    _run(DirectStrategy(algorithm=algorithm))
+    _run(Direct(algorithm=algorithm))
     assert _RecordingGA.calls > 0
 
 
 def test_genome_ga_subclass_override_runs_in_optimizer() -> None:
     _RecordingGenomeGA.calls = 0
-    algorithm = _RecordingGenomeGA(
-        OrderCrossover(), SwapMutation(), SequentialSelection(), TruncationSelection()
-    )
+    algorithm = _RecordingGenomeGA(Order(), Swap(), Sequential(), Truncation())
     problem = Problem(
         func=lambda x: np.array([np.dot(x, np.arange(5))]),
         dim=5,
@@ -207,16 +205,16 @@ def test_genome_ga_subclass_override_runs_in_optimizer() -> None:
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=GenomeInitializer(n_init_archive=6, n_init_population=6),
+        strategy=Direct(algorithm=algorithm),
+        initializer=Genome(n_init_archive=6, n_init_population=6),
         termination=max_fe(12),
     )
-    with optimizer.create_runtime(seed=1, evaluator=SerialEvaluator()) as runtime:
+    with optimizer.create_runtime(seed=1, evaluator=Serial()) as runtime:
         list(runtime.iterate())
     assert _RecordingGenomeGA.calls > 0
 
 
 def test_pso_subclass_override_runs_in_optimizer() -> None:
     _RecordingPSO.calls = 0
-    _run(DirectStrategy(algorithm=_RecordingPSO()))
+    _run(Direct(algorithm=_RecordingPSO()))
     assert _RecordingPSO.calls > 0

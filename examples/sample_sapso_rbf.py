@@ -3,7 +3,7 @@ Single-objective optimization example using SA-PSO-RBF on a Sphere function.
 
 This example demonstrates:
 - Single-objective Problem setup with PSO
-- IndividualBasedStrategy with RBF surrogate (surrogate-assisted PSO)
+- IndividualBased with RBF surrogate (surrogate-assisted PSO)
 - Post-processing: retrieve the best solution from the archive
 """
 
@@ -11,17 +11,10 @@ import logging
 
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    PSO,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
     Optimizer,
     Problem,
-    RBFSurrogate,
-    Termination,
     max_fe,
 )
 
@@ -52,22 +45,22 @@ def main():
         lb=lb,
         ub=ub,
     )
-    initializer = LHSInitializer(
+    initializer = sl.initializer.LHS(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
     )
-    algorithm = PSO(w=0.7, c1=1.5, c2=1.5)
-    termination = Termination(max_fe(200 * dim))
-    surrogate = RBFSurrogate(kernel=GaussianKernel())
-    strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
+    algorithm = sl.algorithm.PSO(w=0.7, c1=1.5, c2=1.5)
+    termination = sl.termination.Termination(max_fe(200 * dim))
+    surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
     optimizer = Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,
         termination=termination,
-        surrogate=LocalSurrogateManager(
-            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        surrogate=sl.surrogate.manager.Local(
+            surrogate, training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn)
         ),
         strategy=strategy,
     )

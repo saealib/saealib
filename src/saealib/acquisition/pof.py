@@ -39,7 +39,7 @@ def _bound_constraints(component: Component) -> tuple[Any, ...]:
 _DEFAULT_INTERVALS: tuple[tuple[float, float], ...] = ((-np.inf, 0.0),)
 _LABEL_ADVICE = (
     "Use a classification model for feasibility with MeanPrediction, or train a "
-    "regression surrogate on ConstraintObjectiveSet."
+    "regression surrogate on ConstraintObjective."
 )
 
 
@@ -55,7 +55,7 @@ def _refuse_objectives(kind: str | None, argument: str) -> None:
     if kind == _OBJECTIVE_TARGET:
         raise ValidationError(
             "the surrogate predicts objective values, not the constraints. Train it "
-            "on ConstraintObjectiveSet, read the channel that holds the constraints, "
+            "on ConstraintObjective, read the channel that holds the constraints, "
             f"or pass {argument} if the predicted objective is itself constrained"
         )
 
@@ -347,11 +347,11 @@ class ProductOfFeasibility(PointwiseAcquisition):
     optimisation with independent constraint surrogates
     (:cite:`letham2019constraintbo`; Eriksson & Poloczek, 2021). Use it with
     a surrogate trained on
-    ``ConstraintObjectiveSet`` (which returns ``archive.g`` as ``train_y``),
-    typically via ``PerObjectiveSurrogate([GP(), ...] * n_constraints)``.
+    ``ConstraintObjective`` (which returns ``archive.g`` as ``train_y``),
+    typically via ``PerObjective([GP(), ...] * n_constraints)``.
 
     Combine this acquisition with an objective acquisition through
-    ``CompositeAcquisition`` and configure the result on the optimizer.
+    ``Composite`` and configure the result on the optimizer.
 
     Requires a surrogate that provides uncertainty estimates (std).
 

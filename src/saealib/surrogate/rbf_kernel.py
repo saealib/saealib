@@ -1,7 +1,7 @@
 """RBF kernel classes.
 
 Defines the ``RBFKernel`` extension point and the built-in kernel
-implementations used by :class:`~saealib.surrogate.rbf.RBFSurrogate`.
+implementations used by :class:`~saealib.surrogate.rbf.RBF`.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ class RBFKernel(ABC):
 
 @register()
 @dataclass(frozen=True, kw_only=True)
-class GaussianKernel(RBFKernel):
+class Gaussian(RBFKernel):
     """Gaussian radial basis function kernel.
 
     Uses the ``exp(-0.5 * (r / length_scale)^2)`` parameterization;
@@ -112,7 +112,7 @@ class GaussianKernel(RBFKernel):
         """Evaluate the Gaussian kernel ``exp(-0.5 * (r / length_scale)**2)``."""
         if self.length_scale is None:
             raise ValidationError(
-                "GaussianKernel.length_scale is unresolved (None); call "
+                "Gaussian.length_scale is unresolved (None); call "
                 "resolve(train_x) first, or construct with an explicit length_scale."
             )
         q = r / self.length_scale
@@ -121,7 +121,7 @@ class GaussianKernel(RBFKernel):
 
 @register()
 @dataclass(frozen=True, kw_only=True)
-class ThinPlateSplineKernel(RBFKernel):
+class ThinPlateSpline(RBFKernel):
     """Thin-plate spline radial basis function kernel.
 
     This conditionally positive definite kernel has order 1 and requires a
@@ -140,7 +140,7 @@ class ThinPlateSplineKernel(RBFKernel):
 
 @register()
 @dataclass(frozen=True, kw_only=True)
-class LinearKernel(RBFKernel):
+class Linear(RBFKernel):
     """Linear radial basis function kernel.
 
     This conditionally positive definite kernel has order 0 and requires a
@@ -158,7 +158,7 @@ class LinearKernel(RBFKernel):
 
 @register()
 @dataclass(frozen=True, kw_only=True)
-class CubicKernel(RBFKernel):
+class Cubic(RBFKernel):
     """Cubic radial basis function kernel.
 
     This conditionally positive definite kernel has order 1 and requires a
@@ -176,7 +176,7 @@ class CubicKernel(RBFKernel):
 
 @register()
 @dataclass(frozen=True, kw_only=True)
-class MultiquadricKernel(RBFKernel):
+class Multiquadric(RBFKernel):
     """Multiquadric radial basis function kernel.
 
     This conditionally positive definite kernel has order 0 and requires a
@@ -209,7 +209,7 @@ class MultiquadricKernel(RBFKernel):
         """Evaluate the multiquadric kernel ``sqrt(r**2 + length_scale**2)``."""
         if self.length_scale is None:
             raise ValidationError(
-                "MultiquadricKernel.length_scale is unresolved (None); call "
+                "Multiquadric.length_scale is unresolved (None); call "
                 "resolve(train_x) first, or construct with an explicit length_scale."
             )
         return np.sqrt(r**2 + self.length_scale**2)
@@ -217,7 +217,7 @@ class MultiquadricKernel(RBFKernel):
 
 @register()
 @dataclass(frozen=True, kw_only=True)
-class MaternKernel(RBFKernel):
+class Matern(RBFKernel):
     """Matérn radial basis function kernel.
 
     Strictly positive definite; does not require a polynomial term. Based
@@ -254,7 +254,7 @@ class MaternKernel(RBFKernel):
         """Evaluate the Matérn kernel's nu-dependent radial profile."""
         if self.length_scale is None:
             raise ValidationError(
-                "MaternKernel.length_scale is unresolved (None); call "
+                "Matern.length_scale is unresolved (None); call "
                 "resolve(train_x) first, or construct with an explicit length_scale."
             )
         length_scale = self.length_scale
@@ -268,11 +268,11 @@ class MaternKernel(RBFKernel):
 
 
 __all__ = [
-    "CubicKernel",
-    "GaussianKernel",
-    "LinearKernel",
-    "MaternKernel",
-    "MultiquadricKernel",
+    "Cubic",
+    "Gaussian",
+    "Linear",
+    "Matern",
+    "Multiquadric",
     "RBFKernel",
-    "ThinPlateSplineKernel",
+    "ThinPlateSpline",
 ]

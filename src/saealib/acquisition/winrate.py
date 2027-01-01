@@ -1,4 +1,4 @@
-"""WinRateAcquisition acquisition function module."""
+"""WinRate acquisition function module."""
 
 from __future__ import annotations
 
@@ -20,13 +20,13 @@ if TYPE_CHECKING:
 
 
 @register()
-class WinRateAcquisition(AcquisitionFunction):
+class WinRate(AcquisitionFunction):
     """
     Read the aggregated pairwise win rate from a ``"win_rate"`` channel.
 
     Pairs with
-    :class:`~saealib.surrogate.manager.PairwiseSurrogateManager`, whose
-    :meth:`~saealib.surrogate.manager.PairwiseSurrogateManager.predict`
+    :class:`~saealib.surrogate.manager.Pairwise`, whose
+    :meth:`~saealib.surrogate.manager.Pairwise.predict`
     performs the full reference-sampling + pair-construction +
     ``predict_proba()`` + per-candidate win-rate-aggregation sequence and
     returns it as a ``"win_rate"`` prediction channel. This acquisition does
@@ -62,7 +62,7 @@ class WinRateAcquisition(AcquisitionFunction):
         ----------
         prediction : SurrogatePrediction or None
             Must carry a ``"win_rate"`` channel, e.g. as returned by
-            ``PairwiseSurrogateManager.predict()``.
+            ``Pairwise.predict()``.
 
         Returns
         -------

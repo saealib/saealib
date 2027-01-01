@@ -19,7 +19,13 @@ Use it as a context manager so resources and bindings are closed:
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
+from saealib import (
+    GenerationEndEvent,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 problem = Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
@@ -31,7 +37,7 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
+    initializer=sl.initializer.LHS(8, 4),
     termination=max_fe(20),
 )
 seen = []
@@ -50,7 +56,7 @@ print(result.fe, len(seen) > 0)
 | `runtime.iterate()` | Yields the `OptimizationState` observation of every advancing publication until the run ends. |
 | `runtime.run()` | Drives the run to its end and returns its last observation. |
 | `runtime.result()` | Returns the current `Result` of the outermost optimization or another long-lived optimization given by argument. |
-| `runtime.close()` | Releases the run's resources and bindings. The context manager calls it. An evaluator passed to `create_runtime(evaluator=...)` stays open; close an `AsyncEvaluator` with its own `close()` when no run needs it any more. |
+| `runtime.close()` | Releases the run's resources and bindings. The context manager calls it. An evaluator passed to `create_runtime(evaluator=...)` stays open; close an `sl.evaluator.Async` with its own `close()` when no run needs it any more. |
 
 An evaluation failure with `on_failure="raise"` raises from `step()` or `run()`. Calling `step()` or `run()` again continues from the last published observation: rows that had already been computed keep their candidate IDs and values, while the failing row and rows not yet evaluated are retried and charged again. Until a later call succeeds, `runtime.result()` and the observation still describe the last publication.
 
@@ -78,19 +84,19 @@ Changes made while a run is active are applied at the next commit point, after t
 
 - `runtime.request(SetParameter(position, name, value))` queues a parameter write.
 - `runtime.request(ReplaceComponent(position, component, transition=None))` queues a structural replacement. A `Transition` can stage population, archive, or Pareto-archive column changes and request true evaluation of population rows with `EvaluateRequest`.
-- `runtime.add_controller(controller)` registers a `Controller` whose `decide(state)` returns `SetParameter` and `ReplaceComponent` commands once per committed step. Built-in controllers include `FixedSchedule`, `ThresholdController`, `SmoothedController`, `StagnationController`, `EpsilonSchedule`, and `ParameterSchedule`.
+- `runtime.add_controller(controller)` registers a `sl.controller.Controller` whose `decide(state)` returns `SetParameter` and `ReplaceComponent` commands once per committed step. Built-in controllers include `sl.controller.FixedSchedule`, `sl.controller.Threshold`, `sl.controller.Smoothed`, `sl.controller.Stagnation`, `sl.controller.EpsilonSchedule`, and `sl.controller.ParameterSchedule`.
 - `component.pending.name = value` and `del component.pending.name` hold or cancel a change on a bound component. For the root, use `runtime.optimizer.pending.name`. For a descendant, use a positioned command so the target path is explicit.
 
 A change gets the checks of `create_runtime()`. When the commit point also writes parameter values, checks that can depend on them, such as `check_problem()`, run once with the new values. If a replacement removes the component that declared a scheduled parameter, the replacement still applies and only writes to that orphaned parameter are skipped with a `RuntimeWarning`; other invalid writes are still refused.
 
-The slots of `Optimizer`, the bundled strategies, `GA`, `GenomeGA`, and the surrogate managers that take one component refuse a list or dictionary of components, and `CompositeSurrogateManager.managers` refuses anything but a dictionary. An attribute whose role no class declares keeps the role of the component it holds: `None`, an empty container, and a component of another role are refused there. A strategy you write can hold several components in one slot, for example a list of algorithms under `algorithm`; each of them needs the role of the slot.
-A class that inherits from `Component` directly has no role and is refused at a place with a role. Inherit from the base class of the role instead, for example `Mutation` for a mutation operator.
+The slots of `Optimizer`, the bundled strategies, `sl.algorithm.GA`, `sl.algorithm.GenomeGA`, and the surrogate managers that take one component refuse a list or dictionary of components, and `sl.surrogate.manager.Composite.managers` refuses anything but a dictionary. An attribute whose role no class declares keeps the role of the component it holds: `None`, an empty container, and a component of another role are refused there. A strategy you write can hold several components in one slot, for example a list of algorithms under `algorithm`; each of them needs the role of the slot.
+A class that inherits from `Component` directly has no role and is refused at a place with a role. Inherit from the base class of the role instead, for example `sl.mutation.Mutation` for a mutation operator.
 
 After the run has finished, `request()` and a write through `pending` raise `ConfigurationError` with the code `runtime_finished`, also in a `RunEndEvent` handler. The initializer gives its candidates in step 0 only, so a change of it or of its parameters, such as `n_init_archive`, is refused after that step.
 
 ### Controller random numbers
 
-A controller that inherits `Controller` reads `self.rng` inside `decide()` and while the commands it returns are iterated.
+A controller that inherits `sl.controller.Controller` reads `self.rng` inside `decide()` and while the commands it returns are iterated.
 The run derives each controller's generator from its seed and the controller's position in the registration order, and keeps it for the run; nothing is stored on the controller.
 Controller streams are separate from component streams, so adding a controller does not change component random numbers or evaluated points.
 The stream belongs to the run's call of `decide()`, not to the controller object, so a controller that calls the `decide()` of another controller shares its stream with it.
@@ -98,14 +104,12 @@ The stream belongs to the run's call of `decide()`, not to the controller object
 Reading `self.rng` outside a run's call of `decide()` and its returned commands raises `ConfigurationError` with the code `component_unbound`.
 A thread started inside `decide()` has no `self.rng`.
 Assigning `self.rng` or defining `rng` on a controller class or a mixin it inherits raises `ConfigurationError` with the code `reserved_attribute`.
-A controller that does not inherit `Controller` is still registered and called without `self.rng`.
+A controller that does not inherit `sl.controller.Controller` is still registered and called without `self.rng`.
 
 ```python
 import numpy as np
+import saealib as sl
 from saealib import (
-    Controller,
-    DirectStrategy,
-    LHSInitializer,
     Optimizer,
     Problem,
     SetParameter,
@@ -113,7 +117,7 @@ from saealib import (
 )
 
 
-class RandomRelaxation(Controller):
+class RandomRelaxation(sl.controller.Controller):
     def decide(self, state):
         return (
             SetParameter(
@@ -134,8 +138,8 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    strategy=DirectStrategy(),
-    initializer=LHSInitializer(4, 2),
+    strategy=sl.strategy.Direct(),
+    initializer=sl.initializer.LHS(4, 2),
     termination=max_gen(2),
 )
 with optimizer.create_runtime(seed=0) as runtime:
@@ -169,28 +173,25 @@ A component taken from the optimizer that created the run is a new component to 
 `diagnostics` of the error holds every reason that can be found before the refused configuration has to be used: a structural error hides the errors that depend on the structure, and applying parameter values stops at the first failure. `commands` holds the `SetParameter` and `ReplaceComponent` commands of the commit point with the objects you passed. A write through `pending` appears as the command with the same meaning. Correct the wrong command and request all of them again in the same order:
 
 ```python
+import saealib as sl
 from saealib import (
-    DirectStrategy,
     ReplaceComponent,
-    RandomInitializer,
-    SequentialSelection,
     SetParameter,
-    TruncationSelection,
     max_gen,
 )
 from saealib.exceptions import ReplacementRejectedError
 
 optimizer = Optimizer(
     problem,
-    strategy=DirectStrategy(4),
-    initializer=RandomInitializer(8, 8),
+    strategy=sl.strategy.Direct(4),
+    initializer=sl.initializer.Random(8, 8),
     termination=max_gen(3),
 )
 with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
     runtime.step()
     runtime.request(SetParameter("strategy", "n_offspring", 6))
     runtime.request(
-        ReplaceComponent("strategy.algorithm.parent_selection", TruncationSelection())
+        ReplaceComponent("strategy.algorithm.parent_selection", sl.survivor_selection.Truncation())
     )
     try:
         runtime.step()
@@ -199,7 +200,7 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
             print(diagnostic.path, diagnostic.message)
         for command in error.commands:
             if isinstance(command, ReplaceComponent):
-                command = ReplaceComponent(command.position, SequentialSelection())
+                command = ReplaceComponent(command.position, sl.parent_selection.Sequential())
             runtime.request(command)
     runtime.run()
     print(runtime.optimizer.strategy.n_offspring)
@@ -228,7 +229,7 @@ After a publication, a handler exception or `KeyboardInterrupt` is re-raised aft
 
 ## Related pages
 
-See [OptimizationState](../concepts/observation_and_state/optimization_state.md) for observation fields, [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) for strategy proposals, and [Framework extensions](extensions.md) for extension procedures.
+See [OptimizationState](../concepts/observation_and_state/optimization_state.md) for observation fields, [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) for strategy proposals, and [Framework extensions](extensions.md) for extension procedures.
 See the [API reference](../api/index.md) for public import paths.
 
 ## References
@@ -237,5 +238,5 @@ See the [API reference](../api/index.md) for public import paths.
 - {py:class}`saealib.Optimizer`
 - {py:class}`saealib.SetParameter`
 - {py:class}`saealib.ReplaceComponent`
-- {py:class}`saealib.Controller`
+- {py:class}`sl.controller.Controller`
 - {py:class}`saealib.Transition`

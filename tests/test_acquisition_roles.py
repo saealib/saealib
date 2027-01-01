@@ -21,25 +21,25 @@ from _support.component_fakes import first_score as _first_score
 
 from saealib import standalone
 from saealib.acquisition.archive_based import (
-    InverseDensityAcquisition,
-    MaximinDistanceAcquisition,
-    NoveltyAcquisition,
+    InverseDensity,
+    MaximinDistance,
+    Novelty,
 )
 from saealib.acquisition.base import (
     AcquisitionFunction,
-    CompositeAcquisition,
+    Composite,
     PointwiseAcquisition,
 )
 from saealib.acquisition.batch import BatchExpectedImprovement
-from saealib.acquisition.ehvi import EHVIAcquisition
+from saealib.acquisition.ehvi import EHVI
 from saealib.acquisition.ei import ExpectedImprovement
 from saealib.acquisition.lcb import LowerConfidenceBound
 from saealib.acquisition.mean import CORSDistance, MeanPrediction
-from saealib.acquisition.parego import ParEGOAcquisition
+from saealib.acquisition.parego import ParEGO
 from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibility
-from saealib.acquisition.smsego import SMSEGOAcquisition
+from saealib.acquisition.smsego import SMSEGO
 from saealib.acquisition.uncertainty import MaxUncertainty
-from saealib.acquisition.winrate import WinRateAcquisition
+from saealib.acquisition.winrate import WinRate
 from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
@@ -86,9 +86,9 @@ def _state(generator: np.random.Generator) -> dict:
 
 def _concrete_acquisitions() -> list:
     return [
-        NoveltyAcquisition(k=2),
-        InverseDensityAcquisition(),
-        MaximinDistanceAcquisition(),
+        Novelty(k=2),
+        InverseDensity(),
+        MaximinDistance(),
         MeanPrediction(),
         MaxUncertainty(),
         ExpectedImprovement(),
@@ -96,12 +96,12 @@ def _concrete_acquisitions() -> list:
         CORSDistance(delta=1.0),
         ProbabilityOfFeasibility(),
         ProductOfFeasibility(),
-        SMSEGOAcquisition(),
-        WinRateAcquisition(),
+        SMSEGO(),
+        WinRate(),
         BatchExpectedImprovement(n_draws=8),
-        EHVIAcquisition(n_samples=8),
-        ParEGOAcquisition(alpha=0.1),
-        CompositeAcquisition({"objective": MeanPrediction()}, _first_score),
+        EHVI(n_samples=8),
+        ParEGO(alpha=0.1),
+        Composite({"objective": MeanPrediction()}, _first_score),
     ]
 
 
@@ -110,8 +110,8 @@ def test_the_acquisition_base_carries_its_role() -> None:
     assert [role.name for role in carried] == ["acquisition"]
     assert [method.name for method in carried[0].methods] == ["prepare", "evaluate"]
     assert roles_of(PointwiseAcquisition)[0].name == "acquisition"
-    assert roles_of(CompositeAcquisition)[0].name == "acquisition"
-    assert roles_of(EHVIAcquisition)[0].name == "acquisition"
+    assert roles_of(Composite)[0].name == "acquisition"
+    assert roles_of(EHVI)[0].name == "acquisition"
 
 
 def test_the_role_parameters_are_the_borrowed_values() -> None:
@@ -175,14 +175,14 @@ def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
     ("factory", "draw"),
     [
         pytest.param(
-            lambda rng: ParEGOAcquisition(alpha=0.1, rng=rng),
+            lambda rng: ParEGO(alpha=0.1, rng=rng),
             lambda acquisition, archive, prediction, rng: np.asarray(
                 acquisition.compute_reference(archive, rng=rng)[1]
             ),
             id="parego",
         ),
         pytest.param(
-            lambda rng: EHVIAcquisition(n_samples=16, rng=rng),
+            lambda rng: EHVI(n_samples=16, rng=rng),
             lambda acquisition, archive, prediction, rng: acquisition.score(
                 prediction,
                 acquisition.compute_reference(archive),
@@ -216,10 +216,10 @@ def test_constructor_rng_is_used_standalone_until_an_explicit_rng_is_passed(
 def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> None:
     archive = _archive(n_obj=2)
     prediction = _prediction(n_obj=2, std=True)
-    unbound = EHVIAcquisition(n_samples=16)
+    unbound = EHVI(n_samples=16)
     explicit = np.random.default_rng(5)
     reference = np.random.default_rng(5)
-    expected = EHVIAcquisition(n_samples=16).evaluate(
+    expected = EHVI(n_samples=16).evaluate(
         CANDIDATES, prediction, archive, rng=reference
     )
     scores = unbound.evaluate(
@@ -232,7 +232,7 @@ def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> No
     assert _state(explicit) == _state(reference)
 
     store = _BindingStore()
-    bound = EHVIAcquisition(n_samples=16)
+    bound = EHVI(n_samples=16)
     bound_rng = np.random.default_rng(5)
     store.bind(
         bound,
@@ -262,13 +262,13 @@ def test_an_unbound_pointwise_acquisition_without_a_generator_raises() -> None:
 
 def test_an_unbound_archive_acquisition_and_win_rate_work() -> None:
     archive = _archive()
-    novelty = NoveltyAcquisition(k=2).evaluate(CANDIDATES, None, archive)
+    novelty = Novelty(k=2).evaluate(CANDIDATES, None, archive)
     assert novelty.scores is not None
     assert novelty.scores.shape == (len(CANDIDATES),)
     win_rate = SurrogatePrediction(
         {"win_rate": PredictionChannel(np.linspace(0.0, 1.0, len(CANDIDATES))[:, None])}
     )
-    scores = WinRateAcquisition().evaluate(CANDIDATES, win_rate, archive)
+    scores = WinRate().evaluate(CANDIDATES, win_rate, archive)
     np.testing.assert_array_equal(
         scores.scores, win_rate.channels["win_rate"].value[:, 0]
     )
@@ -482,11 +482,11 @@ def test_an_acquisition_copy_pickles_and_serializes() -> None:
     "acquisition",
     [
         pytest.param(
-            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+            lambda: EHVI(n_samples=8, rng=np.random.default_rng(3)),
             id="ehvi",
         ),
         pytest.param(
-            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+            lambda: ParEGO(alpha=0.1, rng=np.random.default_rng(3)),
             id="parego",
         ),
     ],
@@ -507,8 +507,8 @@ def test_an_acquisition_with_an_explicit_generator_copy_pickles(acquisition) -> 
 @pytest.mark.parametrize(
     "acquisition",
     [
-        pytest.param(lambda: EHVIAcquisition(n_samples=8), id="ehvi"),
-        pytest.param(lambda: ParEGOAcquisition(alpha=0.1), id="parego"),
+        pytest.param(lambda: EHVI(n_samples=8), id="ehvi"),
+        pytest.param(lambda: ParEGO(alpha=0.1), id="parego"),
     ],
 )
 def test_a_constructor_generator_keeps_a_serializable_spec(acquisition) -> None:
@@ -524,11 +524,11 @@ def test_a_constructor_generator_keeps_a_serializable_spec(acquisition) -> None:
     "acquisition",
     [
         pytest.param(
-            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+            lambda: EHVI(n_samples=8, rng=np.random.default_rng(3)),
             id="ehvi",
         ),
         pytest.param(
-            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+            lambda: ParEGO(alpha=0.1, rng=np.random.default_rng(3)),
             id="parego",
         ),
     ],
@@ -539,7 +539,7 @@ def test_an_explicit_constructor_generator_is_refused(acquisition) -> None:
 
 
 def test_a_bound_runtime_generator_is_not_serialized() -> None:
-    acquisition = EHVIAcquisition(n_samples=8)
+    acquisition = EHVI(n_samples=8)
     store = _BindingStore()
     bound_rng = np.random.default_rng(5)
     store.bind(

@@ -10,17 +10,17 @@ from _support.sticky import StickyList
 from saealib import (
     AcquisitionFunction,
     AcquisitionResult,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
     Problem,
     max_gen,
 )
+from saealib.initializer import LHS
+from saealib.strategy import IndividualBased
 from saealib.surrogate import (
     RegressionSurrogate,
     SurrogatePrediction,
 )
-from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.manager import Global
 
 LOWER = np.array([10.0, -200.0])
 UPPER = np.array([14.0, 200.0])
@@ -112,8 +112,8 @@ def probe_optimizer(
     """Return an optimizer around probes, individual-based unless told."""
     if strategy is None:
         if manager is None:
-            manager = GlobalSurrogateManager(surrogate or ProbeSurrogate())
-        strategy = IndividualBasedStrategy(
+            manager = Global(surrogate or ProbeSurrogate())
+        strategy = IndividualBased(
             0.25,
             surrogate_manager=manager,
             acquisition=acquisition or ProbeAcquisition(),
@@ -122,7 +122,7 @@ def probe_optimizer(
     return Optimizer(
         problem or probe_problem(),
         strategy=strategy,
-        initializer=LHSInitializer(12, 12, 0),
+        initializer=LHS(12, 12, 0),
         termination=max_gen(steps),
     )
 

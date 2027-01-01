@@ -31,15 +31,15 @@ from _support.problems import (
 
 from saealib import ValidationError, standalone
 from saealib.surrogate import (
-    PerObjectiveSurrogate,
+    PerObjective,
     PostFitSurrogate,
     RegressionSurrogate,
     SurrogatePrediction,
 )
-from saealib.surrogate.manager import SingleSurrogateManager
+from saealib.surrogate.manager import Single
 from saealib.surrogate.rows import (
     AllRows,
-    NearestRows,
+    Nearest,
 )
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
@@ -58,7 +58,7 @@ def _prediction_shape_failure(_: int) -> str:
 
     archive = archive_from_rows(X, f=Y_A, g=np.array([[0.1], [0.2], [0.3]]))
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = SingleSurrogateManager(WrongShapeModel(), targets=["f"], rows=AllRows())
+    manager = Single(WrongShapeModel(), targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(0)):
         manager.predict(X[:1], archive, refit=True)
     return "no error"
@@ -89,7 +89,7 @@ def test_state_survives_in_place_updates_and_restores_previous_model() -> None:
     model = InPlaceStateModel()
     archive_a = archive_with_columns(X, Y_A)
     archive_b = archive_with_columns(X, Y_B)
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     query = X[:1]
     with standalone(manager, problem=state_problem(), rng=np.random.default_rng(0)):
         manager.fit(archive_a)
@@ -110,7 +110,7 @@ def test_state_survives_in_place_updates_and_restores_previous_model() -> None:
 def test_state_is_taken_without_copying_an_uncopyable_model() -> None:
     model = UncopyableStateModel()
     archive_a = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     with standalone(manager, problem=state_problem(), rng=np.random.default_rng(1)):
         manager.fit(archive_a)
         model.fit(X, Y_B)
@@ -122,12 +122,12 @@ def test_state_is_taken_without_copying_an_uncopyable_model() -> None:
 def test_per_objective_children_keep_their_own_state_without_copying() -> None:
     first = UncopyableStateModel()
     second = UncopyableStateModel(offset=10.0)
-    model = PerObjectiveSurrogate([first, second])
+    model = PerObjective([first, second])
     targets_a = np.column_stack([Y_A[:, 0], Y_A[:, 0] + 1.0])
     targets_b = np.column_stack([Y_B[:, 0], Y_B[:, 0] + 1.0])
     archive_a = archive_with_columns(X, targets_a)
     problem = multi_objective_sphere_problem(2)
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(2)):
         manager.fit(archive_a)
         model.fit(X, targets_b)
@@ -143,7 +143,7 @@ def test_post_fit_child_state_is_restored_and_previous_prediction_kept() -> None
     inner = UncopyableStateModel(offset=5.0)
     model = PostFitSurrogate(inner)
     archive_a = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     with standalone(manager, problem=state_problem(), rng=np.random.default_rng(3)):
         manager.fit(archive_a)
         model.fit(X, Y_B)
@@ -156,7 +156,7 @@ def test_post_fit_child_state_is_restored_and_previous_prediction_kept() -> None
 def test_prediction_failure_restores_the_state_it_found() -> None:
     model = ToggleFailModel()
     archive_a = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     with standalone(manager, problem=state_problem(), rng=np.random.default_rng(4)):
         manager.fit(archive_a)
         model.fit(X, Y_B)
@@ -170,7 +170,7 @@ def test_learned_places_columns_without_rescaling_and_checks_shape() -> None:
     model = JointPredictionModel()
     problem = multi_objective_sphere_problem(2)
     archive = archive_with_columns(X, np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(5)):
         prediction = manager.predict(np.zeros((2, 2)), archive, refit=True)
     channel = prediction.channels["objective"]
@@ -182,9 +182,7 @@ def test_learned_places_columns_without_rescaling_and_checks_shape() -> None:
     assert channel.samples is not None
     np.testing.assert_allclose(channel.samples[0], [[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]])
 
-    wrong = SingleSurrogateManager(
-        JointPredictionModel(), targets=["f"], rows=AllRows()
-    )
+    wrong = Single(JointPredictionModel(), targets=["f"], rows=AllRows())
     with (
         standalone(wrong, problem=state_problem(), rng=np.random.default_rng(6)),
         pytest.raises(ValidationError, match="returned shape"),
@@ -208,7 +206,7 @@ def test_joint_output_spanning_channels_is_refused(
         f=np.array([[1.0], [2.0], [3.0]]),
         g=np.array([[0.1], [0.2], [0.3]]),
     )
-    manager = SingleSurrogateManager(model_class(), targets=["f", "g"], rows=AllRows())
+    manager = Single(model_class(), targets=["f", "g"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(10)),
         pytest.raises(ValidationError) as error,
@@ -228,9 +226,7 @@ def test_joint_output_per_channel_fit_is_kept_for_each_channel() -> None:
         f=np.array([[1.0], [2.0], [3.0]]),
         g=np.array([[0.1], [np.nan], [0.3]]),
     )
-    manager = SingleSurrogateManager(
-        SplitJointModel(), targets=["f", "g"], rows=AllRows()
-    )
+    manager = Single(SplitJointModel(), targets=["f", "g"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(10)):
         prediction = manager.predict(X[:2], archive, refit=True)
     objective = prediction.channels["objective"]
@@ -246,7 +242,7 @@ def test_joint_output_split_across_fits_is_refused() -> None:
     archive = archive_with_columns(
         X, np.array([[1.0, np.nan], [np.nan, 2.0], [3.0, 4.0]])
     )
-    manager = SingleSurrogateManager(SplitJointModel(), targets=["f"], rows=AllRows())
+    manager = Single(SplitJointModel(), targets=["f"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(11)),
         pytest.raises(ValidationError) as error,
@@ -262,10 +258,10 @@ def test_joint_output_split_across_fits_is_refused() -> None:
 def test_candidate_learning_drops_joint_output_between_candidates() -> None:
     problem = multi_objective_sphere_problem(2)
     archive = archive_with_columns(X, np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))
-    manager = SingleSurrogateManager(
+    manager = Single(
         JointPredictionModel(),
         targets=["f"],
-        rows=NearestRows(2),
+        rows=Nearest(2),
         fit_scope="candidate",
     )
     with standalone(manager, problem=problem, rng=np.random.default_rng(12)):
@@ -279,7 +275,7 @@ def test_candidate_learning_drops_joint_output_between_candidates() -> None:
 def test_slot_state_is_refused_with_class_and_attribute() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(SlotStateModel(), targets=["f"], rows=AllRows())
+    manager = Single(SlotStateModel(), targets=["f"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(13)),
         pytest.raises(ValidationError) as error,
@@ -293,9 +289,7 @@ def test_slot_state_is_refused_with_class_and_attribute() -> None:
 def test_inherited_slot_state_is_refused_with_child_class_and_attribute() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(
-        ChildSlotStateModel(), targets=["f"], rows=AllRows()
-    )
+    manager = Single(ChildSlotStateModel(), targets=["f"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(14)),
         pytest.raises(ValidationError) as error,
@@ -314,7 +308,7 @@ def test_inherited_slot_state_is_refused_with_child_class_and_attribute() -> Non
 def test_private_slot_state_is_refused(model: Any) -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    manager = Single(model, targets=["f"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(17)),
         pytest.raises(ValidationError) as error,
@@ -328,8 +322,8 @@ def test_private_slot_state_is_refused(model: Any) -> None:
 def test_slot_state_in_a_child_model_is_refused() -> None:
     problem = multi_objective_sphere_problem(2)
     archive = archive_with_columns(X, np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))
-    model = PerObjectiveSurrogate([SlotStateModel(), EmptySlotStateModel()])
-    manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+    model = PerObjective([SlotStateModel(), EmptySlotStateModel()])
+    manager = Single(model, targets=["f"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(15)),
         pytest.raises(ValidationError) as error,
@@ -343,9 +337,7 @@ def test_slot_state_in_a_child_model_is_refused() -> None:
 def test_an_unset_slot_is_not_state() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_with_columns(X, Y_A)
-    manager = SingleSurrogateManager(
-        EmptySlotStateModel(), targets=["f"], rows=AllRows()
-    )
+    manager = Single(EmptySlotStateModel(), targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(16)):
         manager.fit(archive)
         prediction = manager.predict(np.zeros((1, 2)), archive, refit=False)

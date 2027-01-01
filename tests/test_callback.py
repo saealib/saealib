@@ -5,7 +5,7 @@ Tests cover:
 - CallbackManager: register, dispatch, unregister, replace
 - Event hierarchy: base class and subclass field definitions
 - Built-in handlers: logging_generation, logging_generation_hv
-- PostEvaluationEvent dispatch from IndividualBasedStrategy
+- PostEvaluationEvent dispatch from IndividualBased
 """
 
 from __future__ import annotations
@@ -34,12 +34,12 @@ from saealib.callback import (
     logging_generation,
     logging_generation_hv,
 )
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rbf import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -110,7 +110,7 @@ def _make_ctx(
     return SimpleNamespace(
         problem=problem,
         n_obj=problem.n_obj,
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
         population=pop,
         archive=arc,
         pareto_archive=_make_pareto_archive(),
@@ -330,7 +330,7 @@ class TestEventClasses:
 
     def test_post_surrogate_fit_event_fields(self) -> None:
         ctx = _make_ctx()
-        surrogate = RBFSurrogate(GaussianKernel())
+        surrogate = RBF(Gaussian())
         train_x = np.zeros((10, DIM))
         train_f = np.zeros((10, N_OBJ))
         e = PostSurrogateFitEvent(

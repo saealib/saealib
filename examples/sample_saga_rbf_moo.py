@@ -10,8 +10,8 @@ ZDT1 (Zitzler-Deb-Thiele function 1) is a 2-objective benchmark:
 Pareto front: f2 = 1 - sqrt(f1) for f1 in [0, 1].
 
 This example demonstrates:
-- Multi-objective Problem with automatic NSGA2Comparator selection
-- IndividualBasedStrategy with per-objective RBF ensemble surrogate
+- Multi-objective Problem with automatic NSGA2 selection
+- IndividualBased with per-objective RBF ensemble surrogate
 - Post-processing with non_dominated_sort to extract the Pareto front
 """
 
@@ -19,21 +19,10 @@ import logging
 
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MutationUniform,
     Optimizer,
     Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
     max_fe,
     non_dominated_sort,
 )
@@ -69,27 +58,27 @@ def main():
         lb=lb,
         ub=ub,
     )
-    initializer = LHSInitializer(
+    initializer = sl.initializer.LHS(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
     )
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = Termination(max_fe(200 * dim))
-    surrogate = RBFSurrogate(kernel=GaussianKernel())
-    strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
+    termination = sl.termination.Termination(max_fe(200 * dim))
+    surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
     optimizer = Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,
         termination=termination,
-        surrogate=LocalSurrogateManager(
-            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        surrogate=sl.surrogate.manager.Local(
+            surrogate, training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn)
         ),
         strategy=strategy,
     )

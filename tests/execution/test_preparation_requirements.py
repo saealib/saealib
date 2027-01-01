@@ -19,19 +19,20 @@ from _support.strategy_builders import (
     rbf_surrogate_manager,
 )
 
-from saealib import CrossoverBLXAlpha, MutationUniform
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib.acquisition import MeanPrediction
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.crossover import PostCrossover
+from saealib.crossover import BLXAlpha
 from saealib.diagnostics import ContractPath, Severity
 from saealib.evaluation_planner import (
     EvaluationPlanner,
-    RatioEvaluation,
-    RepeatedEvaluation,
-    TopKEvaluation,
+    Ratio,
+    Repeated,
+    TopK,
 )
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
@@ -40,14 +41,14 @@ from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackBuilder,
     NoFeedback,
-    PredictedFeedback,
+    Predicted,
 )
-from saealib.mutation import PostMutation
+from saealib.mutation import Uniform
 from saealib.strategy import OptimizationStrategy
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
 from saealib.surrogate import PostFitSurrogate
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rbf import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
 
 _CODES = (
     "missing_surrogate_manager",
@@ -60,7 +61,7 @@ _CODES = (
 
 
 def _direct(problem: Any, **options: Any) -> Any:
-    return DirectStrategy(
+    return Direct(
         n_offspring=3,
         algorithm=baseline_ga(problem),
         **options,
@@ -117,25 +118,25 @@ class _KnownDeclarations(Component):
     _offered_runtime_capabilities = ("partial_feedback",)
 
 
-class _DeclaringCrossover(CrossoverBLXAlpha):
+class _DeclaringCrossover(BLXAlpha):
     _assumptions: ClassVar[dict[str, bool]] = {"wrapper.assumption": True}
     _required_runtime_capabilities = ("wrapper_capability",)
     _offered_runtime_capabilities = ("wrapper_offered_capability",)
 
 
-class _DeclaringMutation(MutationUniform):
+class _DeclaringMutation(Uniform):
     _assumptions: ClassVar[dict[str, bool]] = {"wrapper.assumption": True}
     _required_runtime_capabilities = ("wrapper_capability",)
     _offered_runtime_capabilities = ("wrapper_offered_capability",)
 
 
-class _DeclaringSurrogate(RBFSurrogate):
+class _DeclaringSurrogate(RBF):
     _assumptions: ClassVar[dict[str, bool]] = {"wrapper.assumption": True}
     _required_runtime_capabilities = ("wrapper_capability",)
     _offered_runtime_capabilities = ("wrapper_offered_capability",)
 
 
-class _RequiringMutation(MutationUniform):
+class _RequiringMutation(Uniform):
     _required_runtime_capabilities = ("partial_feedback",)
 
 
@@ -194,7 +195,7 @@ def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
         diagnostics_root(
             _direct(
                 problem,
-                evaluation_planner=RepeatedEvaluation(2),
+                evaluation_planner=Repeated(2),
             )
         ),
         diagnostics_root(individual_strategy(problem)),
@@ -248,9 +249,9 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     extra = "strategy.extra"
     extra_warnings = [("uninferable_attribute", "warning", extra)]
     inner_warnings = [("uninferable_attribute", "warning", f"{extra}.inner")] * 6
-    wrapped_crossover = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4))
-    wrapped_mutation = PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
-    wrapped_surrogate = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
+    wrapped_crossover = _sl_crossover.Post(BLXAlpha(prob=1.0, alpha=0.4))
+    wrapped_mutation = _sl_mutation.Post(Uniform(prob=0.5, prob_var=0.4))
+    wrapped_surrogate = PostFitSurrogate(RBF(Gaussian()))
     cases = (
         (diagnostics_root(_direct(problem)), direct_expected),
         (
@@ -261,7 +262,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
             diagnostics_root(
                 _direct(
                     problem,
-                    evaluation_planner=RepeatedEvaluation(2),
+                    evaluation_planner=Repeated(2),
                 )
             ),
             explicit_planner_expected,
@@ -379,7 +380,7 @@ def test_required_child_errors_take_precedence_over_requirement_errors() -> None
     ]
     assert validate_preparation(root, problem) == [str(item) for item in required]
 
-    predicted = individual_strategy(problem, feedback_builder=PredictedFeedback())
+    predicted = individual_strategy(problem, feedback_builder=Predicted())
     predicted.surrogate_manager = None
     predicted_root = diagnostics_root(predicted)
     assert diagnostics_for_code(predicted_root, problem, "unresolved_input") == []
@@ -482,7 +483,7 @@ def test_cannot_verify_evaluator_lifecycle_is_a_warning() -> None:
             root,
             problem,
             "cannot_verify_component_requirement",
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         == []
     )
@@ -535,8 +536,8 @@ def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
 @pytest.mark.parametrize(
     "planner",
     (
-        RatioEvaluation(0.5),
-        TopKEvaluation(2),
+        Ratio(0.5),
+        TopK(2),
     ),
     ids=("ratio", "top-k"),
 )
@@ -566,7 +567,7 @@ def test_unresolved_input_for_planner_without_acquisition_producer(
 @pytest.mark.parametrize(
     "planner",
     (
-        RepeatedEvaluation(2),
+        Repeated(2),
         FidelityPlanPlanner(0),
     ),
     ids=("repeated", "fidelity"),
@@ -584,8 +585,8 @@ def test_planners_without_score_requirement_need_no_acquisition(planner: Any) ->
 @pytest.mark.parametrize(
     "builder",
     (
-        PredictedFeedback(),
-        ComparatorWorstFallback(PredictedFeedback()),
+        Predicted(),
+        ComparatorWorstFallback(Predicted()),
     ),
     ids=("predicted", "wrapped"),
 )
@@ -653,9 +654,9 @@ def test_unknown_declaration_vocabulary_is_a_warning(
 @pytest.mark.parametrize(
     "wrapper",
     (
-        PostCrossover(_DeclaringCrossover(prob=1.0, alpha=0.4)),
-        PostMutation(_DeclaringMutation(prob=0.5, prob_var=0.4)),
-        PostFitSurrogate(_DeclaringSurrogate(GaussianKernel())),
+        _sl_crossover.Post(_DeclaringCrossover(prob=1.0, alpha=0.4)),
+        _sl_mutation.Post(_DeclaringMutation(prob=0.5, prob_var=0.4)),
+        PostFitSurrogate(_DeclaringSurrogate(Gaussian())),
     ),
     ids=("crossover", "mutation", "surrogate"),
 )
@@ -677,12 +678,12 @@ def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> N
     assert "wrapper_offered_capability" in wrapper_messages
     assert validate_preparation(root, problem) == []
 
-    if isinstance(wrapper, PostCrossover):
-        valid_wrapper = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4))
-    elif isinstance(wrapper, PostMutation):
-        valid_wrapper = PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
+    if isinstance(wrapper, _sl_crossover.Post):
+        valid_wrapper = _sl_crossover.Post(BLXAlpha(prob=1.0, alpha=0.4))
+    elif isinstance(wrapper, _sl_mutation.Post):
+        valid_wrapper = _sl_mutation.Post(Uniform(prob=0.5, prob_var=0.4))
     else:
-        valid_wrapper = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
+        valid_wrapper = PostFitSurrogate(RBF(Gaussian()))
     valid_strategy = _direct(problem)
     valid_strategy.extra = valid_wrapper
     valid_root = diagnostics_root(valid_strategy)
@@ -693,7 +694,7 @@ def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> N
 
 def test_wrapped_runtime_capability_requirement_reports_once_at_wrapper() -> None:
     problem = optional_constraint_sphere_problem()
-    wrapper = PostMutation(_RequiringMutation(prob=0.5, prob_var=0.4))
+    wrapper = _sl_mutation.Post(_RequiringMutation(prob=0.5, prob_var=0.4))
     root = _with_extra(problem, wrapper)
 
     diagnostics = diagnostics_for_code(root, problem, "missing_runtime_capability")
@@ -801,7 +802,7 @@ def test_wrong_role_strategy_slot_suppresses_missing_requirement_error() -> None
 
 def test_missing_surrogate_manager_suppresses_feedback_unresolved_input() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = generation_strategy(problem, feedback_builder=PredictedFeedback())
+    strategy = generation_strategy(problem, feedback_builder=Predicted())
     strategy.surrogate_manager = None
     root = diagnostics_root(strategy)
 
@@ -813,7 +814,7 @@ def test_missing_surrogate_manager_suppresses_feedback_unresolved_input() -> Non
 
 def test_missing_acquisition_suppresses_planner_unresolved_input() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = generation_strategy(problem, evaluation_planner=TopKEvaluation(2))
+    strategy = generation_strategy(problem, evaluation_planner=TopK(2))
     strategy.acquisition = None
     root = diagnostics_root(strategy)
 

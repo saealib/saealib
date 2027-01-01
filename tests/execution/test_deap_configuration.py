@@ -8,16 +8,17 @@ from typing import Any
 import numpy as np
 import pytest
 
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
+
 pytest.importorskip("deap")
 
 from _support.operator_fixtures import identity_operator
 from deap import cma
 
-from saealib.algorithm import DeapGenerateUpdateAlgorithm
+from saealib.algorithm import DeapGenerateUpdate
 from saealib.component import Component, build_tree, capture_configuration
-from saealib.crossover import DeapCrossover
 from saealib.exceptions import ValidationError
-from saealib.mutation import DeapMutation
 from saealib.problem import Problem
 
 
@@ -33,7 +34,7 @@ def _problem() -> Problem:
 
 
 def _strategy(centroid: list[float], sigma: float) -> Any:
-    return DeapGenerateUpdateAlgorithm(cma.Strategy(centroid, sigma, lambda_=4))
+    return DeapGenerateUpdate(cma.Strategy(centroid, sigma, lambda_=4))
 
 
 class _Holder(Component):
@@ -56,24 +57,26 @@ def test_deap_strategy_and_operator_settings_change_the_fingerprint() -> None:
     assert first_strategy.fingerprint() != other_centroid.fingerprint()
 
     first_crossover = _capture(
-        DeapCrossover(functools.partial(identity_operator, eta=15))
+        _sl_crossover.Deap(functools.partial(identity_operator, eta=15))
     )
     same_crossover = _capture(
-        DeapCrossover(functools.partial(identity_operator, eta=15))
+        _sl_crossover.Deap(functools.partial(identity_operator, eta=15))
     )
     other_crossover = _capture(
-        DeapCrossover(functools.partial(identity_operator, eta=20))
+        _sl_crossover.Deap(functools.partial(identity_operator, eta=20))
     )
     assert first_crossover.unverified == ()
     assert first_crossover.fingerprint() == same_crossover.fingerprint()
     assert first_crossover.fingerprint() != other_crossover.fingerprint()
 
     first_mutation = _capture(
-        DeapMutation(functools.partial(identity_operator, eta=15))
+        _sl_mutation.Deap(functools.partial(identity_operator, eta=15))
     )
-    same_mutation = _capture(DeapMutation(functools.partial(identity_operator, eta=15)))
+    same_mutation = _capture(
+        _sl_mutation.Deap(functools.partial(identity_operator, eta=15))
+    )
     other_mutation = _capture(
-        DeapMutation(functools.partial(identity_operator, eta=20))
+        _sl_mutation.Deap(functools.partial(identity_operator, eta=20))
     )
     assert first_mutation.unverified == ()
     assert first_mutation.fingerprint() == same_mutation.fingerprint()
@@ -85,11 +88,11 @@ def test_deap_strategy_and_operator_settings_change_the_fingerprint() -> None:
     [
         (lambda: _strategy([0.3, 0.3], 1.0), "strategy"),
         (
-            lambda: DeapCrossover(functools.partial(identity_operator, eta=15)),
+            lambda: _sl_crossover.Deap(functools.partial(identity_operator, eta=15)),
             "operator",
         ),
         (
-            lambda: DeapMutation(functools.partial(identity_operator, eta=15)),
+            lambda: _sl_mutation.Deap(functools.partial(identity_operator, eta=15)),
             "operator",
         ),
     ],

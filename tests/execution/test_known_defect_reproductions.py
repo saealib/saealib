@@ -21,9 +21,9 @@ from saealib import (
     Initializer,
     Optimizer,
     Problem,
-    SerialEvaluator,
     max_steps,
 )
+from saealib.evaluator import Serial
 
 
 def _base(**kw: Any) -> CaseConfig:
@@ -111,7 +111,7 @@ def test_pso_generation_with_missing_row_updates_swarm(checked_runtime: Any) -> 
     with (
         pytest.warns(RuntimeWarning, match="row exploded"),
         checked_runtime(
-            optimizer, seed=1, evaluator=SerialEvaluator(on_failure="skip")
+            optimizer, seed=1, evaluator=Serial(on_failure="skip")
         ) as runtime,
     ):
         initial, moved = list(runtime.iterate())

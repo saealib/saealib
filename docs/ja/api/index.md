@@ -13,7 +13,7 @@ APIリファレンスは、ルートパッケージと公開名前空間を中�
 
 import経路を選ぶときは、次の公開層を使います。
 
-- **ルートの便利API**：日常的に使う入口とコンポーネントクラスです。
+- **ルートの便利API**：日常的に使う入口と共有データ型です。
 
   ```python
   import saealib as sl
@@ -24,9 +24,11 @@ import経路を選ぶときは、次の公開層を使います。
 - **公開名前空間**：責務ごとにまとめたドメインパッケージです。
 
   ```python
-  from saealib.surrogate import RBFSurrogate
-  from saealib.mutation import MutationPolynomial
-  from saealib.controller import ThresholdController
+  import saealib as sl
+
+  surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+  mutation = sl.mutation.Polynomial()
+  strategy = sl.strategy.IndividualBased(0.1)
   ```
 
 - **フレームワーク拡張API**：実行を拡張するためのコンポーネント、ロール、構成、ランタイム制御です。

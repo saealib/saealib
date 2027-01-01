@@ -7,15 +7,15 @@ from typing import Any
 from saealib._argument_checks import _positive_int
 from saealib.component.parameters import updates
 from saealib.evaluation_planner import _StrategyTopKPlanner
-from saealib.feedback import TrueOnlyFeedback
+from saealib.feedback import TrueOnly
 from saealib.registry import register
 from saealib.strategy.ib import _ScoredStrategyComponent
 
-_OWNER = "a driven PreSelectionStrategy"
+_OWNER = "a driven PreSelection"
 
 
 @register()
-class PreSelectionStrategy(_ScoredStrategyComponent):
+class PreSelection(_ScoredStrategyComponent):
     """Generate a candidate pool and truly evaluate its top-scoring members.
 
     Parameters
@@ -54,19 +54,17 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
                 (
                     "evaluation_planner",
                     "framework default",
-                    "TopKEvaluation is the default evaluation planner for "
-                    "PreSelectionStrategy.",
+                    "TopK is the default evaluation planner for PreSelection.",
                     id(evaluation_planner),
                 )
             )
         if feedback_builder is None:
-            feedback_builder = TrueOnlyFeedback()
+            feedback_builder = TrueOnly()
             provenance.append(
                 (
                     "feedback_builder",
                     "framework default",
-                    "TrueOnlyFeedback is the default feedback builder for "
-                    "PreSelectionStrategy.",
+                    "TrueOnly is the default feedback builder for PreSelection.",
                     id(feedback_builder),
                 )
             )

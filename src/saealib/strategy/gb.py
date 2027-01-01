@@ -18,8 +18,8 @@ from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Proposal
 from saealib.feedback import (
-    PredictedFeedback,
-    TrueOnlyFeedback,
+    Predicted,
+    TrueOnly,
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
@@ -47,7 +47,7 @@ from saealib.surrogate.training_set import _archive_like_candidates
 if TYPE_CHECKING:
     from saealib.problem.view import ProblemView
 
-_OWNER = "a driven GenerationBasedStrategy"
+_OWNER = "a driven GenerationBased"
 _EMPTY_IDS = np.empty(0, dtype=np.int64)
 
 
@@ -78,7 +78,7 @@ def _finished_inner_generations(component: Any, count: int) -> None:
 
 
 @register()
-class GenerationBasedStrategy(OptimizationStrategy):
+class GenerationBased(OptimizationStrategy):
     """Generation-based strategy with surrogate inner generations.
 
     Parameters
@@ -152,7 +152,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     "evaluation_planner",
                     "framework default",
                     "EvaluateAll is the default evaluation planner for "
-                    "GenerationBasedStrategy.",
+                    "GenerationBased.",
                     id(evaluation_planner),
                 )
             )
@@ -161,13 +161,12 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 evaluation_planner, "evaluation_planner", owner=_OWNER
             )
         if feedback_builder is None:
-            feedback_builder = TrueOnlyFeedback()
+            feedback_builder = TrueOnly()
             provenance.append(
                 (
                     "feedback_builder",
                     "framework default",
-                    "TrueOnlyFeedback is the default feedback builder for "
-                    "GenerationBasedStrategy.",
+                    "TrueOnly is the default feedback builder for GenerationBased.",
                     id(feedback_builder),
                 )
             )
@@ -261,7 +260,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
             )
         working = population
         if self.gen_ctrl > 0:
-            inner_builder = PredictedFeedback()
+            inner_builder = Predicted()
             for offset in range(1, self.gen_ctrl + 1):
                 _finished_inner_generations(self, offset - 1)
                 inner_candidates = self.algorithm.ask(

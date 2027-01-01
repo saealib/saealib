@@ -10,10 +10,10 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.BoundsScaling
-   saealib.RangeScaling
-   saealib.StandardScaling
-   saealib.LogTransform
+   saealib.transform.BoundsScaling
+   saealib.transform.RangeScaling
+   saealib.transform.StandardScaling
+   saealib.transform.Log
    saealib.transform.Transform
    saealib.transform.Scaling
 ```

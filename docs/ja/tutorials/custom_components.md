@@ -23,25 +23,25 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 
 | 変更 | 拡張点 | 最小実装境界 |
 |---|---|---|
-| 候補を生成し、作業用Populationを更新する | `Algorithm` | `ask(population, archive, *, n_offspring, comparator)`と`tell(population, offspring, feedback, *, comparator)` |
-| 予測値を候補スコアへ変換する | `AcquisitionFunction` | `accepts`、`channels`、`requires_uncertainty`、および`prepare()`と`evaluate()`、または`PointwiseAcquisition.compute_reference()`と`score()` |
-| 予測モデル | `Surrogate` | `fit()`と`SurrogatePrediction`を返す`predict()` |
-| 学習データ | `TrainingSet` | `train_y`の中身を示す`target_kind`と、`TrainingData`を返す`build()` |
-| 評価バックエンド | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
-| 違反量を`cv`へ集約する | `ViolationAggregator` | `aggregate(violations, x, g)` |
-| 境界切り詰めと丸めの前の候補修復 | `Repair` | `repair(x, *, constraints, lb, ub)` |
-| ステップの提案と結果適用 | `OptimizationStrategy` | `Proposal`を返す`propose()`と作業用Populationを更新する`apply_results()` |
-| ステップ0の初期候補 | `Initializer` | `initial_candidates(population, archive, *, limit) -> Population` |
-| 実行時の判断規則 | `Controller` | `SetParameter`/`ReplaceComponent`コマンドを返す`decide(observation)` |
+| 候補を生成し、作業用Populationを更新する | `sl.algorithm.Algorithm` | `ask(population, archive, *, n_offspring, comparator)`と`tell(population, offspring, feedback, *, comparator)` |
+| 予測値を候補スコアへ変換する | `sl.acquisition.AcquisitionFunction` | `accepts`、`channels`、`requires_uncertainty`、および`prepare()`と`evaluate()`、または`sl.acquisition.PointwiseAcquisition.compute_reference()`と`score()` |
+| 予測モデル | `sl.surrogate.Surrogate` | `fit()`と`SurrogatePrediction`を返す`predict()` |
+| 学習データ | `sl.surrogate.training_set.TrainingSet` | `train_y`の中身を示す`target_kind`と、`TrainingData`を返す`build()` |
+| 評価バックエンド | `sl.evaluator.Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
+| 違反量を`cv`へ集約する | `sl.problem.ViolationAggregator` | `aggregate(violations, x, g)` |
+| 境界切り詰めと丸めの前の候補修復 | `sl.repair.Repair` | `repair(x, *, constraints, lb, ub)` |
+| ステップの提案と結果適用 | `sl.strategy.OptimizationStrategy` | `Proposal`を返す`propose()`と作業用Populationを更新する`apply_results()` |
+| ステップ0の初期候補 | `sl.initializer.Initializer` | `initial_candidates(population, archive, *, limit) -> Population` |
+| 実行時の判断規則 | `sl.controller.Controller` | `SetParameter`/`ReplaceComponent`コマンドを返す`decide(observation)` |
 
 各ロールで必要なメソッドは、[Algorithmの概念](../concepts/search_algorithms/algorithm.md)、[Surrogateの概念](../concepts/surrogate_modeling/surrogate.md)、[Acquisitionの概念](../concepts/surrogate_modeling/acquisition_functions.md)、[Strategyの概念](../concepts/execution_and_evaluation/strategies.md)、[Evaluationリファレンス](../api/evaluation.md)で確認します。似た名前でも契約が同じとは限らないため、境界を確認せずに別コンポーネントのメソッドを再利用してはいけません。
 
 ## 最小の契約を確認する
 
 実装前に、基底クラスのメソッドと実行時に参照される属性を確認します。
-`Algorithm.ask()`は作業用PopulationとArchiveを受け取り候補の`Population`を返し、`tell()`は`offspring`と`FeedbackResult`から作業用Populationを直接更新します。
-`Surrogate`は配列を受け取り、`PredictionChannel`を持つ`SurrogatePrediction`を返します。
-`Evaluator.evaluate_batch(x, problem)`はリクエスト順の`EvaluationResult`を返します。候補IDはランタイムがリクエストに割り当て、結果の`candidate_ids`を指定する場合はリクエストの候補IDと順序どおりに一致しなければなりません。
+`sl.algorithm.Algorithm.ask()`は作業用PopulationとArchiveを受け取り候補の`Population`を返し、`tell()`は`offspring`と`FeedbackResult`から作業用Populationを直接更新します。
+`sl.surrogate.Surrogate`は配列を受け取り、`PredictionChannel`を持つ`SurrogatePrediction`を返します。
+`sl.evaluator.Evaluator.evaluate_batch(x, problem)`はリクエスト順の`EvaluationResult`を返します。候補IDはランタイムがリクエストに割り当て、結果の`candidate_ids`を指定する場合はリクエストの候補IDと順序どおりに一致しなければなりません。
 
 コンポーネントは`Component`を継承します。実行が予約済みの`rng`と`problem`を結び付け、`pending`はコミットポイントまで保留する変更に使います。
 コンポーネントは`Optimizer`コンストラクタ引数で渡すか、実行時に`ReplaceComponent`で置き換えます。
@@ -54,10 +54,11 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 
 ```python
 import numpy as np
-from saealib import EvaluationResult, Evaluator
+import saealib as sl
+from saealib import EvaluationResult
 
 
-class BatchSphereEvaluator(Evaluator):
+class BatchSphereEvaluator(sl.evaluator.Evaluator):
     def evaluate_batch(self, x, problem):
         x = np.atleast_2d(np.asarray(x, dtype=float))
         values = np.sum(x**2, axis=1)
@@ -116,13 +117,13 @@ print(result.fe)
 (port-operators-to-native-saealib-code)=
 ## 外部OperatorをnativeなComponentへ移植する
 
-[pymooアダプター](external_libraries.md)で外部演算子をラップすると、そのライブラリへのランタイム依存が残ります。pymooアダプターは`GA`の既定バッチモードで個体群単位のベクトル化を維持し、ラップした演算子をバッチ全体またはゲート済み部分集合に対して一度だけ呼び出すため、要素ごとの呼び出しオーバーヘッドをなくす目的だけなら通常は移植不要です。ランタイム依存をなくしたい場合や、ソフトウェア論文向けにロジックをsaealibネイティブコードとして直接監査・引用可能にしたい場合に演算子を移植します。中核のロジックは通常変わらず、主な変更は必要に応じた配列形状の調整とsaealibのRNGの使用です。
+[pymooアダプター](external_libraries.md)で外部演算子をラップすると、そのライブラリへのランタイム依存が残ります。pymooアダプターは`sl.algorithm.GA`の既定バッチモードで個体群単位のベクトル化を維持し、ラップした演算子をバッチ全体またはゲート済み部分集合に対して一度だけ呼び出すため、要素ごとの呼び出しオーバーヘッドをなくす目的だけなら通常は移植不要です。ランタイム依存をなくしたい場合や、ソフトウェア論文向けにロジックをsaealibネイティブコードとして直接監査・引用可能にしたい場合に演算子を移植します。中核のロジックは通常変わらず、主な変更は必要に応じた配列形状の調整とsaealibのRNGの使用です。
 
-移植時に間違えやすい点は、個体レベルの確率ゲートを置く場所です。saealibの`GA`は`Crossover.prob`を自ら判定し、ゲートを通過した親グループだけを`crossover_batch()`へ渡します。一方、`Mutation.mutate_batch()`は行ごとに1つの`self.prob`ゲートを抽選し、通過しなかった行を変更せずに残す必要があります。pymooの組み込みMutationもDEAPの`toolbox.mutate()`（`algorithms.varAnd`の`mutpb`によって外部でゲートされます）もゲートを演算子の外に置くため、移植後のMutationには元のコードになかったゲート配列が通常必要です。
+移植時に間違えやすい点は、個体レベルの確率ゲートを置く場所です。saealibの`sl.algorithm.GA`は`sl.crossover.Crossover.prob`を自ら判定し、ゲートを通過した親グループだけを`crossover_batch()`へ渡します。一方、`sl.mutation.Mutation.mutate_batch()`は行ごとに1つの`self.prob`ゲートを抽選し、通過しなかった行を変更せずに残す必要があります。pymooの組み込みMutationもDEAPの`toolbox.mutate()`（`algorithms.varAnd`の`mutpb`によって外部でゲートされます）もゲートを演算子の外に置くため、移植後のMutationには元のコードになかったゲート配列が通常必要です。
 
 ### pymooから移植する
 
-独自のpymoo `Mutation`は通常、batch全体の`X`（形状`(n_individuals, dim)`）に対してベクトル化します。
+独自のpymoo `sl.mutation.Mutation`は通常、batch全体の`X`（形状`(n_individuals, dim)`）に対してベクトル化します。
 
 ```python
 import numpy as np
@@ -142,14 +143,14 @@ class MyPymooMutation(PymooMutationBase):
         return Xp
 ```
 
-nativeなsaealib `Mutation`へ移植しても、batch軸は維持されます。`_do()`本体は`mutate_batch()`へほぼそのまま対応し、主な追加はsaealibの行ごとの`prob`ゲートです。
+nativeなsaealib `sl.mutation.Mutation`へ移植しても、batch軸は維持されます。`_do()`本体は`mutate_batch()`へほぼそのまま対応し、主な追加はsaealibの行ごとの`prob`ゲートです。
 
 ```python
 import numpy as np
-from saealib.mutation import Mutation
+import saealib as sl
 
 
-class MyMutation(Mutation):
+class MyMutation(sl.mutation.Mutation):
     def __init__(self, prob=1.0, *, sigma=1.0, prob_var=0.5):
         self.prob = prob
         self.sigma = sigma
@@ -187,14 +188,14 @@ def my_cx(ind1, ind2, swap_rate=0.5):
     return ind1, ind2
 ```
 
-親の組と次元の両方に対してベクトル化することで、nativeな`Crossover`になります。また、`random.random()`をsaealibから渡される`rng`に置き換え、DEAPが暗黙に持つグローバルRNG状態を、実行ごとのsaealibの`np.random.Generator`（`optimizer.create_runtime(seed=...)`で再現可能）に置き換えます。
+親の組と次元の両方に対してベクトル化することで、nativeな`sl.crossover.Crossover`になります。また、`random.random()`をsaealibから渡される`rng`に置き換え、DEAPが暗黙に持つグローバルRNG状態を、実行ごとのsaealibの`np.random.Generator`（`optimizer.create_runtime(seed=...)`で再現可能）に置き換えます。
 
 ```python
 import numpy as np
-from saealib.crossover import Crossover
+import saealib as sl
 
 
-class MyCrossover(Crossover):
+class MyCrossover(sl.crossover.Crossover):
     def __init__(self, prob, swap_rate=0.5):
         self.prob = prob
         self.swap_rate = swap_rate
@@ -209,11 +210,11 @@ class MyCrossover(Crossover):
         return np.stack((c1, c2), axis=1)
 ```
 
-`toolbox.mate`は`varAnd`の`cxpb`によって外部からゲートされ、saealibの`GA`と一致するため、突然変異とは異なり、ここで追加のゲートは不要です。
+`toolbox.mate`は`varAnd`の`cxpb`によって外部からゲートされ、saealibの`sl.algorithm.GA`と一致するため、突然変異とは異なり、ここで追加のゲートは不要です。
 
 ### AlgorithmとProblemの移植
 
-検索アルゴリズム全体（生存選択、アーカイブ管理、DEのようなインデックスに結び付いた状態）の移植は、同じ意味で機械的な書き換えではありません。`Algorithm.ask()`/`tell()`をゼロから再実装することになります。pymooでは、[外部ライブラリとの連携](external_libraries.md)で説明しているエンジンモードの`PymooAlgorithm`アダプターが書き換えなしで対応します。他のライブラリについては、ネイティブな`Algorithm`サブクラスに必要な実装を[Algorithm](../concepts/search_algorithms/algorithm.md)で確認してください。
+検索アルゴリズム全体（生存選択、アーカイブ管理、DEのようなインデックスに結び付いた状態）の移植は、同じ意味で機械的な書き換えではありません。`sl.algorithm.Algorithm.ask()`/`tell()`をゼロから再実装することになります。pymooでは、[外部ライブラリとの連携](external_libraries.md)で説明しているエンジンモードの`sl.algorithm.Pymoo`アダプターが書き換えなしで対応します。他のライブラリについては、ネイティブな`sl.algorithm.Algorithm`サブクラスに必要な実装を[sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md)で確認してください。
 
 ## コンポーネントの責務を分ける
 
@@ -221,16 +222,16 @@ class MyCrossover(Crossover):
 
 | Component | 主な責務 | 状態境界 |
 |---|---|---|
-| `Algorithm` | 候補を生成し、作業用Populationを更新する | 作業用`Population`/`Archive`、`FeedbackResult` |
+| `sl.algorithm.Algorithm` | 候補を生成し、作業用Populationを更新する | 作業用`Population`/`Archive`、`FeedbackResult` |
 | Operator | 交叉、突然変異、親選択、生存選択 | Algorithmから渡される候補配列とRNG |
-| `Surrogate` | 予測モデルでfit/predictする | Archiveからの学習配列と`SurrogatePrediction` |
-| `OptimizationStrategy` | 提案、評価計画、結果適用 | `Proposal`と`ProposalResults`、作業コレクション |
-| `Evaluator` | 候補を評価する | `EvaluationRequest`と生の`f`・`g`を持つ`EvaluationResult` |
-| `Repair` | 境界切り詰めと丸めの前に1候補を修復する | 1つの解と問題の制約・境界 |
-| `ViolationAggregator` | 制約値から行ごとの`cv`を導出する | 行ごとの`(violations, x, g)`配列 |
-| `Initializer` | ステップ0の候補行を提案する | 候補`Population`行と`Progress` |
+| `sl.surrogate.Surrogate` | 予測モデルでfit/predictする | Archiveからの学習配列と`SurrogatePrediction` |
+| `sl.strategy.OptimizationStrategy` | 提案、評価計画、結果適用 | `Proposal`と`ProposalResults`、作業コレクション |
+| `sl.evaluator.Evaluator` | 候補を評価する | `EvaluationRequest`と生の`f`・`g`を持つ`EvaluationResult` |
+| `sl.repair.Repair` | 境界切り詰めと丸めの前に1候補を修復する | 1つの解と問題の制約・境界 |
+| `sl.problem.ViolationAggregator` | 制約値から行ごとの`cv`を導出する | 行ごとの`(violations, x, g)`配列 |
+| `sl.initializer.Initializer` | ステップ0の候補行を提案する | 候補`Population`行と`Progress` |
 
-各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。`Algorithm.ask()`/`tell()`、`OptimizationStrategy.propose()`/`apply_results()`、`Evaluator.evaluate_batch()`は異なる境界です。自作のAlgorithm、Evaluator、Repair、違反集約は実行側の内部関数を呼ぶ必要がなく、実行側が文書化された境界で呼び出します。
+各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。`sl.algorithm.Algorithm.ask()`/`tell()`、`sl.strategy.OptimizationStrategy.propose()`/`apply_results()`、`sl.evaluator.Evaluator.evaluate_batch()`は異なる境界です。自作のAlgorithm、Evaluator、Repair、違反集約は実行側の内部関数を呼ぶ必要がなく、実行側が文書化された境界で呼び出します。
 
 ## 実装と検証
 
@@ -240,7 +241,7 @@ class MyCrossover(Crossover):
 4. `Optimizer`コンストラクタで組み合わせるか、子を`ReplaceComponent`で置き換えます。
 5. Feedbackの候補ID、評価の出所、`optimizer.validate()`と`optimizer.diagnose()`による検証を確認します。
 
-詳細は[Algorithm](../concepts/search_algorithms/algorithm.md)、[OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)、[Runtime](../framework/runtime.md)を参照してください。
+詳細は[sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md)、[sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)、[Runtime](../framework/runtime.md)を参照してください。
 
 ## 関連するConceptとReference
 
@@ -248,5 +249,5 @@ class MyCrossover(Crossover):
 - [拡張ガイドライン](../concepts/extension_guidelines.md)
 - [フレームワーク拡張](../framework/extensions.md)
 - [Evaluationリファレンス](../api/evaluation.md)
-- {py:class}`saealib.Crossover`
-- {py:class}`saealib.Mutation`
+- {py:class}`sl.crossover.Crossover`
+- {py:class}`sl.mutation.Mutation`

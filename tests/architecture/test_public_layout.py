@@ -23,25 +23,25 @@ PUBLIC_PACKAGES = {
     "comparator": "Comparator",
     "component": "Component",
     "controller": "Controller",
-    "crossover": "CrossoverSBX",
+    "crossover": "SBX",
     "decomposition": "Decomposition",
     "evaluation_planner": "EvaluateAll",
-    "evaluator": "SerialEvaluator",
+    "evaluator": "Serial",
     "execution": "Runtime",
     "experiment": "ExperimentConfig",
-    "feedback": "TrueOnlyFeedback",
+    "feedback": "TrueOnly",
     "indicators": "hypervolume",
-    "initializer": "LHSInitializer",
-    "mutation": "MutationUniform",
-    "parent_selection": "TournamentSelection",
+    "initializer": "LHS",
+    "mutation": "Uniform",
+    "parent_selection": "Tournament",
     "population": "Population",
     "problem": "Problem",
     "registry": "register",
     "repair": "repair_clipping",
     "space": "VectorSpace",
-    "strategy": "DirectStrategy",
-    "surrogate": "RBFSurrogate",
-    "survivor_selection": "TruncationSelection",
+    "strategy": "Direct",
+    "surrogate": "RBF",
+    "survivor_selection": "Truncation",
     "transform": "BoundsScaling",
     "variables": "ContinuousVariable",
     "viz": "plot_result",
@@ -247,8 +247,18 @@ def test_single_public_path_and_removed_alias_routes():
         assert not any(name.startswith("_") for name in namespace)
         for name in namespace:
             owners[name].append(packagename)
-    duplicates = {name: modules for name, modules in owners.items() if len(modules) > 1}
-    assert duplicates == {}
+    duplicates = {
+        name: sorted(modules) for name, modules in owners.items() if len(modules) > 1
+    }
+    assert duplicates == {
+        "Categorical": ["crossover", "mutation"],
+        "Deap": ["crossover", "mutation"],
+        "Post": ["crossover", "mutation"],
+        "Pymoo": ["algorithm", "crossover", "mutation"],
+        "Uniform": ["crossover", "mutation"],
+        "WeightedSum": ["comparator", "decomposition"],
+    }
+    assert not (set(duplicates) & set(saealib.__all__))
     for name, modules in owners.items():
         for packagename in modules:
             package = importlib.import_module(f"saealib.{packagename}")
@@ -282,21 +292,27 @@ def test_base_classes_live_beside_their_concrete_components():
     assert saealib.Initializer is initializer_base.Initializer
     assert saealib.initializer.Initializer is initializer_base.Initializer
     assert issubclass(saealib.GA, saealib.Algorithm)
-    assert issubclass(saealib.DirectStrategy, saealib.OptimizationStrategy)
+    assert issubclass(saealib.strategy.Direct, saealib.OptimizationStrategy)
     for name in (
-        "IndividualBasedStrategy",
-        "GenerationBasedStrategy",
-        "PreSelectionStrategy",
-        "SteadyStateStrategy",
+        "IndividualBased",
+        "GenerationBased",
+        "PreSelection",
+        "SteadyState",
     ):
-        assert issubclass(getattr(saealib, name), saealib.OptimizationStrategy)
+        assert issubclass(
+            getattr(saealib.strategy, name), saealib.strategy.OptimizationStrategy
+        )
+        assert not hasattr(saealib, name)
     for name in (
-        "GenomeInitializer",
-        "LHSInitializer",
-        "RandomInitializer",
-        "SobolInitializer",
+        "Genome",
+        "LHS",
+        "Random",
+        "Sobol",
     ):
-        assert issubclass(getattr(saealib, name), saealib.Initializer)
+        assert issubclass(
+            getattr(saealib.initializer, name), saealib.initializer.Initializer
+        )
+        assert not hasattr(saealib, name)
     driving = importlib.import_module("saealib.execution.driving")
     assert not hasattr(driving, "OptimizationStrategy")
     assert not hasattr(driving, "Initializer")

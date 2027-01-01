@@ -18,10 +18,12 @@ from saealib import (
     EpsilonSchedule,
     FixedSchedule,
     SetParameter,
-    SmoothedController,
-    StagnationController,
-    ThresholdController,
     linear_epsilon_schedule,
+)
+from saealib.controller import (
+    Smoothed,
+    Stagnation,
+    Threshold,
 )
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 
@@ -117,7 +119,7 @@ def test_threshold_controller_selects_the_highest_reached_level(
 ) -> None:
     bounds, markers = (0.0, 0.5, 0.9), ("low", "mid", "high")
     levels = list(zip(bounds, markers))
-    factory = lambda: ThresholdController(position="strategy", levels=levels)  # noqa: E731
+    factory = lambda: Threshold(position="strategy", levels=levels)  # noqa: E731
     observed = _run(factory(), sequence)
     for (_, kind, code), output in zip(sequence, observed):
         value = _metric(kind, code)
@@ -146,7 +148,7 @@ def test_smoothed_controller_updates_its_error_within_bounds(
     rate: float,
     initial_error: float,
 ) -> None:
-    factory = lambda: SmoothedController(  # noqa: E731
+    factory = lambda: Smoothed(  # noqa: E731
         gm_max=gm_max,
         gm_min=gm_min,
         update_rate=rate,
@@ -186,7 +188,7 @@ def test_stagnation_controller_respects_its_patience(
 ) -> None:
     measures = [float(value) for value in measure_codes[: len(sequence)]]
     commands = (SetParameter("comparator.constraint_rule", "eps_cv", 0.25),)
-    factory = lambda: StagnationController(  # noqa: E731
+    factory = lambda: Stagnation(  # noqa: E731
         patience=patience,
         commands=commands,
         measure=lambda state, m=measures: m[state.step],
@@ -252,15 +254,15 @@ class _ScriptedAccuracy(AccuracyEvaluator):
 def _surrogate_parts(accuracy):
     from saealib import (
         GA,
-        CrossoverBLXAlpha,
-        GaussianKernel,
-        LocalSurrogateManager,
-        MutationUniform,
         Problem,
-        RBFSurrogate,
-        SequentialSelection,
-        TruncationSelection,
     )
+    from saealib.crossover import BLXAlpha
+    from saealib.mutation import Uniform
+    from saealib.parent_selection import Sequential
+    from saealib.surrogate import RBF
+    from saealib.surrogate.manager import Local
+    from saealib.surrogate.rbf_kernel import Gaussian
+    from saealib.survivor_selection import Truncation
 
     problem = Problem(
         func=lambda x: 100.0 * float(np.sum((np.asarray(x) - 0.3) ** 2)),
@@ -273,15 +275,15 @@ def _surrogate_parts(accuracy):
 
     def ga():
         return GA(
-            crossover=CrossoverBLXAlpha(0.7, 0.4),
-            mutation=MutationUniform(prob=0.3),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            crossover=BLXAlpha(0.7, 0.4),
+            mutation=Uniform(prob=0.3),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
         )
 
     def manager():
-        return LocalSurrogateManager(
-            RBFSurrogate(kernel=GaussianKernel()),
+        return Local(
+            RBF(kernel=Gaussian()),
             accuracy_evaluator=accuracy,
         )
 
@@ -290,34 +292,34 @@ def _surrogate_parts(accuracy):
 
 def test_smoothed_controller_does_not_lock_at_zero_on_generation_based():
     from saealib import (
-        GaussianKernel,
-        GenerationBasedStrategy,
-        GlobalSurrogateManager,
-        LHSInitializer,
         MeanPrediction,
         Optimizer,
-        RBFSurrogate,
-        SmoothedController,
         max_fe,
     )
+    from saealib.controller import Smoothed
+    from saealib.initializer import LHS
+    from saealib.strategy import GenerationBased
+    from saealib.surrogate import RBF
+    from saealib.surrogate.manager import Global
+    from saealib.surrogate.rbf_kernel import Gaussian
 
     accuracy = _ScriptedAccuracy((20.0, 20.0, 20.0, 20.0, 0.0))
     problem, ga, _ = _surrogate_parts(accuracy)
     optimizer = Optimizer(
         problem,
-        strategy=GenerationBasedStrategy(
+        strategy=GenerationBased(
             gen_ctrl=3,
             algorithm=ga(),
-            surrogate_manager=GlobalSurrogateManager(
-                RBFSurrogate(kernel=GaussianKernel()), accuracy_evaluator=accuracy
+            surrogate_manager=Global(
+                RBF(kernel=Gaussian()), accuracy_evaluator=accuracy
             ),
             acquisition=MeanPrediction(),
         ),
-        initializer=LHSInitializer(15, 10),
+        initializer=LHS(15, 10),
         termination=max_fe(150),
     )
     with optimizer.create_runtime(seed=0) as runtime:
-        runtime.add_controller(SmoothedController(metric="rmse"))
+        runtime.add_controller(Smoothed(metric="rmse"))
         values = [int(runtime.optimizer.strategy.gen_ctrl) for _ in runtime.iterate()]
     if 0 not in values:
         pytest.fail(f"the poor accuracy did not lower the parameter to 0: {values}")
@@ -326,29 +328,29 @@ def test_smoothed_controller_does_not_lock_at_zero_on_generation_based():
 
 def test_smoothed_controller_recovers_when_it_sets_ib_evaluation_ratio_to_zero():
     from saealib import (
-        IndividualBasedStrategy,
-        LHSInitializer,
         MeanPrediction,
         Optimizer,
-        SmoothedController,
         max_fe,
     )
+    from saealib.controller import Smoothed
+    from saealib.initializer import LHS
+    from saealib.strategy import IndividualBased
 
     problem, ga, manager = _surrogate_parts(_ScriptedAccuracy((0.1,)))
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             evaluation_ratio=0.1,
             algorithm=ga(),
             surrogate_manager=manager(),
             acquisition=MeanPrediction(),
         ),
-        initializer=LHSInitializer(15, 10),
+        initializer=LHS(15, 10),
         termination=max_fe(200),
     )
     runtime = optimizer.create_runtime(seed=0)
     runtime.add_controller(
-        SmoothedController(
+        Smoothed(
             position="strategy",
             name="evaluation_ratio",
             gm_max=1,
@@ -368,10 +370,10 @@ def test_smoothed_controller_recovers_when_it_sets_ib_evaluation_ratio_to_zero()
 
 
 def test_smoothed_controller_refuses_a_metric_the_accuracy_does_not_report():
-    from saealib import SmoothedController
+    from saealib.controller import Smoothed
     from saealib.exceptions import ValidationError
 
-    controller = SmoothedController(metric="spearmann")
+    controller = Smoothed(metric="spearmann")
 
     def decide(accuracy):
         state: Any = SimpleNamespace(

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Sequence
+from collections.abc import Hashable
+from collections.abc import Sequence as _AbcSequence
 from typing import cast
 
 import numpy as np
@@ -24,11 +25,11 @@ from saealib.space.representation import (
     RepresentationSpec,
 )
 
-__all__ = ["SequenceMutation", "SwapMutation"]
+__all__ = ["Sequence", "Swap"]
 
 
 @register()
-class SwapMutation(Mutation):
+class Swap(Mutation):
     """Mutation that swaps two positions in selected permutation rows."""
 
     _representation_requirement = RepresentationSpec(kind="permutation")
@@ -47,7 +48,7 @@ class SwapMutation(Mutation):
             else np.asarray(candidates_batch, dtype=np.int64).copy()
         )
         if values.ndim != 2:
-            raise ValidationError("SwapMutation candidates must have shape (n, length)")
+            raise ValidationError("Swap candidates must have shape (n, length)")
         for row in range(len(values)):
             if rng.random() < self.prob and values.shape[1] >= 2:
                 first, second = rng.choice(values.shape[1], size=2, replace=False)
@@ -67,7 +68,7 @@ class SwapMutation(Mutation):
 
 
 @register()
-class SequenceMutation(Mutation):
+class Sequence(Mutation):
     """Point, insertion, deletion, or swap mutation for finite sequences.
 
     ``alphabet`` enables point and insertion mutations.  Without it, the
@@ -78,7 +79,7 @@ class SequenceMutation(Mutation):
         self,
         prob: float = 1.0,
         *,
-        alphabet: Sequence[Hashable] | None = None,
+        alphabet: _AbcSequence[Hashable] | None = None,
         min_length: int = 0,
         max_length: int | None = None,
     ) -> None:
@@ -117,7 +118,7 @@ class SequenceMutation(Mutation):
         rng = _operator_rng(self, rng)
         as_batch = isinstance(candidates_batch, VariableLengthBatch)
         if not as_batch:
-            raise ValidationError("SequenceMutation requires VariableLengthBatch")
+            raise ValidationError("Sequence requires VariableLengthBatch")
         rows = [list(row) for row in candidates_batch.sequences]
         max_length = self.max_length
         alphabet = cast(tuple[Hashable, ...], self.alphabet)

@@ -15,12 +15,13 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyDict
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, max_gen
+from saealib import max_gen
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
     StepStatus,
 )
+from saealib.initializer import Random
 from saealib.problem import Problem, ProblemView
 
 
@@ -109,7 +110,7 @@ class _SavingStrategy(ScriptedStrategy):
 def test_a_component_holding_its_view_survives_copies_and_a_branch_template() -> None:
     inner = Optimizer(
         strategy=_SavingStrategy(),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     seen: list[tuple[Any, Any, Any]] = []
@@ -166,7 +167,7 @@ def test_a_component_holding_its_view_survives_a_retry() -> None:
         ub=[5.0, 5.0],
     )
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+        strategy=strategy, initializer=Random(1, 1), termination=max_gen(2)
     )
     runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=7)
     with closing(runtime):
@@ -196,7 +197,7 @@ def test_a_bound_component_gets_the_objective_refusal_message() -> None:
     )
     root = Optimizer(
         strategy=DirectEvaluating(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=1)

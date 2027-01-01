@@ -34,7 +34,7 @@ from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -1837,7 +1837,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     writer.holder.append(runtime)
@@ -2039,7 +2039,7 @@ def test_an_own_role_set_params_is_not_held() -> None:
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -2665,7 +2665,7 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     writer.holder.append(runtime)
@@ -3155,7 +3155,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
         _runtime_configured(
             root,
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=-1,
             on_rejection="bad",
         )
@@ -3167,7 +3167,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
         _runtime_configured(
             root,
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=11,
             on_rejection=[],
         )

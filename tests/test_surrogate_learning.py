@@ -28,9 +28,7 @@ from _support.surrogate_integration import MixedEncoder
 from saealib import (
     ConfigurationError,
     EqualityConstraint,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    LHSInitializer,
     Optimizer,
     Problem,
     RegressionSurrogate,
@@ -41,15 +39,17 @@ from saealib import (
 )
 from saealib.component import roles_of
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.initializer import LHS
+from saealib.strategy import IndividualBased
 from saealib.surrogate.fit_scope import (
     FitScope,
     PerCandidate,
     Shared,
 )
-from saealib.surrogate.manager import SingleSurrogateManager
+from saealib.surrogate.manager import Single
 from saealib.surrogate.rows import (
     AllRows,
-    NearestRows,
+    Nearest,
     PopulationRows,
     RowSelector,
 )
@@ -109,7 +109,7 @@ def test_distances_computes_euclidean_rows_and_refuses_shape_mismatch() -> None:
 
     archive = archive_from_rows(X, f=np.zeros((4, 1)))
     rows = CaptureRows().with_transform(x=None)
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingScaledModel(), targets=["f"], rows=rows, fit_scope="shared"
     )
     with standalone(
@@ -134,12 +134,12 @@ def test_nearest_preserves_tie_order_for_one_point_and_unions_multiple_points() 
         )
 
     one = np.array([[0.5, 0.5, 0.1, 0.1]])
-    np.testing.assert_array_equal(NearestRows(2).select(data_with(one)), [2, 3])
+    np.testing.assert_array_equal(Nearest(2).select(data_with(one)), [2, 3])
     many = np.array([[0.1, 0.4, 0.2], [0.9, 0.1, 0.8]])
-    np.testing.assert_array_equal(NearestRows(2).select(data_with(many)), [0, 1, 2])
-    assert NearestRows(0).select(data_with(many)).size == 0
+    np.testing.assert_array_equal(Nearest(2).select(data_with(many)), [0, 1, 2])
+    assert Nearest(0).select(data_with(many)).size == 0
     assert (
-        NearestRows(2)
+        Nearest(2)
         .select(
             Data(
                 x=np.zeros((3, 2)),
@@ -152,11 +152,11 @@ def test_nearest_preserves_tie_order_for_one_point_and_unions_multiple_points() 
         == 0
     )
     with pytest.raises(ValidationError):
-        NearestRows(1).select(data_with(np.array([0.1, 0.2])))
+        Nearest(1).select(data_with(np.array([0.1, 0.2])))
     with pytest.raises(ValidationError):
-        NearestRows(-1)
+        Nearest(-1)
     with pytest.raises(ValidationError):
-        NearestRows(1).select(
+        Nearest(1).select(
             Data(x=X, distances=lambda points: np.empty((1, 4)), candidates=None)
         )
 
@@ -166,7 +166,7 @@ def test_split_groups_columns_by_usable_mask_or_intersects_rows() -> None:
 
     def seen_targets(values: np.ndarray, model: Any, seed: int) -> list[np.ndarray]:
         archive = archive_with_columns(X, values)
-        manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+        manager = Single(model, targets=["f"], rows=AllRows())
         with standalone(manager, problem=problem, rng=np.random.default_rng(seed)):
             manager.fit(archive)
         return model.seen_y
@@ -206,7 +206,7 @@ def test_checked_groups_uses_equal_labels_in_first_seen_order() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_with_columns(X, np.zeros((4, 1)))
     rows = CandidateRecorder()
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingScaledModel(),
         targets=["f"],
         rows=rows,
@@ -226,7 +226,7 @@ def test_checked_groups_uses_equal_labels_in_first_seen_order() -> None:
         np.array([0.0, complex(np.nan, 0.0), 1.0]),
         ["nan", np.nan, 0.0],
     ):
-        bad = SingleSurrogateManager(
+        bad = Single(
             RecordingScaledModel(),
             targets=["f"],
             rows=AllRows(),
@@ -238,7 +238,7 @@ def test_checked_groups_uses_equal_labels_in_first_seen_order() -> None:
         ):
             bad.predict(np.zeros((3, 2)), archive, refit=True)
 
-    empty = SingleSurrogateManager(
+    empty = Single(
         RecordingScaledModel(),
         targets=["f"],
         rows=AllRows(),
@@ -261,15 +261,13 @@ def test_checked_rows_accepts_unique_in_range_rows_and_refuses_the_rest() -> Non
     problem = multi_objective_sphere_problem(1)
     archive = archive_with_columns(X[:3], np.zeros((3, 1)))
     model = RecordingScaledModel()
-    manager = SingleSurrogateManager(
-        model, targets=["f"], rows=FixedRows([2, 0]), fit_scope=Shared()
-    )
+    manager = Single(model, targets=["f"], rows=FixedRows([2, 0]), fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(7)):
         manager.fit(archive)
     np.testing.assert_array_equal(model.seen_x[0], X[:3][[2, 0]])
 
     for bad in ([0, 0], [3], [-1], [0.5], [True], [[0]]):
-        rejected = SingleSurrogateManager(
+        rejected = Single(
             RecordingScaledModel(),
             targets=["f"],
             rows=FixedRows(bad),
@@ -289,7 +287,7 @@ def test_bundled_targets_read_the_selected_rows_and_report_means() -> None:
 
     mixed = mixed_direction_problem()
     objective_archive = archive_with_columns(X[:3], rows.f)
-    objective_manager = SingleSurrogateManager(
+    objective_manager = Single(
         RecordingScaledModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
     )
     with standalone(objective_manager, problem=mixed, rng=np.random.default_rng(9)):
@@ -300,7 +298,7 @@ def test_bundled_targets_read_the_selected_rows_and_report_means() -> None:
 
     constrained = optional_constraint_sphere_problem(constrained=True)
     constraint_archive = archive_from_rows(X[:3], f=rows.f[:, :1], g=rows.g)
-    constraint_manager = SingleSurrogateManager(
+    constraint_manager = Single(
         RecordingScaledModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
     with standalone(
@@ -326,9 +324,9 @@ def test_row_selectors_choose_sources_and_rows_without_hard_coded_names() -> Non
 
 
 def test_nearest_rows_centres_on_candidates_or_population() -> None:
-    around_candidates = NearestRows(2)
+    around_candidates = Nearest(2)
     assert around_candidates.needs_candidates is True
-    explicit_candidates = NearestRows(2, around="candidate")
+    explicit_candidates = Nearest(2, around="candidate")
     assert explicit_candidates.needs_candidates is True
     data = selection_data(
         X,
@@ -337,17 +335,17 @@ def test_nearest_rows_centres_on_candidates_or_population() -> None:
     )
     np.testing.assert_array_equal(around_candidates.select(data), [0, 1, 2, 3])
     np.testing.assert_array_equal(explicit_candidates.select(data), [0, 1, 2, 3])
-    around_population = NearestRows(1, around="population")
+    around_population = Nearest(1, around="population")
     assert around_population.needs_candidates is False
     np.testing.assert_array_equal(around_population.select(data), [0])
     with pytest.raises(ValidationError):
-        NearestRows(2).select(selection_data(X, candidates=None))
+        Nearest(2).select(selection_data(X, candidates=None))
     with pytest.raises(ValidationError):
         around_population.select(selection_data(X, population_x=None))
     with pytest.raises(ValidationError):
-        NearestRows(2, around="archive")
+        Nearest(2, around="archive")
     with pytest.raises(ValidationError):
-        NearestRows(-1)
+        Nearest(-1)
 
 
 def test_fit_scopes_split_candidates_and_refuse_missing_candidates() -> None:
@@ -366,7 +364,7 @@ def test_roles_cover_the_three_component_kinds_and_refuse_changed_signatures() -
         (r.name, [m.name for m in r.methods]) for r in roles_of(PredictionTarget)
     ]
     assert target_roles == [("prediction_target", ["values"])]
-    assert [(r.name, [m.name for m in r.methods]) for r in roles_of(NearestRows)] == [
+    assert [(r.name, [m.name for m in r.methods]) for r in roles_of(Nearest)] == [
         ("row_selector", ["source", "select"])
     ]
     assert [(r.name, [m.name for m in r.methods]) for r in roles_of(Shared)] == [
@@ -428,9 +426,7 @@ def test_row_selector_receives_objective_values() -> None:
     archive = _archive(x, f=f, g=g)
     rows = _LowestObjectiveRows(2)
     model = RecordingModel()
-    manager = SingleSurrogateManager(
-        model, targets=["f"], rows=rows, fit_scope=Shared()
-    )
+    manager = Single(model, targets=["f"], rows=rows, fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
         manager.fit(archive)
     assert rows.seen_f
@@ -460,7 +456,7 @@ def test_row_selector_f_aligns_with_selected_rows() -> None:
             rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
             return SurrogatePrediction.objective(np.zeros((rows, 1)))
 
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingX(),
         targets=["f"],
         rows=_LowestObjectiveRows(2),
@@ -528,7 +524,7 @@ def test_nested_row_selectors_keep_their_own_x_and_f_transforms() -> None:
     query = np.array([[0.2, 250.0], [0.8, 700.0]])
     inner = _InnerRows().with_transform(x=BoundsScaling(), f=None)
     outer = _OuterRows(inner).with_transform(x=StandardScaling(), f=StandardScaling())
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingModel(),
         targets=["f"],
         rows=outer,
@@ -617,9 +613,7 @@ def test_row_selector_receives_multiobjective_and_filtered_objectives() -> None:
             return len(seen_y[-1]) if seen_y else 1
 
     rows = SecondObjectiveRows()
-    manager = SingleSurrogateManager(
-        RecordingX(), targets=["f"], rows=rows, fit_scope=Shared()
-    )
+    manager = Single(RecordingX(), targets=["f"], rows=rows, fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(18)):
         manager.fit(archive)
     expected_order = np.argsort(f[:, 1], kind="stable")[:2]
@@ -664,7 +658,7 @@ def test_row_selector_receives_multiobjective_and_filtered_objectives() -> None:
             rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
             return SurrogatePrediction.objective(np.zeros((rows, 1)))
 
-    filtered_manager = SingleSurrogateManager(
+    filtered_manager = Single(
         FilteredRecording(),
         targets=["f"],
         rows=filtered_rows,
@@ -723,9 +717,7 @@ def test_row_selector_source_without_objective_column_sees_empty_objectives() ->
     for mode in ("missing", "raise"):
         selector = SourceSelector(Collection(mode))
         model = RecordingModel()
-        manager = SingleSurrogateManager(
-            model, targets=["g"], rows=selector, fit_scope=Shared()
-        )
+        manager = Single(model, targets=["g"], rows=selector, fit_scope=Shared())
         with standalone(manager, problem=problem, rng=np.random.default_rng(33)):
             manager.fit(_archive(x, f=f, g=g))
         assert selector.seen_f[-1].shape == (4, 0)
@@ -767,9 +759,7 @@ def test_row_selector_source_reads_one_dimensional_objectives() -> None:
             return np.arange(len(data.x), dtype=np.intp)
 
     selector = SourceSelector(Collection())
-    manager = SingleSurrogateManager(
-        RecordingModel(), targets=["g"], rows=selector, fit_scope=Shared()
-    )
+    manager = Single(RecordingModel(), targets=["g"], rows=selector, fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(34)):
         manager.fit(_archive(x, f=f[:, None], g=g))
     np.testing.assert_array_equal(selector.seen_f[-1], f[:, None])
@@ -819,9 +809,7 @@ def test_row_selector_source_without_getter_learns_no_computed_columns() -> None
 
     selector = GenomeOnlySelector(archive.genomes)
     model = RecordingModel()
-    manager = SingleSurrogateManager(
-        model, targets=["g"], rows=selector, fit_scope=Shared()
-    )
+    manager = Single(model, targets=["g"], rows=selector, fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(35)):
         manager.fit(archive, feature_encoder=MixedEncoder())
     assert selector.source_calls == 1
@@ -889,8 +877,8 @@ def _archive(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> Any:
 def _manager_optimizer(problem: Problem, manager: Any) -> Optimizer:
     return Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5, surrogate_manager=manager),
-        initializer=LHSInitializer(8, 8),
+        strategy=IndividualBased(0.5, surrogate_manager=manager),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
 

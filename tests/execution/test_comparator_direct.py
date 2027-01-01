@@ -9,24 +9,23 @@ from _support.runtime_control import run_runtime_to_end
 from saealib import (
     GA,
     Comparator,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    MutationUniform,
     Optimizer,
     Problem,
-    RandomInitializer,
-    SequentialSelection,
-    SingleObjectiveComparator,
-    TruncationSelection,
     max_gen,
 )
-from saealib.comparator import NSGA3Comparator
+from saealib.comparator import NSGA3, SingleObjective
 from saealib.component.position import Position
+from saealib.crossover import BLXAlpha
 from saealib.diagnostics import Severity
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _sphere_problem() -> Problem:
@@ -42,17 +41,17 @@ def _sphere_problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.2),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=0.2),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
 def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
-    class RecordingComparator(SingleObjectiveComparator):
+    class RecordingComparator(SingleObjective):
         def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             calls.append("sort_population")
             return super().sort_population(population)
@@ -64,12 +63,12 @@ def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
     comparator = RecordingComparator()
     opt = Optimizer(
         problem=_sphere_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
-        initializer=RandomInitializer(6, 4),
+        strategy=Direct(n_offspring=2, algorithm=_ga()),
+        initializer=Random(6, 4),
         termination=max_gen(2),
         comparator=comparator,
     )
-    runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=7)
+    runtime = opt.create_runtime(evaluator=Serial(), seed=7)
     try:
         assert isinstance(runtime.optimizer.comparator, RecordingComparator)
         run_runtime_to_end(runtime)
@@ -80,39 +79,39 @@ def test_user_comparator_subclass_overrides_run_in_optimizer() -> None:
 
 
 def test_shared_comparator_runs_in_two_optimizers() -> None:
-    shared = SingleObjectiveComparator(eps_obj=1e-6)
+    shared = SingleObjective(eps_obj=1e-6)
     opt_a = Optimizer(
         problem=_sphere_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
-        initializer=RandomInitializer(6, 4),
+        strategy=Direct(n_offspring=2, algorithm=_ga()),
+        initializer=Random(6, 4),
         termination=max_gen(2),
         comparator=shared,
     )
     opt_b = Optimizer(
         problem=_sphere_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
-        initializer=RandomInitializer(6, 4),
+        strategy=Direct(n_offspring=2, algorithm=_ga()),
+        initializer=Random(6, 4),
         termination=max_gen(2),
         comparator=shared,
     )
     assert opt_a.comparator is shared
     assert opt_b.comparator is shared
-    run_runtime_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=3))
-    run_runtime_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=5))
+    run_runtime_to_end(opt_a.create_runtime(evaluator=Serial(), seed=3))
+    run_runtime_to_end(opt_b.create_runtime(evaluator=Serial(), seed=5))
     assert shared.constraint_rule.eps_cv == 0.0
     assert shared.eps_obj == 1e-6
 
 
 def test_runtime_eps_write_does_not_leak_to_user_comparator() -> None:
-    user_cmp = SingleObjectiveComparator(eps_obj=1e-6)
+    user_cmp = SingleObjective(eps_obj=1e-6)
     opt = Optimizer(
         problem=_sphere_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
-        initializer=RandomInitializer(6, 4),
+        strategy=Direct(n_offspring=2, algorithm=_ga()),
+        initializer=Random(6, 4),
         termination=max_gen(3),
         comparator=user_cmp,
     )
-    runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=7)
+    runtime = opt.create_runtime(evaluator=Serial(), seed=7)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(
@@ -131,8 +130,8 @@ def test_runtime_eps_write_does_not_leak_to_user_comparator() -> None:
 def test_default_comparator_marking_and_single_storage() -> None:
     opt = Optimizer(
         problem=_sphere_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=_ga()),
-        initializer=RandomInitializer(6, 4),
+        strategy=Direct(n_offspring=2, algorithm=_ga()),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     assert not hasattr(opt, "_requested_comparator")
@@ -146,11 +145,11 @@ def test_default_comparator_marking_and_single_storage() -> None:
     ]
     assert len(selected) == 1
     assert selected[0].severity is Severity.INFO
-    assert "SingleObjectiveComparator" in selected[0].message
+    assert "SingleObjective" in selected[0].message
 
 
 def test_comparator_is_component_and_nsga3_rng_is_reserved() -> None:
     assert issubclass(Comparator, object)
-    cmp = NSGA3Comparator(np.array([[1.0, 0.0], [0.0, 1.0]]), seed=0)
+    cmp = NSGA3(np.array([[1.0, 0.0], [0.0, 1.0]]), seed=0)
     with pytest.raises(ConfigurationError):
         cmp.rng = np.random.default_rng(1)

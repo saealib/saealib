@@ -10,10 +10,8 @@ from contextlib import ExitStack
 
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    PSO,
-    DirectStrategy,
-    LHSInitializer,
     Optimizer,
     Problem,
     max_fe,
@@ -69,8 +67,8 @@ def make_block_optimizer(
     """Build one optimizer for a disjoint coordinate block."""
     return Optimizer(
         make_block_problem(shared, coordinates),
-        initializer=LHSInitializer(4, len(coordinates), seed),
-        strategy=DirectStrategy(n_offspring=4, algorithm=PSO()),
+        initializer=sl.initializer.LHS(4, len(coordinates), seed),
+        strategy=sl.strategy.Direct(n_offspring=4, algorithm=sl.algorithm.PSO()),
         termination=max_fe(EVALUATION_BUDGET),
     )
 

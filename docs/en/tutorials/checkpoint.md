@@ -23,20 +23,10 @@ The seed belongs to the run. With serial evaluation, a deterministic objective, 
 
 ```python
 import numpy as np
+import saealib as sl
 from saealib import (
-    CrossoverBLXAlpha,
-    GA,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
     Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
 )
 
@@ -59,23 +49,23 @@ problem = Problem(
 
 
 def build_optimizer(max_fe_value):
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(0.7, 0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    manager = LocalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
-    strategy = IndividualBasedStrategy(
+    manager = sl.surrogate.manager.Local(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()))
+    strategy = sl.strategy.IndividualBased(
         evaluation_ratio=0.1,
         algorithm=algorithm,
         surrogate_manager=manager,
-        acquisition=MeanPrediction(),
+        acquisition=sl.acquisition.MeanPrediction(),
     )
     return Optimizer(
         problem,
         strategy=strategy,
-        initializer=LHSInitializer(
+        initializer=sl.initializer.LHS(
             n_init_archive=5 * DIM, n_init_population=4 * DIM, seed=SEED
         ),
         termination=max_fe(max_fe_value),
@@ -93,8 +83,8 @@ result2 = run_once(100)
 print(np.allclose(result1.x, result2.x), result1.fe, result2.fe)
 ```
 
-To preserve reproducibility, recreate the `SurrogateManager` and `AcquisitionFunction` with the same configuration for each run, and pass the same seed to `create_runtime`. A `seed` configured on a wrapped pymoo engine has no effect inside a run. The constructor `rng` of `ParEGOAcquisition`/`EHVIAcquisition` is used only by direct calls described in [AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md).
-`LocalSurrogateManager` does not take an acquisition function; pass it separately as the `acquisition` argument of `Optimizer` or the strategy.
+To preserve reproducibility, recreate the `sl.surrogate.manager.SurrogateManager` and `sl.acquisition.AcquisitionFunction` with the same configuration for each run, and pass the same seed to `create_runtime`. A `seed` configured on a wrapped pymoo engine has no effect inside a run. The constructor `rng` of `sl.acquisition.ParEGO`/`sl.acquisition.EHVI` is used only by direct calls described in [sl.acquisition.AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md).
+`sl.surrogate.manager.Local` does not take an acquisition function; pass it separately as the `acquisition` argument of `Optimizer` or the strategy.
 
 ## Checkpoint support in this version
 

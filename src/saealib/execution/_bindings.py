@@ -43,12 +43,10 @@ def _default_acquisition_spec(manager_type: str | type | None) -> dict:
             manager_cls = get(manager_type) if manager_type is not None else None
         except ValidationError:
             manager_cls = None
-    from saealib.surrogate.manager import PairwiseSurrogateManager
+    from saealib.surrogate.manager import Pairwise
 
-    if isinstance(manager_cls, type) and issubclass(
-        manager_cls, PairwiseSurrogateManager
-    ):
-        return {"type": "WinRateAcquisition", "params": {}}
+    if isinstance(manager_cls, type) and issubclass(manager_cls, Pairwise):
+        return {"type": "WinRate", "params": {}}
     return {"type": "MeanPrediction", "params": {}}
 
 
@@ -62,7 +60,7 @@ def _build_components_from_spec_static(
 ) -> tuple[Any, Any]:
     """Build a surrogate manager and its paired acquisition from a spec."""
     from saealib.registry import _inject_params, build
-    from saealib.surrogate.rbf_kernel import GaussianKernel
+    from saealib.surrogate.rbf_kernel import Gaussian
 
     manager_spec = deepcopy(spec)
     params = manager_spec.setdefault("params", {})
@@ -80,8 +78,8 @@ def _build_components_from_spec_static(
         params.setdefault(
             "surrogate",
             {
-                "type": "RBFSurrogate",
-                "params": {"kernel": GaussianKernel()},
+                "type": "RBF",
+                "params": {"kernel": Gaussian()},
             },
         )
     else:
@@ -248,7 +246,7 @@ def _resolve_composition(
     comparator: object,
 ) -> dict[str, _Candidate]:
     from saealib._defaults.builtin import _default_composition
-    from saealib.initializer import LHSInitializer
+    from saealib.initializer import LHS
     from saealib.termination import Termination, max_fe
 
     preset = _default_composition()
@@ -303,9 +301,7 @@ def _resolve_composition(
         population = 4 * dim
     if slots.get("initializer") is None:
         candidates["initializer"] = _Candidate(
-            LHSInitializer(
-                n_init_archive=max(5 * dim, population), n_init_population=population
-            ),
+            LHS(n_init_archive=max(5 * dim, population), n_init_population=population),
             "composition rule",
             "Uses the resolved population and archive sizes.",
         )

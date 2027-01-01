@@ -7,9 +7,9 @@ page_type: entry
 # Problem definition and ranking
 
 `Problem` brings the objective function, objective directions, SearchSpace, and constraints together as one optimization target.
-Constraint handling computes candidate feasibility and violations, and `Comparator` compares those results with objective values.
-For multiple objectives, `Dominator` defines dominance and `NonDominatedSorter` builds layers of non-dominated solutions from that relation.
-`Decomposition` scalarizes multiple objectives to enable decomposition-based comparison.
+Constraint handling computes candidate feasibility and violations, and `sl.comparator.Comparator` compares those results with objective values.
+For multiple objectives, `sl.comparator.dominator.Dominator` defines dominance and `NonDominatedSorter` builds layers of non-dominated solutions from that relation.
+`sl.decomposition.Decomposition` scalarizes multiple objectives to enable decomposition-based comparison.
 
 ::::{grid} 1 2 2 3
 :gutter: 3

@@ -22,7 +22,7 @@ Componentは、設定可能なオブジェクトと、それを駆動する実�
 
 ## ロールと振る舞い
 
-振る舞いは、`Algorithm`、`OptimizationStrategy`、`Initializer`、`Surrogate`、`AcquisitionFunction`、`Evaluator`、`Comparator`などのコンポーネント基底クラスが定義するロールメソッドが担います。
+振る舞いは、`sl.algorithm.Algorithm`、`sl.strategy.OptimizationStrategy`、`sl.initializer.Initializer`、`sl.surrogate.Surrogate`、`sl.acquisition.AcquisitionFunction`、`sl.evaluator.Evaluator`、`sl.comparator.Comparator`などのコンポーネント基底クラスが定義するロールメソッドが担います。
 `saealib.component`の`role_method`、`roles_of`、`register_role`がロール表を公開しますが、利用者は通常、新しいロールを登録せず基底クラスを継承します。
 ロールメソッドは互換性のある上書きかを検査され、ロール境界を通る呼び出しはランタイムに観測されます。
 
@@ -30,11 +30,12 @@ Componentは、設定可能なオブジェクトと、それを駆動する実�
 
 ```python
 import numpy as np
-from saealib import Mutation, runtime_parameters
+import saealib as sl
+from saealib import runtime_parameters
 
 
 @runtime_parameters("step_scale")
-class ScaledMutation(Mutation):
+class ScaledMutation(sl.mutation.Mutation):
     def __init__(self, base_scale=0.1):
         self.base_scale = base_scale
         self.step_scale = 1.0
@@ -50,14 +51,14 @@ class ScaledMutation(Mutation):
 
 ## 進捗カウンター
 
-コンポーネントは実行中または`standalone`ブロックの中で`self.progress`から所属する最適化のカウンターを読みます。読むたびに`step`、`fe`、`gen`、`decision_count`を持つ新しい`Progress`を作ります。`fe`は提出済みの行数なので、`ask`の中で`solve()`が同じ問題を評価すると`ask`の途中でも進み、非同期評価ではまだ戻っていない行も含み、refill中の同じステップで先に届いた行も含みます。`gen`は終了した世代の数です。終了条件の中では各カウンターは観測の同じカウンターと等しくなります。`max_fe`は終了条件と問題の`source`の連鎖から分かる評価上限で、`ratio`は`min(1, fe / max_fe)`（`max_fe`が`0`なら`1`）です。上限の決まり方、`reads = ("progress.max_fe",)`、島については[Termination](../concepts/execution_and_evaluation/termination.md)を参照してください。
+コンポーネントは実行中または`standalone`ブロックの中で`self.progress`から所属する最適化のカウンターを読みます。読むたびに`step`、`fe`、`gen`、`decision_count`を持つ新しい`Progress`を作ります。`fe`は提出済みの行数なので、`ask`の中で`solve()`が同じ問題を評価すると`ask`の途中でも進み、非同期評価ではまだ戻っていない行も含み、refill中の同じステップで先に届いた行も含みます。`gen`は終了した世代の数です。終了条件の中では各カウンターは観測の同じカウンターと等しくなります。`max_fe`は終了条件と問題の`source`の連鎖から分かる評価上限で、`ratio`は`min(1, fe / max_fe)`（`max_fe`が`0`なら`1`）です。上限の決まり方、`reads = ("progress.max_fe",)`、島については[sl.termination.Termination](../concepts/execution_and_evaluation/termination.md)を参照してください。
 
 ```python
 import numpy as np
 import saealib as sl
 
 
-class RecordedMutation(sl.MutationPolynomial):
+class RecordedMutation(sl.mutation.Polynomial):
     reads = ("progress.max_fe",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -75,15 +76,15 @@ optimizer = sl.Optimizer(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
     ),
-    strategy=sl.DirectStrategy(
-        algorithm=sl.GA(
-            sl.CrossoverSBX(prob=0.9, eta=15),
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            sl.crossover.SBX(prob=0.9, eta=15),
             RecordedMutation(eta=20),
-            sl.TournamentSelection(2),
-            sl.TruncationSelection(),
+            sl.parent_selection.Tournament(2),
+            sl.survivor_selection.Truncation(),
         )
     ),
-    initializer=sl.RandomInitializer(4, 4),
+    initializer=sl.initializer.Random(4, 4),
     termination=sl.max_fe(12),
 )
 with optimizer.create_runtime(seed=0) as runtime:
@@ -115,7 +116,7 @@ import numpy as np
 import saealib as sl
 
 
-class CountingMutation(sl.MutationPolynomial):
+class CountingMutation(sl.mutation.Polynomial):
     writes = ("shared.count",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -123,7 +124,7 @@ class CountingMutation(sl.MutationPolynomial):
         return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
-class RecordingCrossover(sl.CrossoverSBX):
+class RecordingCrossover(sl.crossover.SBX):
     reads = ("shared.count",)
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
@@ -140,15 +141,15 @@ optimizer = sl.Optimizer(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
     ),
-    strategy=sl.DirectStrategy(
-        algorithm=sl.GA(
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
             RecordingCrossover(prob=0.9, eta=15),
             CountingMutation(eta=20),
-            sl.TournamentSelection(2),
-            sl.TruncationSelection(),
+            sl.parent_selection.Tournament(2),
+            sl.survivor_selection.Truncation(),
         )
     ),
-    initializer=sl.RandomInitializer(4, 4),
+    initializer=sl.initializer.Random(4, 4),
     termination=sl.max_gen(2),
     shared={"count": 0},
 )
@@ -166,7 +167,7 @@ import saealib as sl
 from saealib.execution.driving import Proposal
 
 
-class OffsetMutation(sl.MutationPolynomial):
+class OffsetMutation(sl.mutation.Polynomial):
     reads = ("shared.offset",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -177,21 +178,21 @@ class OffsetMutation(sl.MutationPolynomial):
 
 
 template = sl.Optimizer(
-    strategy=sl.DirectStrategy(
-        algorithm=sl.GA(
-            sl.CrossoverSBX(prob=0.9, eta=15),
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            sl.crossover.SBX(prob=0.9, eta=15),
             OffsetMutation(eta=20),
-            sl.TournamentSelection(2),
-            sl.TruncationSelection(),
+            sl.parent_selection.Tournament(2),
+            sl.survivor_selection.Truncation(),
         )
     ),
-    initializer=sl.RandomInitializer(2, 2),
+    initializer=sl.initializer.Random(2, 2),
     termination=sl.max_gen(1),
     shared={"offset": 0.0},
 )
 
 
-class LocalSearch(sl.OptimizationStrategy):
+class LocalSearch(sl.strategy.OptimizationStrategy):
     requires_surrogate = False
     reads = ("progress.step",)
 
@@ -223,7 +224,7 @@ problem = sl.Problem(
 optimizer = sl.Optimizer(
     problem,
     strategy=LocalSearch(template),
-    initializer=sl.RandomInitializer(1, 1),
+    initializer=sl.initializer.Random(1, 1),
     termination=sl.max_gen(1),
 )
 with optimizer.create_runtime(seed=0) as runtime:
@@ -239,10 +240,9 @@ with optimizer.create_runtime(seed=0) as runtime:
 ```python
 import numpy as np
 import saealib as sl
-from saealib.algorithm.base import Algorithm
 
 
-class TwoArchives(Algorithm):
+class TwoArchives(sl.algorithm.Algorithm):
     writes = ("archives.elite",)
     reads = ("archives.main",)
 
@@ -266,17 +266,17 @@ class TwoArchives(Algorithm):
 
 ## 単独ブロック
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。ブロックのカウンターは渡した値のままです。内側の世代を持つ戦略が動く間は終了した内側世代が`gen`に加算されます。`GenerationBasedStrategy.propose`は渡した`gen`から再び始まりますが、`super().propose()`を呼ぶ前に`self.progress.gen`を読む上書きの`propose`は同じブロックの前回提案の終了した内側世代を見ます。ステップごとに新しいブロックを開いてください。実行には影響しません。`shared`はコンポーネントがブロックの終わりまで`self.shared`として読み書きする値を与え、呼び出し側の辞書と配列は変更しません。`max_fe`はコンポーネントが`self.progress.max_fe`と`self.progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads = ("progress.max_fe",)`を宣言したコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。ブロックのカウンターは渡した値のままです。内側の世代を持つ戦略が動く間は終了した内側世代が`gen`に加算されます。`sl.strategy.GenerationBased.propose`は渡した`gen`から再び始まりますが、`super().propose()`を呼ぶ前に`self.progress.gen`を読む上書きの`propose`は同じブロックの前回提案の終了した内側世代を見ます。ステップごとに新しいブロックを開いてください。実行には影響しません。`shared`はコンポーネントがブロックの終わりまで`self.shared`として読み書きする値を与え、呼び出し側の辞書と配列は変更しません。`max_fe`はコンポーネントが`self.progress.max_fe`と`self.progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads = ("progress.max_fe",)`を宣言したコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
 
 ```python
 import numpy as np
 import saealib as sl
 
-ga = sl.GA(
-    sl.CrossoverSBX(prob=0.9, eta=15),
-    sl.MutationPolynomial(eta=20),
-    sl.TournamentSelection(2),
-    sl.TruncationSelection(),
+ga = sl.algorithm.GA(
+    sl.crossover.SBX(prob=0.9, eta=15),
+    sl.mutation.Polynomial(eta=20),
+    sl.parent_selection.Tournament(2),
+    sl.survivor_selection.Truncation(),
 )
 bounds = (np.full(2, -1.0), np.full(2, 1.0))
 with sl.standalone(
@@ -295,14 +295,14 @@ with sl.standalone(
 
 ```python
 import enum
-from saealib import CrossoverBLXAlpha
+import saealib as sl
 
 
 class Scale(enum.Enum):
     AUTO = "auto"
 
 
-class ScaledCrossover(CrossoverBLXAlpha):
+class ScaledCrossover(sl.crossover.BLXAlpha):
     def __init__(self, scale=Scale.AUTO):
         self.scale = scale
         super().__init__(prob=0.9, alpha=0.4 if scale is Scale.AUTO else scale)
@@ -315,7 +315,7 @@ class ScaledCrossover(CrossoverBLXAlpha):
 
 ## 外からの集団変更とロールバック
 
-`Algorithm.tell()`と`OptimizationStrategy.apply_results()`は次の`Population`を返し、渡された集団と配列を変更せず、`Population`を返します（`None`は拒否され、候補IDが重複した集団も`duplicate_population_ids`で拒否されます）。`standalone`ブロックでも同じ契約です。同じ解のIDを共有する複数の席（粒子など）は、Populationに重複行を作らず、手法の状態として持ちます。
+`sl.algorithm.Algorithm.tell()`と`sl.strategy.OptimizationStrategy.apply_results()`は次の`Population`を返し、渡された集団と配列を変更せず、`Population`を返します（`None`は拒否され、候補IDが重複した集団も`duplicate_population_ids`で拒否されます）。`standalone`ブロックでも同じ契約です。同じ解のIDを共有する複数の席（粒子など）は、Populationに重複行を作らず、手法の状態として持ちます。
 
 ロール呼び出しが例外を送出すると、コンポーネントの属性、slots、組み込みコンテナ（`list`、`Counter`・`OrderedDict`・`defaultdict`や独自の属性と更新メソッドを持つ派生クラスを含む`dict`、`set`、`deque`、`bytearray`、`array`）、通常のオブジェクトとその`__slots__`、所有するNumPy生成器、Pythonの`random.Random`の状態、`saealib.population`の`Population`などのオブジェクトが呼び出し境界の値に戻ります。入れ子のコンポーネントの変更と、失敗した呼び出しの中で書かれた`shared`の値も戻ります。`itertools.count`のような反復子や、状態を通常の属性に持たないオブジェクトは戻りません。戻す必要がある場合は現在の位置を通常の整数属性に持ってください。除外されたパッケージ（`sklearn`、`torch`、`scipy`、`deap`、`pymoo`、`joblib`、`xgboost`、`lightgbm`）のオブジェクトが持つ状態は複製も復元もされません。これらのパッケージのクラスを継承した利用者定義クラスのインスタンスも同様です。ロール呼び出しまたはstepの巻き戻しのたびに、組み込みコンテナや通常のオブジェクトを通じてそのようなオブジェクトに到達するコンポーネントの属性をすべて属性名とモジュール付きで示し（例えば`MyStrategy.model (sklearn.linear_model._base)`）、復元されておらず変化した可能性があると告げる`RuntimeWarning`を1回出します。`model.predict`のような束縛メソッド、`functools.partial`、クロージャ、クラス属性といった保持の仕方は名前に含まれません。この警告はオブジェクトが変化したことを証明しません。オブジェクトの内容が変化したかどうかに関係なく出て、成功した呼び出しはオブジェクトの内容を調べません。そのため、学習済みの推定器は巻き戻し時点の係数その他の状態を保ったまま学習済みのまま残ります。`RuntimeWarning`がエラーとして扱われる場合でも、警告が元の失敗に置き換わることはありません。複製できない属性は、失敗した呼び出しがその変更を戻す必要があるときに属性名を示す`uncopyable_attribute`コードの`ConfigurationError`になります。成功した呼び出しは複製可否を調べないため、成功した呼び出しの中で代入したロックなどの複製できないオブジェクトは保たれ、後に失敗した呼び出しがそれを戻す必要があるときに初めて検出されます。内側のロール呼び出しが失敗した場合はその呼び出し自身の変更だけを戻すため、外側のメソッドは例外を捕捉して、それまでの成功した作業を残せます。
 

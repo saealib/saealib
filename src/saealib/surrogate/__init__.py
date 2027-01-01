@@ -10,47 +10,47 @@ import saealib.surrogate.switcher as switcher
 import saealib.surrogate.training_set as training_set
 from saealib.surrogate.base import (
     ComparisonSurrogate,
-    PostFitComparisonSurrogate,
+    PostFitComparison,
     PostFitSurrogate,
     RegressionSurrogate,
     Surrogate,
 )
-from saealib.surrogate.per_objective import PerObjectiveSurrogate
+from saealib.surrogate.per_objective import PerObjective
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.surrogate.rbf import RBFSurrogate
+from saealib.surrogate.rbf import RBF
 from saealib.surrogate.sklearn_surrogate import (
     SklearnClassificationSurrogate,
-    SklearnGPRSurrogate,
-    SklearnLGBMSurrogate,
-    SklearnNNSurrogate,
-    SklearnRFCClassificationSurrogate,
-    SklearnRFRSurrogate,
+    SklearnGPR,
+    SklearnLGBM,
+    SklearnNN,
+    SklearnRFCClassification,
+    SklearnRFR,
     SklearnSurrogate,
-    SklearnSVCClassificationSurrogate,
-    SklearnSVMSurrogate,
-    SklearnXGBSurrogate,
+    SklearnSVCClassification,
+    SklearnSVM,
+    SklearnXGB,
 )
-from saealib.surrogate.torch_surrogate import TorchSurrogate
+from saealib.surrogate.torch_surrogate import Torch
 
 __all__ = [
+    "RBF",
     "ComparisonSurrogate",
-    "PerObjectiveSurrogate",
-    "PostFitComparisonSurrogate",
+    "PerObjective",
+    "PostFitComparison",
     "PostFitSurrogate",
     "PredictionChannel",
-    "RBFSurrogate",
     "RegressionSurrogate",
     "SklearnClassificationSurrogate",
-    "SklearnGPRSurrogate",
-    "SklearnLGBMSurrogate",
-    "SklearnNNSurrogate",
-    "SklearnRFCClassificationSurrogate",
-    "SklearnRFRSurrogate",
-    "SklearnSVCClassificationSurrogate",
-    "SklearnSVMSurrogate",
+    "SklearnGPR",
+    "SklearnLGBM",
+    "SklearnNN",
+    "SklearnRFCClassification",
+    "SklearnRFR",
+    "SklearnSVCClassification",
+    "SklearnSVM",
     "SklearnSurrogate",
-    "SklearnXGBSurrogate",
+    "SklearnXGB",
     "Surrogate",
     "SurrogatePrediction",
-    "TorchSurrogate",
+    "Torch",
 ]

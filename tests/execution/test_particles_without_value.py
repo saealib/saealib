@@ -20,44 +20,46 @@ from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
 
 from saealib import (
     PSO,
-    DirectStrategy,
     EvaluateRequest,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    LHSInitializer,
     MeanPrediction,
     Optimizer,
     PostAskEvent,
-    PreSelectionStrategy,
     Problem,
     ReplaceComponent,
-    SerialEvaluator,
     Transition,
     max_gen,
 )
 from saealib.evaluation_planner import (
     EvaluationPlan,
     EvaluationPlanner,
-    RatioEvaluation,
-    TopKEvaluation,
+    Ratio,
+    TopK,
 )
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.islands import Islands
 from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackResult,
-    MixedFeedback,
+    Mixed,
     NoFeedback,
-    TrueOnlyFeedback,
+    TrueOnly,
 )
+from saealib.initializer import LHS
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    OptimizationStrategy,
+    PreSelection,
+)
 from saealib.surrogate.training_set import (
-    LevelBasedSet,
-    ReferencePointComparisonSet,
-    TopKBipartitionSet,
+    LevelBased,
+    ReferencePointComparison,
+    TopKBipartition,
 )
 
 N = 8
@@ -133,7 +135,7 @@ def _optimizer(strategy: Any, problem: Problem | None = None, steps: int = 4) ->
     return Optimizer(
         _problem() if problem is None else problem,
         strategy=strategy,
-        initializer=LHSInitializer(N, N),
+        initializer=LHS(N, N),
         termination=max_gen(steps),
     )
 
@@ -148,8 +150,8 @@ def _scored(cls: Any, *args: Any, training_set: Any = None, **options: Any) -> A
     )
 
 
-def _swarm(count: int = 3, algorithm: Any = None) -> DirectStrategy:
-    return DirectStrategy(
+def _swarm(count: int = 3, algorithm: Any = None) -> Direct:
+    return Direct(
         algorithm=PSO() if algorithm is None else algorithm,
         evaluation_planner=_FirstRows(count),
     )
@@ -186,26 +188,24 @@ def _check_swarm(before: Any, after: Any) -> int:
 
 _STRATEGIES = {
     "direct": lambda: _swarm(),
-    "direct_mixed": lambda: DirectStrategy(
+    "direct_mixed": lambda: Direct(
         algorithm=PSO(),
         evaluation_planner=_FirstRows(),
-        feedback_builder=MixedFeedback(),
+        feedback_builder=Mixed(),
     ),
-    "pre_selection": lambda: _scored(PreSelectionStrategy, N, 3),
+    "pre_selection": lambda: _scored(PreSelection, N, 3),
     "pre_selection_topk": lambda: _scored(
-        PreSelectionStrategy, N, 3, evaluation_planner=TopKEvaluation(3)
+        PreSelection, N, 3, evaluation_planner=TopK(3)
     ),
     "individual_true_only": lambda: _scored(
-        IndividualBasedStrategy, 0.4, feedback_builder=TrueOnlyFeedback()
+        IndividualBased, 0.4, feedback_builder=TrueOnly()
     ),
     "individual_labels": lambda: _scored(
-        IndividualBasedStrategy, 0.4, training_set=TopKBipartitionSet()
+        IndividualBased, 0.4, training_set=TopKBipartition()
     ),
-    "generation_topk": lambda: _scored(
-        GenerationBasedStrategy, 0, evaluation_planner=TopKEvaluation(3)
-    ),
+    "generation_topk": lambda: _scored(GenerationBased, 0, evaluation_planner=TopK(3)),
     "generation_ratio": lambda: _scored(
-        GenerationBasedStrategy, 0, evaluation_planner=RatioEvaluation(0.4)
+        GenerationBased, 0, evaluation_planner=Ratio(0.4)
     ),
     "super_ask": lambda: _swarm(algorithm=_CallsSuperAsk()),
 }
@@ -224,11 +224,11 @@ def test_particles_without_value_move_and_keep_their_personal_best(
         assert after.fe == before.fe + 3
 
 
-@pytest.mark.parametrize("planner", [TopKEvaluation(3), RatioEvaluation(0.4)])
+@pytest.mark.parametrize("planner", [TopK(3), Ratio(0.4)])
 def test_surrogate_generations_precede_a_partly_evaluated_generation(
     planner: Any, checked_runtime: Any
 ) -> None:
-    strategy = _scored(GenerationBasedStrategy, 1, evaluation_planner=planner)
+    strategy = _scored(GenerationBased, 1, evaluation_planner=planner)
     with checked_runtime(_optimizer(strategy), seed=1) as runtime:
         states = list(runtime.iterate())
     assert [state.gen for state in states] == [0, 2, 4]
@@ -241,7 +241,7 @@ def test_surrogate_generations_precede_a_partly_evaluated_generation(
     "strategy",
     [
         lambda: _swarm(0),
-        lambda: DirectStrategy(algorithm=PSO(), feedback_builder=NoFeedback()),
+        lambda: Direct(algorithm=PSO(), feedback_builder=NoFeedback()),
     ],
     ids=["nothing_evaluated", "values_withheld"],
 )
@@ -266,11 +266,11 @@ def test_a_failed_evaluation_leaves_the_particle_without_value(
             raise RuntimeError("row exploded")
         return _objective(x)
 
-    optimizer = _optimizer(DirectStrategy(algorithm=PSO()), _problem(func))
+    optimizer = _optimizer(Direct(algorithm=PSO()), _problem(func))
     with (
         pytest.warns(RuntimeWarning, match="row exploded"),
         checked_runtime(
-            optimizer, seed=1, evaluator=SerialEvaluator(on_failure="skip")
+            optimizer, seed=1, evaluator=Serial(on_failure="skip")
         ) as runtime,
     ):
         states = list(runtime.iterate())
@@ -285,7 +285,7 @@ def test_a_failed_evaluation_leaves_the_particle_without_value(
 def test_mixed_feedback_updates_personal_bests_from_predictions(
     checked_runtime: Any,
 ) -> None:
-    strategy = _scored(IndividualBasedStrategy, 0.4)
+    strategy = _scored(IndividualBased, 0.4)
     with checked_runtime(_optimizer(strategy), seed=1) as runtime:
         runtime.run()
         rows = runtime.optimizer.observation.population
@@ -313,9 +313,7 @@ def test_covered_candidates_ignore_prefilled_constraint_codes(
             )
             return candidates
 
-    strategy = DirectStrategy(
-        algorithm=_PrefilledSwarm(), evaluation_planner=_FirstRows(3)
-    )
+    strategy = Direct(algorithm=_PrefilledSwarm(), evaluation_planner=_FirstRows(3))
     with checked_runtime(_optimizer(strategy, steps=1), seed=1) as runtime:
         runtime.run()
         rows = runtime.optimizer.observation.population
@@ -361,7 +359,7 @@ def test_a_subclass_with_its_own_ask_moves_and_ranks_with_the_comparator(
 def test_an_algorithm_that_needs_every_value_warns_once_and_keeps_its_population(
     checked_runtime: Any,
 ) -> None:
-    strategy = _scored(PreSelectionStrategy, N, 3, algorithm=_OwnTell())
+    strategy = _scored(PreSelection, N, 3, algorithm=_OwnTell())
     with (
         pytest.warns(RuntimeWarning, match="_OwnTell needs a value") as caught,
         checked_runtime(_optimizer(strategy), seed=1) as runtime,
@@ -376,10 +374,10 @@ def test_a_plan_that_skips_rows_is_refused_for_an_algorithm_that_needs_them(
     checked_runtime: Any,
 ) -> None:
     strategy = _scored(
-        GenerationBasedStrategy,
+        GenerationBased,
         0,
         algorithm=_OwnTell(),
-        evaluation_planner=TopKEvaluation(3),
+        evaluation_planner=TopK(3),
     )
     with (
         checked_runtime(_optimizer(strategy), seed=1) as runtime,
@@ -388,7 +386,7 @@ def test_a_plan_that_skips_rows_is_refused_for_an_algorithm_that_needs_them(
         runtime.run()
 
 
-class _NamesLastRow(TrueOnlyFeedback):
+class _NamesLastRow(TrueOnly):
     def build(
         self,
         candidates,
@@ -414,7 +412,7 @@ class _NamesLastRow(TrueOnlyFeedback):
 def test_a_value_for_a_row_that_was_not_evaluated_is_refused(
     builder: Any, checked_runtime: Any
 ) -> None:
-    strategy = DirectStrategy(
+    strategy = Direct(
         algorithm=PSO(),
         evaluation_planner=_FirstRows(),
         feedback_builder=builder(),
@@ -460,10 +458,10 @@ def test_an_own_tell_gets_an_infinite_cv_for_rows_without_a_value(
     checked_runtime: Any,
 ) -> None:
     strategy = _scored(
-        IndividualBasedStrategy,
+        IndividualBased,
         0.4,
         algorithm=_OwnTell(),
-        training_set=TopKBipartitionSet(),
+        training_set=TopKBipartition(),
     )
     with checked_runtime(_optimizer(strategy), seed=1) as runtime:
         states = list(runtime.iterate())
@@ -492,7 +490,7 @@ def test_a_swarm_is_told_once_with_the_rows_of_every_delivery(
             told.append(_column(offspring, "f")[:, 0])
             return population
 
-    class Values(TrueOnlyFeedback):
+    class Values(TrueOnly):
         def build(
             self,
             candidates,
@@ -514,7 +512,7 @@ def test_a_swarm_is_told_once_with_the_rows_of_every_delivery(
                 np.zeros(count, dtype=np.uint8),
             )
 
-    strategy = DirectStrategy(algorithm=Recording(), feedback_builder=Values())
+    strategy = Direct(algorithm=Recording(), feedback_builder=Values())
     rows.update_array("f", np.arange(N, dtype=float)[:, None])
     evaluated = np.zeros(N, dtype=bool)
     for delivered in deliveries:
@@ -569,7 +567,7 @@ def test_a_particle_without_personal_best_adds_no_attraction(
         return original(v, x, pbest_x, leader, r1, r2, **options)
 
     monkeypatch.setattr(pso, "_moved_positions", moved)
-    strategy = DirectStrategy(algorithm=_Forgetful(known))
+    strategy = Direct(algorithm=_Forgetful(known))
     with checked_runtime(_optimizer(strategy, steps=2), seed=1) as runtime:
         states = list(runtime.iterate())
     rows = states[1].population
@@ -609,7 +607,7 @@ def test_a_replaced_swarm_hands_over_personal_bests_of_rows_without_value(
     position: str, checked_runtime: Any
 ) -> None:
     ga = baseline_ga(_problem())
-    value = ga if position == "strategy.algorithm" else DirectStrategy(algorithm=ga)
+    value = ga if position == "strategy.algorithm" else Direct(algorithm=ga)
     before, after = _replace_after_two_steps(
         checked_runtime, ReplaceComponent(position, value)
     )
@@ -689,7 +687,7 @@ def _islands_run(source: Any, target: Any, *, generations: int = 2) -> Any:
     def island(strategy: Any) -> Optimizer:
         return Optimizer(
             strategy=strategy,
-            initializer=LHSInitializer(N, N),
+            initializer=LHS(N, N),
             termination=max_gen(generations + 1),
             problem=base.derive(),
         )
@@ -712,7 +710,7 @@ def _islands_run(source: Any, target: Any, *, generations: int = 2) -> Any:
 
     object.__setattr__(root, "_migrate_ready", migrate)
     with contextlib.closing(
-        _runtime_configured(root, base, SerialEvaluator(), seed=1)
+        _runtime_configured(root, base, Serial(), seed=1)
     ) as runtime:
         runtime.run()
     return before[:3]
@@ -752,9 +750,7 @@ def test_the_receiving_island_ranks_its_particles_by_their_personal_bests() -> N
 
 def test_a_row_from_a_genetic_algorithm_starts_as_a_fresh_particle() -> None:
     problem = _problem()
-    _, target, after = _islands_run(
-        DirectStrategy(algorithm=baseline_ga(problem)), _swarm()
-    )
+    _, target, after = _islands_run(Direct(algorithm=baseline_ga(problem)), _swarm())
     replaced = _ranks(target)[-2:]
     assert not np.isnan(target.pbest_f[replaced]).any()
     assert np.isnan(after.pbest_x[replaced]).all()
@@ -763,7 +759,7 @@ def test_a_row_from_a_genetic_algorithm_starts_as_a_fresh_particle() -> None:
 
 
 def test_rows_without_value_and_personal_best_do_not_migrate() -> None:
-    _, target, after = _islands_run(DirectStrategy(algorithm=_Forgetful(1)), _swarm())
+    _, target, after = _islands_run(Direct(algorithm=_Forgetful(1)), _swarm())
     changed = (target.x != after.x).any(axis=1)
     assert changed.sum() == 1
     assert not np.isnan(after.f[changed]).any()
@@ -806,7 +802,7 @@ def _branch_from(
 ) -> list[Any]:
     template = Optimizer(
         strategy=_swarm(algorithm=algorithm),
-        initializer=LHSInitializer(N, N),
+        initializer=LHS(N, N),
         termination=max_gen(0 if solve else 1),
     )
     caller = _Caller(template, rows, solve)
@@ -878,9 +874,9 @@ def test_a_handed_over_prediction_stays_marked_as_a_prediction(
 @pytest.mark.parametrize(
     "training_set",
     [
-        TopKBipartitionSet(source="population"),
-        LevelBasedSet(n_levels=2),
-        ReferencePointComparisonSet(),
+        TopKBipartition(source="population"),
+        LevelBased(n_levels=2),
+        ReferencePointComparison(),
     ],
     ids=lambda value: type(value).__name__,
 )
@@ -898,7 +894,7 @@ def test_training_sets_leave_out_rows_without_value(
         return data
 
     strategy = _scored(
-        PreSelectionStrategy,
+        PreSelection,
         N,
         3,
         training_set=training_set,
@@ -916,7 +912,7 @@ def test_training_sets_leave_out_rows_without_value(
         valued = ~_without_value(rows)
         assert valued.sum() == count
         source = rows.x[valued] if count else archive.x
-        if cls is ReferencePointComparisonSet:
+        if cls is ReferencePointComparison:
             assert len(data.train_x) == len(archive)
             assert data.train_y.any()
             continue

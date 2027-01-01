@@ -15,7 +15,7 @@ import saealib
 from saealib import dda_non_dominated_sort, non_dominated_sort
 from saealib.comparator.dominator import (
     Dominator,
-    ParetoDominator,
+    Pareto,
 )
 
 
@@ -201,10 +201,10 @@ def test_dda_custom_dominator_honored():
         """Transpose of standard Pareto matrix: worse solutions appear to dominate."""
 
         def dominance_matrix(self, f, direction=None):
-            return ParetoDominator().dominance_matrix(f, direction).T
+            return Pareto().dominance_matrix(f, direction).T
 
         def dominates_many(self, fa, f_matrix, direction=None):
-            fa_dominates, dominates_fa = ParetoDominator().dominates_many(
+            fa_dominates, dominates_fa = Pareto().dominates_many(
                 fa, f_matrix, direction
             )
             return dominates_fa, fa_dominates

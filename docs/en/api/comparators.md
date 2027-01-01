@@ -12,11 +12,11 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Comparator
-   saealib.ConstraintRule
-   saealib.FeasibilityFirst
-   saealib.Penalty
-   saealib.StochasticRanking
+   saealib.comparator.Comparator
+   saealib.comparator.constraint_rule.ConstraintRule
+   saealib.comparator.constraint_rule.FeasibilityFirst
+   saealib.comparator.constraint_rule.Penalty
+   saealib.comparator.constraint_rule.StochasticRanking
 ```
 
 ## Implementations
@@ -26,15 +26,15 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.SingleObjectiveComparator
-   saealib.WeightedSumComparator
-   saealib.ParetoComparator
-   saealib.NSGA2Comparator
-   saealib.NSGA3Comparator
-   saealib.RNSGA2Comparator
-   saealib.SPEA2Comparator
-   saealib.HypervolumeComparator
-   saealib.EpsilonDominanceComparator
+   saealib.comparator.SingleObjective
+   saealib.comparator.WeightedSum
+   saealib.comparator.ParetoComparator
+   saealib.comparator.NSGA2
+   saealib.comparator.NSGA3
+   saealib.comparator.RNSGA2
+   saealib.comparator.SPEA2
+   saealib.comparator.Hypervolume
+   saealib.comparator.EpsilonDominance
 ```
 
 ## Dominance
@@ -44,9 +44,9 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Dominator
-   saealib.ParetoDominator
-   saealib.EpsilonDominator
+   saealib.comparator.dominator.Dominator
+   saealib.comparator.dominator.Pareto
+   saealib.comparator.dominator.Epsilon
 ```
 
 ## Non-Dominated Sorting

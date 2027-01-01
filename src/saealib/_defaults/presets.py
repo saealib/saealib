@@ -952,6 +952,6 @@ def load_preset(
         If the preset is not valid, a fill position matches nothing, or an
         unwritable ``{"unknown": ...}`` value remains unfilled.
     ConfigurationError
-        If the preset contains ``FidelityEvaluation`` or ``FidelityPromotion``.
+        If the preset contains ``Fidelity`` or ``FidelityPromotion``.
     """
     return _load_preset_kwargs(_read_nested(source), fill=fill)

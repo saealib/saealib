@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from saealib.population import Archive
 
 
-class SMSEGOAcquisition(PointwiseAcquisition):
+class SMSEGO(PointwiseAcquisition):
     """
     SMS-EGO acquisition function for multi-objective Bayesian optimisation.
 
@@ -142,7 +142,7 @@ class SMSEGOAcquisition(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "SMSEGOAcquisition requires uncertainty estimates "
+                "SMSEGO requires uncertainty estimates "
                 "(prediction.std must not be None)."
             )
         if reference is None:

@@ -17,10 +17,10 @@ from saealib._observations import (
     ObservationRecords,
     ObservationSchema,
 )
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.evaluator import (
     EvaluationResult,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import StepStatus
@@ -28,9 +28,9 @@ from saealib.feedback import (
     ComparatorWorstFallback,
     FallbackPolicy,
     FeedbackResult,
-    MixedFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
+    Mixed,
+    Predicted,
+    TrueOnly,
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
@@ -57,7 +57,7 @@ def _candidates(ids: list[int]) -> Population:
     return population
 
 
-class _RecordingFeedback(TrueOnlyFeedback):
+class _RecordingFeedback(TrueOnly):
     def __init__(self) -> None:
         super().__init__()
         self.results: list[FeedbackResult] = []
@@ -128,11 +128,11 @@ def test_fallback_paths_keep_prior_codes_and_unknown_maps_to_255(
     prediction = SurrogatePrediction(
         {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
     )
-    comparator = SingleObjectiveComparator()
+    comparator = SingleObjective()
     np.testing.assert_array_equal(
         FallbackPolicy(source=source).initialize(2, 1)[1], [expected, expected]
     )
-    mixed = MixedFeedback()
+    mixed = Mixed()
     mixed.fallback_policy = FallbackPolicy(source=source)
     materialized = mixed.build(
         population,
@@ -144,7 +144,7 @@ def test_fallback_paths_keep_prior_codes_and_unknown_maps_to_255(
         comparator=comparator,
     )
     assert materialized.source[0] == expected
-    fallback = ComparatorWorstFallback(PredictedFeedback())
+    fallback = ComparatorWorstFallback(Predicted())
     fallback.inner.fallback_policy = FallbackPolicy(source=source)
     worst = fallback.build(
         population,
@@ -167,14 +167,14 @@ def test_materialized_unknown_observation_keeps_unknown_source() -> None:
         np.empty((1, 0), dtype=np.float64),
         source="unknown",
     )
-    result = MixedFeedback().build(
+    result = Mixed().build(
         population,
         None,
         evaluation,
         np.array([10], dtype=np.int64),
         problem=sphere_problem_bounded_by_five(),
         population=population,
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
     )
     assert result.source.tolist() == [255, 1]
     assert result.f[0, 0] == pytest.approx(4.0)
@@ -199,14 +199,14 @@ def test_feedback_constraint_channels_use_nan_for_missing_rows() -> None:
         ),
         records=records,
     )
-    result = MixedFeedback().build(
+    result = Mixed().build(
         population,
         None,
         evaluation,
         np.array([10, 11], dtype=np.int64),
         problem=sphere_problem_bounded_by_five(),
         population=population,
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
     )
     np.testing.assert_array_equal(result.f, [[4.0], [6.0]])
     assert result.g is not None
@@ -222,7 +222,7 @@ def test_driven_columns_own_g_without_cost_or_noise_and_keep_defaults() -> None:
     feedback = _RecordingFeedback()
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         driven_direct_strategy(problem, feedback_builder=feedback),
     )
     try:

@@ -6,31 +6,33 @@ from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib import (
     BatchExpectedImprovement,
-    EHVIAcquisition,
     EvaluationRequest,
     EvaluationResult,
     Evaluator,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
     ParetoComparator,
     PredictionChannel,
-    PreSelectionStrategy,
     Problem,
     ReplicateSummary,
-    SteadyStateStrategy,
     SurrogatePrediction,
     aggregate_replicates,
     max_fe,
 )
+from saealib.acquisition import EHVI
 from saealib.callback import PostEvaluationRequestEvent
 from saealib.evaluator import (
-    AsyncEvaluator,
-    SerialEvaluator,
+    Async,
+    Serial,
+)
+from saealib.initializer import LHS
+from saealib.strategy import (
+    IndividualBased,
+    PreSelection,
+    SteadyState,
 )
 from saealib.surrogate import Surrogate
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.surrogate.manager import Global
+from saealib.surrogate.training_set import ArchiveObjective
 
 
 def reference_problem(dim=2, shift=0.0):
@@ -185,15 +187,15 @@ def test_qei_optimizer_path_preserves_joint_covariance():
     acquisition = RecordingQEI()
     optimizer = Optimizer(
         reference_problem(),
-        strategy=PreSelectionStrategy(
+        strategy=PreSelection(
             4,
             2,
-            surrogate_manager=GlobalSurrogateManager(
-                CorrelatedQuadraticSurrogate(0.8), ArchiveObjectiveSet()
+            surrogate_manager=Global(
+                CorrelatedQuadraticSurrogate(0.8), ArchiveObjective()
             ),
             acquisition=acquisition,
         ),
-        initializer=LHSInitializer(2, 2, seed=41),
+        initializer=LHS(2, 2, seed=41),
         termination=max_fe(6),
     )
     with optimizer.create_runtime(seed=41) as runtime:
@@ -220,20 +222,21 @@ def test_repeated_observations_preserve_ids_and_aggregate_noise():
 
 
 def test_repeated_policy_declares_replicates_for_same_candidates():
-    from saealib import RepeatedEvaluation
+    from saealib.evaluation_planner import Repeated
 
     class Candidates:
         def get_array(self, name):
             assert name == "id"
             return np.array([0, 1], dtype=np.int64)
 
-    (request,) = RepeatedEvaluation(3).plan(Candidates(), None).requests
+    (request,) = Repeated(3).plan(Candidates(), None).requests
     assert request.replicates == 3
     np.testing.assert_array_equal(request.candidate_ids, [0, 1])
 
 
 def test_async_example_contract_has_independent_candidate_futures():
-    from saealib import AsyncEvaluator, Problem
+    from saealib import Problem
+    from saealib.evaluator import Async
 
     class Delayed(Evaluator):
         def evaluate_batch(self, x, problem):
@@ -251,7 +254,7 @@ def test_async_example_contract_has_independent_candidate_futures():
         lb=[0.0],
         ub=[1.0],
     )
-    evaluator = AsyncEvaluator(Delayed(), max_workers=2)
+    evaluator = Async(Delayed(), max_workers=2)
     slow = EvaluationRequest(np.int64(1), np.array([10]), np.array([[0.1]]))
     fast = EvaluationRequest(np.int64(2), np.array([11]), np.array([[0.9]]))
     slow_handle = evaluator.submit(slow, problem)
@@ -263,11 +266,11 @@ def test_async_example_contract_has_independent_candidate_futures():
 
 
 def test_async_optimizer_uses_single_candidate_refill_and_drains():
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+    evaluator = Async(Serial(), max_workers=2, max_pending=2)
     optimizer = Optimizer(
         reference_problem(),
-        strategy=SteadyStateStrategy(),
-        initializer=LHSInitializer(2, 2, seed=53),
+        strategy=SteadyState(),
+        initializer=LHS(2, 2, seed=53),
         termination=max_fe(6),
     )
     request_sizes = []
@@ -285,12 +288,12 @@ def test_async_optimizer_uses_single_candidate_refill_and_drains():
 def test_public_runtime_runs_direct_and_scored_strategies(
     checked_runtime,
 ):
-    strategies = (SteadyStateStrategy(), IndividualBasedStrategy(0.5))
+    strategies = (SteadyState(), IndividualBased(0.5))
     for strategy in strategies:
         optimizer = Optimizer(
             reference_problem(),
             strategy=strategy,
-            initializer=LHSInitializer(6, 4, seed=13),
+            initializer=LHS(6, 4, seed=13),
             termination=max_fe(8),
         )
         with checked_runtime(optimizer, seed=13) as runtime:
@@ -303,7 +306,7 @@ def test_public_runtime_runs_direct_and_scored_strategies(
 def test_public_runtime_invokes_ehvi_acquisition(
     checked_runtime,
 ):
-    class RecordingEHVI(EHVIAcquisition):
+    class RecordingEHVI(EHVI):
         accepts = ("objective",)
         requires_uncertainty = True
 
@@ -338,14 +341,14 @@ def test_public_runtime_invokes_ehvi_acquisition(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.5,
-            surrogate_manager=GlobalSurrogateManager(
-                CorrelatedQuadraticSurrogate(0.8, n_obj=2), ArchiveObjectiveSet()
+            surrogate_manager=Global(
+                CorrelatedQuadraticSurrogate(0.8, n_obj=2), ArchiveObjective()
             ),
             acquisition=RecordingEHVI(n_samples=16),
         ),
-        initializer=LHSInitializer(6, 4, seed=5),
+        initializer=LHS(6, 4, seed=5),
         termination=max_fe(8),
         comparator=ParetoComparator(),
     )

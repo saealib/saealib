@@ -21,7 +21,7 @@ page_type: guide
 |---|---|---|---|---|
 | `with_post` | 既存Operatorの出力を後処理する | CrossoverまたはMutationの後 | 戻り値で候補を変更できる | 修復、丸め、範囲内への変換 |
 | `with_post_fit` | Surrogateのfit後に処理する | `fit()`の後 | Hookの処理でモデルや外部状態を更新できる | fit記録、モデル後処理 |
-| `Controller` / `runtime.request` | 観測からパラメータやコンポーネントを変更する | 次のコミットポイント | 検証済みの`SetParameter`/`ReplaceComponent`コマンドを適用する | 実行中のコンポーネントやパラメータの切り替え |
+| `sl.controller.Controller` / `runtime.request` | 観測からパラメータやコンポーネントを変更する | 次のコミットポイント | 検証済みの`SetParameter`/`ReplaceComponent`コマンドを適用する | 実行中のコンポーネントやパラメータの切り替え |
 | `Transition` | 置換時に処理を追加する | 置換のコミットポイント | コレクションの列を準備し、真の評価を要求できる | 列の整合と置換時の評価 |
 | `CallbackManager` | イベントを観測する | 登録したEventの発火時 | `event.ctx`は読み取り用で、実行入力の置換には使わない | ログ、履歴、条件判断 |
 
@@ -31,14 +31,14 @@ Operatorの候補配列を実際に変えるなら、`CallbackManager`ではな�
 
 ```python
 import numpy as np
-from saealib.mutation import MutationUniform
+import saealib as sl
 
 
 def snap_to_grid(offspring, parents, rng, ctx):
     return np.round(offspring * 10.0) / 10.0
 
 
-mutation = MutationUniform(prob_var=0.3).with_post(snap_to_grid)
+mutation = sl.mutation.Uniform(prob_var=0.3).with_post(snap_to_grid)
 ```
 
 Surrogateのfit後処理は、`fn(train_x, train_y, progress) -> None`を`with_post_fit()`に渡します。このHookを使う具体的な契約は[Surrogateの概念](../concepts/surrogate_modeling/surrogate.md)を参照してください。
@@ -46,21 +46,19 @@ Surrogateのfit後処理は、`fn(train_x, train_y, progress) -> None`を`with_p
 選択は、借用する末尾のキーワード専用・必須引数`comparator`と、runが束縛した生成器を既定値とする`rng`を受け取ります。
 獲得関数は、runが束縛した生成器を既定値とする`rng`を受け取り、その判断のカウンターを`self.progress`から読みます。
 フィードバックビルダーは、runの集団と比較器をキーワード専用・必須引数として借用します。
-文脈依存のコンポーネント引数（`EvaluationPlanner.plan`、`TrainingSet.build`、`SurrogateManager.fit`/`predict`）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
+文脈依存のコンポーネント引数（`sl.evaluation_planner.EvaluationPlanner.plan`、`sl.surrogate.training_set.TrainingSet.build`、`sl.surrogate.manager.SurrogateManager.fit`/`predict`）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
 規則の詳細と独自実装での宣言方法は[拡張ガイドライン](../concepts/extension_guidelines.md)を参照してください。
 
 ## コミットポイントで構成を変更する
 
-パラメータやコンポーネントを変更するには`Controller`または`runtime.request()`を使います。
+パラメータやコンポーネントを変更するには`sl.controller.Controller`または`runtime.request()`を使います。
 変更は予約され、次のコミットポイントで適用されます。結び付け済みコンポーネントの属性への直接書き込みは拒否されます。
 
 ```python
 import numpy as np
+import saealib as sl
 from saealib import (
-    FixedSchedule,
-    LHSInitializer,
     Optimizer,
-    PSO,
     Problem,
     ReplaceComponent,
     max_fe,
@@ -76,12 +74,12 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(10, 5),
+    initializer=sl.initializer.LHS(10, 5),
     termination=max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.add_controller(
-        FixedSchedule({1: [ReplaceComponent("strategy.algorithm", PSO())]})
+        sl.controller.FixedSchedule({1: [ReplaceComponent("strategy.algorithm", sl.algorithm.PSO())]})
     )
     runtime.run()
     result = runtime.result()
@@ -98,7 +96,13 @@ print(result.fe)
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
+from saealib import (
+    GenerationEndEvent,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 
 def objective(x):
@@ -115,7 +119,7 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(10, 5),
+    initializer=sl.initializer.LHS(10, 5),
     termination=max_fe(20),
 )
 

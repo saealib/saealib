@@ -19,18 +19,17 @@ from _support.algorithm_fixtures import DiscardingProvider
 # from within test_operators.py.
 from _support.operator_fixtures import UnbatchedMutation
 
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib import (
     GA,
     CategoricalVariable,
     ConfigurationError,
     ContinuousVariable,
-    DirectStrategy,
     EvaluateAll,
     IntegerVariable,
-    LHSInitializer,
     Optimizer,
     Problem,
-    TrueOnlyFeedback,
     max_fe,
 )
 from saealib.algorithm.ga import (
@@ -41,30 +40,31 @@ from saealib.algorithm.ga import (
 )
 from saealib.component import build_tree, capture_configuration
 from saealib.crossover import (
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
-    CrossoverSBX,
-    PymooCrossover,
+    SBX,
+    IntegerSBX,
+    Pymoo,
 )
 from saealib.crossover.crossover import Crossover
+from saealib.feedback import TrueOnly
+from saealib.initializer import LHS
 from saealib.mutation import (
+    IntegerUniform,
     Mutation,
-    MutationCategorical,
-    MutationIntegerUniform,
-    MutationPolynomial,
-    MutationUniform,
+    Polynomial,
+    Uniform,
 )
-from saealib.parent_selection import TournamentSelection
+from saealib.parent_selection import Tournament
 from saealib.registry import build, to_spec
-from saealib.survivor_selection import TruncationSelection
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _make_ga(**kwargs):
     return GA(
-        crossover=CrossoverSBX(1.0, eta=20.0),
-        mutation=MutationPolynomial(eta=20.0, prob_var=0.1),
-        parent_selection=TournamentSelection(2),
-        survivor_selection=TruncationSelection(),
+        crossover=SBX(1.0, eta=20.0),
+        mutation=Polynomial(eta=20.0, prob_var=0.1),
+        parent_selection=Tournament(2),
+        survivor_selection=Truncation(),
         **kwargs,
     )
 
@@ -159,19 +159,19 @@ class _CrossoverP3(Crossover):
 class TestGADefaults:
     def test_default_integer_crossover_type(self):
         ga = _make_ga()
-        assert isinstance(ga.integer_crossover, CrossoverIntegerSBX)
+        assert isinstance(ga.integer_crossover, IntegerSBX)
 
     def test_default_integer_mutation_type(self):
         ga = _make_ga()
-        assert isinstance(ga.integer_mutation, MutationIntegerUniform)
+        assert isinstance(ga.integer_mutation, IntegerUniform)
 
     def test_default_categorical_crossover_type(self):
         ga = _make_ga()
-        assert isinstance(ga.categorical_crossover, CrossoverCategorical)
+        assert isinstance(ga.categorical_crossover, _sl_crossover.Categorical)
 
     def test_default_categorical_mutation_type(self):
         ga = _make_ga()
-        assert isinstance(ga.categorical_mutation, MutationCategorical)
+        assert isinstance(ga.categorical_mutation, _sl_mutation.Categorical)
 
     def test_default_integer_crossover_rate_inherits(self):
         ga = _make_ga()
@@ -193,8 +193,8 @@ class TestGADefaults:
         ga = _make_ga()
         ga.crossover.prob = 0.25
         ga.mutation.prob_var = 0.2
-        ga.crossover = CrossoverSBX(0.4, eta=10.0)
-        ga.mutation = MutationUniform(prob_var=0.35)
+        ga.crossover = SBX(0.4, eta=10.0)
+        ga.mutation = Uniform(prob_var=0.35)
 
         assert ga.integer_crossover.prob == pytest.approx(1.0)
         assert ga.categorical_crossover.prob == pytest.approx(1.0)
@@ -202,10 +202,10 @@ class TestGADefaults:
         assert ga.categorical_mutation.prob_var == pytest.approx(0.1)
 
     def test_explicit_typed_operators_keep_their_own_rates(self):
-        integer_crossover = CrossoverIntegerSBX(0.4, eta=10.0)
-        categorical_crossover = CrossoverCategorical(0.3)
-        integer_mutation = MutationIntegerUniform(prob=0.8, prob_var=0.6)
-        categorical_mutation = MutationCategorical(prob=0.7, prob_var=0.5)
+        integer_crossover = IntegerSBX(0.4, eta=10.0)
+        categorical_crossover = _sl_crossover.Categorical(0.3)
+        integer_mutation = IntegerUniform(prob=0.8, prob_var=0.6)
+        categorical_mutation = _sl_mutation.Categorical(prob=0.7, prob_var=0.5)
         ga = _make_ga(
             integer_crossover=integer_crossover,
             categorical_crossover=categorical_crossover,
@@ -225,7 +225,7 @@ class TestGADefaults:
         assert ga.categorical_mutation is categorical_mutation
         assert ga.categorical_mutation.prob_var == pytest.approx(0.5)
 
-        partial = _make_ga(integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0))
+        partial = _make_ga(integer_crossover=IntegerSBX(0.4, eta=10.0))
         partial.crossover.prob = 0.25
         assert partial.integer_crossover.prob == pytest.approx(0.4)
         assert partial.categorical_crossover.prob == pytest.approx(1.0)
@@ -238,9 +238,9 @@ class TestGADefaults:
     def test_user_crossover_prob_refused_by_typed_defaults_is_not_passed_on(self, prob):
         ga = GA(
             _UserCrossover(prob),
-            MutationUniform(),
-            TournamentSelection(2),
-            TruncationSelection(),
+            Uniform(),
+            Tournament(2),
+            Truncation(),
         )
         assert ga.crossover.prob is prob
         assert ga.integer_crossover.prob == 1.0
@@ -250,9 +250,9 @@ class TestGADefaults:
     def test_accepted_user_crossover_prob_is_passed_to_typed_defaults(self, prob):
         ga = GA(
             _UserCrossover(prob),
-            MutationUniform(),
-            TournamentSelection(2),
-            TruncationSelection(),
+            Uniform(),
+            Tournament(2),
+            Truncation(),
         )
         assert ga.integer_crossover.prob == pytest.approx(prob)
         assert ga.categorical_crossover.prob == pytest.approx(prob)
@@ -266,10 +266,10 @@ class TestGADefaults:
         self, prob_var
     ):
         ga = GA(
-            CrossoverSBX(0.9, 15.0),
+            SBX(0.9, 15.0),
             _UserMutation(prob_var),
-            TournamentSelection(2),
-            TruncationSelection(),
+            Tournament(2),
+            Truncation(),
         )
         assert ga.mutation.prob_var is prob_var
         assert ga.integer_mutation.prob_var is None
@@ -280,10 +280,10 @@ class TestGADefaults:
         self, prob_var
     ):
         ga = GA(
-            CrossoverSBX(0.9, 15.0),
+            SBX(0.9, 15.0),
             _UserMutation(prob_var),
-            TournamentSelection(2),
-            TruncationSelection(),
+            Tournament(2),
+            Truncation(),
         )
         np.testing.assert_allclose(ga.integer_mutation.prob_var, prob_var)
         np.testing.assert_allclose(ga.categorical_mutation.prob_var, prob_var)
@@ -309,7 +309,7 @@ class TestGADefaults:
         assert rebuilt.categorical_mutation.prob_var == pytest.approx(0.1)
 
     def test_explicit_typed_operators_and_changed_settings_are_serialized(self):
-        explicit = _make_ga(integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0))
+        explicit = _make_ga(integer_crossover=IntegerSBX(0.4, eta=10.0))
         explicit_spec = to_spec(explicit)
         assert explicit_spec["params"]["integer_crossover"]["params"]["prob"] == (
             pytest.approx(0.4)
@@ -345,10 +345,10 @@ class TestGADefaults:
 
         handed = ga.integer_crossover
         other = GA(
-            crossover=CrossoverSBX(0.1, eta=20.0),
-            mutation=MutationPolynomial(eta=20.0, prob_var=0.3),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=SBX(0.1, eta=20.0),
+            mutation=Polynomial(eta=20.0, prob_var=0.3),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             integer_crossover=handed,
         )
         assert other.integer_crossover is handed
@@ -372,12 +372,12 @@ class TestGADefaults:
             assert clone.categorical_mutation.prob_var == pytest.approx(0.1)
 
     def test_custom_integer_crossover(self):
-        custom = CrossoverIntegerSBX(0.5, eta=5.0)
+        custom = IntegerSBX(0.5, eta=5.0)
         ga = _make_ga(integer_crossover=custom)
         assert ga.integer_crossover is custom
 
     def test_custom_categorical_mutation(self):
-        custom = MutationCategorical(prob=0.3)
+        custom = _sl_mutation.Categorical(prob=0.3)
         ga = _make_ga(categorical_mutation=custom)
         assert ga.categorical_mutation is custom
 
@@ -418,9 +418,9 @@ class TestGADefaults:
 class TestRouteCrossover:
     def setup_method(self):
         self.rng = np.random.default_rng(0)
-        self.cont_op = CrossoverSBX(1.0, eta=20.0)
-        self.int_op = CrossoverIntegerSBX(1.0, eta=20.0)
-        self.cat_op = CrossoverCategorical(1.0)
+        self.cont_op = SBX(1.0, eta=20.0)
+        self.int_op = IntegerSBX(1.0, eta=20.0)
+        self.cat_op = _sl_crossover.Categorical(1.0)
 
     def test_fast_path_all_continuous(self):
         problem = _make_problem_continuous()
@@ -520,9 +520,9 @@ class TestRouteCrossover:
 class TestRouteMutation:
     def setup_method(self):
         self.rng = np.random.default_rng(0)
-        self.cont_op = MutationPolynomial(prob=1.0, eta=20.0)
-        self.int_op = MutationIntegerUniform(prob=1.0)
-        self.cat_op = MutationCategorical(prob=1.0)
+        self.cont_op = Polynomial(prob=1.0, eta=20.0)
+        self.int_op = IntegerUniform(prob=1.0)
+        self.cat_op = _sl_mutation.Categorical(prob=1.0)
 
     def test_fast_path_all_continuous(self):
         problem = _make_problem_continuous()
@@ -668,12 +668,12 @@ class TestGAMixedAsk:
     def test_batch_mutation_gates_variable_types_independently(self):
         def make_ga(continuous_prob):
             return GA(
-                crossover=CrossoverSBX(0.0, eta=20.0),
-                mutation=MutationUniform(prob=continuous_prob, prob_var=1.0),
-                integer_mutation=MutationIntegerUniform(prob=0.0, prob_var=1.0),
-                categorical_mutation=MutationCategorical(prob=0.0, prob_var=1.0),
-                parent_selection=TournamentSelection(2),
-                survivor_selection=TruncationSelection(),
+                crossover=SBX(0.0, eta=20.0),
+                mutation=Uniform(prob=continuous_prob, prob_var=1.0),
+                integer_mutation=IntegerUniform(prob=0.0, prob_var=1.0),
+                categorical_mutation=_sl_mutation.Categorical(prob=0.0, prob_var=1.0),
+                parent_selection=Tournament(2),
+                survivor_selection=Truncation(),
             )
 
         problem = _make_problem_mixed()
@@ -762,10 +762,10 @@ class TestMutateCandidatesInterleaveOrder:
         mutation = UnbatchedMutation(prob=0.5).with_post(rng_consuming_hook)
 
         ga = GA(
-            crossover=CrossoverSBX(1.0, eta=20.0),
+            crossover=SBX(1.0, eta=20.0),
             mutation=mutation,
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             variation_execution="sequential",
         )
         problem = _make_problem_continuous()
@@ -820,10 +820,10 @@ class TestMutateCandidatesInterleaveOrder:
 # ---------------------------------------------------------------------------
 
 
-class _CustomSBX(CrossoverSBX):
+class _CustomSBX(SBX):
     """Overrides only scalar crossover() with a no-op (returns the first
     n_children parents unchanged); crossover_batch is inherited from
-    CrossoverSBX and would silently produce real SBX offspring instead if
+    SBX and would silently produce real SBX offspring instead if
     GA dispatched to it directly."""
 
     def __init__(self, *args, **kwargs):
@@ -835,9 +835,9 @@ class _CustomSBX(CrossoverSBX):
         return parent[: self.n_children].copy()
 
 
-class _CustomMutation(MutationPolynomial):
+class _CustomMutation(Polynomial):
     """Overrides only scalar mutate() with a no-op; mutate_batch is
-    inherited from MutationPolynomial and would silently apply real
+    inherited from Polynomial and would silently apply real
     polynomial mutation instead if GA dispatched to it directly."""
 
     def __init__(self, *args, **kwargs):
@@ -854,9 +854,9 @@ class TestGASequentialDispatch:
         custom_crossover = _CustomSBX(1.0, eta=20.0)
         ga = GA(
             crossover=custom_crossover,
-            mutation=MutationPolynomial(prob=0.0, eta=20.0, prob_var=0.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            mutation=Polynomial(prob=0.0, eta=20.0, prob_var=0.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             variation_execution="sequential",
         )
         problem = _make_problem_continuous()
@@ -882,10 +882,10 @@ class TestGASequentialDispatch:
         ga = GA(
             # crossover disabled (prob=0.0) so offspring going into mutation
             # are exact copies of parents, isolating the mutation dispatch.
-            crossover=CrossoverSBX(0.0, eta=20.0),
+            crossover=SBX(0.0, eta=20.0),
             mutation=custom_mutation,
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             variation_execution="sequential",
         )
         problem = _make_problem_continuous()
@@ -910,9 +910,6 @@ class TestGASequentialDispatch:
 @pytest.mark.parametrize("mode", ["batch", "sequential"])
 @pytest.mark.parametrize("wrapped", [True, False])
 def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
-    from saealib.crossover import PostCrossover
-    from saealib.mutation import PostMutation
-
     problem = _make_problem_mixed()
     ctx = _make_ctx_for(problem)
     ga = _make_ga(variation_execution=mode)
@@ -931,7 +928,10 @@ def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
 
         return apply
 
-    for role, wrapper in (("crossover", PostCrossover), ("mutation", PostMutation)):
+    for role, wrapper in (
+        ("crossover", _sl_crossover.Post),
+        ("mutation", _sl_mutation.Post),
+    ):
         for prefix, value in zip(
             ("", "integer_", "categorical_"), (0.25, 6, 2), strict=True
         ):
@@ -1001,9 +1001,13 @@ def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
 def test_mixed_batch_override_delegates_hooks_to_archived_rows(
     checked_runtime,
 ):
-    from saealib import LHSInitializer, Optimizer, max_gen
+    from saealib import (
+        Optimizer,
+        max_gen,
+    )
+    from saealib.initializer import LHS
 
-    class Delegating(MutationIntegerUniform):
+    class Delegating(IntegerUniform):
         def post_mutation_batch(self, offspring_batch, mutate_range, rng, ctx=None):
             return super().post_mutation_batch(offspring_batch, mutate_range, rng, ctx)
 
@@ -1016,12 +1020,12 @@ def test_mixed_batch_override_delegates_hooks_to_archived_rows(
     ga = _make_ga(integer_mutation=Delegating().with_post(post))
     optimizer = Optimizer(
         _make_problem_mixed(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=ga,
             evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnlyFeedback(),
+            feedback_builder=TrueOnly(),
         ),
-        initializer=LHSInitializer(10, 5),
+        initializer=LHS(10, 5),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=7) as runtime:
@@ -1036,17 +1040,15 @@ def test_mixed_batch_override_delegates_hooks_to_archived_rows(
 def test_unused_integer_hook_is_refused_at_configuration():
     from saealib import Optimizer, max_gen
 
-    ga = _make_ga(
-        integer_mutation=MutationIntegerUniform().with_post(lambda row, *args: row)
-    )
+    ga = _make_ga(integer_mutation=IntegerUniform().with_post(lambda row, *args: row))
     with (
         pytest.raises(ConfigurationError, match="integer_mutation"),
         Optimizer(
             _make_problem_continuous(),
-            strategy=DirectStrategy(
+            strategy=Direct(
                 algorithm=ga,
                 evaluation_planner=EvaluateAll(),
-                feedback_builder=TrueOnlyFeedback(),
+                feedback_builder=TrueOnly(),
             ),
             termination=max_gen(1),
         ).create_runtime(seed=7),
@@ -1056,11 +1058,8 @@ def test_unused_integer_hook_is_refused_at_configuration():
 
 @pytest.mark.parametrize("role", ["crossover", "mutation"])
 def test_inner_lifecycle_hooks_cannot_be_hidden_by_wrapper(role):
-    from saealib.crossover import PostCrossover
-    from saealib.mutation import PostMutation
-
     operator = getattr(_make_ga(), role).with_post(lambda rows, *args: rows)
-    wrapper = PostCrossover if role == "crossover" else PostMutation
+    wrapper = _sl_crossover.Post if role == "crossover" else _sl_mutation.Post
     with pytest.raises(ConfigurationError, match="with_post"):
         wrapper(operator)
 
@@ -1087,8 +1086,8 @@ def test_ga_construction_decides_user_probabilities_once(monkeypatch) -> None:
     GA(
         _UserCrossover(0.5),
         _UserMutation(0.25),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Tournament(2),
+        Truncation(),
     )
     assert calls.count("prob") == 1
     assert calls.count("prob_var") == 1
@@ -1104,9 +1103,9 @@ def test_user_crossover_unusable_probability_still_raises_during_the_run(prob) -
 
     ga = GA(
         _UserCrossover(prob),
-        MutationUniform(),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Uniform(),
+        Tournament(2),
+        Truncation(),
     )
     assert ga.integer_crossover.prob == 1.0
     assert ga.categorical_crossover.prob == 1.0
@@ -1116,7 +1115,7 @@ def test_user_crossover_unusable_probability_still_raises_during_the_run(prob) -
             dim=3,
             lb=0.0,
             ub=1.0,
-            strategy=DirectStrategy(algorithm=ga),
+            strategy=Direct(algorithm=ga),
             max_fe=20,
             pop_size=6,
             seed=0,
@@ -1126,10 +1125,10 @@ def test_user_crossover_unusable_probability_still_raises_during_the_run(prob) -
 
 def _mixed_ga(prob_var, **options):
     return GA(
-        CrossoverSBX(0.9, 15.0),
+        SBX(0.9, 15.0),
         _UserMutation(prob_var),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Tournament(2),
+        Truncation(),
         **options,
     )
 
@@ -1145,12 +1144,17 @@ def _mixed_problem(variable):
 
 
 def _runtime_warnings(ga, problem):
-    from saealib import DirectStrategy, LHSInitializer, Optimizer, max_gen
+    from saealib import (
+        Optimizer,
+        max_gen,
+    )
+    from saealib.initializer import LHS
+    from saealib.strategy import Direct
 
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=ga),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(algorithm=ga),
+        initializer=LHS(4, 4),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as caught:
@@ -1166,7 +1170,7 @@ def _runtime_warnings(ga, problem):
 
 @pytest.mark.parametrize(
     "mutation",
-    [lambda: MutationUniform(), lambda: _UserMutation(None)],
+    [lambda: Uniform(), lambda: _UserMutation(None)],
     ids=["bundled-default", "user-none"],
 )
 @pytest.mark.parametrize(
@@ -1176,10 +1180,10 @@ def _runtime_warnings(ga, problem):
 )
 def test_prob_var_none_on_mixed_problem_does_not_warn(mutation, variable):
     ga = GA(
-        CrossoverSBX(0.9, 15.0),
+        SBX(0.9, 15.0),
         mutation(),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Tournament(2),
+        Truncation(),
     )
     assert _runtime_warnings(ga, _mixed_problem(variable)) == []
 
@@ -1219,8 +1223,8 @@ def test_valid_user_prob_var_does_not_warn_on_mixed_problems(variable):
 def test_explicit_typed_mutations_do_not_warn_for_user_prob_var():
     ga = _mixed_ga(
         2,
-        integer_mutation=MutationIntegerUniform(prob_var=0.2),
-        categorical_mutation=MutationCategorical(prob_var=0.2),
+        integer_mutation=IntegerUniform(prob_var=0.2),
+        categorical_mutation=_sl_mutation.Categorical(prob_var=0.2),
     )
     assert _runtime_warnings(ga, _mixed_problem(IntegerVariable(0, 9))) == []
 
@@ -1240,17 +1244,17 @@ def test_continuous_ga_ignores_unused_typed_crossover_arities(
         ub=[1.0, 1.0, 1.0],
     )
     algorithm = GA(
-        PymooCrossover(PCX()),
-        MutationPolynomial(eta=20.0),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Pymoo(PCX()),
+        Polynomial(eta=20.0),
+        Tournament(2),
+        Truncation(),
     )
     assert algorithm.crossover.n_children == 1
     assert algorithm.crossover.n_parents == 3
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(n_offspring=4, algorithm=algorithm),
+        initializer=LHS(6, 6),
         termination=max_fe(12),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -1275,15 +1279,15 @@ def test_mixed_ga_still_checks_active_typed_crossover_arities(
         ],
     )
     algorithm = GA(
-        PymooCrossover(PCX()),
-        MutationPolynomial(eta=20.0),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Pymoo(PCX()),
+        Polynomial(eta=20.0),
+        Tournament(2),
+        Truncation(),
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(n_offspring=4, algorithm=algorithm),
+        initializer=LHS(6, 6),
         termination=max_fe(12),
     )
     with (

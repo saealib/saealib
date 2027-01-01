@@ -12,37 +12,37 @@ def ga_rbf_ib() -> dict[str, Any]:
             "type": "GA",
             "params": {
                 "crossover": {
-                    "type": "CrossoverBLXAlpha",
+                    "type": "BLXAlpha",
                     "params": {"prob": 0.7, "alpha": 0.4},
                 },
                 "mutation": {
-                    "type": "MutationUniform",
+                    "type": "Uniform",
                     "params": {"prob_var": 0.3},
                 },
-                "parent_selection": {"type": "SequentialSelection"},
-                "survivor_selection": {"type": "TruncationSelection"},
+                "parent_selection": {"type": "Sequential"},
+                "survivor_selection": {"type": "Truncation"},
             },
         },
         "surrogate_manager": {
-            "type": "LocalSurrogateManager",
+            "type": "Local",
             "params": {
                 "training_set": {
-                    "type": "KNNObjectiveSet",
+                    "type": "KNNObjective",
                     "params": {"n_neighbors": 50},
                 },
             },
         },
         "strategy": {
-            "type": "IndividualBasedStrategy",
+            "type": "IndividualBased",
             "params": {"evaluation_ratio": 0.1},
         },
         "evaluation_planner": {
-            "type": "RatioEvaluation",
+            "type": "Ratio",
             "params": {"ratio": 0.1, "sanitize_nonfinite": True},
         },
         "feedback_builder": {
             "type": "ComparatorWorstFallback",
-            "params": {"inner": {"type": "MixedFeedback"}},
+            "params": {"inner": {"type": "Mixed"}},
         },
     }
 

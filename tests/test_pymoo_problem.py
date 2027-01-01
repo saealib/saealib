@@ -8,7 +8,7 @@ from pymoo.core.problem import Problem as PmProb
 from pymoo.problems import get_problem
 
 from saealib import minimize
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.problem.pymoo_problem import PymooProblem
@@ -84,7 +84,7 @@ class TestPymooProblem:
         x = np.random.default_rng(2).uniform(-1.0, 1.0, size=(5, 2))
         # Bypass evaluate_batch entirely, exercising the row-loop path
         # (evaluate_constraints() + evaluate() called back-to-back per row,
-        # as SerialEvaluator's row-loop fallback does when evaluate_batch is
+        # as Serial's row-loop fallback does when evaluate_batch is
         # unavailable).
         for xi in x:
             problem.evaluate_constraints(xi)
@@ -96,10 +96,10 @@ class TestPymooProblem:
     def test_serial_evaluator_uses_evaluate_batch_single_pymoo_call(self):
         pymoo_problem = _CountedTinyEq()
         problem = PymooProblem(pymoo_problem)
-        evaluator = SerialEvaluator()
+        evaluator = Serial()
         x = np.random.default_rng(2).uniform(-1.0, 1.0, size=(5, 2))
         evaluator.evaluate_batch(x, problem)
-        # SerialEvaluator prefers PymooProblem.evaluate_batch, which calls
+        # Serial prefers PymooProblem.evaluate_batch, which calls
         # the wrapped pymoo problem's own vectorized evaluate() once for the
         # whole batch, collapsing all 5 rows into a single real pymoo call.
         assert pymoo_problem.n_evaluate_calls == 1

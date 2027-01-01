@@ -9,7 +9,7 @@ page_type: concept
 On the legacy vector path, it is a structured array with `x`, `f`, `g`, and `cv` columns.
 On the current graph-native path, `GenomeBatch` and `SearchSpace` define individual representations, and `Population.x` is a compatibility view available only when possible.
 
-`Initializer` generates Genomes from the Problem's SearchSpace and registers them with their candidate IDs in state and the Archive.
+`sl.initializer.Initializer` generates Genomes from the Problem's SearchSpace and registers them with their candidate IDs in state and the Archive.
 Therefore, not every Problem can be converted into a floating-point `x` array.
 
 ## Population's role
@@ -26,7 +26,7 @@ Subsequent Population operations such as `update_array` may update that storage 
 Use `Population` as an instance in ordinary cases, and subclass it only when custom individual management is needed.
 
 Define the attribute schema as a list of `PopulationAttribute(name, dtype, shape, default)` values.
-On the legacy vector path, add `x`, `f`, `g`, `cv`, and the auxiliary attributes returned by `Algorithm.get_required_attrs(problem)` to this schema.
+On the legacy vector path, add `x`, `f`, `g`, `cv`, and the auxiliary attributes returned by `sl.algorithm.Algorithm.get_required_attrs(problem)` to this schema.
 `get_required_attrs` returns `[]` by default — an algorithm declares attributes only when it stores algorithm-specific state in the population.
 On the Genome-native path, the GenomeBatch and SearchSpace contracts own the representation structure; individuals are not represented by a column schema alone.
 
@@ -58,7 +58,7 @@ The cache from `set_cache`/`get_cache` is automatically invalidated whenever an 
 `drop_columns` keeps the design-variable, objective, constraint, constraint-value, candidate-identity, objective-source, and `in_bounds` columns, and an archive also keeps its `key_attr` column and the observation columns of an `append` archive; asking to drop any of them raises `ValidationError`. Dropping a column that a component in use requires makes the next `ask` or `tell` that reads it fail with `KeyError`. Like `append` and `truncate`, both operations invalidate live `Individual` views, and concurrent mutation of the same population is not supported.
 When `extend()` receives a column mapping with `genome` or `genomes`, the row count comes from those genomes, and a column of another length raises `ValidationError`.
 
-[NSGA2Comparator](../problem_and_ranking/comparators.md) uses this mechanism when reusing its front-splitting and crowding-distance computation results within a generation.
+[sl.comparator.NSGA2](../problem_and_ranking/comparators.md) uses this mechanism when reusing its front-splitting and crowding-distance computation results within a generation.
 
 ```python
 import numpy as np
@@ -96,7 +96,7 @@ Individual-attribute arrays share the same individual count and schema, and muta
 
 `add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of the exact same point the archive already holds and its `f` or `g` differs from the stored values, the run emits one `RuntimeWarning`; a distinct point that only matches an archived row within the archive tolerance does not warn. The archive and `result()` keep the first value.
 The attribute used for duplicate detection is specified via the `key_attr` argument (default `"x"`), with `atol`/`rtol` adjusting the tolerance.
-`get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. [LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)'s default `training_set` uses it when the variables are [not transformed](../surrogate_modeling/transforms.md).
+`get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. [sl.surrogate.manager.Local](../surrogate_modeling/surrogate_manager.md)'s default `training_set` uses it when the variables are [not transformed](../surrogate_modeling/transforms.md).
 
 ```python
 from saealib import Archive
@@ -118,7 +118,7 @@ In a run, `pareto_archive` is the record of the non-dominated rows of the main a
 Every time a new solution is added, existing solutions it dominates are removed, and if the new solution is itself dominated by an existing one, the new solution is discarded.
 A row with a NaN in `f` is never stored: `add` returns `-1` for it. Infinite objective values are values and are stored and ranked as such.
 Dominance is judged using a feasibility-first scheme.
-A feasible solution always dominates an infeasible one; [Dominator](../problem_and_ranking/dominance.md)'s `dominates` is used only when both are feasible.
+A feasible solution always dominates an infeasible one; [sl.comparator.dominator.Dominator](../problem_and_ranking/dominance.md)'s `dominates` is used only when both are feasible.
 Feasibility comes from the problem's constraint definitions when the archive holds them in its `constraints` argument and the rows carry a `g` column: a row is feasible when every per-constraint violation is zero after its own tolerance, the same decision `Result` and the history use.
 `Optimizer` creates the archive through the algorithm with the problem's constraints, and a checkpoint restore passes them again.
 
@@ -134,12 +134,12 @@ If you need custom population-management logic, you can define a new class combi
 
 ## Related components
 
-- [Initializer](../execution_and_evaluation/initialization.md): Constructs `Population`/`Archive`/`ParetoArchive` at the start of a run
+- [sl.initializer.Initializer](../execution_and_evaluation/initialization.md): Constructs `Population`/`Archive`/`ParetoArchive` at the start of a run
 - [OptimizationState](optimization_state.md): The state object holding the constructed `Population`/`Archive`/`ParetoArchive`
-- [Algorithm](../search_algorithms/algorithm.md): Consumes the working population and `FeedbackResult`
-- [Comparator](../problem_and_ranking/comparators.md): Reuses sort results via `set_cache`/`get_cache`
-- [Dominance](../problem_and_ranking/dominance.md): The `Dominator` `ParetoArchive` uses to judge non-dominated solutions
-- [SurrogateManager](../surrogate_modeling/surrogate_manager.md): Gathers local training data from the archive
+- [sl.algorithm.Algorithm](../search_algorithms/algorithm.md): Consumes the working population and `FeedbackResult`
+- [sl.comparator.Comparator](../problem_and_ranking/comparators.md): Reuses sort results via `set_cache`/`get_cache`
+- [Dominance](../problem_and_ranking/dominance.md): The `sl.comparator.dominator.Dominator` `ParetoArchive` uses to judge non-dominated solutions
+- [sl.surrogate.manager.SurrogateManager](../surrogate_modeling/surrogate_manager.md): Gathers local training data from the archive
 
 ## References
 

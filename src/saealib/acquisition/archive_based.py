@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from saealib.surrogate.prediction import SurrogatePrediction
 
 
-class NoveltyAcquisition(AcquisitionFunction):
+class Novelty(AcquisitionFunction):
     """
     Score = mean k-nearest-neighbor distance to archive. Larger = more novel.
 
@@ -60,7 +60,7 @@ class NoveltyAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=np.asarray(scores, dtype=np.float64))
 
 
-class InverseDensityAcquisition(AcquisitionFunction):
+class InverseDensity(AcquisitionFunction):
     """
     Score = inverse eps-NN density. Prefer candidates in sparse regions.
 
@@ -100,7 +100,7 @@ class InverseDensityAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=np.asarray(scores, dtype=np.float64))
 
 
-class MaximinDistanceAcquisition(AcquisitionFunction):
+class MaximinDistance(AcquisitionFunction):
     """Score = min distance to other candidates + min distance to archive.
 
     Promotes diversity among candidates. ``prediction`` is ignored -- this is

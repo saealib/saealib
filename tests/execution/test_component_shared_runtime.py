@@ -18,37 +18,39 @@ from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
 from saealib import (
     GA,
-    CrossoverSBX,
-    DirectStrategy,
     EvaluationLimits,
     Islands,
-    MutationPolynomial,
     Optimizer,
     Problem,
-    RandomInitializer,
-    SerialEvaluator,
     TerminationCondition,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
     max_steps,
 )
 from saealib.component import Component
+from saealib.crossover import SBX
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
 )
 from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Proposal, StepStatus
+from saealib.initializer import Random
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import Direct, OptimizationStrategy
 from saealib.surrogate.accuracy_evaluator import (
-    KFoldAccuracyEvaluator,
-    LOOAccuracyEvaluator,
+    LOO,
+    KFold,
 )
-from saealib.surrogate.manager import GlobalSurrogateManager, LocalSurrogateManager
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+)
 from saealib.surrogate.metric import RMSE
-from saealib.surrogate.training_set import KNNObjectiveSet
+from saealib.surrogate.training_set import KNNObjective
+from saealib.survivor_selection import Truncation
 
 
 def _problem() -> Problem:
@@ -64,10 +66,10 @@ def _problem() -> Problem:
 
 def _ga(mutation: Any = None) -> GA:
     return GA(
-        CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20) if mutation is None else mutation,
-        TournamentSelection(2),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=15),
+        Polynomial(eta=20) if mutation is None else mutation,
+        Tournament(2),
+        Truncation(),
     )
 
 
@@ -89,8 +91,8 @@ class _FitManagerOnce(OptimizationStrategy):
         return population
 
 
-def _increment_mutation(seen: list[Any], label: str = "m") -> MutationPolynomial:
-    class IncrementMutation(MutationPolynomial):
+def _increment_mutation(seen: list[Any], label: str = "m") -> Polynomial:
+    class IncrementMutation(Polynomial):
         reads = ("shared.v",)
         writes = ("shared.v",)
 
@@ -184,7 +186,7 @@ def test_shared_start_values_copy_arrays_and_are_handed_out_read_only(
 ) -> None:
     seen: list[tuple[list[float], list[float]]] = []
 
-    class ReadsArrays(MutationPolynomial):
+    class ReadsArrays(Polynomial):
         reads = ("shared.v", "shared.pair")
 
         def mutate_batch(
@@ -204,8 +206,8 @@ def test_shared_start_values_copy_arrays_and_are_handed_out_read_only(
     values = {"v": vector, "pair": (pair,)}
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(ReadsArrays(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(ReadsArrays(eta=20))),
+        initializer=Random(2, 2),
         termination=max_steps(2),
         shared=values,
     )
@@ -238,8 +240,8 @@ def test_two_runs_of_one_optimizer_start_from_its_unchanged_start_values(
     start = {"v": 0, "unused": unused}
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(_increment_mutation(seen))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(_increment_mutation(seen))),
+        initializer=Random(2, 2),
         termination=max_steps(3),
         shared=start,
     )
@@ -269,8 +271,8 @@ def test_islands_keep_independent_shared_values(checked_runtime: Any) -> None:
     def island(label: str, value: int) -> Optimizer:
         return Optimizer(
             problem.derive(),
-            strategy=DirectStrategy(algorithm=_ga(_increment_mutation(seen, label))),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(_increment_mutation(seen, label))),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={"v": value},
         )
@@ -291,8 +293,8 @@ def test_solve_and_branch_copies_start_from_template_start_values(
 ) -> None:
     seen: list[tuple[str, Any]] = []
     template = Optimizer(
-        strategy=DirectStrategy(algorithm=_ga(_increment_mutation(seen, "copy"))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(_increment_mutation(seen, "copy"))),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         shared={"v": 5},
     )
@@ -319,7 +321,7 @@ def test_solve_and_branch_copies_start_from_template_start_values(
     outer = Optimizer(
         branch_sphere_problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         shared={"v": 20},
     )
@@ -343,7 +345,7 @@ def test_shared_writes_roll_back_and_retry_in_synchronous_evaluation(
         termination=max_steps(4),
         shared={"v": 0},
     )
-    with checked_runtime(optimizer, seed=1, evaluator=SerialEvaluator()) as runtime:
+    with checked_runtime(optimizer, seed=1, evaluator=Serial()) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimizer.strategy
         assert strategy.shared["v"] == 2
@@ -444,7 +446,7 @@ class _StartArgumentSharedOptimizer(Optimizer):
         self.label = label
         super().__init__(
             strategy=strategy or ScriptedStrategy(n=1),
-            initializer=initializer or RandomInitializer(1, 1),
+            initializer=initializer or Random(1, 1),
             termination=termination or max_gen(1),
             comparator=comparator,
             repair=repair,
@@ -470,7 +472,7 @@ class _PoppedKeywordSharedOptimizer(Optimizer):
         self.kwargs = kwargs
         super().__init__(
             strategy=strategy or ScriptedStrategy(n=1),
-            initializer=initializer or RandomInitializer(1, 1),
+            initializer=initializer or Random(1, 1),
             termination=termination or max_gen(1),
             comparator=comparator,
             repair=repair,
@@ -486,7 +488,7 @@ def _template_runner(inner: Optimizer) -> tuple[Optimizer, Caller]:
     root = Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     return root, caller
@@ -541,7 +543,7 @@ def test_replacing_a_component_keeps_shared_values(checked_runtime: Any) -> None
     seen: list[tuple[str, Any]] = []
     old = _increment_mutation(seen, "old")
 
-    class ReplacementMutation(MutationPolynomial):
+    class ReplacementMutation(Polynomial):
         reads = ("shared.v",)
         writes = ("shared.v",)
 
@@ -555,8 +557,8 @@ def test_replacing_a_component_keeps_shared_values(checked_runtime: Any) -> None
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(old)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(old)),
+        initializer=Random(2, 2),
         termination=max_steps(10),
         shared={"v": 10},
     )
@@ -577,14 +579,14 @@ def test_replacing_a_component_keeps_shared_values(checked_runtime: Any) -> None
 def test_shared_declarations_are_checked_before_run_and_at_replacement(
     checked_runtime: Any,
 ) -> None:
-    class MissingReader(MutationPolynomial):
+    class MissingReader(Polynomial):
         reads = ("shared.missing",)
 
     def optimizer(mutation: Any, shared: Any = None) -> Optimizer:
         return Optimizer(
             _problem(),
-            strategy=DirectStrategy(algorithm=_ga(mutation)),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(mutation)),
+            initializer=Random(2, 2),
             termination=max_steps(4),
             shared=shared,
         )
@@ -600,7 +602,7 @@ def test_shared_declarations_are_checked_before_run_and_at_replacement(
         for diagnostic in refused.value.diagnostics
     )
 
-    valid = optimizer(MutationPolynomial(eta=20), {"other": 1})
+    valid = optimizer(Polynomial(eta=20), {"other": 1})
     with checked_runtime(valid, seed=0, on_rejection="stop") as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(
@@ -614,19 +616,19 @@ def test_shared_declarations_are_checked_before_run_and_at_replacement(
 def test_templates_use_their_own_shared_start_values_when_checked(
     checked_runtime: Any,
 ) -> None:
-    class MissingReader(MutationPolynomial):
+    class MissingReader(Polynomial):
         reads = ("shared.missing",)
 
     caller = Caller(lambda strategy, progress: None)
     caller.template = Optimizer(
-        strategy=DirectStrategy(algorithm=_ga(MissingReader(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(MissingReader(eta=20))),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     outer = Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         shared={"missing": 1},
     )
@@ -655,8 +657,8 @@ def test_two_components_writing_the_same_shared_value_are_allowed(
     def optimizer(second: Component) -> Optimizer:
         root = Optimizer(
             _problem(),
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_steps(4),
             shared={"v": 0},
         )
@@ -680,7 +682,7 @@ def test_shared_declaration_property_is_checked_before_the_run(
 ) -> None:
     seen: list[Any] = []
 
-    class PropertyMutation(MutationPolynomial):
+    class PropertyMutation(Polynomial):
         def __init__(self, reads: Any, writes: Any = ()) -> None:
             super().__init__(eta=20)
             self._reads = reads
@@ -703,8 +705,8 @@ def test_shared_declaration_property_is_checked_before_the_run(
     def optimizer(mutation: Any) -> Optimizer:
         return Optimizer(
             _problem(),
-            strategy=DirectStrategy(algorithm=_ga(mutation)),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(mutation)),
+            initializer=Random(2, 2),
             termination=max_steps(2),
             shared={"v": 7},
         )
@@ -732,7 +734,7 @@ def test_subclass_shared_declaration_replaces_inherited_value(
 ) -> None:
     seen: list[Any] = []
 
-    class BaseMutation(MutationPolynomial):
+    class BaseMutation(Polynomial):
         reads = ("shared.a",)
 
         def mutate_batch(
@@ -746,8 +748,8 @@ def test_subclass_shared_declaration_replaces_inherited_value(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(SubMutation(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(SubMutation(eta=20))),
+        initializer=Random(2, 2),
         termination=max_steps(2),
         shared={"b": 7},
     )
@@ -772,8 +774,8 @@ def test_reading_shared_outside_a_step_works(checked_runtime: Any) -> None:
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(_increment_mutation(seen))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(_increment_mutation(seen))),
+        initializer=Random(2, 2),
         termination=ReadingTermination(),
         shared={"v": 3},
     )
@@ -799,8 +801,8 @@ def test_writing_shared_in_a_termination_is_refused(checked_runtime: Any) -> Non
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(2, 2),
         termination=WritingTermination(),
         shared={"v": 0},
     )
@@ -816,8 +818,8 @@ def test_writing_shared_outside_a_step_is_refused(checked_runtime: Any) -> None:
     mutation = _increment_mutation(seen)
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(mutation)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(mutation)),
+        initializer=Random(2, 2),
         termination=max_steps(4),
         shared={"v": 0},
     )
@@ -871,24 +873,22 @@ def test_accuracy_copies_start_from_current_shared_values_in_a_run(
     events: list[tuple[Any, ...]] = []
     surrogate = shared_accuracy_surrogate(events, writes=writes)
     if kind == "kfold":
-        manager = GlobalSurrogateManager(
+        manager = Global(
             surrogate,
-            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+            accuracy_evaluator=KFold(metrics=[RMSE()], n_splits=3),
         )
     elif kind == "loo":
-        manager = GlobalSurrogateManager(
-            surrogate, accuracy_evaluator=LOOAccuracyEvaluator(metrics=[RMSE()])
-        )
+        manager = Global(surrogate, accuracy_evaluator=LOO(metrics=[RMSE()]))
     else:
-        manager = LocalSurrogateManager(
+        manager = Local(
             surrogate,
-            KNNObjectiveSet(3),
-            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+            KNNObjective(3),
+            accuracy_evaluator=KFold(metrics=[RMSE()], n_splits=3),
         )
     optimizer = Optimizer(
         shared_accuracy_problem(),
         strategy=_FitManagerOnce(manager),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_steps(2),
         shared={"v": 5},
     )

@@ -12,12 +12,12 @@ from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate import (
     RegressionSurrogate,
-    SklearnGPRSurrogate,
+    SklearnGPR,
 )
 from saealib.surrogate.fit_scope import FitScope
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 from saealib.surrogate.rows import (
-    NearestRows,
+    Nearest,
     RowSelector,
 )
 from saealib.surrogate.training_set import (
@@ -58,8 +58,8 @@ class ReverseRows(RowSelector):
         return np.arange(len(data.x), dtype=np.intp)[::-1]
 
 
-class AuditedNearestRows(NearestRows):
-    """NearestRows that records the difference from scaled distances."""
+class AuditedNearestRows(Nearest):
+    """Nearest that records the difference from scaled distances."""
 
     def __init__(self, k: int = 50) -> None:
         super().__init__(k)
@@ -210,7 +210,7 @@ class RecordingScaledModel(RegressionSurrogate):
         return SurrogatePrediction.objective(value=np.tile(mean, (rows, 1)))
 
 
-class RecordingGPR(SklearnGPRSurrogate):
+class RecordingGPR(SklearnGPR):
     """Record the targets each fit receives before fitting the GPR."""
 
     def __init__(self, **kwargs: Any) -> None:

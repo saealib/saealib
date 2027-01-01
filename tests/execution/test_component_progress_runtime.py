@@ -12,29 +12,15 @@ from _support.scripted_evaluators import HeldEvaluator
 from saealib import (
     GA,
     PSO,
-    ArchiveObjectiveSet,
     ConfigurationError,
-    CrossoverSBX,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
     Islands,
-    LHSInitializer,
     MeanPrediction,
-    MutationPolynomial,
-    NSGA3Comparator,
     Optimizer,
     Population,
     PopulationAttribute,
     Problem,
-    RandomInitializer,
-    RBFSurrogate,
-    SingleObjectiveComparator,
     Termination,
     TerminationCondition,
-    TournamentSelection,
-    TruncationSelection,
     f_target,
     max_fe,
     max_gen,
@@ -45,6 +31,11 @@ from saealib import (
 )
 from saealib.algorithm import Algorithm
 from saealib.callback import ConfigurationCommittedEvent
+from saealib.comparator import (
+    NSGA3,
+    SingleObjective,
+)
+from saealib.crossover import SBX
 from saealib.evaluation_planner import (
     EvaluationPlan,
     EvaluationPlanner,
@@ -52,15 +43,30 @@ from saealib.evaluation_planner import (
 from saealib.evaluator import (
     EvaluationLimits,
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Progress, StepStatus
 from saealib.execution.transition import EvaluateRequest, Transition
-from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
+from saealib.initializer import (
+    LHS,
+    Random,
+)
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import Global
 from saealib.surrogate.metric import RMSE
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.survivor_selection import Truncation
 
 
 def _problem(dim: int = 3) -> Problem:
@@ -74,27 +80,25 @@ def _problem(dim: int = 3) -> Problem:
     )
 
 
-class _MaxFeMutation(MutationPolynomial):
+class _MaxFeMutation(Polynomial):
     reads = ("progress.max_fe",)
 
 
 def _ga(mutation: Any = None) -> GA:
     return GA(
-        CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20) if mutation is None else mutation,
-        TournamentSelection(2),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=15),
+        Polynomial(eta=20) if mutation is None else mutation,
+        Tournament(2),
+        Truncation(),
     )
 
 
-def _gb(mutation: Any = None) -> GenerationBasedStrategy:
-    return GenerationBasedStrategy(
+def _gb(mutation: Any = None) -> GenerationBased:
+    return GenerationBased(
         2,
         algorithm=_ga(mutation),
         acquisition=MeanPrediction(),
-        surrogate_manager=GlobalSurrogateManager(
-            RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-        ),
+        surrogate_manager=Global(RBF(Gaussian()), ArchiveObjective()),
     )
 
 
@@ -107,9 +111,9 @@ def test_post_fit_function_receives_the_manager_progress(
         del train_x, train_y
         seen.append(ctx)
 
-    surrogate = RBFSurrogate(GaussianKernel()).with_post_fit(hook)
-    manager = GlobalSurrogateManager(surrogate, ArchiveObjectiveSet())
-    strategy = GenerationBasedStrategy(
+    surrogate = RBF(Gaussian()).with_post_fit(hook)
+    manager = Global(surrogate, ArchiveObjective())
+    strategy = GenerationBased(
         2,
         algorithm=_ga(),
         acquisition=MeanPrediction(),
@@ -118,7 +122,7 @@ def test_post_fit_function_receives_the_manager_progress(
     optimizer = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(3),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -133,7 +137,7 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
 ) -> None:
     events: list[tuple[str, int, int, int, int]] = []
 
-    class RecordingMutation(MutationPolynomial):
+    class RecordingMutation(Polynomial):
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
         ) -> np.ndarray:
@@ -187,7 +191,7 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
             "progress.decision_count",
         )
 
-    class RecordingStrategy(DirectStrategy):
+    class RecordingStrategy(Direct):
         def apply_results(
             self,
             results: Any,
@@ -225,13 +229,13 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
         _problem(),
         strategy=RecordingStrategy(
             algorithm=RecordingGA(
-                CrossoverSBX(prob=0.9, eta=15),
+                SBX(prob=0.9, eta=15),
                 RecordingMutation(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
             )
         ),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_steps(2),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -250,8 +254,8 @@ def test_progress_fe_includes_rows_still_in_flight(checked_runtime: Any) -> None
     evaluator = HeldEvaluator()
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(4, 4),
         termination=max_steps(2),
     )
     with checked_runtime(optimizer, seed=0, evaluator=evaluator) as runtime:
@@ -300,7 +304,7 @@ def test_termination_reads_the_same_counters_as_the_state(
     optimizer = Optimizer(
         _problem(),
         strategy=_gb(),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=ProbeTermination(),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -321,8 +325,8 @@ def test_progress_outside_a_step_and_for_an_unstarted_island(
     def island() -> Optimizer:
         return Optimizer(
             problem.derive(),
-            initializer=RandomInitializer(4, 4),
-            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=Random(4, 4),
+            strategy=Direct(algorithm=_ga()),
             termination=max_steps(5),
         )
 
@@ -385,8 +389,8 @@ def test_a_component_attached_to_islands_reads_the_islands_counters(
     def island() -> Optimizer:
         return Optimizer(
             problem.derive(),
-            initializer=RandomInitializer(4, 4),
-            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=Random(4, 4),
+            strategy=Direct(algorithm=_ga()),
             termination=max_steps(5),
         )
 
@@ -407,7 +411,7 @@ def test_controller_and_commit_event_read_the_published_gen_at_a_commit_point(
     optimizer = Optimizer(
         _problem(),
         strategy=_gb(),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_steps(5),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -425,7 +429,7 @@ def test_controller_and_commit_event_read_the_published_gen_at_a_commit_point(
                     return [
                         ReplaceComponent(
                             "strategy.algorithm.mutation",
-                            MutationPolynomial(eta=21),
+                            Polynomial(eta=21),
                         )
                     ]
                 return []
@@ -452,7 +456,7 @@ def test_generation_based_strategy_reports_finished_generations_in_order(
     steps: list[int] = []
     counts: list[int] = []
 
-    class RecordingMutation(MutationPolynomial):
+    class RecordingMutation(Polynomial):
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
         ) -> np.ndarray:
@@ -472,7 +476,7 @@ def test_generation_based_strategy_reports_finished_generations_in_order(
     optimizer = Optimizer(
         _problem(),
         strategy=_gb(RecordingMutation(eta=20)),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_steps(2),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -491,10 +495,10 @@ def test_progress_fe_advances_inside_ask_when_solve_evaluates_the_same_problem(
     class SolvingGA(GA):
         def __init__(self, template: Optimizer) -> None:
             super().__init__(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             )
             self.template = template
 
@@ -525,14 +529,14 @@ def test_progress_fe_advances_inside_ask_when_solve_evaluates_the_same_problem(
         )
 
     template = Optimizer(
-        initializer=RandomInitializer(2, 2),
-        strategy=DirectStrategy(),
+        initializer=Random(2, 2),
+        strategy=Direct(),
         termination=max_gen(1),
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=SolvingGA(template)),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(algorithm=SolvingGA(template)),
+        initializer=Random(4, 4),
         termination=max_steps(2),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -545,7 +549,7 @@ def test_a_retried_step_restarts_the_inner_generation_count(
 ) -> None:
     events: list[tuple[str, int]] = []
 
-    class FailingMutation(MutationPolynomial):
+    class FailingMutation(Polynomial):
         calls = 0
 
         def mutate_batch(
@@ -564,7 +568,7 @@ def test_a_retried_step_restarts_the_inner_generation_count(
             "progress.decision_count",
         )
 
-    class RecordingManager(GlobalSurrogateManager):
+    class RecordingManager(Global):
         def fit(
             self,
             archive: Any,
@@ -588,18 +592,16 @@ def test_a_retried_step_restarts_the_inner_generation_count(
             "progress.decision_count",
         )
 
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         2,
         algorithm=_ga(FailingMutation(eta=20)),
         acquisition=MeanPrediction(),
-        surrogate_manager=RecordingManager(
-            RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-        ),
+        surrogate_manager=RecordingManager(RBF(Gaussian()), ArchiveObjective()),
     )
     optimizer = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_steps(2),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -642,7 +644,7 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
             del offspring, feedback, comparator
             return population
 
-    class NoOpManager(GlobalSurrogateManager):
+    class NoOpManager(Global):
         def fit(
             self,
             archive: Any,
@@ -653,13 +655,11 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
         ) -> None:
             del archive, comparator, feature_encoder
 
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         2,
         algorithm=EmptyAlgorithm(),
         acquisition=MeanPrediction(),
-        surrogate_manager=NoOpManager(
-            RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-        ),
+        surrogate_manager=NoOpManager(RBF(Gaussian()), ArchiveObjective()),
     )
     problem = _problem(2)
     population = Population([PopulationAttribute("x", np.float64, (2,))], 2)
@@ -669,7 +669,7 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
             population,
             None,
             limit=8,
-            comparator=SingleObjectiveComparator(),
+            comparator=SingleObjective(),
         )
     assert len(proposal.candidates) == 0
 
@@ -677,7 +677,7 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
 def test_accuracy_copies_read_the_original_progress(checked_runtime: Any) -> None:
     seen: list[Progress] = []
 
-    class ReadingSurrogate(RBFSurrogate):
+    class ReadingSurrogate(RBF):
         def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
             seen.append(self.progress)
             super().fit(train_x, train_y)
@@ -691,7 +691,7 @@ def test_accuracy_copies_read_the_original_progress(checked_runtime: Any) -> Non
 
     train_x = np.arange(12.0).reshape(6, 2)
     train_y = np.sum(train_x**2, axis=1, keepdims=True)
-    surrogate = ReadingSurrogate(GaussianKernel())
+    surrogate = ReadingSurrogate(Gaussian())
     with standalone(
         surrogate,
         rng=np.random.default_rng(0),
@@ -700,9 +700,7 @@ def test_accuracy_copies_read_the_original_progress(checked_runtime: Any) -> Non
         gen=2,
         decision_count=4,
     ):
-        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2).evaluate(
-            surrogate, train_x, train_y
-        )
+        KFold(metrics=[RMSE()], n_splits=2).evaluate(surrogate, train_x, train_y)
     assert seen
     assert all(
         progress == Progress(step=3, fe=17, decision_count=4, gen=2)
@@ -710,19 +708,19 @@ def test_accuracy_copies_read_the_original_progress(checked_runtime: Any) -> Non
     )
 
     seen.clear()
-    surrogate = ReadingSurrogate(GaussianKernel())
+    surrogate = ReadingSurrogate(Gaussian())
     optimizer = Optimizer(
         _problem(),
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.5,
             algorithm=_ga(),
-            surrogate_manager=GlobalSurrogateManager(
+            surrogate_manager=Global(
                 surrogate,
-                accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2),
+                accuracy_evaluator=KFold(metrics=[RMSE()], n_splits=2),
             ),
             acquisition=MeanPrediction(),
         ),
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -820,8 +818,8 @@ def test_progress_max_fe_combines_the_termination_conditions(
 ) -> None:
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(_MaxFeMutation(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(_MaxFeMutation(eta=20))),
+        initializer=Random(2, 2),
         termination=termination(),
     )
     if expected is None:
@@ -922,8 +920,8 @@ def test_progress_max_fe_combines_the_problem_source_chain(
 ) -> None:
     optimizer = Optimizer(
         problem(),
-        strategy=DirectStrategy(algorithm=_ga(_MaxFeMutation(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(_MaxFeMutation(eta=20))),
+        initializer=Random(2, 2),
         termination=termination(),
     )
     if expected is None:
@@ -974,7 +972,7 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
             return EvaluationLimits(max_pending=1)
 
         def evaluate_batch(self, x: Any, problem: Any) -> Any:
-            return SerialEvaluator().evaluate_batch(x, problem)
+            return Serial().evaluate_batch(x, problem)
 
         def submit(self, request: Any, problem: Any) -> Any:
             progress = self.runtime.optimizer.progress
@@ -993,8 +991,8 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
     evaluator = ReadingEvaluator()
     optimizer = ReadingOptimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=PSO(), evaluation_planner=FirstThree()),
-        initializer=LHSInitializer(8, 8),
+        strategy=Direct(algorithm=PSO(), evaluation_planner=FirstThree()),
+        initializer=LHS(8, 8),
         termination=max_fe(100),
     )
     with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
@@ -1022,13 +1020,13 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
 def test_create_runtime_refuses_a_reader_of_an_unknown_max_fe(
     checked_runtime: Any,
 ) -> None:
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
     unknown = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(ReadsMaxFe(eta=20))),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with (
@@ -1054,8 +1052,8 @@ def test_create_runtime_refuses_a_reader_of_an_unknown_max_fe(
     ):
         allowed = Optimizer(
             problem,
-            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=Random(2, 2),
             termination=termination,
         )
         with checked_runtime(allowed, seed=0) as runtime:
@@ -1068,11 +1066,11 @@ def test_create_runtime_refuses_a_reader_of_an_unknown_max_fe(
 def test_commit_point_refuses_unknown_max_fe_after_a_change(
     checked_runtime: Any,
 ) -> None:
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
     @runtime_parameters("enabled")
-    class ToggleReads(MutationPolynomial):
+    class ToggleReads(Polynomial):
         def __init__(self, enabled: bool = False) -> None:
             super().__init__(eta=20)
             self.enabled = enabled
@@ -1084,8 +1082,8 @@ def test_commit_point_refuses_unknown_max_fe_after_a_change(
     def optimizer(mutation: Any, termination: Any) -> Optimizer:
         return Optimizer(
             _problem(),
-            strategy=DirectStrategy(algorithm=_ga(mutation)),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(mutation)),
+            initializer=Random(2, 2),
             termination=termination,
         )
 
@@ -1095,7 +1093,7 @@ def test_commit_point_refuses_unknown_max_fe_after_a_change(
             lambda: ReplaceComponent("termination", max_gen(2)),
         ),
         (
-            optimizer(MutationPolynomial(eta=20), max_gen(2)),
+            optimizer(Polynomial(eta=20), max_gen(2)),
             lambda: ReplaceComponent("strategy.algorithm.mutation", ReadsMaxFe(eta=20)),
         ),
     ]
@@ -1122,7 +1120,7 @@ def test_solve_and_branch_templates_check_max_fe_at_the_call(
 ) -> None:
     reads: list[int] = []
 
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
         def mutate_batch(
@@ -1141,8 +1139,8 @@ def test_solve_and_branch_templates_check_max_fe_at_the_call(
 
     def template() -> Optimizer:
         return Optimizer(
-            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
 
@@ -1158,7 +1156,7 @@ def test_solve_and_branch_templates_check_max_fe_at_the_call(
         outer = Optimizer(
             _problem(),
             strategy=caller,
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
         )
         with checked_runtime(outer, seed=0) as runtime:
@@ -1183,7 +1181,7 @@ def test_solve_and_branch_templates_check_max_fe_at_the_call(
     outer = Optimizer(
         _budget_problem(20),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with checked_runtime(outer, seed=0) as runtime:
@@ -1196,7 +1194,7 @@ def test_set_parameter_changes_max_fe_and_nested_conditions_for_later_reads(
 ) -> None:
     reads: list[int] = []
 
-    class RecordingMutation(MutationPolynomial):
+    class RecordingMutation(Polynomial):
         def mutate_batch(
             self, candidates_batch: Any, mutate_range: Any, rng: Any = None
         ) -> Any:
@@ -1214,8 +1212,8 @@ def test_set_parameter_changes_max_fe_and_nested_conditions_for_later_reads(
     def optimizer(termination: Any) -> Optimizer:
         return Optimizer(
             _problem(),
-            strategy=DirectStrategy(algorithm=_ga(RecordingMutation(eta=20))),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(RecordingMutation(eta=20))),
+            initializer=Random(2, 2),
             termination=termination,
         )
 
@@ -1265,8 +1263,8 @@ def test_set_parameter_changes_max_fe_and_nested_conditions_for_later_reads(
 def test_an_island_reads_its_own_termination_and_problem_chain(
     checked_runtime: Any,
 ) -> None:
-    def mutation_with_log(log: list[int]) -> MutationPolynomial:
-        class IslandMutation(MutationPolynomial):
+    def mutation_with_log(log: list[int]) -> Polynomial:
+        class IslandMutation(Polynomial):
             def __init__(self, eta: int = 20) -> None:
                 super().__init__(eta=eta)
 
@@ -1291,14 +1289,14 @@ def test_an_island_reads_its_own_termination_and_problem_chain(
     root_problem = _budget_problem(60)
     first = Optimizer(
         root_problem.derive(hard_max_fe=50),
-        strategy=DirectStrategy(algorithm=_ga(mutation_with_log(first_reads))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(mutation_with_log(first_reads))),
+        initializer=Random(2, 2),
         termination=max_fe(20),
     )
     second = Optimizer(
         root_problem.derive(hard_max_fe=90),
-        strategy=DirectStrategy(algorithm=_ga(mutation_with_log(second_reads))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(mutation_with_log(second_reads))),
+        initializer=Random(2, 2),
         termination=max_fe(75),
     )
     root = Islands([first, second], problem=root_problem, migration_interval=0)
@@ -1314,7 +1312,7 @@ def test_template_max_fe_changes_are_decided_at_the_call_problem(
 ) -> None:
     reads: list[tuple[Any, int]] = []
 
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
         def mutate_batch(
@@ -1334,8 +1332,8 @@ def test_template_max_fe_changes_are_decided_at_the_call_problem(
     def template(problem: Problem | None = None) -> Optimizer:
         return Optimizer(
             problem,
-            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
 
@@ -1357,7 +1355,7 @@ def test_template_max_fe_changes_are_decided_at_the_call_problem(
     outer = Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     with checked_runtime(outer, seed=0) as runtime:
@@ -1375,7 +1373,7 @@ def test_template_max_fe_changes_are_decided_at_the_call_problem(
     outer_with_problem = Optimizer(
         _problem(),
         strategy=caller_with_problem,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with (
@@ -1407,7 +1405,7 @@ def test_islands_without_problem_check_max_fe_before_run_and_commit(
             hard_max_fe=hard_max_fe,
         )
 
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
         def mutate_batch(
@@ -1426,10 +1424,10 @@ def test_islands_without_problem_check_max_fe_before_run_and_commit(
 
     def island(mutation: Any = None) -> Optimizer:
         return Optimizer(
-            strategy=DirectStrategy(
+            strategy=Direct(
                 algorithm=_ga(ReadsMaxFe(eta=20)) if mutation is None else _ga(mutation)
             ),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(3),
         )
 
@@ -1487,7 +1485,7 @@ def test_islands_without_problem_check_max_fe_before_run_and_commit(
 
     calls["n"] = 0
     commit_root = Islands(
-        [island(MutationPolynomial(eta=20))],
+        [island(Polynomial(eta=20))],
         problem=problem(),
         migration_interval=0,
     )
@@ -1510,7 +1508,7 @@ def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
     reads: list[int] = []
     solved: list[int] = []
 
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
         def mutate_batch(
@@ -1529,8 +1527,8 @@ def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
 
     def template() -> Optimizer:
         return Optimizer(
-            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
 
@@ -1563,8 +1561,8 @@ def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
     optimizer = OuterWithTemplate(
         _problem(),
         template=template(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(4, 4),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -1598,8 +1596,8 @@ def test_islands_own_termination_decides_max_fe_although_should_stop_is_overridd
     islands = [
         Optimizer(
             problem.derive(),
-            initializer=RandomInitializer(4, 4),
-            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=Random(4, 4),
+            strategy=Direct(algorithm=_ga()),
             termination=max_gen(2),
         )
         for _ in range(2)
@@ -1630,16 +1628,14 @@ def test_island_comparator_change_before_first_step_is_refused(
 
     def island() -> Optimizer:
         return Optimizer(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
 
     optimizer = Islands([island(), island()], problem=problem, migration_interval=0)
     with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
-        runtime.request(
-            ReplaceComponent("islands[0].comparator", NSGA3Comparator(np.eye(3)))
-        )
+        runtime.request(ReplaceComponent("islands[0].comparator", NSGA3(np.eye(3))))
         with pytest.raises(ReplacementRejectedError) as refused:
             runtime.step()
         assert [d.code for d in refused.value.diagnostics] == [
@@ -1667,12 +1663,12 @@ def test_unstarted_island_termination_losing_max_fe_is_refused(
             ub=[1.0, 1.0],
         )
 
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe",)
 
     island = Optimizer(
-        strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga(ReadsMaxFe(eta=20))),
+        initializer=Random(2, 2),
         termination=max_fe(100),
     )
     optimizer = Islands([island], problem=problem(), migration_interval=0)

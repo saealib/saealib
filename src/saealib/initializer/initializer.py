@@ -79,7 +79,7 @@ def _sampled_genomes(problem: Problem, rng: np.random.Generator, count: int) -> 
     return genomes
 
 
-class GenomeInitializer(Initializer):
+class Genome(Initializer):
     """Initialize a population by sampling the problem's ``SearchSpace``."""
 
     def __init__(
@@ -110,7 +110,7 @@ class GenomeInitializer(Initializer):
         return candidates
 
 
-class LHSInitializer(Initializer):
+class LHS(Initializer):
     """
     Latin Hypercube Sampling Initializer.
 
@@ -153,7 +153,7 @@ class LHSInitializer(Initializer):
         return candidates
 
 
-class RandomInitializer(Initializer):
+class Random(Initializer):
     """
     Random uniform sampling initializer.
 
@@ -195,7 +195,7 @@ class RandomInitializer(Initializer):
         return candidates
 
 
-class SobolInitializer(Initializer):
+class Sobol(Initializer):
     """
     Sobol quasi-random sequence initializer.
 

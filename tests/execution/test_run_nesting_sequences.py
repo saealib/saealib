@@ -28,14 +28,16 @@ from hypothesis.stateful import (
 )
 
 from saealib import (
-    AsyncEvaluator,
     ConfigurationCommittedEvent,
     Islands,
     Problem,
     ReplaceComponent,
-    SerialEvaluator,
 )
 from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import (
+    Async,
+    Serial,
+)
 from saealib.execution.driving import StepStatus
 
 PROBLEMS = st.sampled_from(("shared", "derived", "other"))
@@ -302,7 +304,7 @@ def test_a_retried_copy_computes_no_finished_replicate_again(failed_call: int) -
         optimizer = scripted_optimizer(
             script, problem, generations=1, strategy=strategy
         )
-        evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+        evaluator = Async(Serial(), max_workers=1)
         with optimizer.create_runtime(seed=1, evaluator=evaluator) as runtime:
             failures = 0
             while True:

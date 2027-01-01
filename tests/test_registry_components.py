@@ -8,18 +8,18 @@ import pytest
 
 from saealib.algorithm.ga import GA
 from saealib.algorithm.pso import PSO
-from saealib.crossover.crossover import CrossoverBLXAlpha
-from saealib.mutation.mutation import MutationUniform
-from saealib.parent_selection import SequentialSelection
+from saealib.crossover.crossover import BLXAlpha
+from saealib.mutation.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.registry import build, get
-from saealib.strategy.gb import GenerationBasedStrategy
-from saealib.strategy.ib import IndividualBasedStrategy
-from saealib.strategy.ps import PreSelectionStrategy
-from saealib.surrogate.manager import LocalSurrogateManager
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import KNNObjectiveSet
-from saealib.survivor_selection import TruncationSelection
+from saealib.strategy.gb import GenerationBased
+from saealib.strategy.ib import IndividualBased
+from saealib.strategy.ps import PreSelection
+from saealib.surrogate.manager import Local
+from saealib.surrogate.rbf import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import KNNObjective
+from saealib.survivor_selection import Truncation
 
 
 class TestBuiltinComponentsRegistered:
@@ -28,16 +28,16 @@ class TestBuiltinComponentsRegistered:
         [
             ("GA", GA),
             ("PSO", PSO),
-            ("RBFSurrogate", RBFSurrogate),
-            ("LocalSurrogateManager", LocalSurrogateManager),
-            ("KNNObjectiveSet", KNNObjectiveSet),
-            ("IndividualBasedStrategy", IndividualBasedStrategy),
-            ("GenerationBasedStrategy", GenerationBasedStrategy),
-            ("PreSelectionStrategy", PreSelectionStrategy),
-            ("CrossoverBLXAlpha", CrossoverBLXAlpha),
-            ("MutationUniform", MutationUniform),
-            ("SequentialSelection", SequentialSelection),
-            ("TruncationSelection", TruncationSelection),
+            ("RBF", RBF),
+            ("Local", Local),
+            ("KNNObjective", KNNObjective),
+            ("IndividualBased", IndividualBased),
+            ("GenerationBased", GenerationBased),
+            ("PreSelection", PreSelection),
+            ("BLXAlpha", BLXAlpha),
+            ("Uniform", Uniform),
+            ("Sequential", Sequential),
+            ("Truncation", Truncation),
         ],
     )
     def test_registered_under_class_name(self, name, cls):
@@ -52,42 +52,42 @@ class TestBuildMatchesApiResolvers:
             "type": "GA",
             "params": {
                 "crossover": {
-                    "type": "CrossoverBLXAlpha",
+                    "type": "BLXAlpha",
                     "params": {"prob": 0.7, "alpha": 0.4},
                 },
                 "mutation": {
-                    "type": "MutationUniform",
+                    "type": "Uniform",
                     "params": {"prob_var": 0.3},
                 },
-                "parent_selection": {"type": "SequentialSelection"},
-                "survivor_selection": {"type": "TruncationSelection"},
+                "parent_selection": {"type": "Sequential"},
+                "survivor_selection": {"type": "Truncation"},
             },
         }
         ga = build(spec)
 
         assert isinstance(ga, GA)
-        assert isinstance(ga.crossover, CrossoverBLXAlpha)
+        assert isinstance(ga.crossover, BLXAlpha)
         assert ga.crossover.prob == 0.7
         assert ga.crossover.alpha == 0.4
-        assert isinstance(ga.mutation, MutationUniform)
+        assert isinstance(ga.mutation, Uniform)
         assert ga.mutation.prob_var == 0.3
-        assert isinstance(ga.parent_selection, SequentialSelection)
-        assert isinstance(ga.survivor_selection, TruncationSelection)
+        assert isinstance(ga.parent_selection, Sequential)
+        assert isinstance(ga.survivor_selection, Truncation)
 
     def test_rbf_surrogate_manager_spec_matches_resolve_surrogate(self):
         spec = {
-            "type": "LocalSurrogateManager",
+            "type": "Local",
             "params": {
                 "surrogate": {
-                    "type": "RBFSurrogate",
-                    "params": {"kernel": GaussianKernel()},
+                    "type": "RBF",
+                    "params": {"kernel": Gaussian()},
                 },
                 "acquisition": {
                     "type": "MeanPrediction",
                     "params": {},
                 },
                 "training_set": {
-                    "type": "KNNObjectiveSet",
+                    "type": "KNNObjective",
                     "params": {"n_neighbors": 50},
                 },
             },
@@ -102,9 +102,9 @@ class TestBuildMatchesApiResolvers:
         }
         manager = build(manager_spec)
 
-        assert isinstance(manager, LocalSurrogateManager)
-        assert isinstance(manager.surrogate, RBFSurrogate)
-        assert isinstance(manager.training_set, KNNObjectiveSet)
+        assert isinstance(manager, Local)
+        assert isinstance(manager.surrogate, RBF)
+        assert isinstance(manager.training_set, KNNObjective)
         assert manager.training_set.n_neighbors == 50
 
     @pytest.mark.parametrize(
@@ -112,23 +112,23 @@ class TestBuildMatchesApiResolvers:
         [
             (
                 {
-                    "type": "IndividualBasedStrategy",
+                    "type": "IndividualBased",
                     "params": {"evaluation_ratio": 0.1},
                 },
-                IndividualBasedStrategy,
+                IndividualBased,
                 {"evaluation_ratio": 0.1},
             ),
             (
-                {"type": "GenerationBasedStrategy", "params": {"gen_ctrl": 5}},
-                GenerationBasedStrategy,
+                {"type": "GenerationBased", "params": {"gen_ctrl": 5}},
+                GenerationBased,
                 {"gen_ctrl": 5},
             ),
             (
                 {
-                    "type": "PreSelectionStrategy",
+                    "type": "PreSelection",
                     "params": {"n_candidates": 40, "n_select": 4},
                 },
-                PreSelectionStrategy,
+                PreSelection,
                 {"n_candidates": 40, "n_select": 4},
             ),
         ],
@@ -157,12 +157,12 @@ class TestSklearnSurrogateRoundTrip:
         from sklearn.gaussian_process.kernels import Matern
 
         from saealib.registry import to_spec
-        from saealib.surrogate.sklearn_surrogate import SklearnGPRSurrogate
+        from saealib.surrogate.sklearn_surrogate import SklearnGPR
 
-        original = SklearnGPRSurrogate(kernel=Matern(nu=2.5), normalize_y=True)
+        original = SklearnGPR(kernel=Matern(nu=2.5), normalize_y=True)
         rebuilt = build(to_spec(original))
 
-        assert isinstance(rebuilt, SklearnGPRSurrogate)
+        assert isinstance(rebuilt, SklearnGPR)
         original_estimator = original.estimator
         rebuilt_estimator = rebuilt.estimator
         original_params = original_estimator.get_params()
@@ -179,17 +179,17 @@ class TestSklearnSurrogateRoundTrip:
 
 class TestNSGA3ComparatorRoundTrip:
     def test_nsga3_round_trip_keeps_seed_and_dominator(self):
-        from saealib.comparator import NSGA3Comparator
-        from saealib.comparator.dominator import ParetoDominator
+        from saealib.comparator import NSGA3
+        from saealib.comparator.dominator import Pareto
         from saealib.registry import to_spec
 
         reference_points = np.eye(3)
-        original = NSGA3Comparator(reference_points, seed=3)
+        original = NSGA3(reference_points, seed=3)
         rebuilt = build(to_spec(original))
 
-        assert isinstance(rebuilt, NSGA3Comparator)
+        assert isinstance(rebuilt, NSGA3)
         np.testing.assert_array_equal(rebuilt.reference_points, reference_points)
         assert rebuilt.seed == 3
-        assert isinstance(rebuilt.dominator, ParetoDominator)
+        assert isinstance(rebuilt.dominator, Pareto)
         assert rebuilt.constraint_rule.eps_cv == original.constraint_rule.eps_cv
         assert rebuilt.eps_obj == original.eps_obj

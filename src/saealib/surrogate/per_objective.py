@@ -1,4 +1,4 @@
-"""PerObjectiveSurrogate: assign a different surrogate per objective."""
+"""PerObjective: assign a different surrogate per objective."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.training_set import Data
 
 
-class PerObjectiveSurrogate(RegressionSurrogate):
+class PerObjective(RegressionSurrogate):
     """
     Assigns a different surrogate model to each objective function.
 
@@ -39,9 +39,7 @@ class PerObjectiveSurrogate(RegressionSurrogate):
 
     def __init__(self, surrogates: list[Surrogate]) -> None:
         if not surrogates:
-            raise ValidationError(
-                "PerObjectiveSurrogate requires at least one surrogate."
-            )
+            raise ValidationError("PerObjective requires at least one surrogate.")
         self.surrogates = surrogates
 
     @property

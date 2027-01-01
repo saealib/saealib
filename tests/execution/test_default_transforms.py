@@ -9,19 +9,19 @@ import pytest
 
 from saealib import (
     ExpectedImprovement,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
-    ParEGOAcquisition,
     Problem,
-    SklearnGPRSurrogate,
     max_fe,
 )
+from saealib.acquisition import ParEGO
+from saealib.initializer import LHS
+from saealib.strategy import IndividualBased
+from saealib.surrogate import SklearnGPR
 from saealib.surrogate.manager import (
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
+    Global,
+    Local,
 )
-from saealib.surrogate.training_set import KNNObjectiveSet
+from saealib.surrogate.training_set import KNNObjective
 
 
 def _bundled() -> dict[str, Any]:
@@ -29,21 +29,19 @@ def _bundled() -> dict[str, Any]:
 
 
 def _local_gaussian_process() -> dict[str, Any]:
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.2,
-        surrogate_manager=LocalSurrogateManager(
-            SklearnGPRSurrogate(), KNNObjectiveSet(6)
-        ),
+        surrogate_manager=Local(SklearnGPR(), KNNObjective(6)),
         acquisition=ExpectedImprovement(xi=0.0),
     )
     return {"strategy": strategy}
 
 
 def _parego() -> dict[str, Any]:
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.2,
-        surrogate_manager=GlobalSurrogateManager(SklearnGPRSurrogate()),
-        acquisition=ParEGOAcquisition(),
+        surrogate_manager=Global(SklearnGPR()),
+        acquisition=ParEGO(),
     )
     return {"strategy": strategy}
 
@@ -75,7 +73,7 @@ def _points(
             lb=[0.0, 0.0],
             ub=list(size),
         ),
-        initializer=LHSInitializer(10, 10, 0),
+        initializer=LHS(10, 10, 0),
         termination=max_fe(24),
         **strategy(),
     )

@@ -9,12 +9,12 @@ from _support.builders import sphere_problem as _problem
 from _support.invariants import assert_same_publication
 
 from saealib import (
-    CrossoverBLXAlpha,
     Islands,
-    MutationUniform,
     OptimizationState,
     max_gen,
 )
+from saealib.crossover import BLXAlpha
+from saealib.mutation import Uniform
 
 
 def _nested_tree(problem, derived):
@@ -89,7 +89,7 @@ def test_ga_mutation_with_post_changes_offspring(
         calls["hook"] += 1
         return np.ones_like(np.asarray(rows, dtype=float))
 
-    mutation = MutationUniform(prob_var=0.1).with_post(post)
+    mutation = Uniform(prob_var=0.1).with_post(post)
     optimizer = _optimizer(_problem(), mutation=mutation)
     with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()
@@ -107,8 +107,8 @@ def test_ga_crossover_with_post_changes_offspring(
         calls["hook"] += 1
         return np.ones_like(np.asarray(offspring, dtype=float))
 
-    crossover = CrossoverBLXAlpha(prob=0.9, alpha=0.4).with_post(post)
-    mutation = MutationUniform(prob_var=0.0)
+    crossover = BLXAlpha(prob=0.9, alpha=0.4).with_post(post)
+    mutation = Uniform(prob_var=0.0)
     optimizer = _optimizer(_problem(), crossover=crossover, mutation=mutation)
     with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()

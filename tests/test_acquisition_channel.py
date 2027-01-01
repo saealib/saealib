@@ -11,41 +11,43 @@ from _support.component_fixtures import FixedInitializer
 from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib import (
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
     max_fe,
     standalone,
 )
 from saealib.acquisition import (
+    EHVI,
+    SMSEGO,
     AcquisitionFunction,
     AcquisitionResult,
     BatchExpectedImprovement,
-    CompositeAcquisition,
+    Composite,
     CORSDistance,
-    EHVIAcquisition,
     ExpectedImprovement,
     LowerConfidenceBound,
     MaxUncertainty,
     MeanPrediction,
-    ParEGOAcquisition,
+    ParEGO,
     ProbabilityOfFeasibility,
-    SMSEGOAcquisition,
-    WinRateAcquisition,
+    WinRate,
 )
 from saealib.acquisition import base as acquisition_base
-from saealib.evaluation_planner import TopKEvaluation
+from saealib.evaluation_planner import TopK
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, PopulationAttribute
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+)
 from saealib.surrogate import (
     PredictionChannel,
     Surrogate,
     SurrogatePrediction,
 )
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.surrogate.manager import Global
+from saealib.surrogate.training_set import ArchiveObjective
 
 OBJECTIVE_VALUES = np.array([[1.0], [2.0], [3.0], [4.0]])
 REVERSED_VALUES = np.array([[4.0], [3.0], [2.0], [1.0]])
@@ -416,7 +418,7 @@ class ContinuousChannelSurrogate(Surrogate):
         )
 
 
-class ContinuousChannelManager(GlobalSurrogateManager):
+class ContinuousChannelManager(Global):
     predicts = {"objective": "objective", "value": "objective"}  # noqa: RUF012
     provides_uncertainty = {  # noqa: RUF012
         "objective": True,
@@ -424,7 +426,7 @@ class ContinuousChannelManager(GlobalSurrogateManager):
     }
 
     def __init__(self):
-        super().__init__(ContinuousChannelSurrogate(), ArchiveObjectiveSet())
+        super().__init__(ContinuousChannelSurrogate(), ArchiveObjective())
 
 
 def _run_strategy_requests(
@@ -443,15 +445,11 @@ def _run_strategy_requests(
         acquisition=acquisition,
     )
     if strategy == "ib":
-        component = IndividualBasedStrategy(
-            0.25, evaluation_planner=TopKEvaluation(1), **keywords
-        )
+        component = IndividualBased(0.25, evaluation_planner=TopK(1), **keywords)
     elif strategy == "ps":
-        component = PreSelectionStrategy(4, 1, **keywords)
+        component = PreSelection(4, 1, **keywords)
     else:
-        component = GenerationBasedStrategy(
-            1, evaluation_planner=TopKEvaluation(1), **keywords
-        )
+        component = GenerationBased(1, evaluation_planner=TopK(1), **keywords)
     root = Optimizer(
         Problem(
             objective,
@@ -891,9 +889,9 @@ def test_batch_part_reading_objectives_evaluates_inside_labels():
     "make_acquisition",
     [
         lambda: ExpectedImprovement(),
-        lambda: EHVIAcquisition(reference_point=np.array([9.0, 9.0])),
-        lambda: SMSEGOAcquisition(reference_point=np.array([9.0, 9.0])),
-        lambda: ParEGOAcquisition(),
+        lambda: EHVI(reference_point=np.array([9.0, 9.0])),
+        lambda: SMSEGO(reference_point=np.array([9.0, 9.0])),
+        lambda: ParEGO(),
     ],
 )
 def test_archive_part_inside_labels_prepares_and_scores(make_acquisition):
@@ -933,7 +931,7 @@ def test_part_with_kind_score_prediction_refused():
 
 
 def test_composite_parts_receive_channel_under_objective():
-    result = CompositeAcquisition({"value": MeanPrediction()}, sum).evaluate(
+    result = Composite({"value": MeanPrediction()}, sum).evaluate(
         np.zeros((4, 1)),
         _two_channel_prediction(OBJECTIVE_VALUES, REVERSED_VALUES),
         _archive_with_objectives(),
@@ -945,7 +943,7 @@ def test_composite_parts_receive_channel_under_objective():
 
 def test_composite_part_declaring_other_channel_refused():
     with pytest.raises(ConfigurationError) as refusal:
-        CompositeAcquisition({"value": OwnEvaluateAcquisition()}, sum).evaluate(
+        Composite({"value": OwnEvaluateAcquisition()}, sum).evaluate(
             np.zeros((4, 1)),
             _two_channel_prediction(OBJECTIVE_VALUES, REVERSED_VALUES),
             _archive_with_objectives(),
@@ -958,7 +956,7 @@ def test_composite_part_declaring_other_channel_refused():
 def test_win_rate_acquisition_reads_win_rate_channel():
     prediction = _two_channel_prediction(OBJECTIVE_VALUES, REVERSED_VALUES)
     prediction.channels["win_rate"] = PredictionChannel(REVERSED_VALUES)
-    result = WinRateAcquisition().evaluate(
+    result = WinRate().evaluate(
         np.zeros((4, 1)),
         prediction,
         _archive_with_objectives(),
@@ -1038,7 +1036,7 @@ def test_direction_length_skips_insensitive_acquisitions():
             "g": constraint_channel,
         }
     )
-    composite = CompositeAcquisition(
+    composite = Composite(
         {
             "objective": ExpectedImprovement(reference=5.0),
             "g": ProbabilityOfFeasibility(),

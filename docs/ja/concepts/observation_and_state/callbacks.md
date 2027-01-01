@@ -53,11 +53,11 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 
 `RunStartEvent`と`RunEndEvent`は実行ごとに1回発火します。
 `InitialEvaluationStartEvent`と`InitialEvaluationEndEvent`は、初期候補の評価が必要なとき、その前後に1回ずつ発火します。
-戦略を回す各ステップでは、提案前に`GenerationStartEvent`、公開後に`GenerationEndEvent`が1回ずつ発火します。`DirectStrategy`、`SteadyStateStrategy`、`IndividualBasedStrategy`、`PreSelectionStrategy`は1ステップで数える世代を1つ進め、`GenerationBasedStrategy(gen_ctrl)`は1ステップで`gen_ctrl + 1`世代を進めますが、どちらのイベントも1ステップに1回だけ発火します。
-`DirectStrategy`と`SteadyStateStrategy`はサロゲートと獲得関数のイベントを発火しません。
-`IndividualBasedStrategy`と`PreSelectionStrategy`は`PostSurrogateFitEvent`をステップごとに1回、`SurrogateStartEvent`と`SurrogateEndEvent`をサロゲート予測ごとに1回、`AcquisitionStartEvent`と`AcquisitionEndEvent`を獲得関数の評価ごとに1回発火します。
-`GenerationBasedStrategy(gen_ctrl)`は`gen_ctrl > 0`のときステップごとに1回フィットし、内側の`gen_ctrl`世代それぞれで予測と獲得関数の評価を1回行い、最後の世代を予測または採点する場合はもう1回行います。`gen_ctrl = 0`のときは、Planner、フィードバックビルダー、または精度計測が必要とする場合だけフィット・予測・採点します。予測の中で再フィットする場合も`PostSurrogateFitEvent`が発火します。
-`PostAskEvent`は密な`x`候補を返す`Algorithm.ask()`呼び出しごとに1回発火するため、`GenerationBasedStrategy(gen_ctrl)`では1ステップに`gen_ctrl + 1`回発火します。`PostCrossoverEvent`と`PostMutationEvent`は交叉または変異の呼び出しごとに1回発火するため、`GA`では`PostAskEvent`とともに発火し、`PSO`では`PostAskEvent`だけが発火します。
+戦略を回す各ステップでは、提案前に`GenerationStartEvent`、公開後に`GenerationEndEvent`が1回ずつ発火します。`sl.strategy.Direct`、`sl.strategy.SteadyState`、`sl.strategy.IndividualBased`、`sl.strategy.PreSelection`は1ステップで数える世代を1つ進め、`sl.strategy.GenerationBased(gen_ctrl)`は1ステップで`gen_ctrl + 1`世代を進めますが、どちらのイベントも1ステップに1回だけ発火します。
+`sl.strategy.Direct`と`sl.strategy.SteadyState`はサロゲートと獲得関数のイベントを発火しません。
+`sl.strategy.IndividualBased`と`sl.strategy.PreSelection`は`PostSurrogateFitEvent`をステップごとに1回、`SurrogateStartEvent`と`SurrogateEndEvent`をサロゲート予測ごとに1回、`AcquisitionStartEvent`と`AcquisitionEndEvent`を獲得関数の評価ごとに1回発火します。
+`sl.strategy.GenerationBased(gen_ctrl)`は`gen_ctrl > 0`のときステップごとに1回フィットし、内側の`gen_ctrl`世代それぞれで予測と獲得関数の評価を1回行い、最後の世代を予測または採点する場合はもう1回行います。`gen_ctrl = 0`のときは、Planner、フィードバックビルダー、または精度計測が必要とする場合だけフィット・予測・採点します。予測の中で再フィットする場合も`PostSurrogateFitEvent`が発火します。
+`PostAskEvent`は密な`x`候補を返す`sl.algorithm.Algorithm.ask()`呼び出しごとに1回発火するため、`sl.strategy.GenerationBased(gen_ctrl)`では1ステップに`gen_ctrl + 1`回発火します。`PostCrossoverEvent`と`PostMutationEvent`は交叉または変異の呼び出しごとに1回発火するため、`sl.algorithm.GA`では`PostAskEvent`とともに発火し、`sl.algorithm.PSO`では`PostAskEvent`だけが発火します。
 `PostEvaluationEvent`は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。`PostEvaluationRequestEvent`は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
 `ConfigurationCommittedEvent`は構成を変える公開のときだけ発火し、`RoleCallEvent`は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
 `RoleCallEvent`通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する`violation_aggregator`の呼び出し自体は行われますが、その`RoleCallEvent`通知は配信されません。
@@ -183,7 +183,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 `PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent`の`candidates`フィールドは、その境界時点の候補を表す読み取り専用の配列ビューです。
 ハンドラー内で再代入しても（`event.candidates = new_array`）アルゴリズムの出力には影響せず、インプレースの変更（`event.candidates[:] = ...`）は配列が読み取り専用のため`ValueError`になります。
 
-候補配列そのものを差し替えたい場合は、`CallbackManager`ではなく[Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md)の`with_post(fn)`を使ってください。
+候補配列そのものを差し替えたい場合は、`CallbackManager`ではなく[sl.crossover.Crossover](../search_algorithms/crossover.md)/[sl.mutation.Mutation](../search_algorithms/mutation.md)の`with_post(fn)`を使ってください。
 `CallbackManager`は設計上、観測（ログ、記録、条件付きの分岐判断）のための仕組みであり、アルゴリズムのデータを書き換える手段ではありません。
 
 ## 実行時の構成切り替え
@@ -197,7 +197,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 | 観点 | CallbackManager | コントローラー / `iterate()` |
 |---|---|---|
-| 呼び出しの粒度 | 特定のイベントが発生したとき | コミット済みステップごとに1回（ホスト側の`for`ループまたは`Controller.decide`） |
+| 呼び出しの粒度 | 特定のイベントが発生したとき | コミット済みステップごとに1回（ホスト側の`for`ループまたは`sl.controller.Controller.decide`） |
 | 主な用途 | ログ、観測、条件付きの副作用 | 構成への介入（例：サロゲート精度に基づくコンポーネントの切り替え） |
 | `run()`との関係 | `run()`と`iterate()`のどちらでも動作 | 実行が進む間にコミットポイントで適用 |
 
@@ -211,7 +211,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 ## 関連コンポーネント
 
 - [Extension guidelines](../extension_guidelines.md)：`with_post`形式のフックやコントローラーを使う場面
-- [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md)：候補配列を差し替える実際の手段
+- [sl.crossover.Crossover](../search_algorithms/crossover.md) / [sl.mutation.Mutation](../search_algorithms/mutation.md)：候補配列を差し替える実際の手段
 - [strategies](../execution_and_evaluation/strategies.md)：提案と結果適用のロール
 - [Surrogate accuracy evaluation and dynamic switching](../surrogate_modeling/surrogate_switching.md)：コントローラーによる動的な切り替え
 - [Checkpointing](../../tutorials/checkpoint.md)：チェックポイントの対応状況と再現性

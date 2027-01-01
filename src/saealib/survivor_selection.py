@@ -91,7 +91,7 @@ register_role(
 
 
 @register()
-class TruncationSelection(SurvivorSelection):
+class Truncation(SurvivorSelection):
     """
     Truncation selection operator.
 
@@ -178,5 +178,5 @@ class TruncationSelection(SurvivorSelection):
 
 __all__ = [
     "SurvivorSelection",
-    "TruncationSelection",
+    "Truncation",
 ]

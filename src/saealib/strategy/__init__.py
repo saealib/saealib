@@ -1,17 +1,17 @@
 from saealib.strategy.base import OptimizationStrategy
 from saealib.strategy.direct import (
-    DirectStrategy,
-    SteadyStateStrategy,
+    Direct,
+    SteadyState,
 )
-from saealib.strategy.gb import GenerationBasedStrategy
-from saealib.strategy.ib import IndividualBasedStrategy
-from saealib.strategy.ps import PreSelectionStrategy
+from saealib.strategy.gb import GenerationBased
+from saealib.strategy.ib import IndividualBased
+from saealib.strategy.ps import PreSelection
 
 __all__ = [
-    "DirectStrategy",
-    "GenerationBasedStrategy",
-    "IndividualBasedStrategy",
+    "Direct",
+    "GenerationBased",
+    "IndividualBased",
     "OptimizationStrategy",
-    "PreSelectionStrategy",
-    "SteadyStateStrategy",
+    "PreSelection",
+    "SteadyState",
 ]

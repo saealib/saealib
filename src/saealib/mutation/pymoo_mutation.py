@@ -28,7 +28,7 @@ class _PymooMutationLike(Protocol):
         ...
 
 
-class PymooMutation(Mutation):
+class Pymoo(Mutation):
     """
     Adapter wrapping a pymoo mutation operator as a saealib ``Mutation``.
 
@@ -40,7 +40,7 @@ class PymooMutation(Mutation):
     operator : pymoo.core.mutation.Mutation
         An already-constructed pymoo mutation operator instance.
     prob : float, optional
-        Individual-level mutation probability. Unlike ``PymooCrossover``,
+        Individual-level mutation probability. Unlike ``Pymoo``,
         this class applies the gate itself inside ``mutate_batch()``.
         Defaults to 1.0.
 

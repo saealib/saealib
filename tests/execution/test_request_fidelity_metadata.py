@@ -10,7 +10,7 @@ from _support.problems import branch_sphere_problem
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, max_gen
+from saealib import max_gen
 from saealib.exceptions import ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
@@ -19,6 +19,7 @@ from saealib.execution.driving import (
     Optimizer,
     StepStatus,
 )
+from saealib.initializer import Random
 
 
 def test_a_planned_evaluation_refuses_fidelity_in_metadata() -> None:
@@ -41,7 +42,7 @@ def test_a_planner_request_with_fidelity_in_metadata_is_refused_before_booking()
 
     root = Optimizer(
         strategy=ScriptedStrategy(n=1, plan_factory=plan_factory),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(3),
     )
     evaluator = ScriptedEvaluator()

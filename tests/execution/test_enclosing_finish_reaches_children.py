@@ -9,14 +9,16 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_gen
+from saealib import max_gen
 from saealib.component.position import Position
+from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
     Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem
 
@@ -50,13 +52,13 @@ def test_a_root_finish_marks_unfinished_islands_enclosing_finished(
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(5 if reason == "hard_max_fe" else 100),
             problem=base.derive(),
         ),
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(100),
             problem=base.derive(),
         ),
@@ -64,7 +66,7 @@ def test_a_root_finish_marks_unfinished_islands_enclosing_finished(
     root = Islands(islands, migration_interval=0)
     if reason == "termination":
         root.termination = max_gen(1)
-    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, Serial(), seed=1)
     try:
         _drive(runtime)
         assert runtime.optimization.finish_reason == reason
@@ -80,14 +82,14 @@ def test_a_nested_islands_finish_reaches_every_descendant() -> None:
     base = _problem()
     leaf = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=base.derive(),
     )
     inner = Islands([leaf], migration_interval=0)
     root = Islands([inner], migration_interval=0)
     root.termination = max_gen(1)
-    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=2)
+    runtime = _runtime_configured(root, base, Serial(), seed=2)
     try:
         _drive(runtime, cap=20)
         assert runtime.optimization.finish_reason == "termination"
@@ -102,13 +104,13 @@ def test_an_enclosing_budget_finish_keeps_a_finished_island_reason() -> None:
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             problem=base.derive(),
         ),
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(100),
             problem=base.derive(),
         ),
@@ -116,7 +118,7 @@ def test_an_enclosing_budget_finish_keeps_a_finished_island_reason() -> None:
     runtime = _runtime_configured(
         Islands(islands, migration_interval=0),
         base,
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     try:
@@ -186,7 +188,7 @@ def test_a_held_child_of_a_root_finish_gets_enclosing_finished(reason: str) -> N
     base = _problem(hard_max_fe=1 if reason == "hard_max_fe" else None)
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(5),
         problem=base.derive(),
     )
@@ -194,10 +196,10 @@ def test_a_held_child_of_a_root_finish_gets_enclosing_finished(reason: str) -> N
         root = _Holder(child)
         root.termination = lambda observation: observation.step >= 0
     elif reason == "hard_max_fe":
-        root = _Holder(child, ScriptedStrategy(n=1), RandomInitializer(1, 1))
+        root = _Holder(child, ScriptedStrategy(n=1), Random(1, 1))
     else:
         root = _Holder(child)
-    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=2)
+    runtime = _runtime_configured(root, base, Serial(), seed=2)
     try:
         _drive(runtime)
         assert runtime.optimization.finish_reason == reason
@@ -252,18 +254,18 @@ def test_children_in_lists_and_dicts_finish_and_keep_their_last_observation() ->
     base = _problem()
     first = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(5),
         problem=base.derive(),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(5),
         problem=base.derive(),
     )
     root = _CollectionHolder(first, second)
-    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=3)
+    runtime = _runtime_configured(root, base, Serial(), seed=3)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.tree.position_of(first) == Position.parse("children[0]")

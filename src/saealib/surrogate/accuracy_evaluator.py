@@ -60,7 +60,7 @@ class AccuracyEvaluator(ABC):
 
     Subclasses implement different evaluation strategies (k-fold CV, LOO,
     held-out). All share the same :meth:`evaluate` interface so they can be
-    injected into :class:`~saealib.surrogate.manager.GlobalSurrogateManager`
+    injected into :class:`~saealib.surrogate.manager.Global`
     interchangeably.
 
     Parameters
@@ -116,7 +116,7 @@ class AccuracyEvaluator(ABC):
         return {m.name: m.compute(y_true, y_pred) for m in self.metrics}
 
 
-class KFoldAccuracyEvaluator(AccuracyEvaluator):
+class KFold(AccuracyEvaluator):
     """Evaluates surrogate accuracy via k-fold cross-validation.
 
     The training data is shuffled and split into *n_splits* folds whose sizes
@@ -124,7 +124,7 @@ class KFoldAccuracyEvaluator(AccuracyEvaluator):
     fold, the surrogate is deep-copied and fitted on the remaining folds, then
     predicts the held-out fold. A metric is computed per fold and averaged over
     the folds where it is defined; it is ``nan`` when no fold defines it. With
-    one row per fold the result is that of :class:`LOOAccuracyEvaluator`. The
+    one row per fold the result is that of :class:`LOO`. The
     shuffle follows the surrogate's
     random stream without advancing it, and is fixed outside a run. Each fold
     copy takes the current shared values when a component of the copy first
@@ -158,7 +158,7 @@ class KFoldAccuracyEvaluator(AccuracyEvaluator):
         return _cv_loop(surrogate, train_x, train_y, self.metrics, self.n_splits)
 
 
-class LOOAccuracyEvaluator(AccuracyEvaluator):
+class LOO(AccuracyEvaluator):
     """Evaluates surrogate accuracy via leave-one-out cross-validation.
 
     Each sample is predicted once by a model fitted on the others, and the
@@ -166,7 +166,7 @@ class LOOAccuracyEvaluator(AccuracyEvaluator):
     starts from the current shared values, and its shared writes stay in the
     copy. A model whose predictions stay close to the mean of its training data
     then shows too low a rank correlation, down to -1, because leaving out a
-    high value lowers that mean. :class:`KFoldAccuracyEvaluator` with fewer
+    high value lowers that mean. :class:`KFold` with fewer
     folds avoids this.
 
     Parameters
@@ -186,7 +186,7 @@ class LOOAccuracyEvaluator(AccuracyEvaluator):
         return _cv_loop(surrogate, train_x, train_y, self.metrics, n_splits=n)
 
 
-class HeldOutAccuracyEvaluator(AccuracyEvaluator):
+class HeldOut(AccuracyEvaluator):
     """Evaluates accuracy against pre-specified held-out data.
 
     The surrogate is assumed to be already fitted; it is *not* re-fitted
@@ -339,7 +339,7 @@ def _cv_loop(
 ) -> SurrogateAccuracy:
     """Run cross-validation and return the metrics of the held-out rows.
 
-    Shared by :class:`KFoldAccuracyEvaluator` and :class:`LOOAccuracyEvaluator`.
+    Shared by :class:`KFold` and :class:`LOO`.
     The surrogate is deep-copied per fold and left unmodified.
     """
     n = len(train_x)
@@ -370,9 +370,9 @@ def _cv_loop(
 
 
 __all__ = [
+    "LOO",
     "AccuracyEvaluator",
-    "HeldOutAccuracyEvaluator",
-    "KFoldAccuracyEvaluator",
-    "LOOAccuracyEvaluator",
+    "HeldOut",
+    "KFold",
     "SurrogateAccuracy",
 ]

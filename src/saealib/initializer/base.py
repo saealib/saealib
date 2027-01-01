@@ -49,7 +49,7 @@ class Initializer(Component):
         limit : int or None
             Rows the step may add to the evaluation budget, or ``None`` when
             the run has no hard budget.  It is divided by the replicates of a
-            ``RepeatedEvaluation`` planner.
+            ``Repeated`` planner.
         """
         raise NotImplementedError
 

@@ -64,43 +64,43 @@ DOCUMENTED_EXCEPTIONS: dict[str, tuple[str, str]] = {
 COMPONENT_ARGUMENT_COMPONENTS: dict[str, tuple[str, ...]] = {
     "acquisition": ("AcquisitionFunction", "ExpectedImprovement"),
     "algorithm": ("Algorithm", "GA", "PSO"),
-    "comparator": ("Comparator", "NSGA2Comparator", "ParetoComparator"),
+    "comparator": ("Comparator", "NSGA2", "ParetoComparator"),
     "constraint_rule": ("ConstraintRule", "FeasibilityFirst", "Penalty"),
-    "controller": ("Controller", "ThresholdController"),
-    "crossover": ("Crossover", "CrossoverSBX", "CrossoverUniform"),
-    "decomposition": ("Decomposition", "TchebycheffDecomposition"),
-    "dominator": ("Dominator", "ParetoDominator", "EpsilonDominator"),
+    "controller": ("Controller", "Threshold"),
+    "crossover": ("Crossover", "SBX", "Uniform"),
+    "decomposition": ("Decomposition", "Tchebycheff"),
+    "dominator": ("Dominator", "Pareto", "Epsilon"),
     "duplicate_elimination": ("DuplicateElimination",),
-    "evaluation_planner": ("EvaluationPlanner", "EvaluateAll", "RatioEvaluation"),
-    "evaluator": ("Evaluator", "SerialEvaluator"),
-    "feedback_builder": ("FeedbackBuilder", "TrueOnlyFeedback", "MixedFeedback"),
+    "evaluation_planner": ("EvaluationPlanner", "EvaluateAll", "Ratio"),
+    "evaluator": ("Evaluator", "Serial"),
+    "feedback_builder": ("FeedbackBuilder", "TrueOnly", "Mixed"),
     "fit_scope": ("FitScope", "Shared", "PerCandidate"),
-    "initializer": ("Initializer", "LHSInitializer", "RandomInitializer"),
-    "kernel": ("RBFKernel", "GaussianKernel", "LinearKernel"),
+    "initializer": ("Initializer", "LHS", "Random"),
+    "kernel": ("RBFKernel", "Gaussian", "Linear"),
     "metrics": ("SurrogateAccuracyMetric", "RMSE", "SpearmanCorrelation"),
-    "mutation": ("Mutation", "MutationPolynomial", "MutationUniform"),
+    "mutation": ("Mutation", "Polynomial", "Uniform"),
     "parent_selection": (
         "ParentSelection",
-        "TournamentSelection",
-        "SequentialSelection",
+        "Tournament",
+        "Sequential",
     ),
     "repair": ("Repair", "BoundReflect", "BoundReinit"),
-    "rows": ("RowSelector", "AllRows", "NearestRows"),
-    "strategy": ("OptimizationStrategy", "DirectStrategy", "IndividualBasedStrategy"),
-    "surrogate": ("Surrogate", "RBFSurrogate", "RegressionSurrogate"),
+    "rows": ("RowSelector", "AllRows", "Nearest"),
+    "strategy": ("OptimizationStrategy", "Direct", "IndividualBased"),
+    "surrogate": ("Surrogate", "RBF", "RegressionSurrogate"),
     "surrogate_manager": (
         "SurrogateManager",
-        "GlobalSurrogateManager",
-        "SingleSurrogateManager",
+        "Global",
+        "Single",
     ),
-    "survivor_selection": ("SurvivorSelection", "TruncationSelection"),
+    "survivor_selection": ("SurvivorSelection", "Truncation"),
     "termination": ("Termination", "TerminationCondition"),
-    "training_set": ("TrainingSet", "KNNObjectiveSet", "PairwiseComparisonSet"),
+    "training_set": ("TrainingSet", "KNNObjective", "PairwiseComparison"),
     "transform": ("Transform", "Scaling", "BoundsScaling"),
     "accuracy_evaluator": (
         "AccuracyEvaluator",
-        "KFoldAccuracyEvaluator",
-        "LOOAccuracyEvaluator",
+        "KFold",
+        "LOO",
     ),
     "violation_aggregator": ("ViolationAggregator",),
 }
@@ -164,12 +164,20 @@ def test_component_modules_reach_every_nested_module_without_optional_extras():
     script = (
         "import sys\n"
         "import saealib as sl\n"
+        "from saealib.surrogate.rbf_kernel import Gaussian\n"
+        "from saealib.comparator.dominator import Pareto\n"
+        "from saealib.parent_selection import Tournament\n"
+        "from saealib.survivor_selection import Truncation\n"
         "assert sl.surrogate.manager.SurrogateManager is sl.SurrogateManager\n"
-        "assert sl.surrogate.rbf_kernel.GaussianKernel is sl.GaussianKernel\n"
+        "assert sl.surrogate.rbf_kernel.Gaussian is Gaussian\n"
+        "assert not hasattr(sl, 'Gaussian')\n"
         "assert sl.comparator.constraint_rule.FeasibilityFirst is sl.FeasibilityFirst\n"
-        "assert sl.comparator.dominator.ParetoDominator is sl.ParetoDominator\n"
-        "assert sl.parent_selection.TournamentSelection is sl.TournamentSelection\n"
-        "assert sl.survivor_selection.TruncationSelection is sl.TruncationSelection\n"
+        "assert sl.comparator.dominator.Pareto is Pareto\n"
+        "assert not hasattr(sl, 'Pareto')\n"
+        "assert sl.parent_selection.Tournament is Tournament\n"
+        "assert not hasattr(sl, 'Tournament')\n"
+        "assert sl.survivor_selection.Truncation is Truncation\n"
+        "assert not hasattr(sl, 'Truncation')\n"
         "assert sl.algorithm.DuplicateElimination is sl.DuplicateElimination\n"
         "optional = ('sklearn', 'pymoo', 'deap', 'torch', 'h5py', "
         "'matplotlib', 'joblib', 'rich', 'tqdm')\n"
@@ -179,3 +187,20 @@ def test_component_modules_reach_every_nested_module_without_optional_extras():
         "assert not loaded, loaded\n"
     )
     subprocess.run([sys.executable, "-c", script], check=True, timeout=60)
+
+
+def test_short_component_names_are_not_exported_from_root():
+    import saealib
+
+    for name in (
+        "SBX",
+        "Uniform",
+        "RBF",
+        "Mixed",
+        "Direct",
+        "LHS",
+        "Gaussian",
+        "KNNObjective",
+    ):
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)

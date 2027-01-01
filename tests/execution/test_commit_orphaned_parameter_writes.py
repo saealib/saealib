@@ -12,27 +12,27 @@ from saealib import (
     GA,
     PSO,
     ConfigurationCommittedEvent,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    LHSInitializer,
-    MutationPolynomial,
     Optimizer,
     ParameterSchedule,
     ReplaceComponent,
     SetParameter,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
 )
+from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.initializer import LHS
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _ga(population_size: int = 4) -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationPolynomial(eta=20),
-        TournamentSelection(2),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
         population_size=population_size,
     )
 
@@ -40,8 +40,8 @@ def _ga(population_size: int = 4) -> GA:
 def _optimizer() -> Optimizer:
     return Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(algorithm=_ga()),
+        initializer=LHS(4, 4),
         termination=max_gen(8),
     )
 
@@ -118,7 +118,7 @@ def test_restored_parameter_is_not_treated_as_orphaned(checked_runtime) -> None:
                 SetParameter(
                     "strategy.algorithm",
                     "population_size",
-                    LHSInitializer(2, 2),
+                    LHS(2, 2),
                 )
             )
 
@@ -190,7 +190,7 @@ def test_component_valued_orphan_write_rolls_back_restoration_transaction(
                 SetParameter(
                     "strategy.algorithm",
                     "population_size",
-                    LHSInitializer(2, 2),
+                    LHS(2, 2),
                 ),
             ]
 
@@ -251,7 +251,7 @@ def test_cancelled_restoration_keeps_orphan_records_of_published_tree(
                 SetParameter(
                     "strategy.algorithm",
                     "population_size",
-                    LHSInitializer(2, 2),
+                    LHS(2, 2),
                 ),
             ]
 
@@ -270,7 +270,7 @@ def test_cancelled_restoration_keeps_orphan_records_of_published_tree(
                 SetParameter(
                     "strategy.algorithm",
                     "w",
-                    LHSInitializer(2, 2),
+                    LHS(2, 2),
                 )
             )
         runtime.request(SetParameter("strategy.algorithm", "population_size", 2))

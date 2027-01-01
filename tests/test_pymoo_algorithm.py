@@ -1,4 +1,4 @@
-"""Tests for PymooAlgorithm against the real pymoo library."""
+"""Tests for Pymoo against the real pymoo library."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
 from saealib import (
-    LHSInitializer,
     Optimizer,
     Penalty,
     StochasticRanking,
@@ -22,21 +21,22 @@ from saealib import (
     minimize,
 )
 from saealib.algorithm.pymoo_algorithm import (
-    PymooAlgorithm,
+    Pymoo,
     _assign_objectives,
     _build_pymoo_problem,
     _candidate_ids,
     _mirror_engine_population,
 )
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.exceptions import ConfigurationError
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.initializer import LHS
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
-from saealib.strategy.direct import DirectStrategy
-from saealib.strategy.ps import PreSelectionStrategy
+from saealib.strategy.direct import Direct
+from saealib.strategy.ps import PreSelection
 
 DIM = 5
 N_POP = 10
@@ -144,7 +144,7 @@ class _EngineRows:
 
 
 def _make_ctx(
-    algo: PymooAlgorithm,
+    algo: Pymoo,
     problem: Problem,
     n_pop: int = N_POP,
     rng_seed: int = 0,
@@ -196,7 +196,7 @@ def _make_ctx(
 class TestPymooAlgorithmAskTell:
     def test_ask_produces_popsize_candidates(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         assert len(cand) == N_POP
@@ -207,7 +207,7 @@ class TestPymooAlgorithmAskTell:
 
     def test_ask_and_sync_resolve_population_once_each(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         population = ctx.population
         algorithm_ask(algo, ctx, _DummyProvider())
@@ -226,7 +226,7 @@ class TestPymooAlgorithmAskTell:
 
     def test_ask_tell_round_trip_updates_population(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.array([problem.func(x) for x in cand.x]))
@@ -242,7 +242,7 @@ class TestPymooAlgorithmAskTell:
         the wrong F against the wrong X.
         """
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
 
@@ -267,7 +267,7 @@ class TestPymooAlgorithmAskTell:
         through unmodified for direction=-1 (minimize)."""
         for direction, expect_negated in [(-1.0, False), (1.0, True)]:
             problem = _make_problem(direction=direction)
-            algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+            algo = Pymoo(PymooGA(pop_size=N_POP))
             ctx = _make_ctx(algo, problem)
             cand = algorithm_ask(algo, ctx, _DummyProvider())
             f = np.array([problem.func(x) for x in cand.x])
@@ -288,7 +288,7 @@ class TestPymooAlgorithmAskTell:
 
     def test_multi_objective_ask_tell(self):
         problem = _make_problem(n_obj=2)
-        algo = PymooAlgorithm(NSGA2(pop_size=20))
+        algo = Pymoo(NSGA2(pop_size=20))
         ctx = _make_ctx(algo, problem, n_pop=20)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         assert len(cand) == 20
@@ -300,7 +300,7 @@ class TestPymooAlgorithmAskTell:
 
     def test_constrained_g_round_trips(self):
         problem = _make_problem(constrained=True)
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         g = np.array([problem.evaluate_constraints(x) for x in cand.x])
@@ -347,7 +347,7 @@ class TestPymooAlgorithmAskTell:
 
     def test_partial_tell_uses_receiver_cv_of_selected_rows(self):
         problem = _threshold_problem()
-        algo = PymooAlgorithm(NSGA2(pop_size=4), allow_partial_tell=True)
+        algo = Pymoo(NSGA2(pop_size=4), allow_partial_tell=True)
         ctx = _make_ctx(algo, problem, n_pop=4, with_ids=True)
         parent_x = np.array(
             [
@@ -389,14 +389,14 @@ class TestPymooAlgorithmAskTell:
 
     def test_popsize_mismatch_raises_configuration_error(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP + 3))
+        algo = Pymoo(PymooGA(pop_size=N_POP + 3))
         ctx = _make_ctx(algo, problem, n_pop=N_POP)
         with pytest.raises(ConfigurationError):
             algorithm_ask(algo, ctx, _DummyProvider())
 
     def test_partial_tell_default_raises(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.array([problem.func(x) for x in cand.x]))
@@ -406,7 +406,7 @@ class TestPymooAlgorithmAskTell:
 
     def test_partial_tell_opt_in_runs(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP), allow_partial_tell=True)
+        algo = Pymoo(PymooGA(pop_size=N_POP), allow_partial_tell=True)
         ctx = _make_ctx(algo, problem)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.array([problem.func(x) for x in cand.x]))
@@ -423,7 +423,7 @@ class TestPymooAlgorithmAskTell:
 class TestPymooSyncPopulationIdContinuity:
     def test_resyncing_unchanged_pop_preserves_ids(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         attrs = [
             PopulationAttribute("x", float, (problem.dim,), default=np.nan),
             PopulationAttribute("f", float, (problem.n_obj,), default=np.nan),
@@ -483,7 +483,7 @@ class TestPymooSyncPopulationIdContinuity:
 
     def test_duplicate_x_rows_keep_explicit_pymoo_ids(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
+        algo = Pymoo(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True)
         ctx.population.update_array("x", np.zeros_like(ctx.population.x))
 
@@ -504,7 +504,7 @@ class TestPymooSyncPopulationIdContinuity:
         self, offspring_objective
     ):
         problem = _make_problem()
-        algo = PymooAlgorithm(NSGA2(pop_size=N_POP))
+        algo = Pymoo(NSGA2(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True)
         parent_ids = ctx.population.get_array("id").copy()
         cand = algorithm_ask(algo, ctx, _DummyProvider())
@@ -527,7 +527,7 @@ class TestPymooSyncPopulationIdContinuity:
     @pytest.mark.parametrize("offspring_objective", [0.0, 1_000.0])
     def test_sync_carries_objective_source_of_each_survivor(self, offspring_objective):
         problem = _make_problem()
-        algo = PymooAlgorithm(NSGA2(pop_size=N_POP))
+        algo = Pymoo(NSGA2(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True, with_objective_source=True)
         parent_sources = (np.arange(N_POP) % 2).astype(np.uint8)
         ctx.population.update_array("objective_source", parent_sources)
@@ -554,7 +554,7 @@ class TestPymooSyncPopulationIdContinuity:
 
     def test_partial_tell_scatter_preserves_noncontiguous_provenance(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(NSGA2(pop_size=N_POP), allow_partial_tell=True)
+        algo = Pymoo(NSGA2(pop_size=N_POP), allow_partial_tell=True)
         ctx = _make_ctx(algo, problem, with_ids=True)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         infill_ids = cand.get_array("id").copy()
@@ -575,7 +575,7 @@ class TestPymooSyncPopulationIdContinuity:
 
     def test_missing_survivor_provenance_is_rejected(self):
         problem = _make_problem()
-        algo = PymooAlgorithm(NSGA2(pop_size=N_POP))
+        algo = Pymoo(NSGA2(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.zeros((len(cand), 1), dtype=np.float64))
@@ -600,8 +600,8 @@ class TestPymooAlgorithmEndToEnd:
             dim=DIM,
             lb=[-5.0] * DIM,
             ub=[5.0] * DIM,
-            algorithm=PymooAlgorithm(PymooGA(pop_size=N_POP)),
-            strategy=DirectStrategy(),
+            algorithm=Pymoo(PymooGA(pop_size=N_POP)),
+            strategy=Direct(),
             max_fe=100,
             pop_size=N_POP,
             seed=0,
@@ -623,8 +623,8 @@ class TestPymooAlgorithmEndToEnd:
             lb=[0.0] * 10,
             ub=[1.0] * 10,
             n_obj=2,
-            algorithm=PymooAlgorithm(NSGA2(pop_size=20)),
-            strategy=DirectStrategy(),
+            algorithm=Pymoo(NSGA2(pop_size=20)),
+            strategy=Direct(),
             max_fe=200,
             pop_size=20,
             seed=0,
@@ -640,9 +640,9 @@ class TestPymooAlgorithmEndToEnd:
             dim=DIM,
             lb=[-5.0] * DIM,
             ub=[5.0] * DIM,
-            algorithm=PymooAlgorithm(PymooGA(pop_size=N_POP), allow_partial_tell=True),
+            algorithm=Pymoo(PymooGA(pop_size=N_POP), allow_partial_tell=True),
             surrogate="rbf",
-            strategy=PreSelectionStrategy(n_candidates=N_POP, n_select=N_POP - 3),
+            strategy=PreSelection(n_candidates=N_POP, n_select=N_POP - 3),
             max_fe=100,
             pop_size=N_POP,
             seed=0,
@@ -661,9 +661,7 @@ class TestPymooConstraintRulesAndChannels:
         )
         rows.update_array("f", np.array([[3.0], [1.0]]))
         rows.update_array("cv", np.array([0.1, 0.5]))
-        comparator = SingleObjectiveComparator(
-            constraint_rule=FeasibilityFirst(eps_cv=0.3)
-        )
+        comparator = SingleObjective(constraint_rule=FeasibilityFirst(eps_cv=0.3))
         engine = _EngineRows(2)
         _assign_objectives(engine, rows, problem, comparator)
         np.testing.assert_allclose(engine.get("F"), [[3.0], [1.0]])
@@ -678,7 +676,7 @@ class TestPymooConstraintRulesAndChannels:
         )
         rows.update_array("f", np.array([[1.0], [4.0]]))
         rows.update_array("cv", np.array([0.5, 0.0]))
-        comparator = SingleObjectiveComparator(constraint_rule=Penalty(10.0))
+        comparator = SingleObjective(constraint_rule=Penalty(10.0))
         engine = _EngineRows(2)
         _assign_objectives(engine, rows, problem, comparator)
         np.testing.assert_allclose(engine.get("F"), [[6.0], [4.0]])
@@ -686,14 +684,14 @@ class TestPymooConstraintRulesAndChannels:
 
     def test_preparation_refuses_other_constraint_rules_and_names_them(self) -> None:
         problem = _make_problem(constrained=True)
-        component = PymooAlgorithm(PymooGA(pop_size=4))
+        component = Pymoo(PymooGA(pop_size=4))
         root = Optimizer(
             problem,
-            strategy=DirectStrategy(n_offspring=4, algorithm=component),
-            comparator=SingleObjectiveComparator(
+            strategy=Direct(n_offspring=4, algorithm=component),
+            comparator=SingleObjective(
                 constraint_rule=StochasticRanking(pf=0.5),
             ),
-            initializer=LHSInitializer(4, 4),
+            initializer=LHS(4, 4),
             termination=max_fe(4),
         )
         _, diagnostics = preparation_diagnostics(root, problem)
@@ -711,16 +709,16 @@ class TestPymooConstraintRulesAndChannels:
 
         accepted = Optimizer(
             problem,
-            strategy=DirectStrategy(n_offspring=4, algorithm=component),
-            comparator=SingleObjectiveComparator(constraint_rule=Penalty(5.0)),
-            initializer=LHSInitializer(4, 4),
+            strategy=Direct(n_offspring=4, algorithm=component),
+            comparator=SingleObjective(constraint_rule=Penalty(5.0)),
+            initializer=LHS(4, 4),
             termination=max_fe(4),
         )
         assert validate_preparation(accepted, problem) == []
 
     def test_mirror_without_ids_uses_saved_raw_columns(self) -> None:
         problem = _make_problem(constrained=True)
-        component = PymooAlgorithm(PymooGA(pop_size=2))
+        component = Pymoo(PymooGA(pop_size=2))
         attrs = [
             PopulationAttribute("x", float, (problem.dim,), default=np.nan),
             PopulationAttribute("f", float, (problem.n_obj,), default=np.nan),
@@ -765,8 +763,8 @@ def test_repaired_candidates_survive_in_the_population_with_their_values() -> No
 
     result = minimize(
         Problem(func, dim=2, n_obj=1, direction=np.array([-1.0]), lb=[0, 0], ub=[9, 9]),
-        algorithm=PymooAlgorithm(PymooGA(pop_size=N_POP)),
-        strategy=DirectStrategy(),
+        algorithm=Pymoo(PymooGA(pop_size=N_POP)),
+        strategy=Direct(),
         repair=HalfGrid(),
         pop_size=N_POP,
         max_fe=60,

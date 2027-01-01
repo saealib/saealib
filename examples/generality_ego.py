@@ -1,10 +1,6 @@
+import saealib as sl
 from saealib import (
-    PSO,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
-    ParEGOAcquisition,
-    SklearnGPRSurrogate,
     max_fe,
 )
 
@@ -19,11 +15,11 @@ def main():
     problem = reference_problem()
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(2, 2, 23),
-        algorithm=PSO(),
-        surrogate=SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=23),
-        acquisition=ParEGOAcquisition(),
-        strategy=IndividualBasedStrategy(0.5),
+        initializer=sl.initializer.LHS(2, 2, 23),
+        algorithm=sl.algorithm.PSO(),
+        surrogate=sl.surrogate.SklearnGPR(alpha=1e-6, optimizer=None, random_state=23),
+        acquisition=sl.acquisition.ParEGO(),
+        strategy=sl.strategy.IndividualBased(0.5),
         termination=max_fe(6),
     )
     with optimizer.create_runtime(seed=23) as runtime:

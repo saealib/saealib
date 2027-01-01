@@ -29,7 +29,7 @@ from saealib.evaluator import (
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.execution._ledger import (
     EvaluationPlan,
@@ -359,7 +359,7 @@ class DifferentialEvaluator(PollEvaluator):
                 request.outputs,
                 request.metadata,
             )
-            result = SerialEvaluator().evaluate_request(nested, problem)
+            result = Serial().evaluate_request(nested, problem)
             result.candidate_ids = np.array(valid, dtype=np.int64)
             result.__post_init__()
         candidate_ids, plan_step = self.records[request_id]
@@ -729,7 +729,7 @@ def _payload_value(payload: Any, position: int, variant: int, problem: Any) -> f
         (),
         {"variant": variant},
     )
-    result = SerialEvaluator().evaluate_request(nested, problem)
+    result = Serial().evaluate_request(nested, problem)
     return float(np.asarray(result.f).reshape(-1)[0])
 
 

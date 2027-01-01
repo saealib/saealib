@@ -124,7 +124,7 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
                 'fit_scope="candidate" or use rows centered on the population.',
                 position,
                 resolutions=(
-                    'Set fit_scope="candidate", or use NearestRows with '
+                    'Set fit_scope="candidate", or use Nearest with '
                     'around="population".',
                 ),
             )
@@ -214,11 +214,11 @@ def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
         _FROM_TRAINING_SET,
         _PREDICTS,
     )
-    from saealib.surrogate.manager import CompositeSurrogateManager
+    from saealib.surrogate.manager import Composite
     from saealib.surrogate.prediction import _SCORE_TARGET
     from saealib.surrogate.training_set import _target_kind_of
 
-    if isinstance(component, CompositeSurrogateManager):
+    if isinstance(component, Composite):
         results = [
             _manager_learns_constraints(child, problem)
             for child in component.managers.values()

@@ -12,14 +12,14 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Crossover
-   saealib.CrossoverBLXAlpha
-   saealib.CrossoverSBX
-   saealib.CrossoverUniform
-   saealib.CrossoverOnePoint
-   saealib.CrossoverTwoPoint
-   saealib.CrossoverIntegerSBX
-   saealib.CrossoverCategorical
+   saealib.crossover.Crossover
+   saealib.crossover.BLXAlpha
+   saealib.crossover.SBX
+   saealib.crossover.Uniform
+   saealib.crossover.OnePoint
+   saealib.crossover.TwoPoint
+   saealib.crossover.IntegerSBX
+   saealib.crossover.Categorical
 ```
 
 ## Mutation
@@ -29,12 +29,12 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Mutation
-   saealib.MutationUniform
-   saealib.MutationPolynomial
-   saealib.MutationGaussian
-   saealib.MutationIntegerUniform
-   saealib.MutationCategorical
+   saealib.mutation.Mutation
+   saealib.mutation.Uniform
+   saealib.mutation.Polynomial
+   saealib.mutation.Gaussian
+   saealib.mutation.IntegerUniform
+   saealib.mutation.Categorical
 ```
 
 ## Selection
@@ -44,12 +44,12 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.ParentSelection
-   saealib.TournamentSelection
-   saealib.SequentialSelection
-   saealib.LinearRankSelection
-   saealib.SurvivorSelection
-   saealib.TruncationSelection
+   saealib.parent_selection.ParentSelection
+   saealib.parent_selection.Tournament
+   saealib.parent_selection.Sequential
+   saealib.parent_selection.LinearRank
+   saealib.survivor_selection.SurvivorSelection
+   saealib.survivor_selection.Truncation
 ```
 
 ## Repair
@@ -65,7 +65,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.DuplicateElimination
+   saealib.algorithm.DuplicateElimination
 ```
 
 ## pymoo / External Library Adapters
@@ -75,6 +75,6 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.PymooCrossover
-   saealib.PymooMutation
+   saealib.crossover.Pymoo
+   saealib.mutation.Pymoo
 ```

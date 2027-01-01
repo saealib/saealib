@@ -1,4 +1,4 @@
-"""DirectStrategy and SteadyStateStrategy run directly as runtime components."""
+"""Direct and SteadyState run directly as runtime components."""
 
 from __future__ import annotations
 
@@ -13,23 +13,25 @@ import saealib.strategy.direct as direct_module
 from saealib import (
     GA,
     PSO,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    MutationUniform,
     OptimizationStrategy,
     Optimizer,
     Problem,
-    RandomInitializer,
-    SequentialSelection,
-    SteadyStateStrategy,
-    TruncationSelection,
     max_gen,
     minimize,
 )
-from saealib.evaluator import SerialEvaluator
+from saealib.crossover import BLXAlpha
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    Direct,
+    SteadyState,
+)
 from saealib.strategy import OptimizationStrategy as DrivingOptimizationStrategy
 from saealib.strategy.base import OptimizationStrategy as BaseOptimizationStrategy
+from saealib.survivor_selection import Truncation
 
 
 def _sphere_problem() -> Problem:
@@ -45,24 +47,24 @@ def _sphere_problem() -> Problem:
 
 def _ga(prob_var: float = 0.2) -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=prob_var),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=prob_var),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
 def test_root_and_runtime_optimization_strategy_are_the_same_class() -> None:
     assert OptimizationStrategy is BaseOptimizationStrategy
     assert OptimizationStrategy is DrivingOptimizationStrategy
-    assert issubclass(DirectStrategy, OptimizationStrategy)
-    assert issubclass(SteadyStateStrategy, DirectStrategy)
+    assert issubclass(Direct, OptimizationStrategy)
+    assert issubclass(SteadyState, Direct)
 
 
 def test_direct_strategy_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
-    class RecordingDirect(DirectStrategy):
+    class RecordingDirect(Direct):
         def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
@@ -85,10 +87,10 @@ def test_direct_strategy_subclass_overrides_run_in_optimizer() -> None:
     optimizer = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
+    runtime = optimizer.create_runtime(evaluator=Serial(), seed=7)
     run_runtime_to_end(runtime)
     assert "propose" in calls
     assert "apply_results" in calls
@@ -97,7 +99,7 @@ def test_direct_strategy_subclass_overrides_run_in_optimizer() -> None:
 def test_steady_state_strategy_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
-    class RecordingSteadyState(SteadyStateStrategy):
+    class RecordingSteadyState(SteadyState):
         def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
@@ -121,10 +123,10 @@ def test_steady_state_strategy_subclass_overrides_run_in_optimizer() -> None:
     optimizer = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
+    runtime = optimizer.create_runtime(evaluator=Serial(), seed=7)
     run_runtime_to_end(runtime)
     assert "propose" in calls
     assert "apply_results" in calls
@@ -135,14 +137,14 @@ def test_pre_run_algorithm_assignment_affects_only_new_runtime() -> None:
     second_alg = _ga(prob_var=0.888)
     optimizer = Optimizer(
         problem=_sphere_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=first_alg),
-        initializer=RandomInitializer(6, 4),
+        strategy=Direct(n_offspring=2, algorithm=first_alg),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    first_runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=3)
+    first_runtime = optimizer.create_runtime(evaluator=Serial(), seed=3)
     try:
         optimizer.strategy.algorithm = second_alg
-        second_runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=3)
+        second_runtime = optimizer.create_runtime(evaluator=Serial(), seed=3)
         try:
             assert (
                 first_runtime.optimizer.strategy.algorithm.mutation.prob_var
@@ -160,41 +162,39 @@ def test_pre_run_algorithm_assignment_affects_only_new_runtime() -> None:
 
 def test_steady_state_refuses_full_population_algorithm_at_init_and_pre_run() -> None:
     with pytest.raises(ConfigurationError, match="updates every row"):
-        SteadyStateStrategy(algorithm=PSO())
+        SteadyState(algorithm=PSO())
 
-    strategy = SteadyStateStrategy(algorithm=_ga())
+    strategy = SteadyState(algorithm=_ga())
     strategy.algorithm = PSO()
     optimizer = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     with pytest.raises(ConfigurationError, match="updates every row"):
-        optimizer.create_runtime(evaluator=SerialEvaluator(), seed=5)
+        optimizer.create_runtime(evaluator=Serial(), seed=5)
 
 
 def test_private_factory_and_refill_constructor_parameter_are_absent() -> None:
     assert not hasattr(direct_module, "_direct_component")
     assert not hasattr(direct_module, "_DirectStrategyComponent")
-    assert "supports_async_refill" not in inspect.signature(DirectStrategy).parameters
-    assert (
-        "supports_async_refill" not in inspect.signature(SteadyStateStrategy).parameters
-    )
+    assert "supports_async_refill" not in inspect.signature(Direct).parameters
+    assert "supports_async_refill" not in inspect.signature(SteadyState).parameters
 
 
 def test_user_strategy_with_direct_positions_runs_in_both_entries() -> None:
     class UserStrategy(OptimizationStrategy):
-        _required_children = DirectStrategy._required_children
+        _required_children = Direct._required_children
         supports_async_refill = False
-        completion = DirectStrategy.completion
+        completion = Direct.completion
 
         def __init__(self) -> None:
             # Structural reuse: this supported composition pattern is not a subclass.
-            DirectStrategy.__init__(cast(DirectStrategy, self))
+            Direct.__init__(cast(Direct, self))
 
-        propose = DirectStrategy.propose
-        apply_results = DirectStrategy.apply_results
+        propose = Direct.propose
+        apply_results = Direct.apply_results
 
     problem = _sphere_problem()
     user = UserStrategy()
@@ -202,12 +202,12 @@ def test_user_strategy_with_direct_positions_runs_in_both_entries() -> None:
         problem,
         strategy=user,
         algorithm=_ga(prob_var=0.25),
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     assert user.algorithm is None
     assert optimizer.strategy is not user
-    runtime = optimizer.create_runtime(evaluator=SerialEvaluator(), seed=7)
+    runtime = optimizer.create_runtime(evaluator=Serial(), seed=7)
     run_runtime_to_end(runtime)
 
     minimized = UserStrategy()
@@ -229,7 +229,7 @@ def test_minimize_accepts_direct_strategy_with_algorithm() -> None:
         dim=2,
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
-        strategy=DirectStrategy(n_offspring=2),
+        strategy=Direct(n_offspring=2),
         algorithm=_ga(prob_var=0.25),
         max_fe=12,
         pop_size=4,
@@ -243,7 +243,7 @@ def test_minimize_accepts_direct_strategy_with_algorithm() -> None:
             dim=2,
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
-            strategy=DirectStrategy(n_offspring=2),
+            strategy=Direct(n_offspring=2),
             surrogate="rbf",
             max_fe=12,
             pop_size=4,
@@ -254,28 +254,28 @@ def test_minimize_accepts_direct_strategy_with_algorithm() -> None:
 def test_refill_refusals_name_the_strategy_and_the_working_alternative() -> None:
     message = ""
     with pytest.raises(ConfigurationError) as raised:
-        SteadyStateStrategy(algorithm=PSO())
+        SteadyState(algorithm=PSO())
     message = str(raised.value)
-    assert "SteadyStateStrategy" in message
-    assert "DirectStrategy()" in message
+    assert "SteadyState" in message
+    assert "Direct()" in message
     assert "Direct strategy" not in message
-    assert "refilling SteadyStateStrategy" in message
+    assert "refilling SteadyState" in message
 
-    strategy = SteadyStateStrategy(algorithm=_ga())
+    strategy = SteadyState(algorithm=_ga())
     strategy.algorithm = PSO()
     optimizer = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     with pytest.raises(ConfigurationError) as runtime_error:
-        optimizer.create_runtime(evaluator=SerialEvaluator(), seed=5)
-    assert "SteadyStateStrategy" in str(runtime_error.value)
-    assert "DirectStrategy()" in str(runtime_error.value)
+        optimizer.create_runtime(evaluator=Serial(), seed=5)
+    assert "SteadyState" in str(runtime_error.value)
+    assert "Direct()" in str(runtime_error.value)
 
-    steady = SteadyStateStrategy()
+    steady = SteadyState()
     provenance = getattr(steady, "_default_component_provenance", ())
     messages = " ".join(reason for _, _, reason, _ in provenance)
-    assert "SteadyStateStrategy" in messages
-    assert "DirectStrategy" not in messages
+    assert "SteadyState" in messages
+    assert "Direct" not in messages

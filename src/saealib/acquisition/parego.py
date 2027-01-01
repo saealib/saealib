@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from saealib.population import Archive
 
 
-class ParEGOAcquisition(PointwiseAcquisition):
+class ParEGO(PointwiseAcquisition):
     """
     ParEGO acquisition function for multi-objective Bayesian optimisation.
 
@@ -168,7 +168,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "ParEGOAcquisition requires uncertainty estimates "
+                "ParEGO requires uncertainty estimates "
                 "(prediction.std must not be None)."
             )
         if reference is None:

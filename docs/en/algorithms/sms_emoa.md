@@ -46,12 +46,12 @@ The source is {cite}`beume2007smsemoa`. The concrete procedure is shown in the p
 ```{mermaid}
 flowchart TD
     INIT["Initializer<br/>Generate initial population P0 of μ individuals<br/>(L1)"] --> GEN
-    subgraph GEN["One generation (SteadyStateStrategy.step)"]
+    subgraph GEN["One generation (sl.strategy.SteadyState.step)"]
         direction TB
         ASK["GA.ask(n_offspring=1)<br/>Randomly select parent →<br/>SBX crossover →<br/>Polynomial mutation to generate one new individual q_t+1<br/>(L2)"] --> EVAL["True evaluation<br/>(no surrogate involved)"]
         EVAL --> COMB["GA.tell()<br/>Combine Q = Pt ∪ {q_t+1}<br/>(L3)"]
-        COMB --> SORT["HypervolumeComparator.sort_population()<br/>Non-dominated sorting →<br/>HV contribution within front<br/>(L3-5)"]
-        SORT --> TRUNC["TruncationSelection<br/>Cull the last individual<br/>(smallest contribution in the lowest front)<br/>(L4-6)"]
+        COMB --> SORT["sl.comparator.Hypervolume.sort_population()<br/>Non-dominated sorting →<br/>HV contribution within front<br/>(L3-5)"]
+        SORT --> TRUNC["sl.survivor_selection.Truncation<br/>Cull the last individual<br/>(smallest contribution in the lowest front)<br/>(L4-6)"]
     end
     GEN --> TERM{"Termination condition<br/>reached?"}
     TERM -- "Not yet (L7)" --> GEN
@@ -62,47 +62,38 @@ flowchart TD
 
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
-| Search algorithm | `GA` (`ask(n_offspring=1)` generates only one new individual; `tell()` performs combining $Q=P_t\cup\{q_{t+1}\}$ and survivor selection) | L2-3, L6 |
-| Parent selection | `TournamentSelection(tournament_size=1)` (uniform random selection with no comparison; the paper does not specify a parent-selection scheme) | L2 |
-| Crossover | `CrossoverSBX(prob=0.9, eta=20.0)` | L2 |
-| Mutation | `MutationPolynomial(eta=20.0)` | L2 |
-| Non-dominated sorting + in-front HV contribution | `HypervolumeComparator` (`sort_population` internally calls non-dominated sorting and `hypervolume_contributions`) | L3-5 |
-| Survivor selection | `TruncationSelection()` (culls the last individual in `comparator.sort_population`'s order — i.e. the one with the smallest contribution in the lowest front) | L4-6 |
-| Evaluation strategy | `SteadyStateStrategy` with `SerialEvaluator` (sequential evaluation, equivalent to `max_workers=1`, `max_pending=1`) | L2, L6-7 (in-generation evaluation) |
+| Search algorithm | `sl.algorithm.GA` (`ask(n_offspring=1)` generates only one new individual; `tell()` performs combining $Q=P_t\cup\{q_{t+1}\}$ and survivor selection) | L2-3, L6 |
+| Parent selection | `sl.parent_selection.Tournament(tournament_size=1)` (uniform random selection with no comparison; the paper does not specify a parent-selection scheme) | L2 |
+| Crossover | `sl.crossover.SBX(prob=0.9, eta=20.0)` | L2 |
+| Mutation | `sl.mutation.Polynomial(eta=20.0)` | L2 |
+| Non-dominated sorting + in-front HV contribution | `sl.comparator.Hypervolume` (`sort_population` internally calls non-dominated sorting and `hypervolume_contributions`) | L3-5 |
+| Survivor selection | `sl.survivor_selection.Truncation()` (culls the last individual in `comparator.sort_population`'s order — i.e. the one with the smallest contribution in the lowest front) | L4-6 |
+| Evaluation strategy | `sl.strategy.SteadyState` with `sl.evaluator.Serial` (sequential evaluation, equivalent to `max_workers=1`, `max_pending=1`) | L2, L6-7 (in-generation evaluation) |
 
-`SteadyStateStrategy` requests one candidate per step. The faithful configuration below uses sequential evaluation; asynchronous evaluation is described as a separate extension.
+`sl.strategy.SteadyState` requests one candidate per step. The faithful configuration below uses sequential evaluation; asynchronous evaluation is described as a separate extension.
 
 ```python
-from saealib import (
-    GA,
-    HypervolumeComparator,
-    Optimizer,
-    SerialEvaluator,
-    SteadyStateStrategy,
-)
+import saealib as sl
+from saealib import Optimizer
 from saealib.benchmarks import zdt1
-from saealib.crossover import CrossoverSBX
-from saealib.mutation import MutationPolynomial
-from saealib.parent_selection import TournamentSelection
-from saealib.survivor_selection import TruncationSelection
 from saealib.termination import max_fe
 
 
 problem = zdt1(n_var=10)
 
-algorithm = GA(
-    CrossoverSBX(prob=0.9, eta=20.0),
-    MutationPolynomial(eta=20.0),
-    TournamentSelection(tournament_size=1),
-    TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    sl.crossover.SBX(prob=0.9, eta=20.0),
+    sl.mutation.Polynomial(eta=20.0),
+    sl.parent_selection.Tournament(tournament_size=1),
+    sl.survivor_selection.Truncation(),
 )
-evaluator = SerialEvaluator()
+evaluator = sl.evaluator.Serial()
 
 opt = Optimizer(
     problem,
-    comparator=HypervolumeComparator(),
+    comparator=sl.comparator.Hypervolume(),
     algorithm=algorithm,
-    strategy=SteadyStateStrategy(),
+    strategy=sl.strategy.SteadyState(),
     termination=max_fe(2000),
 )
 with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
@@ -111,20 +102,20 @@ with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
 _, pareto_f = result.front()
 ```
 
-The `comparator=HypervolumeComparator()` argument cannot be omitted.
-In NSGA-II, `NSGA2Comparator` is the default for `n_obj > 1`, so the same line could be omitted, but as with SPEA2 and NSGA-III, SMS-EMOA also requires an explicit assignment.
+The `comparator=sl.comparator.Hypervolume()` argument cannot be omitted.
+In NSGA-II, `sl.comparator.NSGA2` is the default for `n_obj > 1`, so the same line could be omitted, but as with SPEA2 and NSGA-III, SMS-EMOA also requires an explicit assignment.
 
-**Asynchronous extension**: When evaluation times vary, combine `SteadyStateStrategy` with `AsyncEvaluator` (for example, `max_workers=2`, `max_pending=2`). This extension has a different evaluation order from the sequential configuration above. Results depend on completion order even with the same seed, so use the sequential configuration when reproducibility with a fixed seed matters; the current runtime does not record or replay the order and batches in which asynchronous results are applied.
+**Asynchronous extension**: When evaluation times vary, combine `sl.strategy.SteadyState` with `sl.evaluator.Async` (for example, `max_workers=2`, `max_pending=2`). This extension has a different evaluation order from the sequential configuration above. Results depend on completion order even with the same seed, so use the sequential configuration when reproducibility with a fixed seed matters; the current runtime does not record or replay the order and batches in which asynchronous results are applied.
 
 ```python
-from saealib import AsyncEvaluator
+import saealib as sl
 
-async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+async_evaluator = sl.evaluator.Async(sl.evaluator.Serial(), max_workers=2, max_pending=2)
 async_opt = Optimizer(
     problem,
-    comparator=HypervolumeComparator(),
+    comparator=sl.comparator.Hypervolume(),
     algorithm=algorithm,
-    strategy=SteadyStateStrategy(),
+    strategy=sl.strategy.SteadyState(),
 )
 with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
     runtime.run()
@@ -135,9 +126,9 @@ with async_opt.create_runtime(seed=0, evaluator=async_evaluator) as runtime:
 
 The original SMS-EMOA uses a steady-state procedure that evaluates one individual at a time.
 This design limits hypervolume calculations for the lowest front to at most $\mu+1$.
-The configuration above generates one individual at a time with `SteadyStateStrategy`. If `DirectStrategy` generates several individuals per generation instead, `HypervolumeComparator` ranks hypervolume contributions across every front, so the configuration no longer follows the original procedure that targets only the lowest front.
-The original procedure does not specify parent selection, so the example uses `TournamentSelection(tournament_size=1)`, which performs no comparison.
-`HypervolumeComparator` also does not implement the SMS-EMOA dp variant described in the paper; it provides only the base hypervolume contribution.
+The configuration above generates one individual at a time with `sl.strategy.SteadyState`. If `sl.strategy.Direct` generates several individuals per generation instead, `sl.comparator.Hypervolume` ranks hypervolume contributions across every front, so the configuration no longer follows the original procedure that targets only the lowest front.
+The original procedure does not specify parent selection, so the example uses `sl.parent_selection.Tournament(tournament_size=1)`, which performs no comparison.
+`sl.comparator.Hypervolume` also does not implement the SMS-EMOA dp variant described in the paper; it provides only the base hypervolume contribution.
 
 ## Parameters and variants
 
@@ -149,25 +140,25 @@ saealib's `hypervolume` (recursive slicing) is $O(n^{m-1} n \log n)$ ($n$ the nu
 The exclusive contribution requires $k$ leave-one-out HV computations for a front of size $k$, so computing one front costs $O(k^{m} \log k)$.
 Because the paper's reduction procedure applies this only to the lowest front (size at most $\mu+1$), it stays within $O(\mu^{m} \log \mu)$ per generation {cite}`beume2007smsemoa`.
 
-`HypervolumeComparator` generalizes this by computing contributions across all fronts, but since the sum of front sizes never exceeds $\mu+1$, the asymptotic upper bound remains $O(\mu^{m} \log \mu)$.
+`sl.comparator.Hypervolume` generalizes this by computing contributions across all fronts, but since the sum of front sizes never exceeds $\mu+1$, the asymptotic upper bound remains $O(\mu^{m} \log \mu)$.
 
 **Alternative reduce procedure ("SMS-EMOA dp")**: The paper also proposes a faster variant using the domination count $d(s, P(t))$ instead of hypervolume contribution.
 
-**Handling the reference point**: `HypervolumeComparator(reference_point=...)` accepts a fixed value.
+**Handling the reference point**: `sl.comparator.Hypervolume(reference_point=...)` accepts a fixed value.
 With `None`, it computes a reference point for each front in each generation according to the paper's definition of adding 1.0 to the worst value of each objective.
 For two objectives, it follows the paper's treatment of retaining the two boundary solutions without computing a reference point.
 
-**Swapping the dominator (dominance predicate)**: `HypervolumeComparator(reference_point=..., dominator=...)` lets you inject a [Dominator](../concepts/problem_and_ranking/dominance.md) other than the default `ParetoDominator`.
+**Swapping the dominator (dominance predicate)**: `sl.comparator.Hypervolume(reference_point=..., dominator=...)` lets you inject a [sl.comparator.dominator.Dominator](../concepts/problem_and_ranking/dominance.md) other than the default `sl.comparator.dominator.Pareto`.
 Since this changes the result of non-dominated sorting, the population subjected to front splitting and contribution computation also depends on this dominance predicate.
 
 ## Related
 
 - [References](../references.md): Full bibliographic details for the source
-- [Comparator](../concepts/problem_and_ranking/comparators.md): Detailed specification of `HypervolumeComparator`, and how population-relative comparators are handled
-- [Crossover](../concepts/search_algorithms/crossover.md): List of crossover operators including `CrossoverSBX`
-- [Mutation](../concepts/search_algorithms/mutation.md): List of mutation operators including `MutationPolynomial`
-- [ParentSelection](../concepts/search_algorithms/parent_selection.md): Detailed usage of `TournamentSelection`
-- [SurvivorSelection](../concepts/search_algorithms/survivor_selection.md): Detailed usage of `TruncationSelection`
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): Implementing a custom Strategy, and the `n_offspring` argument of `ask()`
+- [sl.comparator.Comparator](../concepts/problem_and_ranking/comparators.md): Detailed specification of `sl.comparator.Hypervolume`, and how population-relative comparators are handled
+- [sl.crossover.Crossover](../concepts/search_algorithms/crossover.md): List of crossover operators including `sl.crossover.SBX`
+- [sl.mutation.Mutation](../concepts/search_algorithms/mutation.md): List of mutation operators including `sl.mutation.Polynomial`
+- [sl.parent_selection.ParentSelection](../concepts/search_algorithms/parent_selection.md): Detailed usage of `sl.parent_selection.Tournament`
+- [sl.survivor_selection.SurvivorSelection](../concepts/search_algorithms/survivor_selection.md): Detailed usage of `sl.survivor_selection.Truncation`
+- [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): Implementing a custom Strategy, and the `n_offspring` argument of `ask()`
 - [NonDominatedSorting](../concepts/problem_and_ranking/nondominated_sorting.md): Implementation details of non-dominated sorting
-- [Dominator](../concepts/problem_and_ranking/dominance.md): List of dominance predicates that can be swapped in via the `dominator` argument
+- [sl.comparator.dominator.Dominator](../concepts/problem_and_ranking/dominance.md): List of dominance predicates that can be swapped in via the `dominator` argument

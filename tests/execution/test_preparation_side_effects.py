@@ -17,14 +17,14 @@ from saealib.component._bindings import (
 )
 from saealib.component.config import capture_configuration
 from saealib.component.tree import build_tree
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.execution.preparation import preparation_diagnostics
 
 _COLUMNS = ("x", "f", "g", "cv", "id", "objective_source")
 
 
 def _run_state(root, problem) -> tuple[Any, ...]:
-    run = _runtime_configured(root, problem, SerialEvaluator(), seed=23)
+    run = _runtime_configured(root, problem, Serial(), seed=23)
     try:
         statuses = drive_limited(run)
         observation = run.optimization.observation

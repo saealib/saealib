@@ -10,16 +10,16 @@ import pytest
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
 )
+from saealib.crossover import BLXAlpha
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 _DOCS = Path(__file__).resolve().parents[2] / "docs"
 _CASES = (
@@ -56,31 +56,31 @@ def _algorithm(language: str, page: str, name: str) -> GA:
     operator = _doc_class(language, page, name)
     if name in ("MyMutation", "ScaledMutation", "MidpointMutation"):
         return GA(
-            crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+            crossover=BLXAlpha(prob=0.7, alpha=0.4),
             mutation=operator(),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
         )
     if name == "MyCrossover":
         return GA(
             crossover=operator(0.9),
-            mutation=MutationUniform(prob_var=0.3),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            mutation=Uniform(prob_var=0.3),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
         )
     return GA(
         crossover=operator(),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        mutation=Uniform(prob_var=0.3),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
 def _run_example(language: str, page: str, name: str, checked_runtime, seed: int):
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_algorithm(language, page, name)),
-        initializer=LHSInitializer(6, 4, seed),
+        strategy=Direct(algorithm=_algorithm(language, page, name)),
+        initializer=LHS(6, 4, seed),
         termination=max_fe(30),
     )
     with checked_runtime(optimizer, seed=seed) as runtime:

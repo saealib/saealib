@@ -10,41 +10,45 @@ from _support.component_fakes import RecordingComparison
 from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 
+import saealib.acquisition as _sl_acquisition
+import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
     GA,
     AcquisitionResult,
-    CompositeAcquisition,
-    CompositeSurrogateManager,
-    CrossoverBLXAlpha,
     ExpectedImprovement,
-    GenerationBasedStrategy,
-    GlobalSurrogateManager,
-    LHSInitializer,
     MeanPrediction,
-    MutationUniform,
-    NoveltyAcquisition,
     Optimizer,
-    PairwiseSurrogateManager,
     PointwiseAcquisition,
-    PredictedFeedback,
-    PreSelectionStrategy,
     Problem,
-    SequentialSelection,
-    SklearnGPRSurrogate,
     Termination,
-    TruncationSelection,
     max_gen,
     product_combine,
 )
+from saealib.acquisition import Novelty
+from saealib.crossover import BLXAlpha
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.surrogate.manager import SurrogateManager
+from saealib.feedback import Predicted
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    GenerationBased,
+    PreSelection,
+)
+from saealib.surrogate import SklearnGPR
+from saealib.surrogate.manager import (
+    Global,
+    Pairwise,
+    SurrogateManager,
+)
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    TopKBipartitionSet,
+    ArchiveObjective,
+    TopKBipartition,
 )
+from saealib.survivor_selection import Truncation
 
 _CODES = {
     "cannot_verify_acquisition_channel",
@@ -132,12 +136,12 @@ def _optimizer(manager: Any, acquisition: Any, **options: Any) -> tuple[Any, lis
         return evaluated[-1]
 
     ga = GA(
-        CrossoverBLXAlpha(1.0, 0.5),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(1.0, 0.5),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
-    strategy = options.pop("strategy", None) or PreSelectionStrategy(
+    strategy = options.pop("strategy", None) or PreSelection(
         6, 2, surrogate_manager=manager, acquisition=acquisition, **options
     )
     problem = Problem(
@@ -147,7 +151,7 @@ def _optimizer(manager: Any, acquisition: Any, **options: Any) -> tuple[Any, lis
         problem,
         algorithm=ga,
         strategy=strategy,
-        initializer=LHSInitializer(n_init_archive=8, n_init_population=8),
+        initializer=LHS(n_init_archive=8, n_init_population=8),
         termination=Termination(max_gen(2)),
     )
     return root, evaluated
@@ -160,7 +164,7 @@ def _run(manager: Any, acquisition: Any, checked_runtime: Any, **options: Any) -
     return len(evaluated)
 
 
-@pytest.mark.parametrize("base", [SurrogateManager, GlobalSurrogateManager])
+@pytest.mark.parametrize("base", [SurrogateManager, Global])
 @pytest.mark.parametrize(
     ("stated", "line"),
     [
@@ -179,11 +183,11 @@ def test_a_class_that_predicts_states_both_attributes(
 
 
 def test_a_manager_that_leaves_predict_alone_states_nothing() -> None:
-    class Own(GlobalSurrogateManager):
+    class Own(Global):
         def on_generation_end(self, gen, archive):
             """Nothing to do."""
 
-    manager = Own(SklearnGPRSurrogate())
+    manager = Own(SklearnGPR())
     assert manager.predicts is None
     assert manager.provides_uncertainty is None
     assert _codes(manager, ExpectedImprovement()) == []
@@ -237,7 +241,9 @@ def test_the_kind_and_uncertainty_of_a_named_channel_reach_a_composite_part() ->
     manager = _stating(
         {"objective": "objective", "rank": "score"}, {"objective": True, "rank": False}
     )
-    acquisition = CompositeAcquisition({"rank": ExpectedImprovement()}, product_combine)
+    acquisition = _sl_acquisition.Composite(
+        {"rank": ExpectedImprovement()}, product_combine
+    )
     assert sorted(code for _, code in _codes(manager, acquisition)) == [
         "prediction_kind_mismatch",
         "surrogate_uncertainty_mismatch",
@@ -245,26 +251,26 @@ def test_the_kind_and_uncertainty_of_a_named_channel_reach_a_composite_part() ->
 
 
 def test_a_manager_inside_a_composite_needs_the_channel_objective() -> None:
-    inside = CompositeSurrogateManager({"a": _stating({"rank": "score"})})
-    acquisition = CompositeAcquisition({"a": MeanPrediction()}, product_combine)
+    inside = _sl_surrogate_manager.Composite({"a": _stating({"rank": "score"})})
+    acquisition = _sl_acquisition.Composite({"a": MeanPrediction()}, product_combine)
     assert _codes(inside, acquisition)[0] == MISSING
 
 
 @pytest.mark.parametrize(
     ("training_set", "expected"),
-    [(ArchiveObjectiveSet, []), (TopKBipartitionSet, [MISMATCH])],
+    [(ArchiveObjective, []), (TopKBipartition, [MISMATCH])],
 )
 def test_the_kind_of_the_training_set_can_be_kept(
     training_set: Any, expected: list[Any]
 ) -> None:
-    class Kept(GlobalSurrogateManager):
+    class Kept(Global):
         predicts = "training_set"
         provides_uncertainty = True
 
         def predict(self, candidates_x, archive, **options):
             return super().predict(candidates_x, archive, **options)
 
-    found = _codes(Kept(SklearnGPRSurrogate(), training_set()), ExpectedImprovement())
+    found = _codes(Kept(SklearnGPR(), training_set()), ExpectedImprovement())
     assert found == expected
 
 
@@ -299,7 +305,7 @@ def test_a_channel_that_states_no_kind_is_refused_before_it_is_scored(
 
     manager = _stating(predicts)
     if inside:
-        manager = CompositeSurrogateManager({"objective": manager})
+        manager = _sl_surrogate_manager.Composite({"objective": manager})
     root, evaluated = _optimizer(manager, Watching())
     with (
         checked_runtime(root, seed=0) as runtime,
@@ -316,7 +322,7 @@ def test_a_channel_that_states_no_kind_is_refused_before_it_is_scored(
 def test_a_generation_without_evaluations_refuses_a_channel_without_a_kind(
     checked_runtime: Any,
 ) -> None:
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         1, surrogate_manager=_stating("unknown"), acquisition=MeanPrediction()
     )
     root, _ = _optimizer(None, None, strategy=strategy)
@@ -378,16 +384,14 @@ def test_one_declared_kind_leaves_the_kind_another_channel_states(
 
 @pytest.mark.parametrize("predicts", ["score", {"rank": "score"}])
 def test_predictions_without_objectives_are_not_fed_back(predicts: Any) -> None:
-    root, _ = _optimizer(
-        _stating(predicts), _Labels(), feedback_builder=PredictedFeedback()
-    )
-    with pytest.raises(ConfigurationError, match="PredictedFeedback feeds"):
+    root, _ = _optimizer(_stating(predicts), _Labels(), feedback_builder=Predicted())
+    with pytest.raises(ConfigurationError, match="Predicted feeds"):
         root.create_runtime(seed=0)
 
 
 def test_a_predict_assigned_later_needs_both_attributes() -> None:
-    own: Any = type("Own", (GlobalSurrogateManager,), {})
-    manager = own(SklearnGPRSurrogate())
+    own: Any = type("Own", (Global,), {})
+    manager = own(SklearnGPR())
     assert _codes(manager, MeanPrediction()) == []
     own.predict = _Returning.predict
     assert _codes(manager, MeanPrediction()) == [
@@ -400,7 +404,7 @@ def test_weights_are_not_counted_for_a_manager_with_its_own_columns() -> None:
     weighted = MeanPrediction(weights=np.ones(3))
     for manager, expected in (
         (_stating("objective"), []),
-        (GlobalSurrogateManager(SklearnGPRSurrogate()), ["objective_count_mismatch"]),
+        (Global(SklearnGPR()), ["objective_count_mismatch"]),
     ):
         root, _ = _optimizer(manager, weighted)
         found = [d.code for d in root.diagnose() if d.severity is Severity.ERROR]
@@ -453,7 +457,7 @@ class _Rank(PointwiseAcquisition):
         return prediction.value[:, 0]
 
 
-class _TwoPairs(PreSelectionStrategy):
+class _TwoPairs(PreSelection):
     def __init__(self, *args: Any, screen_manager: Any = None, screen: Any = None, **k):
         super().__init__(*args, **k)
         self.screen_manager = screen_manager
@@ -483,7 +487,7 @@ def test_a_strategy_with_two_managers_and_acquisitions_is_checked_for_the_pair(
     assert len(evaluated) > 8
 
 
-class _OwnStrategy(PreSelectionStrategy):
+class _OwnStrategy(PreSelection):
     observed: ClassVar[list[dict[str, str | None]]] = []
 
     def propose(self, population, archive, *, limit, comparator=None):
@@ -617,9 +621,7 @@ def test_a_property_of_a_wrapper_names_unknown_in_the_message() -> None:
 
     found = [
         d
-        for d in _diagnostics(
-            Cached(GlobalSurrogateManager(SklearnGPRSurrogate())), MeanPrediction()
-        )
+        for d in _diagnostics(Cached(Global(SklearnGPR())), MeanPrediction())
         if d.code == "unknown_declared_value"
     ]
     assert found
@@ -651,7 +653,7 @@ def test_a_missing_channel_of_an_uncertainty_mapping_is_not_inferred(
     checked_runtime: Any,
 ) -> None:
     manager = _stating({"a": "score", "b": "score"}, {"a": True}, a=None, b=None)
-    manager.surrogate = SklearnGPRSurrogate()
+    manager.surrogate = SklearnGPR()
     acquisition = _labels_on_channel("b", uncertainty=True)
     assert _codes(manager, acquisition) == [
         (Severity.WARNING, "cannot_verify_surrogate_uncertainty")
@@ -661,7 +663,7 @@ def test_a_missing_channel_of_an_uncertainty_mapping_is_not_inferred(
 def test_a_pairwise_subclass_declaration_warns_and_refuses_a_missing_channel(
     checked_runtime: Any,
 ) -> None:
-    class Pairs(PairwiseSurrogateManager):
+    class Pairs(Pairwise):
         predicts = "score"
         provides_uncertainty = False
 
@@ -704,7 +706,7 @@ def test_a_returned_channel_missing_from_the_mapping_is_refused_after_predict(
 def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
     checked_runtime: Any,
 ) -> None:
-    class Whole(CompositeAcquisition):
+    class Whole(_sl_acquisition.Composite):
         accepts = ("objective",)
         requires_uncertainty = False
 
@@ -719,7 +721,7 @@ def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
         ):
             return AcquisitionResult(scores=prediction.value[:, 0].copy())
 
-    class Logged(CompositeAcquisition):
+    class Logged(_sl_acquisition.Composite):
         accepts = ("objective",)
         requires_uncertainty = False
 
@@ -751,7 +753,7 @@ def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
 
     labels = _stating("score", False, objective="score")
     constraint = _stating("constraint", False, objective="constraint")
-    manager = CompositeSurrogateManager({"objective": labels, "g": constraint})
+    manager = _sl_surrogate_manager.Composite({"objective": labels, "g": constraint})
     acquisition = Logged(
         {"objective": MeanPrediction(), "g": MeanPrediction()}, product_combine
     )
@@ -795,7 +797,7 @@ def test_a_declaration_refuses_a_different_marked_kind(
 def test_a_strategy_ignores_a_spare_manager_in_its_diagnostics(
     checked_runtime: Any,
 ) -> None:
-    class TwoManagers(GenerationBasedStrategy):
+    class TwoManagers(GenerationBased):
         def __init__(
             self,
             *args: Any,
@@ -839,9 +841,7 @@ def test_a_wrapper_declaring_training_set_is_told_to_state_unknown() -> None:
         def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
             return self.inner.predict(candidates_x, archive, **options)
 
-    root, _ = _optimizer(
-        Cached(GlobalSurrogateManager(SklearnGPRSurrogate())), MeanPrediction()
-    )
+    root, _ = _optimizer(Cached(Global(SklearnGPR())), MeanPrediction())
     with pytest.raises(ConfigurationError) as refusal:
         root.create_runtime(seed=0)
     assert "State 'unknown' if it returns the predictions of another manager" in str(
@@ -855,8 +855,8 @@ def test_the_innermost_manager_stops_at_a_missing_channel() -> None:
     innermost_manager = import_module(
         "saealib.execution.preparation._flow"
     )._innermost_manager
-    inner = CompositeSurrogateManager({"g": _stating("constraint")})
-    outer = CompositeSurrogateManager({"objective": inner})
+    inner = _sl_surrogate_manager.Composite({"g": _stating("constraint")})
+    outer = _sl_surrogate_manager.Composite({"objective": inner})
     assert innermost_manager(outer, "missing") is outer
     assert innermost_manager(outer, "objective") is inner
 
@@ -902,12 +902,12 @@ def test_a_custom_manager_reads_its_training_set_kind_and_records_it(
             values = np.arange(float(len(candidates_x)))[:, None]
             return SurrogatePrediction({"objective": PredictionChannel(values)})
 
-    manager = OwnSet(ArchiveObjectiveSet())
+    manager = OwnSet(ArchiveObjective())
     assert _run(manager, MeanPrediction(), checked_runtime) > 8
 
 
 def test_an_archive_only_acquisition_runs_with_pairwise_predictions(
     checked_runtime: Any,
 ) -> None:
-    manager = PairwiseSurrogateManager(RecordingComparison())
-    assert _run(manager, NoveltyAcquisition(), checked_runtime) > 8
+    manager = Pairwise(RecordingComparison())
+    assert _run(manager, Novelty(), checked_runtime) > 8

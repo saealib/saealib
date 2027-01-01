@@ -786,7 +786,7 @@ def _builder_problem(builder: FeedbackBuilder, problem: Problem | None) -> Probl
 
 
 @register()
-class TrueOnlyFeedback(FeedbackBuilder):
+class TrueOnly(FeedbackBuilder):
     """Return completed true objective rows."""
 
     _requires_predictions: bool = False
@@ -852,7 +852,7 @@ class TrueOnlyFeedback(FeedbackBuilder):
 
 
 @register()
-class PredictedFeedback(FeedbackBuilder):
+class Predicted(FeedbackBuilder):
     """Return the objective prediction channel with ``evaluated_mask`` false."""
 
     _requires_predictions: bool = True
@@ -873,7 +873,7 @@ class PredictedFeedback(FeedbackBuilder):
     ):
         """Build predicted feedback."""
         if prediction is None or "objective" not in prediction.channels:
-            raise ValidationError("PredictedFeedback requires an objective channel")
+            raise ValidationError("Predicted requires an objective channel")
         ids = _ids(candidates)
         n = len(ids)
         values = prediction.value
@@ -891,7 +891,7 @@ class PredictedFeedback(FeedbackBuilder):
 
 
 @register()
-class MixedFeedback(FeedbackBuilder):
+class Mixed(FeedbackBuilder):
     """Prefer true rows and fill the remainder from objective predictions."""
 
     _requires_predictions: bool = False
@@ -1001,7 +1001,7 @@ class ComparatorWorstFallback(FeedbackBuilder):
     """Fill missing rows with the comparator's worst finite population objective."""
 
     def __init__(self, inner: FeedbackBuilder | None = None) -> None:
-        self.inner = inner or MixedFeedback()
+        self.inner = inner or Mixed()
         declaration = getattr(self.inner, "_requires_predictions", _NO_DECLARATION)
         if declaration is not _NO_DECLARATION:
             self._requires_predictions = declaration
@@ -1091,9 +1091,9 @@ __all__ = [
     "FallbackPolicy",
     "FeedbackBuilder",
     "FeedbackResult",
-    "MixedFeedback",
+    "Mixed",
     "NoFeedback",
-    "PredictedFeedback",
+    "Predicted",
     "SelectionPolicy",
-    "TrueOnlyFeedback",
+    "TrueOnly",
 ]

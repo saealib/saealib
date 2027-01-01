@@ -6,7 +6,7 @@ page_type: entry
 
 # サロゲートモデリング
 
-`TrainingSet`はアーカイブまたは個体群から学習データを作り、`Surrogate`はそのデータから目的値を予測します。`SurrogateManager`はフィットと予測のタイミングを調整し、`AcquisitionFunction`は予測を候補選択用のスコアに変換します。`AccuracyBasedSurrogateSwitcher`は、予測精度の評価に応じて`SurrogateManager`または`OptimizationStrategy`を切り替えます。
+`sl.surrogate.training_set.TrainingSet`はアーカイブまたは個体群から学習データを作り、`sl.surrogate.Surrogate`はそのデータから目的値を予測します。`sl.surrogate.manager.SurrogateManager`はフィットと予測のタイミングを調整し、`sl.acquisition.AcquisitionFunction`は予測を候補選択用のスコアに変換します。`sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher`は、予測精度の評価に応じて`sl.surrogate.manager.SurrogateManager`または`sl.strategy.OptimizationStrategy`を切り替えます。
 
 ::::{grid} 1 2 2 3
 :gutter: 3

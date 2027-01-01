@@ -11,9 +11,9 @@ an import path.
 
 ## 1. Root package
 
-`import saealib as sl` exposes the common entry points, component classes,
-events, commands, and controllers. The same names are available through
-`from saealib import ...`:
+`import saealib as sl` exposes the common entry points, events, commands,
+controllers, and shared data types. Components are reached through their kind
+module, such as `sl.crossover.SBX`:
 
 ```python
 import saealib as sl
@@ -21,7 +21,7 @@ import saealib as sl
 result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
 optimizer = sl.Optimizer(
     sl.benchmarks.zdt1(n_var=6),
-    surrogate=sl.RBFSurrogate(kernel=sl.GaussianKernel()),
+    surrogate=sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()),
     termination=sl.max_fe(100),
 )
 ```
@@ -35,17 +35,16 @@ Each public domain namespace is also available as a subpackage of `saealib`.
 Examples include:
 
 ```python
-from saealib.surrogate import RBFSurrogate
-from saealib.acquisition import MeanPrediction
-from saealib.mutation import MutationPolynomial
-from saealib.crossover import CrossoverSBX
-from saealib.parent_selection import TournamentSelection
-from saealib.controller import ThresholdController
-from saealib.evaluator import (
-    AsyncEvaluator,
-    SerialEvaluator,
-)
-from saealib.strategy import IndividualBasedStrategy
+import saealib as sl
+
+surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+acquisition = sl.acquisition.MeanPrediction()
+mutation = sl.mutation.Polynomial()
+crossover = sl.crossover.SBX()
+parent_selection = sl.parent_selection.Tournament()
+controller = sl.controller.Threshold
+evaluator = sl.evaluator.Async(sl.evaluator.Serial())
+strategy = sl.strategy.IndividualBased(0.1)
 ```
 
 The public namespaces are `saealib.acquisition`, `saealib.algorithm`,
@@ -57,8 +56,8 @@ The public namespaces are `saealib.acquisition`, `saealib.algorithm`,
 `saealib.space`, `saealib.strategy`, `saealib.surrogate`,
 `saealib.termination`, and `saealib.variables`.
 
-Prefer the namespace or root export over a deeper module path when both are
-available.
+Use the kind module for components and the root or execution namespace for
+entry points, events, commands, and data types.
 
 ## 3. Framework and runtime extension APIs
 

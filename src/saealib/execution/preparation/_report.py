@@ -39,7 +39,7 @@ from saealib.surrogate._prediction_meaning import (
     _mismatch_message,
     _misreading,
 )
-from saealib.surrogate.manager import PairwiseSurrogateManager
+from saealib.surrogate.manager import Pairwise
 from saealib.surrogate.prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
@@ -47,8 +47,8 @@ from saealib.surrogate.prediction import (
 )
 
 _PAIRWISE_PAIR = (
-    "For example, use PreSelectionStrategy or IndividualBasedStrategy with its "
-    "default feedback builder and WinRateAcquisition."
+    "For example, use PreSelection or IndividualBased with its "
+    "default feedback builder and WinRate."
 )
 _OWN_WIN_RATE = (
     f"Declare {_CHANNEL_ATTRIBUTE} = ('win_rate',) in an acquisition function of your "
@@ -93,7 +93,7 @@ _CHANNEL_UNREACHABLE = _Text(
     "missing_acquisition_channel",
     "An acquisition inside {owner} requires prediction channel {name!r}, but it "
     "gets only channel {channel!r}, under the name 'objective'.",
-    "Inside {owner}, name the part of a nested CompositeAcquisition 'objective' and "
+    "Inside {owner}, name the part of a nested Composite 'objective' and "
     "use acquisition functions that read the channel 'objective'.",
 )
 _UNCERTAINTY_MISSING = _Text(
@@ -150,7 +150,7 @@ def _kind_mismatch(
 ) -> Diagnostic:
     if advice_override is not None:
         advice = advice_override + hint
-    elif not isinstance(provider, PairwiseSurrogateManager):
+    elif not isinstance(provider, Pairwise):
         advice = _advice(kind, reads) + hint
     else:
         advice = _PAIRWISE_PAIR if _OBJECTIVE_TARGET in reads else _OWN_WIN_RATE
@@ -276,22 +276,22 @@ def _objective_reader_diagnostics(
     part: _OptimizationPart, flow: _Flow, kind: str
 ) -> Iterator[Diagnostic]:
     """Check the strategy and the feedback, which read objective values only."""
-    from saealib.strategy.gb import GenerationBasedStrategy
+    from saealib.strategy.gb import GenerationBased
     from saealib.strategy.ib import (
-        IndividualBasedStrategy,
+        IndividualBased,
         _needs_every_candidate,
         _unevaluated_rows_message,
     )
 
     strategy, at = flow.strategy, flow.manager_position
-    if isinstance(strategy, GenerationBasedStrategy) and strategy.gen_ctrl > 0:
+    if isinstance(strategy, GenerationBased) and strategy.gen_ctrl > 0:
         reads = (
             f"{type(strategy).__name__} with gen_ctrl > 0 selects survivors by "
             "predicted objective values"
         )
         yield _kind_mismatch(flow.position, reads, flow.manager, kind, at)
     if (
-        isinstance(strategy, IndividualBasedStrategy)
+        isinstance(strategy, IndividualBased)
         and _needs_every_candidate(strategy)
         and strategy._leaves_candidates_unevaluated()
     ):

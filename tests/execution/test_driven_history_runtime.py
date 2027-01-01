@@ -36,10 +36,10 @@ from _support.strategy_builders import (
 from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
-from saealib import GenerationBasedStrategy, MeanPrediction, RandomInitializer
+from saealib import MeanPrediction
 from saealib.callback import GenerationEndEvent
-from saealib.evaluation_planner import RepeatedEvaluation
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluation_planner import Repeated
+from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.driving import StepStatus
 from saealib.execution.transition import (
@@ -47,8 +47,10 @@ from saealib.execution.transition import (
     Transition,
     TransitionContext,
 )
+from saealib.initializer import Random
 from saealib.result import _result_from_observation
-from saealib.strategy.direct import SteadyStateStrategy
+from saealib.strategy import GenerationBased
+from saealib.strategy.direct import SteadyState
 from saealib.termination import max_gen
 
 _ALL_CHANNELS = (
@@ -86,9 +88,9 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
     problem = optional_constraint_sphere_problem()
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         driven_direct_strategy(problem, n_offspring=2),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         history_channels=_ALL_CHANNELS,
     )
     seen: list[int] = []
@@ -204,8 +206,8 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
     runtime = _steady_runtime(
         problem,
         HeldEvaluator(delay=1),
-        SteadyStateStrategy(algorithm=recording_ga(problem)),
-        initializer=RandomInitializer(8, 5),
+        SteadyState(algorithm=recording_ga(problem)),
+        initializer=Random(8, 5),
         termination=max_gen(2),
         max_pending=2,
         history_channels=_ALL_CHANNELS,
@@ -340,7 +342,7 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem, deterministic=True),
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with _ib_runtime(
         problem,
@@ -418,7 +420,7 @@ def test_multi_request_arrivals_are_both_recorded() -> None:
 
 def test_generation_based_decision_has_no_surrogate_prediction() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         1,
         algorithm=baseline_ga(problem, deterministic=True),
         surrogate_manager=rbf_surrogate_manager(),

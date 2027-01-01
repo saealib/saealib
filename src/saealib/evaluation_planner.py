@@ -178,7 +178,7 @@ def _validate_promotion_fraction(value: Any) -> float:
 
 
 @register()
-class RepeatedEvaluation(EvaluationPlanner):
+class Repeated(EvaluationPlanner):
     """Request every candidate with an explicit replicate count on a driven run."""
 
     _requires_acquisition_scores: bool = False
@@ -201,7 +201,7 @@ class RepeatedEvaluation(EvaluationPlanner):
 
 
 @register()
-class FidelityEvaluation(EvaluationPlanner):
+class Fidelity(EvaluationPlanner):
     """Attach an explicit fidelity level to every candidate on a driven run.
 
     This planner is exported so the refusal is reachable, but any configuration
@@ -226,7 +226,7 @@ class FidelityEvaluation(EvaluationPlanner):
 
 
 @register()
-class FidelityPromotion(FidelityEvaluation):
+class FidelityPromotion(Fidelity):
     """Request every candidate at one fidelity and mark a promotion continuation.
 
     This planner is exported so the refusal is reachable, but any configuration
@@ -282,8 +282,8 @@ def _fidelity_planner_name(value: object) -> str | None:
     """Return the refused fidelity planner name of ``value``, if any."""
     if isinstance(value, FidelityPromotion):
         return "FidelityPromotion"
-    if isinstance(value, FidelityEvaluation):
-        return "FidelityEvaluation"
+    if isinstance(value, Fidelity):
+        return "Fidelity"
     return None
 
 
@@ -318,7 +318,7 @@ def _fidelity_planner_error(value: object) -> ConfigurationError | None:
 
 
 @register()
-class RatioEvaluation(EvaluationPlanner):
+class Ratio(EvaluationPlanner):
     """Evaluate the stable prefix selected by a ratio on a driven run."""
 
     _requires_acquisition_scores: bool = True
@@ -348,7 +348,7 @@ class RatioEvaluation(EvaluationPlanner):
         return EvaluationPlan.of(ids[indices])
 
 
-class _StrategyRatioPlanner(RatioEvaluation):
+class _StrategyRatioPlanner(Ratio):
     """Ratio planner a driven individual-based strategy builds by default."""
 
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
@@ -360,7 +360,7 @@ class _StrategyRatioPlanner(RatioEvaluation):
 
 
 @register()
-class TopKEvaluation(EvaluationPlanner):
+class TopK(EvaluationPlanner):
     """Evaluate the stable top-k acquisition scores on a driven run."""
 
     _requires_acquisition_scores: bool = True
@@ -392,7 +392,7 @@ class TopKEvaluation(EvaluationPlanner):
         return EvaluationPlan.of(ids[indices])
 
 
-class _StrategyTopKPlanner(TopKEvaluation):
+class _StrategyTopKPlanner(TopK):
     """Top-k planner a driven pre-selection strategy builds by default."""
 
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
@@ -548,12 +548,12 @@ __all__ = [
     "EvaluateAll",
     "EvaluationPlan",
     "EvaluationPlanner",
-    "FidelityEvaluation",
+    "Fidelity",
     "FidelityPromotion",
-    "RatioEvaluation",
-    "RepeatedEvaluation",
+    "Ratio",
+    "Repeated",
     "ReplicateSummary",
-    "TopKEvaluation",
+    "TopK",
     "aggregate_replicates",
     "select_ratio",
     "select_top_k",

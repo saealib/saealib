@@ -27,8 +27,8 @@ from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import (
     EvaluateAll,
-    RatioEvaluation,
-    TopKEvaluation,
+    Ratio,
+    TopK,
 )
 from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import (
@@ -36,12 +36,12 @@ from saealib.execution.preparation import (
     validate_preparation,
 )
 from saealib.feedback import (
-    MixedFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
+    Mixed,
+    Predicted,
+    TrueOnly,
 )
 from saealib.strategy import OptimizationStrategy
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
 
 
 def _binding_diagnostics(root: Optimizer, problem: Any) -> list[Any]:
@@ -51,24 +51,24 @@ def _binding_diagnostics(root: Optimizer, problem: Any) -> list[Any]:
 
 def _explicit_strategy(kind: str, problem: Any) -> Any:
     if kind == "direct":
-        return DirectStrategy(
+        return Direct(
             n_offspring=3,
             algorithm=baseline_ga(problem),
             evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnlyFeedback(),
+            feedback_builder=TrueOnly(),
         )
     if kind == "ib":
         return individual_strategy(
             problem,
-            evaluation_planner=RatioEvaluation(0.4),
-            feedback_builder=MixedFeedback(),
+            evaluation_planner=Ratio(0.4),
+            feedback_builder=Mixed(),
         )
     if kind == "ps":
         return preselection_strategy(
             problem,
             algorithm=baseline_ga(problem),
-            evaluation_planner=TopKEvaluation(2),
-            feedback_builder=TrueOnlyFeedback(),
+            evaluation_planner=TopK(2),
+            feedback_builder=TrueOnly(),
         )
     assert kind == "gb"
     return generation_strategy(
@@ -77,19 +77,19 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
         manager=None,
         acquisition=None,
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnlyFeedback(),
+        feedback_builder=TrueOnly(),
     )
 
 
 @pytest.mark.parametrize(
     ("problem_factory", "n_obj", "comparator_name"),
     (
-        (optional_constraint_sphere_problem, 1, "SingleObjectiveComparator"),
-        (identical_objective_sphere_problem, 2, "NSGA2Comparator"),
+        (optional_constraint_sphere_problem, 1, "SingleObjective"),
+        (identical_objective_sphere_problem, 2, "NSGA2"),
     ),
     ids=(
-        "_problem-1-SingleObjectiveComparator",
-        "_two_objective_problem-2-NSGA2Comparator",
+        "_problem-1-SingleObjective",
+        "_two_objective_problem-2-NSGA2",
     ),
 )
 def test_default_comparator_records_component_binding_selected(
@@ -132,10 +132,10 @@ def test_default_comparator_records_component_binding_selected(
 @pytest.mark.parametrize(
     ("kind", "strategy_name"),
     (
-        ("direct", "DirectStrategy"),
-        ("ib", "IndividualBasedStrategy"),
-        ("ps", "PreSelectionStrategy"),
-        ("gb", "GenerationBasedStrategy"),
+        ("direct", "Direct"),
+        ("ib", "IndividualBased"),
+        ("ps", "PreSelection"),
+        ("gb", "GenerationBased"),
     ),
 )
 def test_driven_strategies_record_default_planner_and_feedback(
@@ -180,7 +180,7 @@ def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
     problem = optional_constraint_sphere_problem()
     strategy = individual_strategy(
         problem,
-        evaluation_planner=RatioEvaluation(0.4),
+        evaluation_planner=Ratio(0.4),
     )
 
     selected = _binding_diagnostics(diagnostics_root(strategy), problem)
@@ -188,9 +188,7 @@ def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
     assert [(item.severity, item.path) for item in selected] == [
         (Severity.INFO, Position.parse("strategy.feedback_builder"))
     ]
-    assert selected[0].message.endswith(
-        "default feedback builder for IndividualBasedStrategy."
-    )
+    assert selected[0].message.endswith("default feedback builder for IndividualBased.")
 
 
 def test_preparation_with_default_provenance_has_no_side_effects() -> None:
@@ -217,14 +215,14 @@ def test_preparation_with_default_provenance_has_no_side_effects() -> None:
 
 @pytest.mark.parametrize(
     "replacement",
-    (None, PredictedFeedback()),
+    (None, Predicted()),
     ids=("removed", "replaced"),
 )
 def test_removed_or_replaced_default_child_has_no_binding_diagnostic(
     replacement: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = DirectStrategy(n_offspring=3, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=3, algorithm=baseline_ga(problem))
     root = diagnostics_root(strategy)
     strategy.feedback_builder = replacement
 

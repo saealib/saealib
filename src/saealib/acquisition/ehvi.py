@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from saealib.population import Archive
 
 
-class EHVIAcquisition(PointwiseAcquisition):
+class EHVI(PointwiseAcquisition):
     """
     Expected Hypervolume Improvement (EHVI) acquisition function.
 
@@ -155,8 +155,7 @@ class EHVIAcquisition(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "EHVIAcquisition requires uncertainty estimates "
-                "(prediction.std must not be None)."
+                "EHVI requires uncertainty estimates (prediction.std must not be None)."
             )
         if reference is None:
             return _scores_without_reference(prediction)

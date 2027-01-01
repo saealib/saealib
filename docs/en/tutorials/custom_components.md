@@ -24,16 +24,16 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 
 | Change | Extension point | Minimal implementation boundary |
 |---|---|---|
-| Generate candidates and update the working population | `Algorithm` | `ask(population, archive, *, n_offspring, comparator)` and `tell(population, offspring, feedback, *, comparator)` |
-| Predicted values to candidate scores | `AcquisitionFunction` | `accepts`, `channels`, and `requires_uncertainty`, and `prepare()` and `evaluate()`, or `PointwiseAcquisition.compute_reference()` and `score()` |
-| Prediction model | `Surrogate` | `fit()` and `predict()` returning `SurrogatePrediction` |
-| Training data | `TrainingSet` | `target_kind`, which states what `train_y` holds, and `build()` returning `TrainingData` |
-| Evaluation backend | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
-| Violation aggregation into `cv` | `ViolationAggregator` | `aggregate(violations, x, g)` |
-| Candidate repair before bounds clipping and rounding | `Repair` | `repair(x, *, constraints, lb, ub)` |
-| Step proposal and result application | `OptimizationStrategy` | `propose()` returning `Proposal`, `apply_results()` updating the working population |
-| Initial candidates of step 0 | `Initializer` | `initial_candidates(population, archive, *, limit) -> Population` |
-| A runtime decision rule | `Controller` | `decide(observation)` returning `SetParameter` / `ReplaceComponent` commands |
+| Generate candidates and update the working population | `sl.algorithm.Algorithm` | `ask(population, archive, *, n_offspring, comparator)` and `tell(population, offspring, feedback, *, comparator)` |
+| Predicted values to candidate scores | `sl.acquisition.AcquisitionFunction` | `accepts`, `channels`, and `requires_uncertainty`, and `prepare()` and `evaluate()`, or `sl.acquisition.PointwiseAcquisition.compute_reference()` and `score()` |
+| Prediction model | `sl.surrogate.Surrogate` | `fit()` and `predict()` returning `SurrogatePrediction` |
+| Training data | `sl.surrogate.training_set.TrainingSet` | `target_kind`, which states what `train_y` holds, and `build()` returning `TrainingData` |
+| Evaluation backend | `sl.evaluator.Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
+| Violation aggregation into `cv` | `sl.problem.ViolationAggregator` | `aggregate(violations, x, g)` |
+| Candidate repair before bounds clipping and rounding | `sl.repair.Repair` | `repair(x, *, constraints, lb, ub)` |
+| Step proposal and result application | `sl.strategy.OptimizationStrategy` | `propose()` returning `Proposal`, `apply_results()` updating the working population |
+| Initial candidates of step 0 | `sl.initializer.Initializer` | `initial_candidates(population, archive, *, limit) -> Population` |
+| A runtime decision rule | `sl.controller.Controller` | `decide(observation)` returning `SetParameter` / `ReplaceComponent` commands |
 
 Check the exact required methods for each role in the [Algorithm concept](../concepts/search_algorithms/algorithm.md), [Surrogate concept](../concepts/surrogate_modeling/surrogate.md), [Acquisition concept](../concepts/surrogate_modeling/acquisition_functions.md), [Strategy concept](../concepts/execution_and_evaluation/strategies.md), and [Evaluation reference](../api/evaluation.md).
 Similar names do not imply identical contracts, so a method from another component cannot be reused without checking the boundary.
@@ -41,9 +41,9 @@ Similar names do not imply identical contracts, so a method from another compone
 ## Check the minimal contract
 
 Before implementing the component, inspect the methods on the base class and the attributes read at runtime.
-`Algorithm.ask()` receives the working population and archive and returns a candidate `Population`; its `tell()` updates the working population in place from `offspring` and `FeedbackResult`.
-`Surrogate` receives arrays and returns a `SurrogatePrediction` built from `PredictionChannel` values.
-`Evaluator.evaluate_batch(x, problem)` returns an `EvaluationResult` in request order; the runtime assigns candidate IDs to requests, and provided result `candidate_ids` must match the request's IDs in order.
+`sl.algorithm.Algorithm.ask()` receives the working population and archive and returns a candidate `Population`; its `tell()` updates the working population in place from `offspring` and `FeedbackResult`.
+`sl.surrogate.Surrogate` receives arrays and returns a `SurrogatePrediction` built from `PredictionChannel` values.
+`sl.evaluator.Evaluator.evaluate_batch(x, problem)` returns an `EvaluationResult` in request order; the runtime assigns candidate IDs to requests, and provided result `candidate_ids` must match the request's IDs in order.
 
 Components subclass `Component`; the run binds the reserved `rng` and `problem` attributes and uses `pending` for changes held until a commit point.
 Pass through `Optimizer` constructor arguments, or replace a component at runtime with `ReplaceComponent`.
@@ -57,10 +57,11 @@ The implementation boundary is `evaluate_batch(x, problem) -> EvaluationResult`.
 
 ```python
 import numpy as np
-from saealib import EvaluationResult, Evaluator
+import saealib as sl
+from saealib import EvaluationResult
 
 
-class BatchSphereEvaluator(Evaluator):
+class BatchSphereEvaluator(sl.evaluator.Evaluator):
     def evaluate_batch(self, x, problem):
         x = np.atleast_2d(np.asarray(x, dtype=float))
         values = np.sum(x**2, axis=1)
@@ -120,17 +121,17 @@ Listing abstract base classes and changing the execution framework are outside t
 ## Port external operators to native saealib components
 
 Wrapping an external operator with a [pymoo adapter](external_libraries.md) keeps a runtime dependency on that library.
-The pymoo adapters already preserve population-level vectorization in `GA`'s default batch mode, calling the wrapped operator once for the whole batch or gated subset, so porting is not normally needed to remove per-item calling overhead.
+The pymoo adapters already preserve population-level vectorization in `sl.algorithm.GA`'s default batch mode, calling the wrapped operator once for the whole batch or gated subset, so porting is not normally needed to remove per-item calling overhead.
 Port an operator when you want to remove the runtime dependency, or when its logic should be directly auditable and citable as native saealib code for a software paper.
 The core logic usually stays the same; the main changes are adapting the array shape where necessary and using saealib's RNG.
 
 The one detail that is easy to get wrong when porting is *where* the individual-level probability gate lives.
-saealib's `GA` checks `Crossover.prob` itself and passes only gated parent groups to `crossover_batch()`, but `Mutation.mutate_batch()` must draw one `self.prob` gate per row and leave ungated rows unchanged.
+saealib's `sl.algorithm.GA` checks `sl.crossover.Crossover.prob` itself and passes only gated parent groups to `crossover_batch()`, but `sl.mutation.Mutation.mutate_batch()` must draw one `self.prob` gate per row and leave ungated rows unchanged.
 Both pymoo's built-in mutations and DEAP's `toolbox.mutate()` (gated externally by `algorithms.varAnd`'s `mutpb`) leave this gate outside the operator, so a ported mutation usually needs a gate array that the original code did not have.
 
 ### Port from pymoo
 
-A custom pymoo `Mutation` typically vectorizes over the whole batch `X` (shape `(n_individuals, dim)`):
+A custom pymoo `sl.mutation.Mutation` typically vectorizes over the whole batch `X` (shape `(n_individuals, dim)`):
 
 ```python
 import numpy as np
@@ -150,15 +151,15 @@ class MyPymooMutation(PymooMutationBase):
         return Xp
 ```
 
-Ported to a native saealib `Mutation`, the batch axis stays in place.
+Ported to a native saealib `sl.mutation.Mutation`, the batch axis stays in place.
 The `_do()` body maps almost directly to `mutate_batch()`; the main addition is saealib's per-row `prob` gate:
 
 ```python
 import numpy as np
-from saealib.mutation import Mutation
+import saealib as sl
 
 
-class MyMutation(Mutation):
+class MyMutation(sl.mutation.Mutation):
     def __init__(self, prob=1.0, *, sigma=1.0, prob_var=0.5):
         self.prob = prob
         self.sigma = sigma
@@ -197,15 +198,15 @@ def my_cx(ind1, ind2, swap_rate=0.5):
     return ind1, ind2
 ```
 
-becomes a native `Crossover` by vectorizing over both the parent pairs and dimensions.
+becomes a native `sl.crossover.Crossover` by vectorizing over both the parent pairs and dimensions.
 It also replaces `random.random()` with the `rng` saealib passes in, dropping DEAP's implicit global RNG state in favor of saealib's per-run `np.random.Generator` (kept reproducible via `optimizer.create_runtime(seed=...)`):
 
 ```python
 import numpy as np
-from saealib.crossover import Crossover
+import saealib as sl
 
 
-class MyCrossover(Crossover):
+class MyCrossover(sl.crossover.Crossover):
     def __init__(self, prob, swap_rate=0.5):
         self.prob = prob
         self.swap_rate = swap_rate
@@ -220,11 +221,11 @@ class MyCrossover(Crossover):
         return np.stack((c1, c2), axis=1)
 ```
 
-`toolbox.mate` is gated externally by `varAnd`'s `cxpb`, matching saealib's `GA`, so — unlike mutation — no extra gate is needed here.
+`toolbox.mate` is gated externally by `varAnd`'s `cxpb`, matching saealib's `sl.algorithm.GA`, so — unlike mutation — no extra gate is needed here.
 
 ### Port an Algorithm and Problem
 
-Porting a whole search algorithm (survival selection, archive management, index-coupled state such as DE) is not a mechanical rewrite in the same way: it means reimplementing `Algorithm.ask()`/`tell()` from scratch. For pymoo specifically, the engine-mode `PymooAlgorithm` adapter described in [Integrating External Libraries](external_libraries.md) covers this case without a rewrite; for other libraries, see [Algorithm](../concepts/search_algorithms/algorithm.md) for what a native `Algorithm` subclass needs to implement.
+Porting a whole search algorithm (survival selection, archive management, index-coupled state such as DE) is not a mechanical rewrite in the same way: it means reimplementing `sl.algorithm.Algorithm.ask()`/`tell()` from scratch. For pymoo specifically, the engine-mode `sl.algorithm.Pymoo` adapter described in [Integrating External Libraries](external_libraries.md) covers this case without a rewrite; for other libraries, see [sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md) for what a native `sl.algorithm.Algorithm` subclass needs to implement.
 
 ## Separate component responsibilities
 
@@ -232,18 +233,18 @@ When extending an existing role, define the component's responsibility and state
 
 | Component | Main responsibility | State boundary |
 |---|---|---|
-| `Algorithm` | Generate candidates and update the working population | Working `Population`/`Archive`, `FeedbackResult` |
+| `sl.algorithm.Algorithm` | Generate candidates and update the working population | Working `Population`/`Archive`, `FeedbackResult` |
 | Operator | Crossover, mutation, parent selection, and survivor selection | Candidate arrays and RNG passed by the Algorithm |
-| `Surrogate` | Fit and predict with the prediction model | Training arrays from the Archive and `SurrogatePrediction` |
-| `OptimizationStrategy` | Proposal, evaluation plan, and result application | `Proposal` and `ProposalResults` with working collections |
-| `Evaluator` | Evaluate candidates | `EvaluationRequest` and raw `EvaluationResult` (`f`, `g`) |
-| `Repair` | Repair one candidate before bounds clipping and rounding | One solution plus the problem's constraints and bounds |
-| `ViolationAggregator` | Derive one `cv` per row from constraint values | `(violations, x, g)` arrays for the rows |
-| `Initializer` | Propose step-0 rows | Candidate `Population` rows and `Progress` |
+| `sl.surrogate.Surrogate` | Fit and predict with the prediction model | Training arrays from the Archive and `SurrogatePrediction` |
+| `sl.strategy.OptimizationStrategy` | Proposal, evaluation plan, and result application | `Proposal` and `ProposalResults` with working collections |
+| `sl.evaluator.Evaluator` | Evaluate candidates | `EvaluationRequest` and raw `EvaluationResult` (`f`, `g`) |
+| `sl.repair.Repair` | Repair one candidate before bounds clipping and rounding | One solution plus the problem's constraints and bounds |
+| `sl.problem.ViolationAggregator` | Derive one `cv` per row from constraint values | `(violations, x, g)` arrays for the rows |
+| `sl.initializer.Initializer` | Propose step-0 rows | Candidate `Population` rows and `Progress` |
 
 A custom Algorithm, Evaluator, Repair, or violation aggregator never calls internal runtime helpers: the runtime calls them at the documented boundaries.
 Check the role and built-in implementation on the relevant concept page before implementing each component.
-`Algorithm.ask()`/`tell()`, `OptimizationStrategy.propose()`/`apply_results()`, and `Evaluator.evaluate_batch()` are different boundaries.
+`sl.algorithm.Algorithm.ask()`/`tell()`, `sl.strategy.OptimizationStrategy.propose()`/`apply_results()`, and `sl.evaluator.Evaluator.evaluate_batch()` are different boundaries.
 
 ## Implementation and validation
 
@@ -253,7 +254,7 @@ Check the role and built-in implementation on the relevant concept page before i
 4. Assemble it with the `Optimizer` constructor or replace a child with `ReplaceComponent`.
 5. Check feedback candidate IDs, evaluation provenance, and runtime validation with `optimizer.validate()` and `optimizer.diagnose()`.
 
-For details, see [Algorithm](../concepts/search_algorithms/algorithm.md), [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md), and [Runtime](../framework/runtime.md).
+For details, see [sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md), [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md), and [Runtime](../framework/runtime.md).
 
 ## Related concepts and reference
 
@@ -261,5 +262,5 @@ For details, see [Algorithm](../concepts/search_algorithms/algorithm.md), [Optim
 - [Extension guidelines](../concepts/extension_guidelines.md)
 - [Framework extensions](../framework/extensions.md)
 - [Evaluation reference](../api/evaluation.md)
-- {py:class}`saealib.Crossover`
-- {py:class}`saealib.Mutation`
+- {py:class}`sl.crossover.Crossover`
+- {py:class}`sl.mutation.Mutation`

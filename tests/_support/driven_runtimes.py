@@ -25,15 +25,16 @@ from _support.strategy_nodes import (
     ScaledStrategy,
     ScriptedStrategy,
 )
-from saealib import RandomInitializer, max_gen
+from saealib import max_gen
 from saealib.component import Component
 from saealib.evaluator import (
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.execution.driving import Optimizer
+from saealib.initializer import Random
 from saealib.problem import Problem
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
 
 
 class ScriptedOptimizer(Optimizer):
@@ -121,7 +122,7 @@ def strategy_runtime_context(
     violation_aggregator = options.pop("violation_aggregator", None)
     root = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        initializer=Random(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
         repair=repair,
         violation_aggregator=violation_aggregator,
@@ -132,7 +133,7 @@ def strategy_runtime_context(
     run = _runtime_configured(
         root,
         problem,
-        SerialEvaluator() if evaluator is None else evaluator,
+        Serial() if evaluator is None else evaluator,
         seed=seed,
         **options,
     )
@@ -171,7 +172,7 @@ def commit_runtime(
     return _runtime_configured(
         root,
         problem,
-        SerialEvaluator() if evaluator is None else evaluator,
+        Serial() if evaluator is None else evaluator,
         seed=seed,
         **options,
     )
@@ -190,7 +191,7 @@ def injection_runtime(
     return _runtime_configured(
         ProposingScriptedOptimizer(strategy=CapturingStrategy()),
         chosen,
-        SerialEvaluator() if evaluator is None else evaluator,
+        Serial() if evaluator is None else evaluator,
         seed=11,
         on_rejection=on_rejection,
     )
@@ -208,7 +209,7 @@ def algorithm_runtime(
     repair = options.pop("repair", None)
     root = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        initializer=Random(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
         repair=repair,
     )
@@ -229,7 +230,7 @@ def strategy_runtime(
 ) -> Any:
     root = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        initializer=Random(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
@@ -330,7 +331,7 @@ def direct_promotion_optimizer(
     chosen = problem if hard_max_fe is None else problem.derive(hard_max_fe=hard_max_fe)
     return Optimizer(
         chosen,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring,
             algorithm=baseline_ga(problem),
             evaluation_planner=planner,
@@ -353,7 +354,7 @@ def direct_promotion_runtime(
     planner = (
         FidelityPlanPlanner(0, 1, promotion_count=1) if planner is None else planner
     )
-    strategy = DirectStrategy(
+    strategy = Direct(
         n_offspring,
         algorithm=baseline_ga(problem),
         evaluation_planner=planner,

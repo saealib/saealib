@@ -14,7 +14,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import SerialEvaluator, max_gen
+from saealib import max_gen
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
@@ -24,6 +24,7 @@ from saealib.evaluator import (
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
+    Serial,
 )
 from saealib.exceptions import (
     EvaluationError,
@@ -1103,7 +1104,7 @@ def test_a_commit_point_evaluation_failure_raises_the_original_error_and_is_fata
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=4), max_gen(5)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=7,
     )
     try:

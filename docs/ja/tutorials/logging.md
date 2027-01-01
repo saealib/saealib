@@ -126,20 +126,20 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 一部のコンポーネントは数値的な問題を`logger.warning(...)`で記録します。
 
-たとえば`RBFSurrogate`は、カーネル行列の条件数が悪化すると警告を出します。
+たとえば`sl.surrogate.RBF`は、カーネル行列の条件数が悪化すると警告を出します。
 
 saealibは出力ハンドラーを自分で設定せず、`NullHandler`だけを登録するため、既定では何も出力されません。
 
-警告やその他の`saealib`ログを表示するには、Pythonの`logging`モジュールを自分で設定します。たとえばWARNINGレベルを有効にすると、`RBFSurrogate`の条件数警告が表示されます。
+警告やその他の`saealib`ログを表示するには、Pythonの`logging`モジュールを自分で設定します。たとえばWARNINGレベルを有効にすると、`sl.surrogate.RBF`の条件数警告が表示されます。
 
 ```python
 import logging
 import numpy as np
-from saealib import GaussianKernel, RBFSurrogate
+import saealib as sl
 
 logging.basicConfig(level=logging.WARNING)
 
-surrogate = RBFSurrogate(kernel=GaussianKernel(length_scale=1.0), solver="solve")
+surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian(length_scale=1.0), solver="solve")
 surrogate.fit(np.array([[0.0], [0.0], [0.0]]), np.array([1.0, 2.0, 3.0]))
 ```
 

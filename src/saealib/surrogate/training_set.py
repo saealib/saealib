@@ -13,19 +13,19 @@ that are passed to ``Surrogate.fit``.  The two orthogonal axes are:
 Literature patterns covered by this module:
 
 +----+----------------------------------------+----------------------------------+
-| P1 | CA-LLSO (Wei et al., 2021)             | ``LevelBasedSet``                |
+| P1 | CA-LLSO (Wei et al., 2021)             | ``LevelBased``                |
 +----+----------------------------------------+----------------------------------+
-| P2 | CPS-MOEA (Zhang et al., 2018)          | ``TopKBipartitionSet``           |
+| P2 | CPS-MOEA (Zhang et al., 2018)          | ``TopKBipartition``           |
 +----+----------------------------------------+----------------------------------+
-| P3 | Relation-model SAEA (Hao et al., 2024) | ``PairwiseComparisonSet``        |
+| P3 | Relation-model SAEA (Hao et al., 2024) | ``PairwiseComparison``        |
 +----+----------------------------------------+----------------------------------+
-| P4 | SAPSO pbest (Tian et al., 2019)        | ``ReferencePointComparisonSet``  |
+| P4 | SAPSO pbest (Tian et al., 2019)        | ``ReferencePointComparison``  |
 +----+----------------------------------------+----------------------------------+
-| P5 | CSEA / pre-selection (general)         | ``KNNObjectiveSet``,             |
-|    |                                        | ``ArchiveObjectiveSet``          |
+| P5 | CSEA / pre-selection (general)         | ``KNNObjective``,             |
+|    |                                        | ``ArchiveObjective``          |
 +----+----------------------------------------+----------------------------------+
-| P6 | Constraint BO (Regis & Shoemaker 2005) | ``ConstraintObjectiveSet``,      |
-|    | Letham et al. (2019)                   | ``KNNConstraintObjectiveSet``    |
+| P6 | Constraint BO (Regis & Shoemaker 2005) | ``ConstraintObjective``,      |
+|    | Letham et al. (2019)                   | ``KNNConstraintObjective``    |
 +----+----------------------------------------+----------------------------------+
 """
 
@@ -171,7 +171,7 @@ class TrainingData:
     ----------
     train_x : np.ndarray
         Design variable matrix. shape: ``(n_train, dim)``.
-        For ``PairwiseComparisonSet`` the shape is ``(n_train, 2 * dim)``.
+        For ``PairwiseComparison`` the shape is ``(n_train, 2 * dim)``.
     train_y : np.ndarray
         Target values. shape: ``(n_train, n_obj)`` for regression,
         ``(n_train,)`` for classification or ranking.
@@ -199,7 +199,7 @@ def _uses_bundled_objective_kind(training_set: Any) -> bool:
     """Return whether the kind is the one a bundled set of objective values states."""
     return "target_kind" not in vars(training_set) and _stating_class(
         type(training_set), "target_kind", ()
-    ) in (ArchiveObjectiveSet, KNNObjectiveSet)
+    ) in (ArchiveObjective, KNNObjective)
 
 
 def _canonical_dense_archive_data(archive: Archive) -> dict[str, np.ndarray] | None:
@@ -673,7 +673,7 @@ def _reference_point_data(
     if ref_source == "population_best":
         if population is None:
             raise ValidationError(
-                "ReferencePointComparisonSet: ref_source='population_best' "
+                "ReferencePointComparison: ref_source='population_best' "
                 "requires population."
             )
         valued = _valued_rows(population)
@@ -682,13 +682,13 @@ def _reference_point_data(
         ref_src = archive
     if len(ref_src) == 0:
         raise ValidationError(
-            "ReferencePointComparisonSet: the reference collection has no rows."
+            "ReferencePointComparison: the reference collection has no rows."
         )
     n = len(archive)
     inside = np.flatnonzero(_in_bounds_rows(ref_src))
     if not len(inside):
         raise ValidationError(
-            "ReferencePointComparisonSet: the reference collection has no row "
+            "ReferencePointComparison: the reference collection has no row "
             "inside the bounds."
         )
     ranked = ref_src if len(inside) == len(ref_src) else ref_src.extract(inside)
@@ -794,7 +794,7 @@ register_role(
 )
 
 
-class ArchiveObjectiveSet(TrainingSet):
+class ArchiveObjective(TrainingSet):
     """Use all archive rows with raw objective values."""
 
     target_kind = _OBJECTIVE_TARGET
@@ -812,7 +812,7 @@ class ArchiveObjectiveSet(TrainingSet):
 
 
 @register()
-class KNNObjectiveSet(TrainingSet):
+class KNNObjective(TrainingSet):
     """Retrieve the nearest archive rows around one candidate in feature space."""
 
     target_kind = _OBJECTIVE_TARGET
@@ -833,15 +833,15 @@ class KNNObjectiveSet(TrainingSet):
         )
 
 
-class ConstraintObjectiveSet(TrainingSet):
+class ConstraintObjective(TrainingSet):
     """Use all archive rows with raw constraint values."""
 
     target_kind = _CONSTRAINT_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        g_full = _constraint_values(archive, "ConstraintObjectiveSet")
+        g_full = _constraint_values(archive, "ConstraintObjective")
         columns = _learned_constraint_columns(
-            self.problem, g_full.shape[1], "ConstraintObjectiveSet"
+            self.problem, g_full.shape[1], "ConstraintObjective"
         )
         g = g_full[:, columns]
         mask = (
@@ -854,7 +854,7 @@ class ConstraintObjectiveSet(TrainingSet):
         return TrainingData(train_x=train_x, train_y=train_y)
 
 
-class KNNConstraintObjectiveSet(TrainingSet):
+class KNNConstraintObjective(TrainingSet):
     """Retrieve nearest archive rows with raw constraint values."""
 
     target_kind = _CONSTRAINT_TARGET
@@ -875,10 +875,10 @@ class KNNConstraintObjectiveSet(TrainingSet):
         )
 
 
-class FeasibilityClassificationSet(TrainingSet):
+class FeasibilityClassification(TrainingSet):
     """Label feasible and infeasible rows of the selected collection."""
 
-    _label = "FeasibilityClassificationSet"
+    _label = "FeasibilityClassification"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -890,10 +890,10 @@ class FeasibilityClassificationSet(TrainingSet):
         return _feasibility_data(src, train_x, self.problem.constraints)
 
 
-class TopKBipartitionSet(TrainingSet):
+class TopKBipartition(TrainingSet):
     """Label the top fraction of comparator-sorted rows."""
 
-    _label = "TopKBipartitionSet"
+    _label = "TopKBipartition"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -907,10 +907,10 @@ class TopKBipartitionSet(TrainingSet):
         return _top_k_data(src, train_x, comparator, self.top_ratio)
 
 
-class LevelBasedSet(TrainingSet):
+class LevelBased(TrainingSet):
     """Label comparator-sorted rows in equal quality levels."""
 
-    _label = "LevelBasedSet"
+    _label = "LevelBased"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -924,10 +924,10 @@ class LevelBasedSet(TrainingSet):
         return _level_data(src, train_x, comparator, self.n_levels)
 
 
-class PairwiseComparisonSet(TrainingSet):
+class PairwiseComparison(TrainingSet):
     """Pairwise comparison labels over encoded feature pairs."""
 
-    _label = "PairwiseComparisonSet"
+    _label = "PairwiseComparison"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -941,7 +941,7 @@ class PairwiseComparisonSet(TrainingSet):
         return _pairwise_data(src, train_x, comparator, self.n_pairs, self.rng)
 
 
-class ReferencePointComparisonSet(TrainingSet):
+class ReferencePointComparison(TrainingSet):
     """Label archive rows against the best point of the reference collection."""
 
     target_kind = _SCORE_TARGET
@@ -951,8 +951,8 @@ class ReferencePointComparisonSet(TrainingSet):
         self.ref_source = ref_source
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        comparator = _require_comparator(comparator, "ReferencePointComparisonSet")
-        _require_archive_rows(archive, "ReferencePointComparisonSet")
+        comparator = _require_comparator(comparator, "ReferencePointComparison")
+        _require_archive_rows(archive, "ReferencePointComparison")
         train_x = _usable_features(archive, self.problem.space, feature_encoder)
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator
@@ -960,19 +960,19 @@ class ReferencePointComparisonSet(TrainingSet):
 
 
 __all__ = [
-    "ArchiveObjectiveSet",
-    "ConstraintObjectiveSet",
+    "ArchiveObjective",
+    "ConstraintObjective",
     "Data",
     "F",
-    "FeasibilityClassificationSet",
+    "FeasibilityClassification",
     "G",
-    "KNNConstraintObjectiveSet",
-    "KNNObjectiveSet",
-    "LevelBasedSet",
-    "PairwiseComparisonSet",
+    "KNNConstraintObjective",
+    "KNNObjective",
+    "LevelBased",
+    "PairwiseComparison",
     "PredictionTarget",
-    "ReferencePointComparisonSet",
-    "TopKBipartitionSet",
+    "ReferencePointComparison",
+    "TopKBipartition",
     "TrainingData",
     "TrainingSet",
 ]

@@ -8,17 +8,16 @@ import pytest
 import yaml
 
 from saealib import (
-    DirectStrategy,
     Optimizer,
-    RandomInitializer,
     load_preset,
     max_gen,
     save_preset,
 )
 from saealib.component import Component
-from saealib.crossover import CrossoverSBX
-from saealib.evaluation_planner import RatioEvaluation
+from saealib.crossover import SBX
+from saealib.evaluation_planner import Ratio
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.initializer import Random
 from saealib.registry import (
     _REGISTRY,
     _inject_params,
@@ -28,6 +27,7 @@ from saealib.registry import (
     register,
     to_spec,
 )
+from saealib.strategy import Direct
 
 
 def _contains_numpy_scalar(value) -> bool:
@@ -201,18 +201,16 @@ class TestBuild:
         assert obj.engine.power == 300
 
     def test_build_recurses_through_top_level_lists_and_mappings(self):
-        values = build(to_spec([RatioEvaluation(0.25)]))
-        mapping = build(to_spec({"planner": RatioEvaluation(0.5)}))
-        plain_mapping = build(
-            {"planner": {"type": "RatioEvaluation", "params": {"ratio": 0.75}}}
-        )
+        values = build(to_spec([Ratio(0.25)]))
+        mapping = build(to_spec({"planner": Ratio(0.5)}))
+        plain_mapping = build({"planner": {"type": "Ratio", "params": {"ratio": 0.75}}})
 
-        assert isinstance(values[0], RatioEvaluation)
+        assert isinstance(values[0], Ratio)
         assert values[0].ratio == 0.25
-        assert isinstance(mapping["planner"], RatioEvaluation)
+        assert isinstance(mapping["planner"], Ratio)
         assert mapping["planner"].ratio == 0.5
         assert isinstance(plain_mapping, dict)
-        assert isinstance(plain_mapping["planner"], RatioEvaluation)
+        assert isinstance(plain_mapping["planner"], Ratio)
         assert isinstance(build("Engine"), Engine)
 
     def test_build_leaves_non_spec_params_untouched(self):
@@ -403,7 +401,7 @@ class TestToSpec:
         assert rebuilt.scale == 6.0
 
     def test_live_crossover_probability_is_serialized(self):
-        operator = CrossoverSBX(prob=0.9, eta=15.0)
+        operator = SBX(prob=0.9, eta=15.0)
         operator.prob = 0.5
         spec = to_spec(operator)
         assert spec["params"]["prob"] == pytest.approx(0.5)
@@ -432,7 +430,7 @@ class TestToSpec:
 
     def test_reserved_rng_argument_serializes_the_construction_record(self):
         register("RegistryReservedRngHolder")(ReservedRngHolder)
-        child = CrossoverSBX(prob=0.9, eta=15.0)
+        child = SBX(prob=0.9, eta=15.0)
         alias = ReservedRngHolder(child, ratio=0.42, rng=17)
         spec = to_spec(alias)
         assert spec["params"]["ratio"] == pytest.approx(0.42)
@@ -855,16 +853,16 @@ class TestInjectParams:
 def test_a_name_another_class_holds_is_refused():
     from saealib.registry import get
 
-    original = get("RBFSurrogate")
+    original = get("RBF")
 
-    class RBFSurrogate:
+    class RBF:
         pass
 
-    with pytest.raises(ValidationError, match=r"RBFSurrogate.*already registered"):
-        register()(RBFSurrogate)
-    assert get("RBFSurrogate") is original
-    register("RenamedRBFSurrogate")(RBFSurrogate)
-    assert get("RenamedRBFSurrogate") is RBFSurrogate
+    with pytest.raises(ValidationError, match=r"RBF.*already registered"):
+        register()(RBF)
+    assert get("RBF") is original
+    register("RenamedRBFSurrogate")(RBF)
+    assert get("RenamedRBFSurrogate") is RBF
 
 
 def test_defining_the_same_class_again_replaces_the_registration():
@@ -1011,8 +1009,8 @@ def test_optimizer_without_shared_values_keeps_its_spec_and_preset_shape(
     tmp_path,
 ) -> None:
     optimizer = Optimizer(
-        strategy=DirectStrategy(),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     spec = to_spec(optimizer)
@@ -1026,8 +1024,8 @@ def test_optimizer_without_shared_values_keeps_its_spec_and_preset_shape(
 
 def test_optimizer_without_private_shared_values_counts_as_empty(tmp_path) -> None:
     optimizer = Optimizer(
-        strategy=DirectStrategy(),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 1},
     )

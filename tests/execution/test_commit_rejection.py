@@ -30,7 +30,7 @@ from saealib.component import Component
 from saealib.component.config import _construction_argument_value
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -705,7 +705,7 @@ def test_a_root_getter_close_stops_before_the_next_getter() -> None:
     runtime = _runtime_configured(
         ClosingRoot(strategy=ScaledStrategy()),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     holder.append(runtime)
@@ -827,7 +827,7 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
         _runtime_configured(
             root,
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=11,
             failed_trial_results="bad",
             on_rejection="bad",
@@ -838,7 +838,7 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
         _runtime_configured(
             root,
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=11,
             on_rejection="bad",
         )
@@ -895,7 +895,7 @@ def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
     runtime = _runtime_configured(
         PromotionOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
         max_pending=1,
     )
@@ -1017,7 +1017,7 @@ def test_a_completion_change_with_only_a_retry_memory_stops() -> None:
     node = Refilling(n=1)
     expected = LookupError("first delivery fails")
     node.fail_on_apply[1] = expected
-    runtime = _refill_make(node, SerialEvaluator())
+    runtime = _refill_make(node, Serial())
     try:
         with pytest.raises(LookupError) as raised:
             runtime.step()

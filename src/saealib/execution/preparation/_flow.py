@@ -21,10 +21,10 @@ from saealib.surrogate._manager import (
 )
 from saealib.surrogate._prediction_meaning import _channel_read, _channels, _reads
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    ConstraintObjectiveSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
+    ArchiveObjective,
+    ConstraintObjective,
+    KNNConstraintObjective,
+    KNNObjective,
     TrainingSet,
 )
 
@@ -281,8 +281,8 @@ def _has_one_column_per_constraint(manager: Any, channel: str) -> bool:
     manager = _innermost_manager(manager, channel)
     own = type(manager.training_set)
     return own.build is TrainingSet.build and own._build in (
-        ConstraintObjectiveSet._build,
-        KNNConstraintObjectiveSet._build,
+        ConstraintObjective._build,
+        KNNConstraintObjective._build,
     )
 
 
@@ -291,6 +291,6 @@ def _has_one_column_per_objective(manager: Any, channel: str) -> bool:
     manager = _innermost_manager(manager, channel)
     own = type(manager.training_set)
     return own.build is TrainingSet.build and own._build in (
-        ArchiveObjectiveSet._build,
-        KNNObjectiveSet._build,
+        ArchiveObjective._build,
+        KNNObjective._build,
     )

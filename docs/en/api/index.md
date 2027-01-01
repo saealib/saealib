@@ -13,7 +13,7 @@ Deep implementation-module paths are not documented as canonical imports.
 
 Use the following public layers when choosing an import path.
 
-- **Root convenience API**: everyday entry points and component classes.
+- **Root convenience API**: everyday entry points and shared data types.
 
   ```python
   import saealib as sl
@@ -24,9 +24,11 @@ Use the following public layers when choosing an import path.
 - **Public namespaces**: domain packages grouped by responsibility.
 
   ```python
-  from saealib.surrogate import RBFSurrogate
-  from saealib.mutation import MutationPolynomial
-  from saealib.controller import ThresholdController
+  import saealib as sl
+
+  surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+  mutation = sl.mutation.Polynomial()
+  strategy = sl.strategy.IndividualBased(0.1)
   ```
 
 - **Framework extension API**: components, roles, configuration, and runtime

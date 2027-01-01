@@ -6,19 +6,19 @@ import numpy as np
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
     EvaluateAll,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
     Problem,
-    SequentialSelection,
-    TrueOnlyFeedback,
-    TruncationSelection,
     max_fe,
     max_gen,
 )
+from saealib.crossover import BLXAlpha
+from saealib.feedback import TrueOnly
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 from saealib.termination import Termination
 
 
@@ -36,24 +36,24 @@ def sphere_problem(func=None, *, hard_max_fe=None):
 
 def direct_optimizer(problem, *, crossover=None, mutation=None):
     selected_crossover = (
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4) if crossover is None else crossover
+        BLXAlpha(prob=0.9, alpha=0.4) if crossover is None else crossover
     )
-    selected_mutation = MutationUniform(prob_var=0.1) if mutation is None else mutation
+    selected_mutation = Uniform(prob_var=0.1) if mutation is None else mutation
     algorithm = GA(
         crossover=selected_crossover,
         mutation=selected_mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
-    strategy = DirectStrategy(
+    strategy = Direct(
         algorithm=algorithm,
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnlyFeedback(),
+        feedback_builder=TrueOnly(),
     )
     return Optimizer(
         problem=problem,
         strategy=strategy,
-        initializer=LHSInitializer(10, 5),
+        initializer=LHS(10, 5),
         termination=max_gen(3),
     )
 

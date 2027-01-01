@@ -2,7 +2,7 @@
 RBF surrogate model module.
 
 This module defines the Radial Basis Function (RBF) surrogate model.
-RBFSurrogate supports multi-objective problems by maintaining one
+RBF supports multi-objective problems by maintaining one
 independent RBF model per objective (ensemble approach).
 """
 
@@ -84,7 +84,7 @@ class _RBFModel:
     Single-objective RBF interpolation model (internal use only).
 
     Holds all state for one objective's RBF fit. Used as a building
-    block by RBFSurrogate to support multi-objective problems.
+    block by RBF to support multi-objective problems.
     """
 
     def __init__(
@@ -198,7 +198,7 @@ class _RBFModel:
 
 @register()
 @runtime_parameters("alpha")
-class RBFSurrogate(RegressionSurrogate):
+class RBF(RegressionSurrogate):
     """Radial Basis Function interpolation surrogate model.
 
     Supports multi-objective problems with one independent model per
@@ -208,7 +208,7 @@ class RBFSurrogate(RegressionSurrogate):
     Attributes
     ----------
     kernel : RBFKernel
-        Kernel object (e.g. ``GaussianKernel()``). Reassigning this
+        Kernel object (e.g. ``Gaussian()``). Reassigning this
         property invalidates any fitted state; call ``fit()`` again before
         the next ``predict()``.
     n_features_in_ : int or None
@@ -423,7 +423,7 @@ class RBFSurrogate(RegressionSurrogate):
         self.n_features_in_ = train_x_arr.shape[1]
 
         # Aggregate per-model failures here to suppress repeat warnings across
-        # successive fits at the RBFSurrogate level.
+        # successive fits at the RBF level.
         any_singular = any(model._last_singular for model in new_models)
         if any_singular:
             if not self._last_singular:
@@ -465,7 +465,7 @@ class RBFSurrogate(RegressionSurrogate):
         """
         if self._models is None:
             raise RuntimeError(
-                "RBFSurrogate must be fitted before predict() can be called, "
+                "RBF must be fitted before predict() can be called, "
                 "or re-fitted after changing kernel configuration."
             )
         try:

@@ -23,15 +23,15 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import (
     Optimizer,
     ProblemView,
-    RandomInitializer,
-    SerialEvaluator,
     max_gen,
 )
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.component.position import Position
 from saealib.component.tree import ComponentTree
+from saealib.evaluator import Serial
 from saealib.execution.driving import StepStatus
 from saealib.execution.islands import Islands
+from saealib.initializer import Random
 
 
 class _Reporting(ScriptedStrategy):
@@ -61,7 +61,7 @@ def test_root_observation_tree_matches_the_run_tree_and_is_read_only() -> None:
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=problem,
     )
@@ -81,7 +81,7 @@ def test_observation_tree_is_immutable_and_leaves_the_run_unchanged() -> None:
     def make_root() -> Optimizer:
         return Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
             problem=sphere_problem_bounded_by_five(),
         )
@@ -131,7 +131,7 @@ def test_observation_tree_is_immutable_and_leaves_the_run_unchanged() -> None:
 def test_observation_tree_copies_like_a_plain_object() -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=sphere_problem_bounded_by_five(),
     )
@@ -150,7 +150,7 @@ def test_observation_tree_copies_like_a_plain_object() -> None:
 
 def test_island_observation_reports_its_subtree_problem_and_comparator() -> None:
     base = _island_problem()
-    explicit = SingleObjectiveComparator()
+    explicit = SingleObjective()
     island = island_optimizer(
         base.derive(), [[0.0, 0.0]], generations=1, comparator=explicit
     )
@@ -172,7 +172,7 @@ def test_island_observation_reports_its_subtree_problem_and_comparator() -> None
             == observation.position.parts
             for position in observation.tree
         )
-        assert isinstance(observation.comparator, SingleObjectiveComparator)
+        assert isinstance(observation.comparator, SingleObjective)
         assert observation.comparator is island.comparator
         assert observation.comparator is not explicit
         assert observation.comparator.direction.tolist() == [-1.0]
@@ -182,10 +182,10 @@ def test_island_observation_reports_its_subtree_problem_and_comparator() -> None
 
 def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None:
     _Reporting.reset()
-    explicit = SingleObjectiveComparator()
+    explicit = SingleObjective()
     inner = Optimizer(
         strategy=_Reporting(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         comparator=explicit,
     )
@@ -199,7 +199,7 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
                 getattr(strategy, "inner"),
                 key="tree",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             for _ in range(8):
                 status = child.step_once()
@@ -228,7 +228,7 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
         assert seen["strategy_problem_same"] is True
         assert seen["tree_root"] == seen["position"]
         assert seen["tree_strategy"] == seen["position"].child_attribute("strategy")
-        assert seen["comparator_type"] is SingleObjectiveComparator
+        assert seen["comparator_type"] is SingleObjective
         assert seen["comparator_inner"] is True
         assert seen["comparator_direction"] == [1.0]
         assert seen["position"] == Position.parse("strategy.inner")
@@ -238,10 +238,10 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
 
 def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
     _Reporting.reset()
-    explicit = SingleObjectiveComparator()
+    explicit = SingleObjective()
     inner = Optimizer(
         strategy=_Reporting(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         comparator=explicit,
     )
@@ -255,7 +255,7 @@ def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
                 getattr(strategy, "inner"),
                 key="tree",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _root, _caller, _statuses = _branch_run(
@@ -273,7 +273,7 @@ def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
         assert result.tree.position_of(strategy) == result.position.child_attribute(
             "strategy"
         )
-        assert isinstance(result.comparator, SingleObjectiveComparator)
+        assert isinstance(result.comparator, SingleObjective)
         assert result.comparator is _Reporting.seen_comparator[-1]
         assert result.comparator is not explicit
         assert result.comparator.direction.tolist() == [1.0]

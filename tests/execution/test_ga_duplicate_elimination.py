@@ -9,21 +9,21 @@ from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
     DuplicateElimination,
     EvaluateAll,
     Initializer,
     Mutation,
-    MutationPolynomial,
     Optimizer,
     Problem,
     Repair,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
 )
+from saealib.crossover import BLXAlpha
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 from saealib.variables import CategoricalVariable, IntegerVariable
 
 
@@ -96,13 +96,13 @@ def test_duplicate_elimination_checks_projected_rows_and_repairs_each_once(
     mutation_calls: list[int] = []
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 _batch_mutation(mutation_calls, 3.0, 0.0),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
             ),
@@ -136,13 +136,13 @@ def test_duplicate_elimination_retries_more_than_once(checked_runtime) -> None:
 
     optimizer = Optimizer(
         _problem(objective),
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 _batch_mutation(mutation_calls, 0.5, 0.2, first_calls=2),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=3),
                 population_size=4,
             ),
@@ -183,12 +183,12 @@ def test_duplicate_elimination_replacements_are_rounded_by_ga_subclass(
 
     optimizer = Optimizer(
         _problem(objective),
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GridGA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 _batch_mutation(mutation_calls, 0.5, 0.1),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
             )
@@ -237,12 +237,12 @@ def test_duplicate_elimination_replacements_are_processed_by_column_ga_subclass(
 
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=ColumnGA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 _batch_mutation(mutation_calls, 0.5, 0.2),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
             ),
@@ -284,13 +284,13 @@ def test_duplicate_elimination_compares_grid_snapping_repair(
 
     optimizer = Optimizer(
         _problem(objective),
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 _batch_mutation(mutation_calls, 0.1, 0.3),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
             ),
@@ -346,13 +346,13 @@ def test_duplicate_elimination_compares_repaired_integer_and_categorical_rows(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
-                MutationPolynomial(eta=20.0),
-                TournamentSelection(2),
-                TruncationSelection(),
+                BLXAlpha(prob=0.0, alpha=0.4),
+                Polynomial(eta=20.0),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
                 integer_mutation=ConstantMutation("integer", 2.4, 0.4),
@@ -402,13 +402,13 @@ def test_duplicate_elimination_repairs_only_regenerated_rows_on_retry(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 FixedBatchMutation(),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
             ),
@@ -444,13 +444,13 @@ def test_duplicate_elimination_keeps_returned_rows_unrepaired_until_exit(
 
     optimizer = Optimizer(
         _problem(objective),
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
             algorithm=GA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 _batch_mutation(mutation_calls, 1.0, 1.0),
-                TournamentSelection(2),
-                TruncationSelection(),
+                Tournament(2),
+                Truncation(),
                 duplicate_elimination=DuplicateElimination(max_retries=2),
                 population_size=4,
             ),

@@ -11,7 +11,7 @@ page_type: concept
 
 ## Feedbackの役割
 
-`FeedbackBuilder`は、提案の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から`FeedbackResult`を構築します。
+`sl.feedback.FeedbackBuilder`は、提案の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から`FeedbackResult`を構築します。
 候補の表現を生成したり目的関数を再評価したりせず、アルゴリズムの`tell()`呼び出しが消費する値を選択して実体化します。
 
 構築の境界は次のとおりです。
@@ -33,7 +33,7 @@ build(
 
 ## FeedbackResult
 
-`FeedbackResult`は`Algorithm.tell()`に渡される密な値です。
+`FeedbackResult`は`sl.algorithm.Algorithm.tell()`に渡される密な値です。
 各行は`candidate_ids`で識別され、IDは一意で、`f`、`g`、`cv`、`evaluated_mask`、`source`、`artifacts`は同じ行数と形状の規則に従います。
 `evaluated_mask`は評価が完了した行を示し、`source`は各行の目的値の出所コードを記録するため、後続のアルゴリズムや学習データが真値、予測値、補完値を区別できます。
 
@@ -49,16 +49,16 @@ build(
 
 ## 真値、予測値、混合、空のフィードバック
 
-`TrueOnlyFeedback`は真の評価で完了した行だけを返します。
-`+inf`または`-inf`を返す真の評価も値として扱われます。`TrueOnlyFeedback`と`MixedFeedback`はその行を`evaluated_mask`がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
-`PredictedFeedback`は候補全体に目的の予測チャンネルを返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
-`MixedFeedback`は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので`MixedFeedback`は使いません。`PredictedFeedback`は予測値をそのまま返します。
-サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`チャンネルはありません。このとき`IndividualBasedStrategy`は、値を持つ行だけを`Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
-`PSO`には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、`f`と`g`がNaN、`cv`が無限大です（[Algorithm](../search_algorithms/algorithm.md)を参照）。
-このようなサロゲートでは、`PymooAlgorithm`と`DeapGenerateUpdateAlgorithm`は、`allow_partial_tell=True`でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの`cma.Strategy`と`cma.StrategyOnePlusLambda`は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、`create_runtime()`が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で`ConfigurationError`を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
-`evaluation_planner`を明示すると`evaluation_ratio`より優先されるため、`evaluation_ratio=1.0`にしても全候補の評価にはなりません。その場合は`EvaluateAll()`を使います。アルゴリズムの`allow_partial_tell=True`や`ComparatorWorstFallback()`でも拒否を避けられます。
-`NoFeedback`は空のフィードバック結果を返します。
-`ComparatorWorstFallback`は別のビルダーを包み、不足する行を比較器から見たPopulationの有限な最悪目的値で埋めます。目的値が有限でないPopulationの行は使いません。埋めた行をフィードバックのartifactsの非公開の真偽値マスクに記録し、制約を予測しない場合も、その記録行だけが1回だけ違反量の下限を受けます。マスクは後へ渡さず、補完行の制約値の出所は未記録のままです。詳しくは[制約](../problem_and_ranking/constraints.md)を参照してください。
+`sl.feedback.TrueOnly`は真の評価で完了した行だけを返します。
+`+inf`または`-inf`を返す真の評価も値として扱われます。`sl.feedback.TrueOnly`と`sl.feedback.Mixed`はその行を`evaluated_mask`がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
+`sl.feedback.Predicted`は候補全体に目的の予測チャンネルを返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
+`sl.feedback.Mixed`は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので`sl.feedback.Mixed`は使いません。`sl.feedback.Predicted`は予測値をそのまま返します。
+サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`チャンネルはありません。このとき`sl.strategy.IndividualBased`は、値を持つ行だけを`sl.algorithm.Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
+`sl.algorithm.PSO`には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、`f`と`g`がNaN、`cv`が無限大です（[sl.algorithm.Algorithm](../search_algorithms/algorithm.md)を参照）。
+このようなサロゲートでは、`sl.algorithm.Pymoo`と`sl.algorithm.DeapGenerateUpdate`は、`allow_partial_tell=True`でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの`cma.Strategy`と`cma.StrategyOnePlusLambda`は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、`create_runtime()`が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で`ConfigurationError`を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
+`evaluation_planner`を明示すると`evaluation_ratio`より優先されるため、`evaluation_ratio=1.0`にしても全候補の評価にはなりません。その場合は`sl.evaluation_planner.EvaluateAll()`を使います。アルゴリズムの`allow_partial_tell=True`や`sl.feedback.ComparatorWorstFallback()`でも拒否を避けられます。
+`sl.feedback.NoFeedback`は空のフィードバック結果を返します。
+`sl.feedback.ComparatorWorstFallback`は別のビルダーを包み、不足する行を比較器から見たPopulationの有限な最悪目的値で埋めます。目的値が有限でないPopulationの行は使いません。埋めた行をフィードバックのartifactsの非公開の真偽値マスクに記録し、制約を予測しない場合も、その記録行だけが1回だけ違反量の下限を受けます。マスクは後へ渡さず、補完行の制約値の出所は未記録のままです。詳しくは[制約](../problem_and_ranking/constraints.md)を参照してください。
 
 これらは利用可能な観測を選択して1つの`FeedbackResult`へ配置する方針であり、どの値が正しいかを判定する機能ではありません。
 `true`、`surrogate`、`human`、`simulator`などの出所は観測側に残るため、後続の契約や学習データが利用条件を検証できます。
@@ -76,26 +76,26 @@ Runtimeは、実行が進む間に同じ評価結果が二度適用されるの�
 
 ## Feedbackの拡張
 
-Feedback方針を追加する場合は、`FeedbackBuilder`を継承して`build()`を実装するか、`ComparatorWorstFallback`で既存ビルダーを合成します。
+Feedback方針を追加する場合は、`sl.feedback.FeedbackBuilder`を継承して`build()`を実装するか、`sl.feedback.ComparatorWorstFallback`で既存ビルダーを合成します。
 値を選択するときは観測の出所と評価済みマスクを保持します。
 非同期の適用境界については[Runtime](../../framework/runtime.md)を参照してください。
 公開インポートパスは[APIリファレンス](../../api/feedback.md)を参照してください。
 
 ## 関連コンポーネント
 
-- [Algorithm](../search_algorithms/algorithm.md)：フィードバックを`tell()`で消費します。
-- [Evaluator](../execution_and_evaluation/evaluation.md)：評価結果を生成します。
+- [sl.algorithm.Algorithm](../search_algorithms/algorithm.md)：フィードバックを`tell()`で消費します。
+- [sl.evaluator.Evaluator](../execution_and_evaluation/evaluation.md)：評価結果を生成します。
 - [OptimizationState](optimization_state.md)：実行状態を保持します。
 - [strategies](../execution_and_evaluation/strategies.md)：ステップが使うフィードバックビルダーを選択します。
 
 ## 参照
 
 - {py:class}`saealib.FeedbackResult`
-- {py:class}`saealib.FeedbackBuilder`
-- {py:class}`saealib.TrueOnlyFeedback`
-- {py:class}`saealib.PredictedFeedback`
-- {py:class}`saealib.MixedFeedback`
-- {py:class}`saealib.NoFeedback`
-- {py:class}`saealib.ComparatorWorstFallback`
+- {py:class}`sl.feedback.FeedbackBuilder`
+- {py:class}`saealib.feedback.TrueOnly`
+- {py:class}`saealib.feedback.Predicted`
+- {py:class}`saealib.feedback.Mixed`
+- {py:class}`sl.feedback.NoFeedback`
+- {py:class}`sl.feedback.ComparatorWorstFallback`
 - {py:class}`saealib.feedback.SelectionPolicy`
 - {py:class}`saealib.feedback.FallbackPolicy`

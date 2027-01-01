@@ -10,21 +10,21 @@ from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 from _support.surrogate_integration import MixedEncoder, mixed_problem
 
-from saealib import KNNObjectiveSet, standalone
+from saealib import standalone
 from saealib.acquisition import MeanPrediction
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.surrogate import (
-    RBFSurrogate,
+    RBF,
     RegressionSurrogate,
     SurrogatePrediction,
 )
 from saealib.surrogate.manager import (
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
+    Global,
+    Local,
 )
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective, KNNObjective
 
 
 class PlainModel(RegressionSurrogate):
@@ -49,17 +49,17 @@ F = np.array([[1.0], [2.0], [3.0], [4.0]])
 
 
 def test_derived_training_set_managers_ignore_a_targets_class_attribute() -> None:
-    class GlobalWithTargets(GlobalSurrogateManager):
+    class GlobalWithTargets(Global):
         targets: ClassVar[tuple[str, ...]] = ("g",)
 
-    class LocalWithTargets(LocalSurrogateManager):
+    class LocalWithTargets(Local):
         targets: ClassVar[tuple[str, ...]] = ("g",)
 
     problem = optional_constraint_sphere_problem()
     archive = archive_from_rows(X, f=F)
     managers = [
-        GlobalWithTargets(RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()),
-        LocalWithTargets(RBFSurrogate(GaussianKernel()), KNNObjectiveSet(2)),
+        GlobalWithTargets(RBF(Gaussian()), ArchiveObjective()),
+        LocalWithTargets(RBF(Gaussian()), KNNObjective(2)),
     ]
     for manager in managers:
         root = diagnostics_root(
@@ -80,9 +80,7 @@ def test_derived_training_set_managers_ignore_a_targets_class_attribute() -> Non
 def test_instance_targets_does_not_switch_a_training_set_manager() -> None:
     problem = optional_constraint_sphere_problem()
     archive = archive_from_rows(X, f=F)
-    manager = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-    )
+    manager = Global(RBF(Gaussian()), ArchiveObjective())
     manager.targets = ["g"]
     root = diagnostics_root(individual_strategy(problem, manager=manager))
     _, diagnostics = preparation_diagnostics(root, problem)
@@ -116,12 +114,12 @@ def _check_width(problem: Any, manager: Any, **options: Any) -> list[int]:
 def test_check_fit_receives_feature_encoder_width() -> None:
     problem = mixed_problem()
     encoder = MixedEncoder()
-    manager = GlobalSurrogateManager(PlainModel(True), targets=["f"])
+    manager = Global(PlainModel(True), targets=["f"])
     seen = _check_width(problem, manager, feature_encoder=encoder)
     assert seen == [5]
 
     problem2 = mixed_problem()
     problem2.space.services.register("FeatureEncoder", MixedEncoder())
-    manager2 = GlobalSurrogateManager(PlainModel(True), targets=["f"])
+    manager2 = Global(PlainModel(True), targets=["f"])
     seen = _check_width(problem2, manager2)
     assert seen == [5]

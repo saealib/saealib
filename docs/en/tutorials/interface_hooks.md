@@ -21,7 +21,7 @@ See the [optimization components](../concepts/index.md) index; for a custom role
 |---|---|---|---|---|
 | `with_post` | Post-process an existing Operator's output | After Crossover or Mutation | Can change candidates through its return value | Repair, rounding, and bounding |
 | `with_post_fit` | Process after a Surrogate fit | After `fit()` | Can update the model or external state in the Hook | Fit records and model post-processing |
-| `Controller` / `runtime.request` | Change a parameter or component from an observation | At the next commit point | Applies validated `SetParameter` / `ReplaceComponent` commands | Switching components or parameters mid-run |
+| `sl.controller.Controller` / `runtime.request` | Change a parameter or component from an observation | At the next commit point | Applies validated `SetParameter` / `ReplaceComponent` commands | Switching components or parameters mid-run |
 | `Transition` | Add work to a replacement | At a replacement commit point | Can stage collection columns and request true evaluations | Column alignment and replacement-time evaluation |
 | `CallbackManager` | Observe events | When a registered Event fires | `event.ctx` is read-only; do not use it to replace run input | Logging, history, and condition checks |
 
@@ -32,14 +32,14 @@ To change an Operator's candidate array, use `with_post()` rather than `Callback
 
 ```python
 import numpy as np
-from saealib.mutation import MutationUniform
+import saealib as sl
 
 
 def snap_to_grid(offspring, parents, rng, ctx):
     return np.round(offspring * 10.0) / 10.0
 
 
-mutation = MutationUniform(prob_var=0.3).with_post(snap_to_grid)
+mutation = sl.mutation.Uniform(prob_var=0.3).with_post(snap_to_grid)
 ```
 
 For post-processing after a Surrogate fit, pass `fn(train_x, train_y, progress) -> None` to `with_post_fit()`.
@@ -48,21 +48,19 @@ See the [Surrogate concept](../concepts/surrogate_modeling/surrogate.md) for the
 The selections take a trailing, keyword-only, required `comparator` they borrow, and an `rng` that defaults to the generator the run bound to them.
 The acquisition functions take an `rng` that defaults to the generator the run bound to them, and read the counters of the decision being made through `self.progress`.
 The feedback builders borrow the population and comparator of the run as keyword-only, required arguments.
-The context-dependent component arguments — `EvaluationPlanner.plan`, `TrainingSet.build`, and `SurrogateManager.fit`/`predict` — have their own named keyword arguments; check the base-class signature before overriding.
+The context-dependent component arguments — `sl.evaluation_planner.EvaluationPlanner.plan`, `sl.surrogate.training_set.TrainingSet.build`, and `sl.surrogate.manager.SurrogateManager.fit`/`predict` — have their own named keyword arguments; check the base-class signature before overriding.
 See [Extension guidelines](../concepts/extension_guidelines.md) for the rule and how custom implementations declare it.
 
 ## Change configuration at a commit point
 
-Use a `Controller` or `runtime.request()` to change a parameter or component.
+Use a `sl.controller.Controller` or `runtime.request()` to change a parameter or component.
 The change is queued and applied at the next commit point; direct writes to a bound component's attributes are refused.
 
 ```python
 import numpy as np
+import saealib as sl
 from saealib import (
-    FixedSchedule,
-    LHSInitializer,
     Optimizer,
-    PSO,
     Problem,
     ReplaceComponent,
     max_fe,
@@ -78,12 +76,12 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(10, 5),
+    initializer=sl.initializer.LHS(10, 5),
     termination=max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.add_controller(
-        FixedSchedule({1: [ReplaceComponent("strategy.algorithm", PSO())]})
+        sl.controller.FixedSchedule({1: [ReplaceComponent("strategy.algorithm", sl.algorithm.PSO())]})
     )
     runtime.run()
     result = runtime.result()
@@ -101,7 +99,13 @@ The `event.ctx` read by the handler is the public read boundary for generation a
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
+from saealib import (
+    GenerationEndEvent,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 
 def objective(x):
@@ -118,7 +122,7 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(10, 5),
+    initializer=sl.initializer.LHS(10, 5),
     termination=max_fe(20),
 )
 

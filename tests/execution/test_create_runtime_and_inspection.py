@@ -13,8 +13,6 @@ from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
 from _support.run_copies import run_copy
 
 from saealib import (
-    IndividualBasedStrategy,
-    RandomInitializer,
     Runtime,
     max_gen,
 )
@@ -23,7 +21,7 @@ from saealib.component import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.parameters import runtime_parameters
 from saealib.diagnostics import Severity
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution import Runtime as ExecutionRuntime
 from saealib.execution.commit import ReplaceComponent, SetParameter
@@ -32,8 +30,10 @@ from saealib.execution.driving import (
     Proposal,
 )
 from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategy import IndividualBased
 
 
 def _problem(func: Any = None, dim: int = 2) -> Problem:
@@ -54,8 +54,8 @@ def _problem(func: Any = None, dim: int = 2) -> Problem:
 
 def _configured(problem: Problem, **options: Any) -> Optimizer:
     defaults: dict[str, Any] = {
-        "strategy": IndividualBasedStrategy(0.4),
-        "initializer": RandomInitializer(4, 2),
+        "strategy": IndividualBased(0.4),
+        "initializer": Random(4, 2),
         "termination": max_gen(2),
     }
     defaults.update(options)
@@ -74,13 +74,13 @@ def _snapshot(states: list[Any]) -> list[tuple[Any, ...]]:
     ]
 
 
-class _RefusesCopy(RandomInitializer):
+class _RefusesCopy(Random):
     def __deepcopy__(self, memo: Any) -> Any:
         del memo
         raise RuntimeError("cannot copy this component")
 
 
-class _UncopyableEvaluator(SerialEvaluator):
+class _UncopyableEvaluator(Serial):
     def __deepcopy__(self, memo: Any) -> Any:
         del memo
         raise RuntimeError("cannot copy this evaluator")
@@ -136,8 +136,8 @@ class _StrategyLessRoot(Optimizer):
 
 def test_two_runs_with_the_same_seed_agree_and_leave_the_optimizer_unchanged() -> None:
     problem = _problem()
-    strategy = IndividualBasedStrategy(0.4)
-    initializer = RandomInitializer(4, 2)
+    strategy = IndividualBased(0.4)
+    initializer = Random(4, 2)
     termination = max_gen(2)
     optimizer = Optimizer(
         problem,
@@ -220,7 +220,7 @@ def test_generation_logging_starts_registered_and_is_removable_through_callbacks
 
 
 def test_a_missing_problem_is_refused_and_reported_by_inspection() -> None:
-    optimizer = Optimizer(strategy=IndividualBasedStrategy(0.1))
+    optimizer = Optimizer(strategy=IndividualBased(0.1))
 
     with pytest.raises(ConfigurationError, match="problem"):
         optimizer.create_runtime()
@@ -279,7 +279,7 @@ def test_runtime_optimizer_assignment_names_both_remedies_and_pending_write_work
     optimizer = _configured(_problem())
     with optimizer.create_runtime(seed=1) as runtime:
         with pytest.raises(ConfigurationError) as refused:
-            runtime.optimizer.strategy = IndividualBasedStrategy(0.2)
+            runtime.optimizer.strategy = IndividualBased(0.2)
         message = str(refused.value)
         assert "runtime.optimizer.pending.strategy = ..." in message
         assert "runtime.request(ReplaceComponent(" in message
@@ -359,8 +359,8 @@ def test_validate_and_diagnose_report_a_refused_fill_at_its_position() -> None:
     problem = _problem()
     inner = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.4),
-        initializer=RandomInitializer(4, 2),
+        strategy=IndividualBased(0.4),
+        initializer=Random(4, 2),
     )
     outer = Islands([inner])
     outer._requested_problem = problem

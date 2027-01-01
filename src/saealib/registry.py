@@ -32,7 +32,7 @@ which ``to_spec()`` uses directly instead.
 
 Custom components are registered the same way as builtins, which lets them be
 referenced by a short name from preset YAML files just like ``GA`` or
-``RBFSurrogate``:
+``RBF``:
 
 >>> from saealib import register
 >>> from saealib.surrogate.base import Surrogate
@@ -63,7 +63,7 @@ from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.transform import (
     BoundsScaling,
-    LogTransform,
+    Log,
     RangeScaling,
     StandardScaling,
 )
@@ -125,7 +125,7 @@ def register(name: str | None = None) -> Callable[[T], T]:
     return _decorator
 
 
-for _step in (BoundsScaling, LogTransform, RangeScaling, StandardScaling):
+for _step in (BoundsScaling, Log, RangeScaling, StandardScaling):
     register()(_step)
 
 

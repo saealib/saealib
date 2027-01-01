@@ -13,10 +13,8 @@ from _support.sticky import StickyDefaultDict, StickyList
 from saealib import (
     ConfigurationError,
     Controller,
-    LHSInitializer,
     Optimizer,
     Problem,
-    SerialEvaluator,
     ValidationError,
     max_gen,
 )
@@ -24,8 +22,10 @@ from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import Serial
 from saealib.execution.driving import Proposal
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES
+from saealib.initializer import LHS
 from saealib.problem import InequalityConstraint
 from saealib.strategy import OptimizationStrategy
 
@@ -168,7 +168,7 @@ class AppendingStrategy(OptimizationStrategy):
         return next_population
 
 
-class ScriptedInitializer(LHSInitializer):
+class ScriptedInitializer(LHS):
     """Draw three rows for step 0 and keep the best two."""
 
     def __init__(self, script: Script) -> None:
@@ -182,7 +182,7 @@ class ScriptedInitializer(LHSInitializer):
         return rows
 
 
-class ScopedEvaluator(SerialEvaluator):
+class ScopedEvaluator(Serial):
     """Mark the evaluating thread, so that checks never reach a scripted failure."""
 
     def __init__(self, script: Script, **options: Any) -> None:

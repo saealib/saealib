@@ -47,7 +47,7 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution._driver as driver_module
-from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.component import (
     Component,
     Role,
@@ -66,7 +66,7 @@ from saealib.evaluator import (
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import (
     ConfigurationError,
@@ -801,7 +801,7 @@ def _lockstep(evaluator_factory: Any, *, delay: int = 0, steps: int = 20) -> int
 
 
 def test_two_synchronous_runs_with_the_same_seed_publish_the_same_values() -> None:
-    assert _lockstep(SerialEvaluator) == 0
+    assert _lockstep(Serial) == 0
 
 
 def test_two_asynchronous_runs_with_the_same_seed_publish_the_same_values() -> None:
@@ -2527,9 +2527,10 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
 
 
 def _reevaluated_point_run(checked_runtime, mode: str):
-    from saealib import Algorithm, RandomInitializer
+    from saealib import Algorithm
+    from saealib.initializer import Random
     from saealib.problem import InequalityConstraint
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2581,8 +2582,8 @@ def _reevaluated_point_run(checked_runtime, mode: str):
         )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(3, algorithm=Again()),
-        initializer=RandomInitializer(3, 3, seed=0),
+        strategy=Direct(3, algorithm=Again()),
+        initializer=Random(3, 3, seed=0),
         termination=max_fe(6),
     )
     with (
@@ -2620,8 +2621,9 @@ def test_a_reevaluated_point_with_different_values_warns_once(
 def test_a_reevaluated_point_with_equal_values_does_not_warn(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm, RandomInitializer
-    from saealib.strategy import DirectStrategy
+    from saealib import Algorithm
+    from saealib.initializer import Random
+    from saealib.strategy import Direct
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2648,8 +2650,8 @@ def test_a_reevaluated_point_with_equal_values_does_not_warn(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(3, algorithm=Again()),
-        initializer=RandomInitializer(3, 3, seed=0),
+        strategy=Direct(3, algorithm=Again()),
+        initializer=Random(3, 3, seed=0),
         termination=max_fe(6),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -2660,8 +2662,9 @@ def test_a_reevaluated_point_with_equal_values_does_not_warn(
 def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm, RandomInitializer
-    from saealib.strategy import DirectStrategy
+    from saealib import Algorithm
+    from saealib.initializer import Random
+    from saealib.strategy import Direct
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2692,8 +2695,8 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(3, algorithm=Again()),
-        initializer=RandomInitializer(3, 3, seed=0),
+        strategy=Direct(3, algorithm=Again()),
+        initializer=Random(3, 3, seed=0),
         termination=max_fe(6),
     )
     with (
@@ -2719,7 +2722,7 @@ def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
 ) -> None:
     from saealib import Algorithm
     from saealib.problem import InequalityConstraint
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     class Shifted(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2763,7 +2766,7 @@ def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
         )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=Shifted()),
+        strategy=Direct(1, algorithm=Shifted()),
         initializer=FixedInitializer([[0.4, 0.3, 0.30001]]),
         termination=max_fe(2),
     )
@@ -2778,7 +2781,7 @@ def test_a_reevaluated_identical_point_with_noisy_values_warns(
 ) -> None:
     from saealib import Algorithm
     from saealib.problem import InequalityConstraint
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2814,7 +2817,7 @@ def test_a_reevaluated_identical_point_with_noisy_values_warns(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=Again()),
+        strategy=Direct(1, algorithm=Again()),
         initializer=FixedInitializer([[0.4, 0.3, 0.30001]]),
         termination=max_fe(2),
     )
@@ -2835,9 +2838,9 @@ def test_a_reevaluated_identical_permutation_point_with_noisy_value_warns(
     checked_runtime,
 ) -> None:
     from saealib import Algorithm
-    from saealib.initializer import GenomeInitializer
+    from saealib.initializer import Genome
     from saealib.space import PermutationSpace
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2869,8 +2872,8 @@ def test_a_reevaluated_identical_permutation_point_with_noisy_value_warns(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=Again()),
-        initializer=GenomeInitializer(1, 1, seed=0),
+        strategy=Direct(1, algorithm=Again()),
+        initializer=Genome(1, 1, seed=0),
         termination=max_fe(2),
     )
     with (
@@ -2895,7 +2898,7 @@ def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
 
     from saealib import Algorithm
     from saealib.space import VectorSpace
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     class UnusableFingerprints:
         def fingerprint(self, genomes):
@@ -2942,7 +2945,7 @@ def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=Again()),
+        strategy=Direct(1, algorithm=Again()),
         initializer=FixedInitializer([[0.5]]),
         termination=max_fe(2),
     )
@@ -2960,7 +2963,7 @@ def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
     checked_runtime,
 ) -> None:
     from saealib import Algorithm
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2991,7 +2994,7 @@ def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=Again()),
+        strategy=Direct(1, algorithm=Again()),
         initializer=FixedInitializer([[0.5]]),
         termination=max_fe(2),
     )
@@ -3051,8 +3054,9 @@ def _object_space_identifying_weight_arrays():
 def test_a_reevaluated_object_genome_with_array_values_finishes(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm, DirectStrategy
+    from saealib import Algorithm
     from saealib.population.genome import ObjectBatch
+    from saealib.strategy import Direct
 
     class Start(Initializer):
         def initial_candidates(self, population, archive, *, limit):
@@ -3088,7 +3092,7 @@ def test_a_reevaluated_object_genome_with_array_values_finishes(
     optimizer = Optimizer(
         problem,
         algorithm=Mutate(),
-        strategy=DirectStrategy(10),
+        strategy=Direct(10),
         initializer=Start(),
         termination=max_gen(5),
     )
@@ -3101,8 +3105,9 @@ def test_a_reevaluated_object_genome_with_array_values_finishes(
 def test_a_reevaluated_noisy_object_genome_with_array_values_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm, DirectStrategy
+    from saealib import Algorithm
     from saealib.population.genome import ObjectBatch
+    from saealib.strategy import Direct
 
     class Start(Initializer):
         def initial_candidates(self, population, archive, *, limit):
@@ -3147,7 +3152,7 @@ def test_a_reevaluated_noisy_object_genome_with_array_values_warns(
     optimizer = Optimizer(
         problem,
         algorithm=Again(),
-        strategy=DirectStrategy(1),
+        strategy=Direct(1),
         initializer=Start(),
         termination=max_fe(2),
     )
@@ -3170,11 +3175,11 @@ def test_a_strategy_coordinate_update_refreshes_archive_in_bounds(
 ) -> None:
     from _support.strategy_builders import baseline_ga
 
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     problem = sphere_problem_bounded_by_five()
 
-    class Mover(DirectStrategy):
+    class Mover(Direct):
         def apply_results(self, results, population, archive, *, comparator=None):
             next_population = super().apply_results(
                 results, population, archive, comparator=comparator
@@ -3210,12 +3215,12 @@ def test_a_strategy_narrowing_archive_space_restores_problem_bounds(
     from _support.strategy_builders import baseline_ga
 
     from saealib.space import VectorSpace
-    from saealib.strategy import DirectStrategy
+    from saealib.strategy import Direct
 
     problem = sphere_problem_bounded_by_five()
     narrower = VectorSpace(2, [-1.0, -1.0], [1.0, 1.0])
 
-    class Narrowing(DirectStrategy):
+    class Narrowing(Direct):
         def apply_results(self, results, population, archive, *, comparator=None):
             next_population = super().apply_results(
                 results, population, archive, comparator=comparator
@@ -3440,7 +3445,7 @@ def test_a_maximizing_run_publishes_the_best_row_of_its_pareto_archive() -> None
     runtime = _runtime_configured(
         scripted_optimizer_root(ScriptedStrategy(n=4)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -3485,7 +3490,7 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
             return population
 
     runtime = _runtime_configured(
-        scripted_optimizer_root(PermutationNode()), problem, SerialEvaluator(), seed=11
+        scripted_optimizer_root(PermutationNode()), problem, Serial(), seed=11
     )
     try:
         assert run_steps(runtime, 2)[-1] is StepStatus.ADVANCED
@@ -6301,7 +6306,7 @@ class DuplicateGenome(Initializer):
 UNPLANNED_VALUE = -2.0e6
 
 
-class RefusingRank(SingleObjectiveComparator):
+class RefusingRank(SingleObjective):
     """Record each ranking's rows, refuse the first, keep the arrival order."""
 
     def __init__(self, attempts: list[dict[str, Any]]) -> None:

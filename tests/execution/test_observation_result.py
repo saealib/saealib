@@ -12,23 +12,23 @@ from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
     EqualityConstraint,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
     Problem,
     ReplaceComponent,
-    SerialEvaluator,
     max_gen,
 )
 from saealib.callback import InitialEvaluationStartEvent
 from saealib.comparator import (
     ParetoComparator,
-    WeightedSumComparator,
+    WeightedSum,
 )
 from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component.position import Position
+from saealib.evaluator import Serial
 from saealib.execution.history import History
 from saealib.execution.observation import OptimizationState, _ReadOnlyCollection
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem.constraint import _feasible_rows
 from saealib.result import Result, _result_from_observation
@@ -215,7 +215,7 @@ def test_result_from_observation_matches_expected_values(case) -> None:
         ParetoComparator(
             constraint_rule=FeasibilityFirst(eps_cv=0.5),
         ),
-        WeightedSumComparator(),
+        WeightedSum(),
     ]
     for criterion in criteria:
         best = result.best(criterion)
@@ -326,11 +326,9 @@ def test_runtime_result_chains_the_skipped_failure_when_every_evaluation_failed(
         lb=[-2.0, -2.0],
         ub=[2.0, 2.0],
     )
-    optimizer = Optimizer(
-        problem, initializer=LHSInitializer(4, 2), termination=max_gen(2)
-    )
+    optimizer = Optimizer(problem, initializer=LHS(4, 2), termination=max_gen(2))
     with checked_runtime(
-        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
+        optimizer, seed=0, evaluator=Serial(on_failure="skip")
     ) as runtime:
         runtime.run()
         with pytest.warns(RuntimeWarning, match="no true answer") as recorded:
@@ -372,11 +370,9 @@ def test_runtime_result_keeps_partial_success_after_a_skipped_failure(
         lb=[-2.0, -2.0],
         ub=[2.0, 2.0],
     )
-    optimizer = Optimizer(
-        problem, initializer=LHSInitializer(4, 2), termination=max_gen(2)
-    )
+    optimizer = Optimizer(problem, initializer=LHS(4, 2), termination=max_gen(2))
     with checked_runtime(
-        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
+        optimizer, seed=0, evaluator=Serial(on_failure="skip")
     ) as runtime:
         runtime.run()
         result = runtime.result()
@@ -487,7 +483,7 @@ def _random_record_problem() -> Problem:
 def _random_record_optimizer(initializer_seed: int | None = 7) -> Optimizer:
     return Optimizer(
         _random_record_problem(),
-        initializer=LHSInitializer(4, 2, seed=initializer_seed),
+        initializer=LHS(4, 2, seed=initializer_seed),
         termination=max_gen(2),
     )
 
@@ -518,7 +514,7 @@ def test_observation_and_result_report_the_run_random_stream_record(
     )
 
 
-class _SeededMutation(MutationUniform):
+class _SeededMutation(Uniform):
     def __init__(self, prob_var: float = 0.5, seed: Any = None) -> None:
         super().__init__(prob_var=prob_var)
         self.seed = seed

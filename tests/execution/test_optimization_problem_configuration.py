@@ -21,12 +21,17 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import baseline_ga, individual_strategy
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import PSO, Problem, RandomInitializer, max_fe, max_gen
+from saealib import (
+    PSO,
+    Problem,
+    max_fe,
+    max_gen,
+)
 from saealib.callback import InitialEvaluationStartEvent
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _explicit_problem
 from saealib.execution.commit import ReplaceComponent
@@ -36,8 +41,9 @@ from saealib.execution.driving import (
 )
 from saealib.execution.observation import OptimizationState
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.initializer import Random
 from saealib.problem import ProblemView
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
 
 
 def _with_inner(
@@ -66,7 +72,7 @@ def _with_inner(
 def test_observation_and_role_event_context_report_optimization_position() -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2, seed=5),
+        initializer=Random(2, 2, seed=5),
         termination=max_gen(1),
     )
     runtime = _runtime_configured(
@@ -116,7 +122,7 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
     root_problem = sphere_problem_bounded_by_five()
     child_problem = sphere_problem_bounded_by_five()
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
-    runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, root_problem, Serial(), seed=5)
     try:
         root_view = root_strategy(runtime, ScriptedStrategy).problem
         inner_view = inner.problem
@@ -135,7 +141,7 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
 def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
     root_problem = sphere_problem_bounded_by_five()
     root, inner, _ = _with_inner(None, root_problem=root_problem)
-    runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, root_problem, Serial(), seed=5)
     try:
         assert isinstance(require(inner.strategy).problem, ProblemView)
         assert require(inner.strategy).problem.space is root_problem.space
@@ -157,7 +163,7 @@ def test_preparation_checks_an_explicit_child_problem() -> None:
     )
     root = Optimizer(
         strategy=InnerOptimizationStrategy(inner=inner),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
     _, diagnostics = preparation_diagnostics(root, root_problem)
@@ -172,7 +178,7 @@ def test_preparation_checks_an_explicit_child_problem() -> None:
 def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
     root_problem = repeated_sphere_problem(n_obj=2)
     child_problem = repeated_sphere_problem(n_obj=1)
-    strategy = DirectStrategy(n_offspring=3, algorithm=PSO())
+    strategy = Direct(n_offspring=3, algorithm=PSO())
     inner = Optimizer(
         strategy=strategy,
         initializer=None,
@@ -185,12 +191,12 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
         termination=max_gen(1),
     )
 
-    runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, root_problem, Serial(), seed=5)
     runtime.close()
 
     bad_problem = repeated_sphere_problem(n_obj=2)
     bad_inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=3, algorithm=PSO()),
+        strategy=Direct(n_offspring=3, algorithm=PSO()),
         initializer=None,
         termination=max_gen(1),
         problem=bad_problem,
@@ -202,7 +208,7 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
     )
     with pytest.raises(ConfigurationError, match="one objective") as raised:
         _runtime_configured(
-            bad_root, repeated_sphere_problem(n_obj=1), SerialEvaluator(), seed=5
+            bad_root, repeated_sphere_problem(n_obj=1), Serial(), seed=5
         )
     assert raised.value.diagnostics
     assert all(
@@ -219,7 +225,7 @@ def test_child_sharing_the_enclosing_problem_with_max_fe_is_refused() -> None:
         inner_termination=max_fe(4),
     )
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, Serial(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(inner)
@@ -230,7 +236,7 @@ def test_child_sharing_the_enclosing_problem_with_max_fe_is_refused() -> None:
         root_problem=root_problem,
         inner_termination=max_gen(2),
     )
-    runtime = _runtime_configured(allowed_root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(allowed_root, root_problem, Serial(), seed=5)
     runtime.close()
 
 
@@ -252,14 +258,14 @@ def test_unrelated_problem_with_the_same_function_is_refused() -> None:
     child_problem = problem()
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, Serial(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(inner)
     )
 
     derived_root, _, _ = _with_inner(root_problem.derive(), root_problem=root_problem)
-    runtime = _runtime_configured(derived_root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(derived_root, root_problem, Serial(), seed=5)
     runtime.close()
 
 
@@ -270,16 +276,14 @@ def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem(
     child_problem = repeated_sphere_problem(n_obj=1)
     algorithm = baseline_ga(child_problem)
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
+        strategy=Direct(n_offspring=2, algorithm=algorithm),
         initializer=None,
         termination=max_gen(2),
         problem=child_problem,
     )
     outer = ScriptedStrategy(n=1)
     outer.inner = inner
-    root = Optimizer(
-        strategy=outer, initializer=RandomInitializer(2, 2), termination=max_gen(2)
-    )
+    root = Optimizer(strategy=outer, initializer=Random(2, 2), termination=max_gen(2))
     runtime = _runtime_configured(
         root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
@@ -305,16 +309,14 @@ def test_entering_incompatible_child_component_is_refused_with_child_problem() -
     child_problem = repeated_sphere_problem(n_obj=2)
     algorithm = baseline_ga(child_problem)
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
+        strategy=Direct(n_offspring=2, algorithm=algorithm),
         initializer=None,
         termination=max_gen(2),
         problem=child_problem,
     )
     outer = ScriptedStrategy(n=1)
     outer.inner = inner
-    root = Optimizer(
-        strategy=outer, initializer=RandomInitializer(2, 2), termination=max_gen(2)
-    )
+    root = Optimizer(strategy=outer, initializer=Random(2, 2), termination=max_gen(2))
     runtime = _runtime_configured(
         root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
@@ -333,15 +335,13 @@ def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None
     root_problem = repeated_sphere_problem(n_obj=2)
     algorithm = baseline_ga(root_problem)
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
+        strategy=Direct(n_offspring=2, algorithm=algorithm),
         initializer=None,
         termination=max_gen(2),
     )
     outer = ScriptedStrategy(n=1)
     outer.inner = inner
-    root = Optimizer(
-        strategy=outer, initializer=RandomInitializer(2, 2), termination=max_gen(2)
-    )
+    root = Optimizer(strategy=outer, initializer=Random(2, 2), termination=max_gen(2))
     runtime = _runtime_configured(
         root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
@@ -387,9 +387,7 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
     outer = labelled("outer")
     outer.inner = inner
     outer.note = labelled("first")
-    root = Optimizer(
-        strategy=outer, initializer=RandomInitializer(3, 3), termination=max_gen(2)
-    )
+    root = Optimizer(strategy=outer, initializer=Random(3, 3), termination=max_gen(2))
     runtime = _runtime_configured(
         root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
@@ -436,7 +434,7 @@ def test_root_optimizer_problem_must_match_the_run_problem() -> None:
         problem=other_problem,
     )
     with pytest.raises(ConfigurationError, match="root optimization") as raised:
-        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, Serial(), seed=5)
     assert raised.value.diagnostics
     assert raised.value.diagnostics[0].path == Position.root()
 
@@ -446,7 +444,7 @@ def test_root_optimizer_problem_must_match_the_run_problem() -> None:
         termination=max_gen(1),
         problem=root_problem,
     )
-    runtime = _runtime_configured(same, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(same, root_problem, Serial(), seed=5)
     runtime.close()
 
 
@@ -472,7 +470,7 @@ def test_child_problem_is_compared_with_every_enclosing_optimization() -> None:
     outer.inner = middle
     root = Optimizer(strategy=outer, initializer=None, termination=max_gen(1))
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, Serial(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(grandchild)
@@ -527,7 +525,7 @@ def test_child_problem_is_compared_with_every_enclosing_optimization() -> None:
     outer.inner = middle
     root = Optimizer(strategy=outer, initializer=None, termination=max_gen(1))
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _runtime_configured(root, root_score_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_score_problem, Serial(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(grandchild)

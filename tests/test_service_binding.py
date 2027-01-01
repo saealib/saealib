@@ -12,12 +12,12 @@ from _algorithm_boundary import ask as algorithm_ask
 
 from saealib.algorithm.ga import GA
 from saealib.algorithm.pso import PSO
-from saealib.crossover.crossover import CrossoverSBX
-from saealib.mutation.mutation import MutationPolynomial
-from saealib.parent_selection import TournamentSelection
+from saealib.crossover.crossover import SBX
+from saealib.mutation.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
 from saealib.problem import Problem
-from saealib.survivor_selection import TruncationSelection
+from saealib.survivor_selection import Truncation
 
 
 def _state(extra_attrs: list[PopulationAttribute] | None = None) -> StandaloneState:
@@ -50,10 +50,10 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
 
     require.reset_mock()
     ga = GA(
-        crossover=CrossoverSBX(eta=20.0, prob=0.9),
-        mutation=MutationPolynomial(eta=20.0, prob=0.1),
-        parent_selection=TournamentSelection(tournament_size=2),
-        survivor_selection=TruncationSelection(),
+        crossover=SBX(eta=20.0, prob=0.9),
+        mutation=Polynomial(eta=20.0, prob=0.1),
+        parent_selection=Tournament(tournament_size=2),
+        survivor_selection=Truncation(),
     )
     algorithm_ask(
         ga,

@@ -20,19 +20,19 @@ The [Canonical Imports](../api/imports.md) page summarizes import choices.
 ## Choose by responsibility
 
 Components are swap points for choosing another implementation of the same operation.
-`AcquisitionFunction` and `SurrogateManager` are independent swap points; neither contains the other.
+`sl.acquisition.AcquisitionFunction` and `sl.surrogate.manager.SurrogateManager` are independent swap points; neither contains the other.
 
 | What to change | Component to swap | Where to look |
 |---|---|---|
-| Search method that generates candidates | `Algorithm` | [Algorithm concept](../concepts/search_algorithms/algorithm.md), [Algorithm reference](../api/algorithms.md) |
+| Search method that generates candidates | `sl.algorithm.Algorithm` | [Algorithm concept](../concepts/search_algorithms/algorithm.md), [Algorithm reference](../api/algorithms.md) |
 | Crossover, mutation, and selection | Operator | [Crossover concept](../concepts/search_algorithms/crossover.md), [Mutation concept](../concepts/search_algorithms/mutation.md), [Operator reference](../api/operators.md) |
-| Prediction model | `Surrogate` | [Surrogate concept](../concepts/surrogate_modeling/surrogate.md), [Surrogate reference](../api/surrogate.md) |
-| Training data and prediction process | `SurrogateManager` | [SurrogateManager concept](../concepts/surrogate_modeling/surrogate_manager.md), [Reference](../api/surrogate.md) |
-| Rule that converts predictions into candidate scores | `AcquisitionFunction` | [AcquisitionFunction concept](../concepts/surrogate_modeling/acquisition_functions.md), [Reference](../api/acquisition.md) |
-| Fraction or order of surrogate candidates sent for true evaluation | `OptimizationStrategy` | [Strategy concept](../concepts/execution_and_evaluation/strategies.md), [Reference](../api/strategies.md) |
-| Initial candidates of step 0 | `Initializer` | [Initializer concept](../concepts/execution_and_evaluation/initialization.md), [Reference](../api/initialization.md) |
-| Solution ranking | `Comparator` | [Comparator concept](../concepts/problem_and_ranking/comparators.md), [Reference](../api/comparators.md) |
-| Evaluation backend | `Evaluator` | [Evaluator concept](../concepts/execution_and_evaluation/evaluation.md), [Reference](../api/evaluation.md) |
+| Prediction model | `sl.surrogate.Surrogate` | [Surrogate concept](../concepts/surrogate_modeling/surrogate.md), [Surrogate reference](../api/surrogate.md) |
+| Training data and prediction process | `sl.surrogate.manager.SurrogateManager` | [SurrogateManager concept](../concepts/surrogate_modeling/surrogate_manager.md), [Reference](../api/surrogate.md) |
+| Rule that converts predictions into candidate scores | `sl.acquisition.AcquisitionFunction` | [AcquisitionFunction concept](../concepts/surrogate_modeling/acquisition_functions.md), [Reference](../api/acquisition.md) |
+| Fraction or order of surrogate candidates sent for true evaluation | `sl.strategy.OptimizationStrategy` | [Strategy concept](../concepts/execution_and_evaluation/strategies.md), [Reference](../api/strategies.md) |
+| Initial candidates of step 0 | `sl.initializer.Initializer` | [Initializer concept](../concepts/execution_and_evaluation/initialization.md), [Reference](../api/initialization.md) |
+| Solution ranking | `sl.comparator.Comparator` | [Comparator concept](../concepts/problem_and_ranking/comparators.md), [Reference](../api/comparators.md) |
+| Evaluation backend | `sl.evaluator.Evaluator` | [Evaluator concept](../concepts/execution_and_evaluation/evaluation.md), [Reference](../api/evaluation.md) |
 
 ## Swap through the high-level API
 
@@ -67,14 +67,16 @@ Use `Optimizer` when configuring a Manager or AcquisitionFunction separately.
 ## Configure independent swap points with Optimizer
 
 `Optimizer` takes components as constructor arguments.
-For example, `surrogate=` and `acquisition=` are separate arguments; `surrogate` accepts a `Surrogate` or a `SurrogateManager`.
+For example, `surrogate=` and `acquisition=` are separate arguments; `surrogate` accepts a `sl.surrogate.Surrogate` or a `sl.surrogate.manager.SurrogateManager`.
 
 ```python
 import numpy as np
-from saealib import MeanPrediction, Optimizer, Problem, max_fe
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate import RBFSurrogate
+import saealib as sl
+from saealib import (
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 
 def objective(x):
@@ -89,12 +91,12 @@ problem = Problem(
     lb=[-5.0] * 3,
     ub=[5.0] * 3,
 )
-manager = GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
+manager = sl.surrogate.manager.Global(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()))
 
 optimizer = Optimizer(
     problem,
     surrogate=manager,
-    acquisition=MeanPrediction(),
+    acquisition=sl.acquisition.MeanPrediction(),
     termination=max_fe(20),
 )
 ```

@@ -16,7 +16,7 @@ from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution._optimization_parts import (
@@ -432,7 +432,7 @@ def _create_runtime(
             "Optimizer(problem, ...)"
         )
     if evaluator is None:
-        evaluator = SerialEvaluator()
+        evaluator = Serial()
     copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
     warnable: list[Any] = []
     tree, diagnostics = _preparation_diagnostics(
@@ -641,7 +641,7 @@ def _inspect_diagnostics(
             ),
         )
     if evaluator is None:
-        evaluator = SerialEvaluator()
+        evaluator = Serial()
     try:
         copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
         _, diagnostics = preparation_diagnostics(copied, problem, evaluator=evaluator)

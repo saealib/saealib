@@ -16,12 +16,12 @@ from _support.strategy_builders import (
 from saealib import (
     AcquisitionFunction,
     AcquisitionResult,
-    CompositeSurrogateManager,
     PointwiseAcquisition,
 )
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.surrogate.manager import Composite
 
 
 def _no_reference(self: Any, archive: Any, rng: Any = None) -> None:
@@ -180,7 +180,7 @@ class _MappingUncertainty(AcquisitionFunction):
 
 def test_requires_uncertainty_mapping_checks_each_channel() -> None:
     problem = optional_constraint_sphere_problem()
-    manager = CompositeSurrogateManager(
+    manager = Composite(
         {
             "objective": rbf_surrogate_manager(),
             "secondary": rbf_surrogate_manager(),
@@ -223,7 +223,7 @@ def test_invalid_requires_uncertainty_mapping_warns_with_channel_problem() -> No
         score = _score
 
     problem = optional_constraint_sphere_problem()
-    manager = CompositeSurrogateManager({"objective": rbf_surrogate_manager()})
+    manager = Composite({"objective": rbf_surrogate_manager()})
     root = diagnostics_root(
         individual_strategy(problem, manager=manager, acquisition=InvalidMapping())
     )

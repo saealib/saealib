@@ -14,8 +14,6 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from saealib import (
     GenomeGA,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
 )
 from saealib.crossover.crossover import Crossover
@@ -24,9 +22,10 @@ from saealib.exceptions import ValidationError
 from saealib.execution._driver import _copy_collection
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
-from saealib.initializer import GenomeInitializer
-from saealib.initializer import RandomInitializer as DrivenRandomInitializer
+from saealib.initializer import Genome
+from saealib.initializer import Random as DrivenRandomInitializer
 from saealib.mutation.mutation import Mutation
+from saealib.parent_selection import Sequential
 from saealib.population.genome import (
     DenseVectorBatch,
     GenomeBatch,
@@ -34,7 +33,8 @@ from saealib.population.genome import (
 )
 from saealib.space import ObjectSpace, VectorSpace
 from saealib.space.space import RepresentationSpec, ValidationResult
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _vector_problem(atol: float, rtol: float = 0.0) -> Problem:
@@ -271,13 +271,13 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
     driven_algorithm = GenomeGA(
         _ObjectCrossover(),
         _ObjectMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
+        Sequential(),
+        Truncation(),
     )
     runtime = _runtime_configured(
         DrivenOptimizer(
-            strategy=DirectStrategy(n_offspring=2, algorithm=driven_algorithm),
-            initializer=GenomeInitializer(8, 8, seed=5),
+            strategy=Direct(n_offspring=2, algorithm=driven_algorithm),
+            initializer=Genome(8, 8, seed=5),
             termination=max_gen(1),
         ),
         driven_problem,

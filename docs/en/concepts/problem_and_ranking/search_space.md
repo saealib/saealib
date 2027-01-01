@@ -74,7 +74,7 @@ See the [API reference](../../api/index.md) for public type import paths.
 
 - [Problem](problem.md): Combines the objective, constraints, optimization directions, and SearchSpace.
 - [Population](../observation_and_state/population.md): Handles `GenomeBatch` values and individual evaluation results.
-- [SurrogateManager](../surrogate_modeling/surrogate_manager.md): Requires the `FeatureEncoder` service.
+- [sl.surrogate.manager.SurrogateManager](../surrogate_modeling/surrogate_manager.md): Requires the `FeatureEncoder` service.
 
 ## References
 

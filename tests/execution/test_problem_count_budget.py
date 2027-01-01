@@ -17,9 +17,13 @@ from _support.problems import constrained_sphere_problem, symbol_sequence_proble
 from _support.strategy_builders import baseline_ga
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
+from saealib import (
+    max_fe,
+    max_gen,
+)
 from saealib.callback import GenerationEndEvent, PostAskEvent
 from saealib.component.position import Position
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     BudgetExhaustedError,
     CheckpointError,
@@ -32,10 +36,11 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.observation import OptimizationState
+from saealib.initializer import Random
 from saealib.problem import InequalityConstraint, Problem
 from saealib.space import SearchSpace, ServiceRegistry, VectorSpace
 from saealib.space.representation import RepresentationSpec
-from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.direct import Direct
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -699,7 +704,7 @@ def test_export_and_restore_keep_several_problem_counts_budgets_and_live_work() 
 def test_problem_must_be_registered_and_arguments_are_required() -> None:
     problem = _vector_problem()
     other = _vector_problem()
-    ledger = _EvaluationLedger(SerialEvaluator(), problem, namespace="counts")
+    ledger = _EvaluationLedger(Serial(), problem, namespace="counts")
     with pytest.raises(TypeError):
         ledger.issue(
             grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
@@ -722,9 +727,9 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
     ledger.register_problem(Position.root(), other)
     assert ledger._record_for(other).key == ("", 1)
     with pytest.raises(TypeError):
-        _EvaluationLedger(SerialEvaluator(), problem, namespace="counts", hard_max_fe=1)  # ty: ignore[unknown-argument]
+        _EvaluationLedger(Serial(), problem, namespace="counts", hard_max_fe=1)  # ty: ignore[unknown-argument]
     with pytest.raises(TypeError):
-        _runtime_configured(object(), problem, SerialEvaluator(), hard_max_fe=1)
+        _runtime_configured(object(), problem, Serial(), hard_max_fe=1)
 
 
 def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
@@ -788,11 +793,11 @@ def test_optimization_state_requires_remaining_fe() -> None:
 def test_role_event_context_reports_remaining_fe() -> None:
     problem = constrained_sphere_problem().derive(hard_max_fe=6)
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=2, algorithm=baseline_ga(problem)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(n_offspring=2, algorithm=baseline_ga(problem)),
+        initializer=Random(2, 2),
         termination=max_gen(3),
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(root, problem, Serial(), seed=1)
     seen: list[tuple[int, int | None]] = []
     try:
         runtime.callbacks.register(
@@ -814,10 +819,10 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     base = constrained_sphere_problem()
     source = base.derive(hard_max_fe=6)
     problem = source.derive(hard_max_fe=10)
-    evaluator = SerialEvaluator()
+    evaluator = Serial()
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem)),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(n_offspring=4, algorithm=baseline_ga(problem)),
+        initializer=Random(4, 4),
         termination=max_gen(99),
     )
     with _run_out(_runtime_configured(root, problem, evaluator, seed=1)) as runtime:
@@ -834,13 +839,11 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     unbounded = constrained_sphere_problem()
     budgeted = unbounded.derive(hard_max_fe=10)
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=baseline_ga(budgeted)),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(n_offspring=4, algorithm=baseline_ga(budgeted)),
+        initializer=Random(4, 4),
         termination=max_gen(99),
     )
-    with _run_out(
-        _runtime_configured(root, budgeted, SerialEvaluator(), seed=1)
-    ) as runtime:
+    with _run_out(_runtime_configured(root, budgeted, Serial(), seed=1)) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
         observation = runtime.optimization.observation
@@ -850,12 +853,12 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
 
     capped_problem = constrained_sphere_problem()
     root = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=baseline_ga(capped_problem)),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(n_offspring=4, algorithm=baseline_ga(capped_problem)),
+        initializer=Random(4, 4),
         termination=max_fe(10),
     )
     with _run_out(
-        _runtime_configured(root, capped_problem, SerialEvaluator(), seed=1)
+        _runtime_configured(root, capped_problem, Serial(), seed=1)
     ) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass

@@ -22,8 +22,6 @@ from _support.strategy_nodes import ScriptedStrategy
 import saealib.execution._driver as driver_module
 from saealib import (
     PSO,
-    RandomInitializer,
-    SteadyStateStrategy,
     max_gen,
 )
 from saealib.callback import (
@@ -41,13 +39,14 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.initializer import GenomeInitializer
+from saealib.initializer import Genome, Random
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
-from saealib.strategy.direct import DirectStrategy
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.strategy import SteadyState
+from saealib.strategy.direct import Direct
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
 
 
 def _rows(collection: Any, name: str) -> list[Any]:
@@ -337,13 +336,13 @@ def test_receive_from_a_sibling_is_refused() -> None:
 
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=callable_sphere_problem(2),
     )
     first = Optimizer(
         strategy=Reaching(lambda: second.receive([1.0, 2.0])),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=callable_sphere_problem(2),
     )
@@ -871,10 +870,10 @@ def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
 
 def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> None:
     problem = callable_sphere_problem(2)
-    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=4, algorithm=baseline_ga(problem))
     child = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(3),
         problem=problem,
     )
@@ -901,8 +900,8 @@ def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> Non
     base = PSO()
     algorithm = type(base)(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
     child = Optimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
-        initializer=RandomInitializer(4, 4),
+        strategy=Direct(n_offspring=4, algorithm=algorithm),
+        initializer=Random(4, 4),
         termination=max_gen(3),
         problem=problem,
     )
@@ -933,11 +932,11 @@ def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> Non
 
 
 def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
-    class RecordingRBF(RBFSurrogate):
+    class RecordingRBF(RBF):
         default_transform: ClassVar = {"x": None}
 
         def __init__(self) -> None:
-            super().__init__(GaussianKernel())
+            super().__init__(Gaussian())
             self.train_x: list[np.ndarray] = []
 
         def fit(self, train_x: Any, train_y: Any) -> Any:
@@ -946,13 +945,13 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
 
     problem = callable_sphere_problem(2)
     surrogate = RecordingRBF()
-    manager = GlobalSurrogateManager(surrogate)
+    manager = Global(surrogate)
     strategy = individual_strategy(
         problem, algorithm=baseline_ga(problem), manager=manager
     )
     child = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(3),
         problem=problem,
     )
@@ -975,10 +974,10 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
 
 def test_steady_state_receiver_takes_the_received_row_without_refilling() -> None:
     problem = callable_sphere_problem(2)
-    strategy = SteadyStateStrategy(algorithm=baseline_ga(problem))
+    strategy = SteadyState(algorithm=baseline_ga(problem))
     child = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(3),
         problem=problem,
     )
@@ -1037,8 +1036,8 @@ def test_a_received_row_is_reported_before_the_results_of_the_step() -> None:
 def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
     problem = weighted_permutation_problem()
     child = Optimizer(
-        strategy=DirectStrategy(n_offspring=None, algorithm=genome_algorithm(problem)),
-        initializer=GenomeInitializer(4, 4),
+        strategy=Direct(n_offspring=None, algorithm=genome_algorithm(problem)),
+        initializer=Genome(4, 4),
         termination=max_gen(3),
         problem=problem,
     )
@@ -1060,8 +1059,12 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
 ) -> None:
     from _support.strategy_builders import baseline_ga
 
-    from saealib import DirectStrategy, Problem, max_fe
+    from saealib import (
+        Problem,
+        max_fe,
+    )
     from saealib.initializer import Initializer
+    from saealib.strategy import Direct
 
     calls = [0]
 
@@ -1089,12 +1092,12 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
             return candidates
 
     inner = Optimizer(
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=Fixed([[0.1], [0.2], [0.3]]),
         termination=max_gen(5),
     )
 
-    class Host(DirectStrategy):
+    class Host(Direct):
         def __init__(self, algorithm, template, target):
             super().__init__(2, algorithm=algorithm)
             self.inner = template

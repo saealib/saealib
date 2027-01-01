@@ -14,41 +14,48 @@ from saealib import (
     GA,
     ComparatorWorstFallback,
     Controller,
-    CrossoverBLXAlpha,
-    DirectStrategy,
     EpsilonSchedule,
     EvaluateAll,
     FixedSchedule,
-    GenerationBasedStrategy,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
     MeanPrediction,
-    MixedFeedback,
-    MutationUniform,
     Optimizer,
     ParameterSchedule,
     Problem,
-    RatioEvaluation,
-    RBFSurrogate,
     ReplaceComponent,
-    SequentialSelection,
     SetParameter,
-    StagnationController,
-    ThresholdController,
-    TrueOnlyFeedback,
-    TruncationSelection,
     linear_epsilon_schedule,
     max_gen,
 )
 from saealib.callback import GenerationStartEvent
-from saealib.controller import SmoothedController
+from saealib.controller import (
+    Smoothed,
+    Stagnation,
+    Threshold,
+)
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import Ratio
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.feedback import (
+    Mixed,
+    TrueOnly,
+)
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective, KNNObjective
+from saealib.survivor_selection import Truncation
 
 
 def _problem() -> Problem:
@@ -65,10 +72,10 @@ def _problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.1),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.1),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -77,20 +84,20 @@ def _children(manager: Any) -> dict[str, Any]:
         "algorithm": _ga(),
         "surrogate_manager": manager,
         "acquisition": MeanPrediction(),
-        "evaluation_planner": RatioEvaluation(0.1, sanitize_nonfinite=True),
-        "feedback_builder": ComparatorWorstFallback(MixedFeedback()),
+        "evaluation_planner": Ratio(0.1, sanitize_nonfinite=True),
+        "feedback_builder": ComparatorWorstFallback(Mixed()),
     }
 
 
 def _direct_optimizer() -> Optimizer:
     return Optimizer(
         _problem(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=_ga(),
             evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnlyFeedback(),
+            feedback_builder=TrueOnly(),
         ),
-        initializer=LHSInitializer(4, 2),
+        initializer=LHS(4, 2),
         termination=max_gen(4),
     )
 
@@ -110,10 +117,8 @@ def test_fixed_schedule_writes_a_parameter_on_the_driven_runtime() -> None:
 
 
 def test_threshold_controller_reads_the_default_source_on_a_default_ib_run() -> None:
-    fallback = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-    )
-    primary = LocalSurrogateManager(RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3))
+    fallback = Global(RBF(Gaussian()), ArchiveObjective())
+    primary = Local(RBF(Gaussian()), KNNObjective(3))
     runtime = Optimizer(_problem(), termination=max_gen(2)).create_runtime(seed=1)
     seen: list[dict[str, Any]] = []
 
@@ -124,7 +129,7 @@ def test_threshold_controller_reads_the_default_source_on_a_default_ib_run() -> 
 
     runtime.add_controller(Observer())
     runtime.add_controller(
-        ThresholdController(
+        Threshold(
             position="strategy.surrogate_manager",
             levels=[(0.0, fallback), (0.5, primary)],
         )
@@ -141,24 +146,24 @@ def test_threshold_controller_reads_the_default_source_on_a_default_ib_run() -> 
         and entry["strategy.surrogate_manager"] is None
         for entry in seen
     )
-    assert manager_type is GlobalSurrogateManager
+    assert manager_type is Global
 
 
 def test_threshold_controller_switches_on_the_observed_accuracy() -> None:
-    fallback = LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        KNNObjectiveSet(3),
+    fallback = Local(
+        RBF(Gaussian()),
+        KNNObjective(3),
         accuracy_evaluator=FixedAccuracyEvaluator(0.9),
     )
-    primary = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        ArchiveObjectiveSet(),
+    primary = Global(
+        RBF(Gaussian()),
+        ArchiveObjective(),
         accuracy_evaluator=FixedAccuracyEvaluator(0.9),
     )
     optimizer = Optimizer(
         _problem(),
-        strategy=IndividualBasedStrategy(0.5, **_children(fallback)),
-        initializer=LHSInitializer(4, 2),
+        strategy=IndividualBased(0.5, **_children(fallback)),
+        initializer=LHS(4, 2),
         termination=max_gen(3),
     )
     runtime = optimizer.create_runtime(seed=1)
@@ -176,7 +181,7 @@ def test_threshold_controller_switches_on_the_observed_accuracy() -> None:
         )()
     )
     runtime.add_controller(
-        ThresholdController(
+        Threshold(
             position="strategy.surrogate_manager",
             levels=[(0.0, fallback), (0.5, primary)],
         )
@@ -191,25 +196,25 @@ def test_threshold_controller_switches_on_the_observed_accuracy() -> None:
         accuracy is not None and accuracy.metrics["spearman"] == pytest.approx(0.9)
         for accuracy in seen
     )
-    assert manager_type is GlobalSurrogateManager
+    assert manager_type is Global
 
 
 def test_smoothed_controller_retunes_gen_ctrl_on_the_driven_runtime() -> None:
-    primary = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        ArchiveObjectiveSet(),
+    primary = Global(
+        RBF(Gaussian()),
+        ArchiveObjective(),
         accuracy_evaluator=FixedAccuracyEvaluator(1.0),
     )
     gb_children = _children(primary)
     gb_children["evaluation_planner"] = EvaluateAll()
     optimizer = Optimizer(
         _problem(),
-        strategy=GenerationBasedStrategy(1, **gb_children),
-        initializer=LHSInitializer(4, 2),
+        strategy=GenerationBased(1, **gb_children),
+        initializer=LHS(4, 2),
         termination=max_gen(2),
     )
     runtime = optimizer.create_runtime(seed=1)
-    controller = SmoothedController(gm_max=5, gm_min=0, update_rate=0.5)
+    controller = Smoothed(gm_max=5, gm_min=0, update_rate=0.5)
     runtime.add_controller(controller)
     try:
         runtime.run()
@@ -223,7 +228,7 @@ def test_smoothed_controller_retunes_gen_ctrl_on_the_driven_runtime() -> None:
 
 def test_stagnation_controller_fires_on_the_driven_runtime() -> None:
     runtime = _direct_optimizer().create_runtime(seed=1)
-    controller = StagnationController(
+    controller = Stagnation(
         patience=2,
         commands=[SetParameter("comparator.constraint_rule", "eps_cv", 0.25)],
         measure=lambda state: 1.0,
@@ -263,30 +268,28 @@ def test_epsilon_schedule_runs_on_the_driven_runtime() -> None:
 
 
 def test_smoothed_controller_writes_to_a_replacement_strategy_in_one_commit() -> None:
-    primary = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        ArchiveObjectiveSet(),
+    primary = Global(
+        RBF(Gaussian()),
+        ArchiveObjective(),
         accuracy_evaluator=FixedAccuracyEvaluator(1.0),
     )
     gb_children = _children(primary)
     gb_children["evaluation_planner"] = EvaluateAll()
     optimizer = Optimizer(
         _problem(),
-        strategy=GenerationBasedStrategy(1, **gb_children),
-        initializer=LHSInitializer(4, 2),
+        strategy=GenerationBased(1, **gb_children),
+        initializer=LHS(4, 2),
         termination=max_gen(3),
     )
     runtime = optimizer.create_runtime(seed=1, on_rejection="stop")
-    runtime.add_controller(SmoothedController(gm_max=5, gm_min=0, update_rate=0.5))
+    runtime.add_controller(Smoothed(gm_max=5, gm_min=0, update_rate=0.5))
     try:
         assert runtime.step().value == "advanced"
         before = runtime.optimizer.strategy
         replacement_children = _children(primary)
         replacement_children["evaluation_planner"] = EvaluateAll()
         runtime.request(
-            ReplaceComponent(
-                "strategy", GenerationBasedStrategy(1, **replacement_children)
-            )
+            ReplaceComponent("strategy", GenerationBased(1, **replacement_children))
         )
         assert runtime.step().value == "advanced"
         after = runtime.optimizer.strategy
@@ -581,16 +584,16 @@ def test_parameter_schedule_resizes_the_population_during_a_run(
     checked_runtime,
 ) -> None:
     algorithm = GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
         population_size=4,
     )
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=LHSInitializer(5, 4),
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(5, 4),
         termination=max_gen(5),
     )
     sizes: list[int] = []

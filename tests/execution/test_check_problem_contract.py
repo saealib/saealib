@@ -22,16 +22,16 @@ from saealib import (
     Optimizer,
     Problem,
     ProblemView,
-    RandomInitializer,
     ReplaceComponent,
     ReplacementRejectedError,
-    SerialEvaluator,
     Severity,
     max_gen,
 )
 from saealib.component import Component, Position
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution.islands import Islands
+from saealib.initializer import Random
 
 
 def _problem() -> Problem:
@@ -80,7 +80,7 @@ class Recording(Component):
 def _root_with(component: Component) -> Optimizer:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         problem=_problem(),
     )
@@ -116,7 +116,7 @@ def test_third_party_check_problem_refusal_is_reported_by_validate_and_diagnose(
 def test_third_party_check_problem_refuses_a_component_entering_mid_run() -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         problem=_problem(),
     )
@@ -171,7 +171,7 @@ def test_branch_copy_check_problem_receives_the_copy_problem_view() -> None:
     strategy.extra = recorder  # type: ignore[attr-defined]
     inner = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     outer = _branch_problem(2)
@@ -183,7 +183,7 @@ def test_branch_copy_check_problem_receives_the_copy_problem_view() -> None:
                 getattr(caller, "inner"),
                 key="view",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             component = getattr(child.strategy, "extra")
             checked["before"] = len(component.seen)
@@ -220,7 +220,7 @@ def test_solve_copy_check_problem_receives_the_copy_problem_view() -> None:
     strategy.extra = CopyRecorder()  # type: ignore[attr-defined]
     inner = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     outer = _branch_problem(2)
@@ -232,7 +232,7 @@ def test_solve_copy_check_problem_receives_the_copy_problem_view() -> None:
                 getattr(caller, "inner"),
                 key="view",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _root, _caller, _statuses = _branch_run(

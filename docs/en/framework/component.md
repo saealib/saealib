@@ -22,7 +22,7 @@ A component without declarations keeps every setting fixed for the run.
 
 ## Roles and behavior
 
-Behavior is carried by role methods defined on a component base class such as `Algorithm`, `OptimizationStrategy`, `Initializer`, `Surrogate`, `AcquisitionFunction`, `Evaluator`, or `Comparator`.
+Behavior is carried by role methods defined on a component base class such as `sl.algorithm.Algorithm`, `sl.strategy.OptimizationStrategy`, `sl.initializer.Initializer`, `sl.surrogate.Surrogate`, `sl.acquisition.AcquisitionFunction`, `sl.evaluator.Evaluator`, or `sl.comparator.Comparator`.
 `role_method`, `roles_of`, and `register_role` in `saealib.component` expose the role table; a user normally subclasses the base class instead of registering a new role.
 Role methods are validated for compatible overrides, and calls made through a role boundary are observed by the runtime.
 
@@ -30,11 +30,12 @@ Components do not hold the working collections they update through `Population` 
 
 ```python
 import numpy as np
-from saealib import Mutation, runtime_parameters
+import saealib as sl
+from saealib import runtime_parameters
 
 
 @runtime_parameters("step_scale")
-class ScaledMutation(Mutation):
+class ScaledMutation(sl.mutation.Mutation):
     def __init__(self, base_scale=0.1):
         self.base_scale = base_scale
         self.step_scale = 1.0
@@ -50,14 +51,14 @@ A run binds `rng` and `problem` while the component is active, and a change to `
 
 ## Progress counters
 
-A component reads the counters of its optimization through `self.progress` inside a run or a `standalone` block. Each read returns a fresh `Progress` carrying `step`, `fe`, `gen`, and `decision_count`: `fe` counts submitted rows, so it also advances inside `ask` when `solve()` evaluates the same problem, includes rows still in flight with asynchronous evaluation, and includes rows that arrived earlier in the same step when the run refills; `gen` counts finished generations. Inside a termination condition each counter equals the same counter of the observation. `max_fe` is the evaluation bound known from the termination and the problem's `source` chain, and `ratio` is `min(1, fe / max_fe)`, or `1` when `max_fe` is `0`. See [Termination](../concepts/execution_and_evaluation/termination.md) for the bound rules, `reads = ("progress.max_fe",)`, and islands.
+A component reads the counters of its optimization through `self.progress` inside a run or a `standalone` block. Each read returns a fresh `Progress` carrying `step`, `fe`, `gen`, and `decision_count`: `fe` counts submitted rows, so it also advances inside `ask` when `solve()` evaluates the same problem, includes rows still in flight with asynchronous evaluation, and includes rows that arrived earlier in the same step when the run refills; `gen` counts finished generations. Inside a termination condition each counter equals the same counter of the observation. `max_fe` is the evaluation bound known from the termination and the problem's `source` chain, and `ratio` is `min(1, fe / max_fe)`, or `1` when `max_fe` is `0`. See [sl.termination.Termination](../concepts/execution_and_evaluation/termination.md) for the bound rules, `reads = ("progress.max_fe",)`, and islands.
 
 ```python
 import numpy as np
 import saealib as sl
 
 
-class RecordedMutation(sl.MutationPolynomial):
+class RecordedMutation(sl.mutation.Polynomial):
     reads = ("progress.max_fe",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -75,15 +76,15 @@ optimizer = sl.Optimizer(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
     ),
-    strategy=sl.DirectStrategy(
-        algorithm=sl.GA(
-            sl.CrossoverSBX(prob=0.9, eta=15),
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            sl.crossover.SBX(prob=0.9, eta=15),
             RecordedMutation(eta=20),
-            sl.TournamentSelection(2),
-            sl.TruncationSelection(),
+            sl.parent_selection.Tournament(2),
+            sl.survivor_selection.Truncation(),
         )
     ),
-    initializer=sl.RandomInitializer(4, 4),
+    initializer=sl.initializer.Random(4, 4),
     termination=sl.max_fe(12),
 )
 with optimizer.create_runtime(seed=0) as runtime:
@@ -115,7 +116,7 @@ import numpy as np
 import saealib as sl
 
 
-class CountingMutation(sl.MutationPolynomial):
+class CountingMutation(sl.mutation.Polynomial):
     writes = ("shared.count",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -123,7 +124,7 @@ class CountingMutation(sl.MutationPolynomial):
         return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
-class RecordingCrossover(sl.CrossoverSBX):
+class RecordingCrossover(sl.crossover.SBX):
     reads = ("shared.count",)
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
@@ -140,15 +141,15 @@ optimizer = sl.Optimizer(
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
     ),
-    strategy=sl.DirectStrategy(
-        algorithm=sl.GA(
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
             RecordingCrossover(prob=0.9, eta=15),
             CountingMutation(eta=20),
-            sl.TournamentSelection(2),
-            sl.TruncationSelection(),
+            sl.parent_selection.Tournament(2),
+            sl.survivor_selection.Truncation(),
         )
     ),
-    initializer=sl.RandomInitializer(4, 4),
+    initializer=sl.initializer.Random(4, 4),
     termination=sl.max_gen(2),
     shared={"count": 0},
 )
@@ -166,7 +167,7 @@ import saealib as sl
 from saealib.execution.driving import Proposal
 
 
-class OffsetMutation(sl.MutationPolynomial):
+class OffsetMutation(sl.mutation.Polynomial):
     reads = ("shared.offset",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -177,21 +178,21 @@ class OffsetMutation(sl.MutationPolynomial):
 
 
 template = sl.Optimizer(
-    strategy=sl.DirectStrategy(
-        algorithm=sl.GA(
-            sl.CrossoverSBX(prob=0.9, eta=15),
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            sl.crossover.SBX(prob=0.9, eta=15),
             OffsetMutation(eta=20),
-            sl.TournamentSelection(2),
-            sl.TruncationSelection(),
+            sl.parent_selection.Tournament(2),
+            sl.survivor_selection.Truncation(),
         )
     ),
-    initializer=sl.RandomInitializer(2, 2),
+    initializer=sl.initializer.Random(2, 2),
     termination=sl.max_gen(1),
     shared={"offset": 0.0},
 )
 
 
-class LocalSearch(sl.OptimizationStrategy):
+class LocalSearch(sl.strategy.OptimizationStrategy):
     requires_surrogate = False
     reads = ("progress.step",)
 
@@ -223,7 +224,7 @@ problem = sl.Problem(
 optimizer = sl.Optimizer(
     problem,
     strategy=LocalSearch(template),
-    initializer=sl.RandomInitializer(1, 1),
+    initializer=sl.initializer.Random(1, 1),
     termination=sl.max_gen(1),
 )
 with optimizer.create_runtime(seed=0) as runtime:
@@ -239,10 +240,9 @@ The library copies the values of custom columns declared by components into `mai
 ```python
 import numpy as np
 import saealib as sl
-from saealib.algorithm.base import Algorithm
 
 
-class TwoArchives(Algorithm):
+class TwoArchives(sl.algorithm.Algorithm):
     writes = ("archives.elite",)
     reads = ("archives.main",)
 
@@ -266,17 +266,17 @@ class TwoArchives(Algorithm):
 
 ## Standalone blocks
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. The counters of a block remain as given; while a strategy with inner generations runs, its finished inner generations are added to `gen`. `GenerationBasedStrategy.propose` starts again from the given `gen`; an overridden `propose` that reads `self.progress.gen` before it calls `super().propose()` still sees the finished inner generations of the preceding proposal in the same block. Open a new block for each step; runs are not affected. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `self.progress.max_fe` and `self.progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component that declares `reads = ("progress.max_fe",)`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. The counters of a block remain as given; while a strategy with inner generations runs, its finished inner generations are added to `gen`. `sl.strategy.GenerationBased.propose` starts again from the given `gen`; an overridden `propose` that reads `self.progress.gen` before it calls `super().propose()` still sees the finished inner generations of the preceding proposal in the same block. Open a new block for each step; runs are not affected. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `self.progress.max_fe` and `self.progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component that declares `reads = ("progress.max_fe",)`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
 
 ```python
 import numpy as np
 import saealib as sl
 
-ga = sl.GA(
-    sl.CrossoverSBX(prob=0.9, eta=15),
-    sl.MutationPolynomial(eta=20),
-    sl.TournamentSelection(2),
-    sl.TruncationSelection(),
+ga = sl.algorithm.GA(
+    sl.crossover.SBX(prob=0.9, eta=15),
+    sl.mutation.Polynomial(eta=20),
+    sl.parent_selection.Tournament(2),
+    sl.survivor_selection.Truncation(),
 )
 bounds = (np.full(2, -1.0), np.full(2, 1.0))
 with sl.standalone(
@@ -295,14 +295,14 @@ To tell "not given" from a given value, use `None`, or a member of an `enum` def
 
 ```python
 import enum
-from saealib import CrossoverBLXAlpha
+import saealib as sl
 
 
 class Scale(enum.Enum):
     AUTO = "auto"
 
 
-class ScaledCrossover(CrossoverBLXAlpha):
+class ScaledCrossover(sl.crossover.BLXAlpha):
     def __init__(self, scale=Scale.AUTO):
         self.scale = scale
         super().__init__(prob=0.9, alpha=0.4 if scale is Scale.AUTO else scale)
@@ -315,7 +315,7 @@ Components are bound when `Optimizer.create_runtime()` prepares the run's copy. 
 
 ## Outside population changes and rollback
 
-`Algorithm.tell()` and `OptimizationStrategy.apply_results()` return the next `Population`, leave the given populations and arrays unchanged, and return a `Population` (returning `None` is refused, as is a population with repeated candidate IDs, with `duplicate_population_ids`). The same contract applies inside `standalone` blocks. Repeated seats (for example particles sharing one solution ID) are kept in method state, not as duplicate population rows.
+`sl.algorithm.Algorithm.tell()` and `sl.strategy.OptimizationStrategy.apply_results()` return the next `Population`, leave the given populations and arrays unchanged, and return a `Population` (returning `None` is refused, as is a population with repeated candidate IDs, with `duplicate_population_ids`). The same contract applies inside `standalone` blocks. Repeated seats (for example particles sharing one solution ID) are kept in method state, not as duplicate population rows.
 
 A role call is rolled back when it raises: component attributes, slots, built-in containers (`list`, `dict` including `Counter`, `OrderedDict`, `defaultdict`, and subclasses with their own attributes and update methods, `set`, `deque`, `bytearray`, `array`), user objects and their `__slots__`, owned NumPy generators, Python `random.Random` state, and `saealib.population` objects such as `Population` return to their values at the call boundary, including changes made in nested components and `shared` values written inside the failed call. Iterators such as `itertools.count` and other objects whose state is not held in ordinary attributes are not restored; keep the current position in an ordinary integer attribute when it must roll back. State held in objects from excluded packages (`sklearn`, `torch`, `scipy`, `deap`, `pymoo`, `joblib`, `xgboost`, `lightgbm`) is not copied or restored, including instances of user classes derived from classes in those packages. On any rollback, of a role call or of a step, one `RuntimeWarning` names every component attribute that reaches such an object through built-in containers or user objects, with its module (for example `MyStrategy.model (sklearn.linear_model._base)`), and says that it was not restored and may have changed. Holders such as a bound method (`model.predict`), a `functools.partial`, a closure, or a class attribute are not named. The warning does not prove that the object changed: it is emitted whether or not the object's content changed, and successful calls do not inspect the object's content. A fitted estimator therefore remains fitted with the coefficients and other state it has when the rollback occurs. A warning does not replace the original failure even when `RuntimeWarning` is treated as an error. An attribute that cannot be copied raises `ConfigurationError` (`uncopyable_attribute`) naming the attribute when a failed call has to restore its change; a successful call does not check copyability, so a lock or another noncopyable object assigned during a successful call is kept and is only detected later if a failed call has to restore it. An inner role call that fails restores only its own changes, so an outer method may catch the failure and keep earlier successful work.
 

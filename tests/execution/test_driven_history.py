@@ -13,7 +13,7 @@ from _support.problems import optional_constraint_sphere_problem
 from _support.state_checks import observation_state
 from _support.strategy_builders import individual_strategy
 
-from saealib import IndividualBasedStrategy, Problem
+from saealib import Problem
 from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.execution._driven_history import (
@@ -36,6 +36,7 @@ from saealib.population import Archive, ParetoArchive, Population, PopulationAtt
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.space import ObjectSpace
 from saealib.space.representation import RepresentationSpec
+from saealib.strategy import IndividualBased
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
 
 
@@ -863,7 +864,7 @@ def test_decision_proposal_carries_acquisition_scores() -> None:
         problem, individual_strategy(problem), termination=None
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        proposal = root_strategy(run, IndividualBasedStrategy).propose(
+        proposal = root_strategy(run, IndividualBased).propose(
             run.optimization.published.population,
             run.optimization.published.archive,
             limit=None,

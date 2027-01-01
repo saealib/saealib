@@ -35,7 +35,7 @@ When the main archive holds no true answer inside the bounds, `Result.x` and `Re
 | `problem` | Read-only `ProblemView`; direct objective entry points are refused and constraints are read-only references |
 | `direction` | Read-only objective direction array |
 | `n_obj` | Number of objectives |
-| `comparator` | `Comparator` resolved for the optimization |
+| `comparator` | `sl.comparator.Comparator` resolved for the optimization |
 | `tree` | Read-only component tree of the optimization |
 | `surrogate_accuracy` | Read-only mapping from component position to reported accuracy |
 | `key` | Branch or solve key of the optimization, or `None` |
@@ -72,7 +72,13 @@ Arrays returned by `History.channel()`, `History.blocks()`, `History.get()`, and
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
+from saealib import (
+    GenerationEndEvent,
+    Optimizer,
+    Problem,
+    max_fe,
+)
 
 problem = Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
@@ -84,7 +90,7 @@ problem = Problem(
 )
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
+    initializer=sl.initializer.LHS(8, 4),
     termination=max_fe(20),
 )
 counts = []
@@ -103,11 +109,11 @@ print(final.fe, result.x.shape, len(counts) > 0)
 | Boundary | Value passed | Who uses it |
 |---|---|---|
 | Observation to callbacks and termination | Read-only `OptimizationState` | `CallbackManager` handlers, termination conditions, controllers |
-| Strategy role | Working `Population` and `Archive` arguments | `OptimizationStrategy.propose()` / `apply_results()` |
-| Algorithm role | Working collections and `FeedbackResult` | `Algorithm.ask()` / `tell()` |
+| Strategy role | Working `Population` and `Archive` arguments | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
+| Algorithm role | Working collections and `FeedbackResult` | `sl.algorithm.Algorithm.ask()` / `tell()` |
 | Published collection | Read-only views with `get_array()`, `get()`, `extract()` | User inspection and result selection |
 
-A runtime change is made with `runtime.request(SetParameter(...))`, `runtime.request(ReplaceComponent(...))`, a `Controller`, or `component.pending.name = value`; it is applied at the next commit point rather than by mutating a published state.
+A runtime change is made with `runtime.request(SetParameter(...))`, `runtime.request(ReplaceComponent(...))`, a `sl.controller.Controller`, or `component.pending.name = value`; it is applied at the next commit point rather than by mutating a published state.
 
 ## Related components
 

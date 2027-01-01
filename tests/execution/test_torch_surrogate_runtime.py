@@ -1,4 +1,4 @@
-"""TorchSurrogate on the driven runtime."""
+"""Torch on the driven runtime."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from saealib.component import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.torch_surrogate import TorchSurrogate
+from saealib.surrogate.manager import Global
+from saealib.surrogate.torch_surrogate import Torch
 
 
 def _dropout_model() -> nn.Module:
@@ -34,8 +34,8 @@ def _dropout_model() -> nn.Module:
 
 
 def _run(template: nn.Module, *, fail_second: bool):
-    surrogate = TorchSurrogate(copy.deepcopy(template), epochs=5)
-    manager = GlobalSurrogateManager(surrogate)
+    surrogate = Torch(copy.deepcopy(template), epochs=5)
+    manager = Global(surrogate)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
     predictions: list[np.ndarray] = []
@@ -83,7 +83,7 @@ def test_failed_trial_and_retry_match_a_clean_run_and_restore_working_model() ->
 
 def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> None:
     problem = optional_constraint_sphere_problem()
-    manager = GlobalSurrogateManager(TorchSurrogate(_dropout_model(), epochs=5))
+    manager = Global(Torch(_dropout_model(), epochs=5))
     strategy = individual_strategy(problem, manager=manager)
     evaluator = ScriptedEvaluator()
     with (
@@ -111,7 +111,7 @@ def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> N
 def test_portable_checkpointing_refuses_a_torch_surrogate_as_a_replacement() -> None:
     problem = optional_constraint_sphere_problem()
     strategy = individual_strategy(problem)
-    replacement = GlobalSurrogateManager(TorchSurrogate(_dropout_model(), epochs=5))
+    replacement = Global(Torch(_dropout_model(), epochs=5))
     with _ib_runtime(
         problem,
         strategy,

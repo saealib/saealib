@@ -15,12 +15,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import baseline_ga
 
 from saealib import (
-    DirectStrategy,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     MeanPrediction,
-    PreSelectionStrategy,
-    SteadyStateStrategy,
     max_gen,
 )
 from saealib.callback import (
@@ -43,10 +38,17 @@ from saealib.callback import (
     SurrogateStartEvent,
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.initializer import RandomInitializer as DrivenRandom
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import LocalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.initializer import Random as DrivenRandom
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+    SteadyState,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Local
+from saealib.surrogate.rbf_kernel import Gaussian
 
 _EVENT_TYPES = (
     RunStartEvent,
@@ -83,7 +85,7 @@ def _driven_generation(strategy: Any, problem: Any, algorithm: Any) -> Any:
 def _driven_surrogate(strategy: Any, problem: Any, algorithm: Any) -> Any:
     del problem
     strategy.algorithm = algorithm
-    strategy.surrogate_manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    strategy.surrogate_manager = Local(RBF(Gaussian()))
     strategy.acquisition = MeanPrediction()
     return strategy
 
@@ -169,22 +171,22 @@ _SURROGATE_ITERATIVE_EVENTS = _RUN_START + _ITERATIVE_GENERATION * 2 + _RUN_END
 @pytest.mark.parametrize(
     ("driven_factory", "strategy_factory", "expected"),
     [
-        (_driven_plain, DirectStrategy, _PLAIN_EVENTS),
-        (_driven_plain, SteadyStateStrategy, _PLAIN_EVENTS),
-        (_driven_generation, lambda: GenerationBasedStrategy(0), _PLAIN_EVENTS),
+        (_driven_plain, Direct, _PLAIN_EVENTS),
+        (_driven_plain, SteadyState, _PLAIN_EVENTS),
+        (_driven_generation, lambda: GenerationBased(0), _PLAIN_EVENTS),
         (
             _driven_surrogate,
-            lambda: GenerationBasedStrategy(1),
+            lambda: GenerationBased(1),
             _SURROGATE_GENERATION_EVENTS,
         ),
         (
             _driven_surrogate,
-            lambda: IndividualBasedStrategy(0.4),
+            lambda: IndividualBased(0.4),
             _SURROGATE_ITERATIVE_EVENTS,
         ),
         (
             _driven_surrogate,
-            lambda: PreSelectionStrategy(10, 3),
+            lambda: PreSelection(10, 3),
             _SURROGATE_ITERATIVE_EVENTS,
         ),
     ],

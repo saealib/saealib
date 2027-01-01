@@ -1,6 +1,11 @@
 """Run two optimizations as a ring of migrating islands."""
 
-from saealib import PSO, DirectStrategy, Islands, LHSInitializer, Optimizer, max_fe
+import saealib as sl
+from saealib import (
+    Islands,
+    Optimizer,
+    max_fe,
+)
 
 try:
     from examples._support import reference_problem
@@ -14,8 +19,8 @@ def main():
     optimizers = tuple(
         Optimizer(
             problem.derive(),
-            strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
-            initializer=LHSInitializer(2, 2, seed),
+            strategy=sl.strategy.Direct(n_offspring=2, algorithm=sl.algorithm.PSO()),
+            initializer=sl.initializer.LHS(2, 2, seed),
             termination=max_fe(4),
         )
         for seed in (7, 11)

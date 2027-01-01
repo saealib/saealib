@@ -1,18 +1,12 @@
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    PSO,
-    BatchExpectedImprovement,
-    GlobalSurrogateManager,
-    LHSInitializer,
     Optimizer,
-    PreSelectionStrategy,
     max_fe,
 )
-from saealib.surrogate.training_set import ArchiveObjectiveSet
 from saealib.surrogate import (
     PredictionChannel,
-    Surrogate,
     SurrogatePrediction,
 )
 
@@ -22,7 +16,7 @@ except ModuleNotFoundError:
     from _support import reference_problem
 
 
-class CorrelatedQuadraticSurrogate(Surrogate):
+class CorrelatedQuadraticSurrogate(sl.surrogate.Surrogate):
     """Small deterministic joint-posterior surrogate for this example."""
 
     provides_uncertainty = True
@@ -58,14 +52,14 @@ def main():
     problem = reference_problem()
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(2, 2, 29),
-        algorithm=PSO(),
-        surrogate=GlobalSurrogateManager(
+        initializer=sl.initializer.LHS(2, 2, 29),
+        algorithm=sl.algorithm.PSO(),
+        surrogate=sl.surrogate.manager.Global(
             CorrelatedQuadraticSurrogate(correlation=0.75),
-            ArchiveObjectiveSet(),
+            sl.surrogate.training_set.ArchiveObjective(),
         ),
-        acquisition=BatchExpectedImprovement(n_draws=512),
-        strategy=PreSelectionStrategy(4, 2),
+        acquisition=sl.acquisition.BatchExpectedImprovement(n_draws=512),
+        strategy=sl.strategy.PreSelection(4, 2),
         termination=max_fe(6),
     )
     with optimizer.create_runtime(seed=29) as runtime:

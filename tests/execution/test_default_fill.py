@@ -9,14 +9,10 @@ import pytest
 
 from saealib import (
     PSO,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
-    NSGA3Comparator,
-    PreSelectionStrategy,
     Problem,
     max_gen,
 )
+from saealib.comparator import NSGA3
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
@@ -24,10 +20,16 @@ from saealib.execution._bindings import _fill_defaults
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.initializer import (
-    LHSInitializer,
-    RandomInitializer,
+    LHS,
+    Random,
 )
 from saealib.registry import to_spec
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+)
 from saealib.termination import Termination
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 
@@ -76,8 +78,8 @@ def _mixed_problem() -> Problem:
 def _kind(type_name: str) -> str:
     last = type_name.rsplit(".", 1)[-1]
     aliases = {
-        "_StrategyRatioPlanner": "RatioEvaluation",
-        "_StrategyTopKPlanner": "TopKEvaluation",
+        "_StrategyRatioPlanner": "Ratio",
+        "_StrategyTopKPlanner": "TopK",
     }
     if last in aliases:
         return aliases[last]
@@ -114,14 +116,14 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     _fill_defaults(optimizer, problem)
 
     strategy = optimizer.strategy
-    assert isinstance(strategy, IndividualBasedStrategy)
+    assert isinstance(strategy, IndividualBased)
     assert type(strategy.algorithm).__name__ == "GA"
-    assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
+    assert type(strategy.surrogate_manager).__name__ == "Local"
     assert type(strategy.acquisition).__name__ == "MeanPrediction"
-    from saealib.evaluation_planner import RatioEvaluation
+    from saealib.evaluation_planner import Ratio
 
-    assert isinstance(strategy.evaluation_planner, RatioEvaluation)
-    assert type(optimizer.initializer).__name__ == "LHSInitializer"
+    assert isinstance(strategy.evaluation_planner, Ratio)
+    assert type(optimizer.initializer).__name__ == "LHS"
     assert (
         optimizer.initializer.n_init_population,
         optimizer.initializer.n_init_archive,
@@ -133,23 +135,23 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     ("strategy_factory", "algorithm_type", "filled_children"),
     (
         (
-            lambda: IndividualBasedStrategy(0.1),
+            lambda: IndividualBased(0.1),
             "GA",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
         (
-            lambda: GenerationBasedStrategy(5),
+            lambda: GenerationBased(5),
             "GA",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
-        (DirectStrategy, "GA", {"algorithm"}),
+        (Direct, "GA", {"algorithm"}),
         (
-            lambda: PreSelectionStrategy(8, 2),
+            lambda: PreSelection(8, 2),
             "GA",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
         (
-            lambda: IndividualBasedStrategy(0.1, algorithm=PSO()),
+            lambda: IndividualBased(0.1, algorithm=PSO()),
             "PSO",
             {"surrogate_manager", "acquisition"},
         ),
@@ -166,7 +168,7 @@ def test_omitted_strategy_children_have_the_expected_defaults(
     strategy = optimizer.strategy
     assert type(strategy.algorithm).__name__ == algorithm_type
     if "surrogate_manager" in filled_children:
-        assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
+        assert type(strategy.surrogate_manager).__name__ == "Local"
         assert type(strategy.acquisition).__name__ == "MeanPrediction"
     assert {
         record[0] for record in strategy._default_component_provenance
@@ -181,28 +183,28 @@ def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
     problem = _problem()
     omitted = driving.Optimizer(problem)
     _fill_defaults(omitted, problem)
-    assert isinstance(omitted.initializer, LHSInitializer)
+    assert isinstance(omitted.initializer, LHS)
     assert isinstance(omitted.termination, Termination)
     assert omitted._omitted_components == set()
 
     explicit = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.1),
+        strategy=IndividualBased(0.1),
         initializer=None,
         termination=None,
     )
     _fill_defaults(explicit, problem)
     assert explicit.initializer is None
     assert explicit.termination is None
-    assert isinstance(explicit.strategy, IndividualBasedStrategy)
+    assert isinstance(explicit.strategy, IndividualBased)
 
 
 def test_inner_omitted_termination_is_refused_with_its_position() -> None:
     problem = _problem()
     inner = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.4),
-        initializer=RandomInitializer(6, 4),
+        strategy=IndividualBased(0.4),
+        initializer=Random(6, 4),
     )
     islands = Islands([inner])
     with pytest.raises(ConfigurationError) as refused:
@@ -218,7 +220,7 @@ def test_inner_omitted_termination_is_refused_with_its_position() -> None:
 
     explicit_inner = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.4),
+        strategy=IndividualBased(0.4),
         initializer=None,
         termination=None,
     )
@@ -227,8 +229,8 @@ def test_inner_omitted_termination_is_refused_with_its_position() -> None:
     _fill_defaults(allowed, problem)
     inner = allowed.islands[0]
     assert inner.termination is None
-    assert isinstance(inner.strategy, IndividualBasedStrategy)
-    assert isinstance(explicit_inner.strategy, IndividualBasedStrategy)
+    assert isinstance(inner.strategy, IndividualBased)
+    assert isinstance(explicit_inner.strategy, IndividualBased)
 
 
 def test_default_sizes_follow_the_placed_comparator_reference_points() -> None:
@@ -240,7 +242,7 @@ def test_default_sizes_follow_the_placed_comparator_reference_points() -> None:
     problem = _problem()
     optimizer = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.1),
+        strategy=IndividualBased(0.1),
         comparator=_ReferencePointComparator(),
     )
     _fill_defaults(optimizer, problem)
@@ -255,8 +257,8 @@ def test_nsga3_defaults_align_population_and_archive_to_reference_points() -> No
     )
     optimizer = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.1),
-        comparator=NSGA3Comparator(points),
+        strategy=IndividualBased(0.1),
+        comparator=NSGA3(points),
     )
 
     _fill_defaults(optimizer, problem)
@@ -294,7 +296,7 @@ def test_filled_defaults_are_reported_by_preparation_provenance() -> None:
 def test_filling_does_not_change_a_reused_strategy() -> None:
     first_problem = _problem()
     second_problem = _biobjective_problem()
-    shared = IndividualBasedStrategy(0.1)
+    shared = IndividualBased(0.1)
 
     first = driving.Optimizer(first_problem, strategy=shared)
     _fill_defaults(first, first_problem)
@@ -315,7 +317,7 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     assert first.strategy.acquisition is not second.strategy.acquisition
     assert "direction" not in first_acquisition["params"]
 
-    fresh = driving.Optimizer(second_problem, strategy=IndividualBasedStrategy(0.1))
+    fresh = driving.Optimizer(second_problem, strategy=IndividualBased(0.1))
     _fill_defaults(fresh, second_problem)
     assert second_acquisition == _normalized(to_spec(fresh.strategy.acquisition))
 

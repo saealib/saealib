@@ -108,7 +108,7 @@ print(f"feasible: {feasible.sum()} / {len(feasible)}")
 `result.feasible` tells whether the solutions in `result.x`/`result.f` satisfy every constraint; when it is `False`, they are the evaluated solutions with the minimum `cv`.
 The same decision drives `result.x`/`result.f`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive.
 It therefore does not depend on how violations are aggregated into `cv` or on any ε relaxation used during search.
-With `GenerationBasedStrategy` and `gen_ctrl > 0`, the final population may contain predicted rows with placeholder `g=0`, depending on the algorithm's `tell()` implementation; for example, GA can retain them.
+With `sl.strategy.GenerationBased` and `gen_ctrl > 0`, the final population may contain predicted rows with placeholder `g=0`, depending on the algorithm's `tell()` implementation; for example, GA can retain them.
 The `feasible_ratio` and `min_cv` in History's `summary` are computed only over the rows of `state.population` that were truly evaluated, so these rows are not counted; both are NaN when no row has been truly evaluated.
 True evaluation values remain in the archive.
 The default criterion of `result.best()` and `result.front()` uses that decision as well: feasible solutions come first and are then filtered by Pareto dominance.
@@ -120,7 +120,7 @@ A supplied criterion keeps its own constraint rule and ranks the rows with the s
 `Problem` evaluates constraints and decides feasibility from their definitions. It does not aggregate violations or correct objective values.
 The optimizer turns the raw per-constraint violations into `cv` and orders infeasible solutions with it; `cv` does not decide feasibility.
 
-Pass an aggregation function or a `ViolationAggregator` to `minimize(..., violation_aggregator=...)`, `maximize(..., violation_aggregator=...)`, or `Optimizer(problem, violation_aggregator=...)`.
+Pass an aggregation function or a `sl.problem.ViolationAggregator` to `minimize(..., violation_aggregator=...)`, `maximize(..., violation_aggregator=...)`, or `Optimizer(problem, violation_aggregator=...)`.
 The default sums the per-constraint violations.
 The function is always called with all three arguments `f(violations, x, g)`:
 
@@ -170,36 +170,37 @@ result = minimize(
 )
 ```
 
-For reusable components, subclass `ViolationAggregator` and implement `aggregate(self, violations, x, g)`.
+For reusable components, subclass `sl.problem.ViolationAggregator` and implement `aggregate(self, violations, x, g)`.
 Replacing an aggregator or changing its parameters at a commit point recomputes `cv` from stored `g` without running evaluations and rolls back on failure.
 See [Constraints and violation aggregation](../concepts/problem_and_ranking/constraints.md) for the full contract and the former epsilon aggregation written as a function of raw `g`.
 
-Repair uses the same optimizer-owned pattern: `repair=` takes one `Repair` or a sequence of parts, applies them in order, and then always clips to the bounds and rounds integer and categorical variables.
-Built-in parts are `BoundReflect`, `BoundReinit`, and `GradientRepair(max_iter=1, epsilon=1e-6)`.
+Repair uses the same optimizer-owned pattern: `repair=` takes one `sl.repair.Repair` or a sequence of parts, applies them in order, and then always clips to the bounds and rounds integer and categorical variables.
+Built-in parts are `sl.repair.BoundReflect`, `sl.repair.BoundReinit`, and `sl.repair.Gradient(max_iter=1, epsilon=1e-6)`.
 
 | Part | Behavior |
 |------|----------|
-| `BoundReflect` | Reflects out-of-bounds values back into the bounds |
-| `BoundReinit` | Draws out-of-bounds values uniformly inside the bounds with `self.rng` |
-| `GradientRepair` | Moves a violated solution toward feasibility using constraint gradients |
+| `sl.repair.BoundReflect` | Reflects out-of-bounds values back into the bounds |
+| `sl.repair.BoundReinit` | Draws out-of-bounds values uniformly inside the bounds with `self.rng` |
+| `sl.repair.Gradient` | Moves a violated solution toward feasibility using constraint gradients |
 
 ```python
-from saealib import BoundReflect, GradientRepair, minimize
+import saealib as sl
+from saealib import minimize
 
 result = minimize(
     problem,
     max_fe=1000,
     seed=0,
-    repair=[BoundReflect(), GradientRepair(max_iter=2)],
+    repair=[sl.repair.BoundReflect(), sl.repair.Gradient(max_iter=2)],
 )
 ```
 
-`GradientRepair` refuses an integer-only problem at preparation and on direct repair calls because its finite differences need fractional perturbations; mixed continuous-plus-integer problems keep working and round their integer variables after repair. Non-vector genomes (permutations and sequences) refuse `repair=` at preparation and keep their default behavior.
-For a moving search-side relaxation, keep using `FeasibilityFirst(eps_cv=...)` on the comparator rule with `EpsilonSchedule`; that relaxation changes neither reported feasibility nor the violation aggregator.
+`sl.repair.Gradient` refuses an integer-only problem at preparation and on direct repair calls because its finite differences need fractional perturbations; mixed continuous-plus-integer problems keep working and round their integer variables after repair. Non-vector genomes (permutations and sequences) refuse `repair=` at preparation and keep their default behavior.
+For a moving search-side relaxation, keep using `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)` on the comparator rule with `sl.controller.EpsilonSchedule`; that relaxation changes neither reported feasibility nor the violation aggregator.
 
 ## Related concepts and reference
 
 - {py:class}`saealib.InequalityConstraint` / {py:class}`saealib.EqualityConstraint`
 - {py:class}`saealib.Problem`
-- {py:class}`saealib.ViolationAggregator` / {py:class}`saealib.Repair` / {py:class}`saealib.BoundReflect` / {py:class}`saealib.BoundReinit` / {py:class}`saealib.GradientRepair`
+- {py:class}`sl.problem.ViolationAggregator` / {py:class}`sl.repair.Repair` / {py:class}`sl.repair.BoundReflect` / {py:class}`sl.repair.BoundReinit` / {py:class}`saealib.repair.Gradient`
 - {py:func}`saealib.minimize`

@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    "AsyncEvaluator",
+    "Async",
     "EvaluationAdapter",
     "EvaluationErrorInfo",
     "EvaluationHandle",
@@ -48,9 +48,9 @@ __all__ = [
     "EvaluationStatus",
     "EvaluationUpdate",
     "Evaluator",
-    "JoblibEvaluator",
+    "Joblib",
     "PendingEvaluation",
-    "SerialEvaluator",
+    "Serial",
 ]
 
 
@@ -367,7 +367,7 @@ class EvaluationLimits:
     A failure covers its own row: rows the request already computed are kept
     with their candidate IDs, and only the remaining rows are retried and
     charged again. With ``on_failure="raise"`` and ``retry_limit=0`` evaluation
-    stops at the first failing row, except that :class:`JoblibEvaluator`
+    stops at the first failing row, except that :class:`Joblib`
     evaluates the whole request first; with ``on_failure="skip"`` or retries the
     later rows of the submission still run. A NaN objective or raw constraint
     value fails its row; positive and negative infinity stay valid values.
@@ -778,7 +778,7 @@ class Evaluator(ABC):
         :meth:`evaluate_batch`.  Override it to read the candidate IDs or the
         metadata of a request; otherwise override :meth:`evaluate_batch`.
 
-        :class:`SerialEvaluator` and :class:`JoblibEvaluator` keep the finished
+        :class:`Serial` and :class:`Joblib` keep the finished
         rows of a request here, unless :meth:`evaluate_batch` is overridden on
         the class or on the instance.  They then call the override, also through
         ``super().evaluate_request(request, problem)``, and an exception it
@@ -787,7 +787,7 @@ class Evaluator(ABC):
 
         Wrappers should pass the submitted request through unchanged. A request
         rebuilt by a wrapper loses the runtime's private failure policy, so
-        :class:`SerialEvaluator` stops at the first failing row.
+        :class:`Serial` stops at the first failing row.
         """
         with _running(request):
             return self.evaluate_batch(request.payload, problem)
@@ -868,7 +868,7 @@ class _AsyncJob:
     thread: threading.Thread | None = None
 
 
-class AsyncEvaluator(_BundledEvaluator):
+class Async(_BundledEvaluator):
     """Evaluator backed by daemon worker threads with a pending queue."""
 
     def __init__(
@@ -899,8 +899,7 @@ class AsyncEvaluator(_BundledEvaluator):
                 )
             if inner_limits != EvaluationLimits():
                 raise ValidationError(
-                    "AsyncEvaluator cannot wrap an evaluator that sets evaluation "
-                    "limits itself"
+                    "Async cannot wrap an evaluator that sets evaluation limits itself"
                 )
         self._max_workers = int(max_workers)
         self.evaluation_limits = EvaluationLimits(
@@ -921,7 +920,7 @@ class AsyncEvaluator(_BundledEvaluator):
     ) -> EvaluationResult:
         """Evaluate one batch on the wrapped evaluator."""
         if self._evaluator is None:
-            raise EvaluationProtocolError("AsyncEvaluator requires a batch evaluator")
+            raise EvaluationProtocolError("Async requires a batch evaluator")
         return self._evaluator.evaluate_batch(x, problem)
 
     def supports_batch_rollback(self) -> bool:
@@ -940,7 +939,7 @@ class AsyncEvaluator(_BundledEvaluator):
         handle.backend_token = job
         with self._condition:
             if self._closed:
-                raise EvaluationProtocolError("AsyncEvaluator is closed")
+                raise EvaluationProtocolError("Async is closed")
             self._queue.append(job)
             self._dispatch_locked()
         return handle
@@ -1104,7 +1103,7 @@ class AsyncEvaluator(_BundledEvaluator):
             thread.join()
 
 
-class SerialEvaluator(_BundledEvaluator):
+class Serial(_BundledEvaluator):
     """Default evaluator: evaluates each candidate sequentially.
 
     A failure covers its own row: computed rows stay with their candidate IDs
@@ -1161,7 +1160,7 @@ class SerialEvaluator(_BundledEvaluator):
         runtime's policy. An overridden ``evaluate_batch`` is used instead of
         the row handling, and an exception it raises fails every row.
         """
-        if self._overrides_batch(SerialEvaluator):
+        if self._overrides_batch(Serial):
             return Evaluator.evaluate_request(self, request, problem)
         query = _request_query(request)
         stop_first = getattr(request, _STOP_AT_FIRST_ROW_FAILURE, True)
@@ -1234,7 +1233,7 @@ class SerialEvaluator(_BundledEvaluator):
         return _evaluated_rows(f, g, candidate_ids, successes, first_failure)
 
 
-class JoblibEvaluator(_BundledEvaluator):
+class Joblib(_BundledEvaluator):
     """
     Parallel evaluator backed by `joblib <https://joblib.readthedocs.io>`_.
 
@@ -1255,8 +1254,8 @@ class JoblibEvaluator(_BundledEvaluator):
 
     The name of another registered joblib backend is passed on to joblib::
 
-        JoblibEvaluator(n_jobs=-1, backend="dask")   # Dask cluster
-        JoblibEvaluator(n_jobs=-1, backend="ray")    # Ray cluster
+        Joblib(n_jobs=-1, backend="dask")   # Dask cluster
+        Joblib(n_jobs=-1, backend="ray")    # Ray cluster
 
     Parameters
     ----------
@@ -1285,12 +1284,12 @@ class JoblibEvaluator(_BundledEvaluator):
     Notes
     -----
     **Island-model nested parallelism**: when multiple islands each own a
-    ``JoblibEvaluator``, CPU cores may be over-subscribed.  Choose
+    ``Joblib``, CPU cores may be over-subscribed.  Choose
     ``n_jobs`` so that the sum over the evaluators fits the available cores.
     A surrounding ``joblib.parallel_backend`` does not change the number of
     workers, because the evaluator passes its own ``n_jobs``.
 
-    Wrap the evaluator in :class:`AsyncEvaluator` for asynchronous evaluation.
+    Wrap the evaluator in :class:`Async` for asynchronous evaluation.
 
     This evaluator does not use ``Problem.evaluate_batch`` even when a
     ``Problem`` overrides it; combining per-row parallel dispatch (this
@@ -1312,8 +1311,7 @@ class JoblibEvaluator(_BundledEvaluator):
             import joblib as _joblib  # noqa: F401
         except ImportError as exc:
             raise ImportError(
-                "JoblibEvaluator requires joblib. "
-                "Install it with: pip install saealib[parallel]"
+                "Joblib requires joblib. Install it with: pip install saealib[parallel]"
             ) from exc
         self._n_jobs = n_jobs
         self._backend = backend
@@ -1339,7 +1337,7 @@ class JoblibEvaluator(_BundledEvaluator):
         Evaluate candidates in parallel using joblib.
 
         With a problem evaluation adapter, the adapter transforms the batch
-        once in this process as in :class:`SerialEvaluator`; workers evaluate
+        once in this process as in :class:`Serial`; workers evaluate
         the transformed rows.
 
         Parameters
@@ -1393,7 +1391,7 @@ class JoblibEvaluator(_BundledEvaluator):
         adapter transforms the request once in the calling process and workers
         evaluate the transformed rows.
         """
-        if self._overrides_batch(JoblibEvaluator):
+        if self._overrides_batch(Joblib):
             return Evaluator.evaluate_request(self, request, problem)
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
         if problem.evaluation_adapter is None:

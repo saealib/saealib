@@ -23,7 +23,7 @@ class _DeapCrossoverLike(Protocol):
     ) -> tuple[object, object]: ...
 
 
-class DeapCrossover(_CheckedProbabilityCrossover):
+class Deap(_CheckedProbabilityCrossover):
     """
     Wrap a registered DEAP crossover callable.
 
@@ -53,8 +53,7 @@ class DeapCrossover(_CheckedProbabilityCrossover):
             del _deap
         except ImportError as exc:
             raise ImportError(
-                "DeapCrossover requires DEAP; install it with "
-                "pip install 'saealib[deap]'"
+                "Deap requires DEAP; install it with pip install 'saealib[deap]'"
             ) from exc
         self.operator = operator
         self.prob = _probability("prob", prob)
@@ -93,9 +92,9 @@ class DeapCrossover(_CheckedProbabilityCrossover):
         try:
             parents = np.asarray(parents_batch, dtype=float)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("DeapCrossover parents must be numeric.") from exc
+            raise ValidationError("Deap parents must be numeric.") from exc
         if parents.ndim != 3 or parents.shape[1] != 2:
-            raise ValidationError("DeapCrossover expects shape (n_pair, 2, dim).")
+            raise ValidationError("Deap expects shape (n_pair, 2, dim).")
         n_pair, _, dim = parents.shape
         offspring = np.empty((n_pair, 2, dim), dtype=float)
         if n_pair == 0:
@@ -113,18 +112,14 @@ class DeapCrossover(_CheckedProbabilityCrossover):
     def _validate_result(result: object, dim: int) -> tuple[np.ndarray, np.ndarray]:
         """Validate and coerce the two children returned by DEAP."""
         if not isinstance(result, tuple) or len(result) != 2:
-            raise ValidationError("DeapCrossover operator must return a 2-tuple.")
+            raise ValidationError("Deap operator must return a 2-tuple.")
         children: list[np.ndarray] = []
         for child in result:
             try:
                 array = np.asarray(child, dtype=float)
             except (TypeError, ValueError) as exc:
-                raise ValidationError(
-                    "DeapCrossover returned a non-numeric child."
-                ) from exc
+                raise ValidationError("Deap returned a non-numeric child.") from exc
             if array.shape != (dim,):
-                raise ValidationError(
-                    "DeapCrossover returned a child with the wrong shape."
-                )
+                raise ValidationError("Deap returned a child with the wrong shape.")
             children.append(array)
         return children[0], children[1]

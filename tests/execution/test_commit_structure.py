@@ -481,7 +481,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     from _support.problems import sphere_problem_bounded_by_five
     from _support.strategy_nodes import ScaledStrategy
 
-    from saealib.evaluator import SerialEvaluator
+    from saealib.evaluator import Serial
 
     accepted: list[bool] = []
 
@@ -505,7 +505,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=Strategy(first=NamedChildComponent())),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:

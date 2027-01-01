@@ -16,20 +16,20 @@ from _support.narrowing import require
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.crossover import (
+    SBX,
     Crossover,
-    CrossoverSBX,
 )
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.mutation import MutationUniform
+from saealib.mutation import Uniform
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4]])
 PARENTS = np.stack([CANDIDATES, CANDIDATES[::-1]], axis=0)
 BOUNDS = (np.full(2, -1.0), np.full(2, 1.0))
 
 
-class SuperMutation(MutationUniform):
+class SuperMutation(Uniform):
     """Mutation whose batch method reaches the base implementation by super()."""
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
@@ -54,9 +54,9 @@ class OperatorStrategy(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.first = MutationUniform(prob=1.0, prob_var=1.0)
-        self.second = MutationUniform(prob=1.0, prob_var=1.0)
-        self.crossover = CrossoverSBX(prob=1.0, eta=20.0)
+        self.first = Uniform(prob=1.0, prob_var=1.0)
+        self.second = Uniform(prob=1.0, prob_var=1.0)
+        self.crossover = SBX(prob=1.0, eta=20.0)
         self.streams: dict[str, np.random.Generator] = {}
         self.draws: dict[str, np.ndarray] = {}
 
@@ -119,7 +119,7 @@ def test_two_operator_positions_draw_from_their_own_streams() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert node.first.rng is not node.second.rng
-        expected = MutationUniform(prob=1.0, prob_var=1.0).mutate_batch(
+        expected = Uniform(prob=1.0, prob_var=1.0).mutate_batch(
             CANDIDATES, BOUNDS, rng=node.streams["first"]
         )
         np.testing.assert_array_equal(node.draws["first"], expected)
@@ -137,7 +137,7 @@ def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
         result = node.first.mutate_batch(
             CANDIDATES, BOUNDS, rng=np.random.default_rng(5)
         )
-        expected = MutationUniform(prob=1.0, prob_var=1.0).mutate_batch(
+        expected = Uniform(prob=1.0, prob_var=1.0).mutate_batch(
             CANDIDATES, BOUNDS, rng=np.random.default_rng(5)
         )
         np.testing.assert_array_equal(result, expected)

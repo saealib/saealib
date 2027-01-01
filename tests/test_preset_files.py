@@ -17,27 +17,11 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import (
     GA,
     BoundReflect,
-    CrossoverBLXAlpha,
-    CrossoverSBX,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    GradientRepair,
-    IndividualBasedStrategy,
     InequalityConstraint,
     Islands,
-    LHSInitializer,
-    LocalSurrogateManager,
-    LOOAccuracyEvaluator,
-    MutationUniform,
-    PreSelectionStrategy,
     Problem,
-    RandomInitializer,
-    RBFSurrogate,
-    SequentialSelection,
     SetParameter,
-    SingleObjectiveComparator,
     Termination,
-    TruncationSelection,
     ViolationAggregator,
     load_preset,
     max_fe,
@@ -47,21 +31,43 @@ from saealib import (
 )
 from saealib.acquisition import (
     MeanPrediction,
-    NoveltyAcquisition,
+    Novelty,
     ProbabilityOfFeasibility,
 )
-from saealib.acquisition.ehvi import EHVIAcquisition
-from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
+from saealib.acquisition.ehvi import EHVI
+from saealib.algorithm.pymoo_algorithm import Pymoo
+from saealib.comparator import SingleObjective
 from saealib.component import Component
-from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
+from saealib.crossover import (
+    SBX,
+    BLXAlpha,
+    Categorical,
+    IntegerSBX,
+)
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import driving
 from saealib.execution.driving import StepStatus
+from saealib.initializer import (
+    LHS,
+    Random,
+)
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.registry import build, register, to_spec
-from saealib.strategy import OptimizationStrategy
-from saealib.surrogate import PerObjectiveSurrogate
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import KNNObjectiveSet
+from saealib.repair import Gradient
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    OptimizationStrategy,
+    PreSelection,
+)
+from saealib.surrogate import RBF, PerObjective
+from saealib.surrogate.accuracy_evaluator import LOO
+from saealib.surrogate.manager import Local
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import KNNObjective
+from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen
 
 
@@ -100,10 +106,10 @@ def _assert_same_shared_values(actual, expected) -> None:
 
 def _ga() -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
 
 
@@ -130,8 +136,8 @@ class _SharedCountingStrategy(ScriptedStrategy):
 class _SharedSubclassOptimizer(driving.Optimizer):
     def __init__(self, label: str = "x", *, shared=None) -> None:
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared=shared,
         )
@@ -200,8 +206,8 @@ _SHARED_DEFAULT_MARKER = object()
 class _ArrayConvertingSharedOptimizer(driving.Optimizer):
     def __init__(self, shared=None) -> None:
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={name: np.asarray(value) for name, value in (shared or {}).items()},
         )
@@ -211,8 +217,8 @@ class _ArrayConvertingSharedOptimizer(driving.Optimizer):
 class _MarkerDefaultSharedOptimizer(driving.Optimizer):
     def __init__(self, *, shared=_SHARED_DEFAULT_MARKER) -> None:
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={"v": 1.0} if shared is _SHARED_DEFAULT_MARKER else shared,
         )
@@ -224,8 +230,8 @@ class _PoppedSharedOptimizer(driving.Optimizer):
         shared = kwargs.pop("shared", None)
         self.kwargs = kwargs
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared=shared,
             **kwargs,
@@ -242,7 +248,7 @@ class _InheritedSharedOptimizer(driving.Optimizer):
 
 
 @register("PresetCountingComponentStrategy")
-class _CountingComponentStrategy(DirectStrategy):
+class _CountingComponentStrategy(Direct):
     builds = 0
 
     def __init__(self, label: str = "counted") -> None:
@@ -262,7 +268,7 @@ class _CountingSubclassOptimizer(driving.Optimizer):
             strategy._touched.append("built")
         super().__init__(
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared=shared,
         )
@@ -275,8 +281,8 @@ class _CountingNoSharedOptimizer(driving.Optimizer):
     def __init__(self, label: str = "none") -> None:
         type(self).builds += 1
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
         self.label = label
@@ -291,7 +297,7 @@ class _CountingRunOptimizer(driving.Optimizer):
         super().__init__(
             _problem(),
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
             shared=shared,
         )
@@ -301,8 +307,8 @@ class _CountingRunOptimizer(driving.Optimizer):
 class _DoubledBranchOptimizer(driving.Optimizer):
     def __init__(self, shared=None) -> None:
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={name: value * 2 for name, value in (shared or {}).items()},
         )
@@ -312,8 +318,8 @@ class _DoubledBranchOptimizer(driving.Optimizer):
 class _StartBranchOptimizer(driving.Optimizer):
     def __init__(self, start: int = 3) -> None:
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={"v": start},
         )
@@ -347,8 +353,8 @@ class _ReconstructionChangingSharedOptimizer(driving.Optimizer):
                     for name, value in shared.items()
                 }
         super().__init__(
-            strategy=DirectStrategy(algorithm=_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared=shared,
         )
@@ -397,7 +403,7 @@ class _DoublingUnknownSharedOptimizer(driving.Optimizer):
     def __init__(self, strategy=None, shared=None) -> None:
         super().__init__(
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={name: value * 2 for name, value in (shared or {}).items()},
         )
@@ -458,7 +464,7 @@ class _AttributeReadingSharedOptimizer(driving.Optimizer):
         self.strategy_label = strategy.label
         super().__init__(
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared=shared,
         )
@@ -488,19 +494,19 @@ class _TwoPartHolderStrategy(OptimizationStrategy):
     "strategy_factory",
     (
         pytest.param(
-            lambda: IndividualBasedStrategy(0.2, algorithm=_ga()),
+            lambda: IndividualBased(0.2, algorithm=_ga()),
             id="individual_based",
         ),
         pytest.param(
-            lambda: GenerationBasedStrategy(3, algorithm=_ga()),
+            lambda: GenerationBased(3, algorithm=_ga()),
             id="generation_based",
         ),
         pytest.param(
-            lambda: DirectStrategy(algorithm=_ga()),
+            lambda: Direct(algorithm=_ga()),
             id="direct",
         ),
         pytest.param(
-            lambda: PreSelectionStrategy(6, 2, algorithm=_ga()),
+            lambda: PreSelection(6, 2, algorithm=_ga()),
             id="pre_selection",
         ),
     ),
@@ -603,15 +609,15 @@ def test_saved_preset_uses_recorded_value_when_attribute_has_another_name(
 
 def test_saved_preset_writes_live_crossover_probability(tmp_path: Path) -> None:
     problem = _problem()
-    crossover = CrossoverSBX(prob=0.9, eta=15.0)
+    crossover = SBX(prob=0.9, eta=15.0)
     optimizer = driving.Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GA(
                 crossover,
-                MutationUniform(prob_var=0.3),
-                SequentialSelection(),
-                TruncationSelection(),
+                Uniform(prob_var=0.3),
+                Sequential(),
+                Truncation(),
             )
         ),
     )
@@ -688,7 +694,7 @@ def test_save_preset_refuses_explicit_generator_for_reserved_argument(
     problem = _problem()
     optimizer = driving.Optimizer(
         problem,
-        acquisition=EHVIAcquisition(n_samples=8, rng=np.random.default_rng(22)),
+        acquisition=EHVI(n_samples=8, rng=np.random.default_rng(22)),
     )
     destination = tmp_path / "generator.yaml"
 
@@ -729,7 +735,7 @@ def test_load_preset_keeps_reading_component_stage_metadata(tmp_path: Path) -> N
             """
             schema_version: 2
             strategy:
-              type: DirectStrategy
+              type: Direct
               params: {}
               _registry_stage_metadata:
                 label: stored
@@ -746,7 +752,7 @@ def test_load_preset_keeps_reading_component_stage_metadata(tmp_path: Path) -> N
 def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     problem = _problem()
     optimizer = driving.Optimizer(
-        problem, strategy=IndividualBasedStrategy(0.25, algorithm=_ga())
+        problem, strategy=IndividualBased(0.25, algorithm=_ga())
     )
     optimizer.describe()
     runtime = optimizer.create_runtime(seed=1)
@@ -757,7 +763,7 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
 
     assert saved["schema_version"] == 2
     assert set(saved) == {"schema_version", "strategy"}
-    assert saved["strategy"]["type"] == "IndividualBasedStrategy"
+    assert saved["strategy"]["type"] == "IndividualBased"
     assert saved["strategy"]["params"]["evaluation_ratio"] == 0.25
     assert "initializer" not in saved
     assert "termination" not in saved
@@ -771,7 +777,7 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
 
 
 @register("PresetRecordedArgumentStrategy")
-class _RecordedArgumentStrategy(DirectStrategy):
+class _RecordedArgumentStrategy(Direct):
     def __init__(
         self,
         ratio: float = 0.5,
@@ -790,7 +796,7 @@ class _RecordedArgumentStrategy(DirectStrategy):
 
 
 @register("PresetPrivateArgumentStrategy")
-class _PrivateArgumentStrategy(DirectStrategy):
+class _PrivateArgumentStrategy(Direct):
     def __init__(
         self,
         ratio: float = 0.5,
@@ -809,7 +815,7 @@ class _PrivateArgumentStrategy(DirectStrategy):
 
 
 @register("PresetSettingsStrategy")
-class _SettingsStrategy(DirectStrategy):
+class _SettingsStrategy(Direct):
     def __init__(
         self,
         settings: Any = None,
@@ -919,7 +925,7 @@ def test_vararg_component_with_keyword_setting_is_unknown_with_warning(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
-    holder = _VarargHolderStrategy(CrossoverBLXAlpha(prob=0.7, alpha=0.4), note="kept")
+    holder = _VarargHolderStrategy(BLXAlpha(prob=0.7, alpha=0.4), note="kept")
     optimizer = driving.Optimizer(problem, strategy=holder)
 
     with warnings.catch_warnings(record=True) as recorded:
@@ -940,9 +946,7 @@ def test_vararg_component_with_keyword_setting_is_unknown_with_warning(
 
 def test_optimizer_with_inner_optimizer_template_round_trips(tmp_path: Path) -> None:
     problem = _problem()
-    inner = driving.Optimizer(
-        strategy=IndividualBasedStrategy(0.1), termination=max_fe(5)
-    )
+    inner = driving.Optimizer(strategy=IndividualBased(0.1), termination=max_fe(5))
     optimizer = driving.Optimizer(
         problem, strategy=_TemplateHolderStrategy(inner, ratio=0.7)
     )
@@ -953,7 +957,7 @@ def test_optimizer_with_inner_optimizer_template_round_trips(tmp_path: Path) -> 
     assert to_spec(reloaded) == to_spec(optimizer)
     template = reloaded.strategy.template
     assert isinstance(template, driving.Optimizer)
-    assert type(template.strategy).__name__ == "IndividualBasedStrategy"
+    assert type(template.strategy).__name__ == "IndividualBased"
     assert reloaded.strategy.ratio == 0.7
 
 
@@ -961,17 +965,17 @@ def test_with_post_lambda_is_written_as_unknown_with_position_warning(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
-    hooked = CrossoverBLXAlpha(prob=0.7, alpha=0.4).with_post(
+    hooked = BLXAlpha(prob=0.7, alpha=0.4).with_post(
         lambda offspring, parents, rng, ctx=None: offspring
     )
     optimizer = driving.Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GA(
                 hooked,
-                MutationUniform(prob_var=0.3),
-                SequentialSelection(),
-                TruncationSelection(),
+                Uniform(prob_var=0.3),
+                Sequential(),
+                Truncation(),
             )
         ),
     )
@@ -989,22 +993,22 @@ def test_with_post_lambda_is_written_as_unknown_with_position_warning(
     )
     saved = yaml.safe_load(path.read_text("utf-8"))
     crossover = saved["strategy"]["params"]["algorithm"]["params"]["crossover"]
-    assert crossover == {"unknown": "CrossoverBLXAlpha"}
+    assert crossover == {"unknown": "BLXAlpha"}
 
 
 def test_save_preset_warning_points_at_the_calling_file(tmp_path: Path) -> None:
     problem = _problem()
-    hooked = CrossoverBLXAlpha(prob=0.7, alpha=0.4).with_post(
+    hooked = BLXAlpha(prob=0.7, alpha=0.4).with_post(
         lambda offspring, parents, rng, ctx=None: offspring
     )
     optimizer = driving.Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GA(
                 hooked,
-                MutationUniform(prob_var=0.3),
-                SequentialSelection(),
-                TruncationSelection(),
+                Uniform(prob_var=0.3),
+                Sequential(),
+                Truncation(),
             )
         ),
     )
@@ -1026,7 +1030,7 @@ def test_pymoo_engine_is_written_as_unknown_with_position_warning(
     engine = pymoo_ga.GA(pop_size=6)
     optimizer = driving.Optimizer(
         problem,
-        strategy=GenerationBasedStrategy(gen_ctrl=2, algorithm=PymooAlgorithm(engine)),
+        strategy=GenerationBased(gen_ctrl=2, algorithm=Pymoo(engine)),
     )
 
     with warnings.catch_warnings(record=True) as recorded:
@@ -1044,17 +1048,17 @@ def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
-    hooked = CrossoverBLXAlpha(prob=0.7, alpha=0.4).with_post(
+    hooked = BLXAlpha(prob=0.7, alpha=0.4).with_post(
         lambda offspring, parents, rng, ctx=None: offspring
     )
     optimizer = driving.Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GA(
                 hooked,
-                MutationUniform(prob_var=0.3),
-                SequentialSelection(),
-                TruncationSelection(),
+                Uniform(prob_var=0.3),
+                Sequential(),
+                Truncation(),
             )
         ),
     )
@@ -1089,11 +1093,11 @@ def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
             {
                 "schema_version": 2,
                 "strategy": {
-                    "type": "IndividualBasedStrategy",
+                    "type": "IndividualBased",
                     "params": {
                         "evaluation_ratio": 0.1,
                         "algorithm": {"unknown": "GA"},
-                        "surrogate_manager": {"unknown": "LocalSurrogateManager"},
+                        "surrogate_manager": {"unknown": "Local"},
                     },
                 },
             },
@@ -1106,7 +1110,7 @@ def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
     assert "strategy.algorithm" in str(both.value)
     assert "strategy.surrogate_manager" in str(both.value)
 
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Local(RBF(Gaussian()))
     filled = load_preset(
         unknown_file,
         fill={
@@ -1126,7 +1130,7 @@ def test_filled_pymoo_engine_rebuilds_configured_algorithm(tmp_path: Path) -> No
     engine = pymoo_ga.GA(pop_size=6)
     optimizer = driving.Optimizer(
         problem,
-        strategy=GenerationBasedStrategy(gen_ctrl=2, algorithm=PymooAlgorithm(engine)),
+        strategy=GenerationBased(gen_ctrl=2, algorithm=Pymoo(engine)),
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -1146,12 +1150,12 @@ def test_flat_schema_preset_loads_nested_components(tmp_path: Path) -> None:
             algorithm:
               type: GA
               params:
-                crossover: {type: CrossoverBLXAlpha, params: {prob: 0.7, alpha: 0.4}}
-                mutation: {type: MutationUniform, params: {prob_var: 0.3}}
-                parent_selection: {type: SequentialSelection}
-                survivor_selection: {type: TruncationSelection}
+                crossover: {type: BLXAlpha, params: {prob: 0.7, alpha: 0.4}}
+                mutation: {type: Uniform, params: {prob_var: 0.3}}
+                parent_selection: {type: Sequential}
+                survivor_selection: {type: Truncation}
             strategy:
-              type: IndividualBasedStrategy
+              type: IndividualBased
               params: {evaluation_ratio: 0.2}
             termination:
               type: Termination
@@ -1164,7 +1168,7 @@ def test_flat_schema_preset_loads_nested_components(tmp_path: Path) -> None:
     loaded = load_preset(path)
     optimizer = driving.Optimizer(_problem(), **loaded)
 
-    assert isinstance(loaded["strategy"], IndividualBasedStrategy)
+    assert isinstance(loaded["strategy"], IndividualBased)
     assert loaded["strategy"].evaluation_ratio == 0.2
     assert isinstance(loaded["strategy"].algorithm, GA)
     assert isinstance(loaded["termination"], Termination)
@@ -1192,7 +1196,7 @@ def test_flat_schema_algorithm_without_strategy_uses_bundled_strategy(
 
     loaded = load_preset(path)
     strategy = loaded["strategy"]
-    assert isinstance(strategy, IndividualBasedStrategy)
+    assert isinstance(strategy, IndividualBased)
     assert type(strategy.algorithm).__name__ == "PSO"
 
 
@@ -1227,12 +1231,12 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
             algorithm:
               type: GA
               params:
-                crossover: {type: CrossoverBLXAlpha, params: {prob: 0.7, alpha: 0.4}}
-                mutation: {type: MutationUniform, params: {prob_var: 0.3}}
-                parent_selection: {type: SequentialSelection}
-                survivor_selection: {type: TruncationSelection}
+                crossover: {type: BLXAlpha, params: {prob: 0.7, alpha: 0.4}}
+                mutation: {type: Uniform, params: {prob_var: 0.3}}
+                parent_selection: {type: Sequential}
+                survivor_selection: {type: Truncation}
             strategy:
-              type: IndividualBasedStrategy
+              type: IndividualBased
               params: {evaluation_ratio: 0.2}
             """
         ),
@@ -1243,9 +1247,9 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
         problem_only
         + textwrap.dedent(
             """
-            from saealib.strategy.gb import GenerationBasedStrategy
+            from saealib.strategy.gb import GenerationBased
             from saealib.termination import Termination, max_fe
-            strategy = GenerationBasedStrategy(gen_ctrl=7)
+            strategy = GenerationBased(gen_ctrl=7)
             termination = Termination(max_fe(30))
             """
         ),
@@ -1254,7 +1258,7 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
 
     optimizer = driving.Optimizer.from_problem_file(problem_file, preset=preset)
 
-    assert isinstance(optimizer.strategy, GenerationBasedStrategy)
+    assert isinstance(optimizer.strategy, GenerationBased)
     assert optimizer.strategy.gen_ctrl == 7
     assert isinstance(optimizer.strategy.algorithm, GA)
     assert isinstance(optimizer.termination, Termination)
@@ -1267,7 +1271,8 @@ def test_problem_file_refuses_a_variable_of_the_wrong_role(tmp_path: Path) -> No
         textwrap.dedent(
             """
             import numpy as np
-            from saealib import CrossoverBLXAlpha, Problem
+            from saealib.crossover import BLXAlpha
+            from saealib import Problem
             problem = Problem(
                 func=lambda x: float(np.sum(np.asarray(x) ** 2)),
                 dim=2,
@@ -1276,7 +1281,7 @@ def test_problem_file_refuses_a_variable_of_the_wrong_role(tmp_path: Path) -> No
                 lb=[-5.0, -5.0],
                 ub=[5.0, 5.0],
             )
-            algorithm = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+            algorithm = BLXAlpha(prob=0.7, alpha=0.4)
             """
         ),
         encoding="utf-8",
@@ -1290,7 +1295,7 @@ def test_explicit_none_components_round_trip(tmp_path: Path) -> None:
     problem = _problem()
     optimizer = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.1),
+        strategy=IndividualBased(0.1),
         initializer=None,
         termination=None,
     )
@@ -1312,7 +1317,7 @@ def test_saved_preset_keeps_construction_time_default_typed_rates(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
-    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=_ga()))
+    optimizer = driving.Optimizer(problem, strategy=Direct(algorithm=_ga()))
     path = save_preset(optimizer, tmp_path / "default_typed.yaml")
 
     saved = yaml.safe_load(path.read_text("utf-8"))
@@ -1345,7 +1350,7 @@ def test_saved_preset_serializes_changed_default_typed_operator(
     ga = _ga()
     ga.integer_crossover.eta = 42.0
     ga.integer_mutation.prob = 0.6
-    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
+    optimizer = driving.Optimizer(problem, strategy=Direct(algorithm=ga))
     path = tmp_path / "changed_typed.yaml"
 
     save_preset(optimizer, path)
@@ -1363,14 +1368,14 @@ def test_saved_preset_serializes_changed_default_typed_operator(
 def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
     problem = _problem()
     ga = GA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
-        integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0),
-        categorical_crossover=CrossoverCategorical(0.3),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
+        integer_crossover=IntegerSBX(0.4, eta=10.0),
+        categorical_crossover=Categorical(0.3),
     )
-    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
+    optimizer = driving.Optimizer(problem, strategy=Direct(algorithm=ga))
     path = save_preset(optimizer, tmp_path / "explicit_typed.yaml")
 
     saved = yaml.safe_load(path.read_text("utf-8"))
@@ -1393,22 +1398,22 @@ def test_repair_aggregator_and_comparator_round_trip(tmp_path: Path) -> None:
     problem = _problem()
     optimizer = driving.Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=_ga()),
-        comparator=SingleObjectiveComparator(eps_obj=1e-5),
-        repair=[BoundReflect(), GradientRepair(max_iter=3)],
+        strategy=Direct(algorithm=_ga()),
+        comparator=SingleObjective(eps_obj=1e-5),
+        repair=[BoundReflect(), Gradient(max_iter=3)],
         violation_aggregator=ViolationAggregator(),
     )
 
     path = save_preset(optimizer, tmp_path / "optional.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
-    assert saved["repair"][1]["type"] == "GradientRepair"
+    assert saved["repair"][1]["type"] == "Gradient"
     assert saved["violation_aggregator"]["type"] == "ViolationAggregator"
     assert "direction" not in saved["comparator"]["params"]
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert to_spec(reloaded) == to_spec(optimizer)
     assert isinstance(reloaded.repair, tuple)
     assert isinstance(reloaded.repair[0], BoundReflect)
-    assert isinstance(reloaded.repair[1], GradientRepair)
+    assert isinstance(reloaded.repair[1], Gradient)
     assert reloaded.repair[1].max_iter == 3
     assert isinstance(reloaded.violation_aggregator, ViolationAggregator)
     assert reloaded.comparator.eps_obj == 1e-5
@@ -1418,7 +1423,7 @@ def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> Non
     problem = _problem()
     optimizer = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.1),
+        strategy=IndividualBased(0.1),
         termination=Termination(max_fe(10), max_gen(2)),
     )
     path = save_preset(optimizer, tmp_path / "termination.yaml")
@@ -1428,10 +1433,10 @@ def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> Non
 
 def _ga_variant(prob_var: float = 0.42) -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        MutationUniform(prob_var=prob_var),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=1.0, alpha=0.4),
+        Uniform(prob_var=prob_var),
+        Sequential(),
+        Truncation(),
     )
 
 
@@ -1440,7 +1445,7 @@ def _ga_variant(prob_var: float = 0.42) -> GA:
     "acquisition_factory",
     (
         pytest.param(lambda: MeanPrediction(), id="default_mean_prediction"),
-        pytest.param(lambda: NoveltyAcquisition(k=3), id="novelty"),
+        pytest.param(lambda: Novelty(k=3), id="novelty"),
     ),
 )
 def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
@@ -1448,7 +1453,7 @@ def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
 ) -> None:
     problem = _problem()
     algorithm = _ga_variant()
-    surrogate = RBFSurrogate(GaussianKernel(), alpha=0.123)
+    surrogate = RBF(Gaussian(), alpha=0.123)
     acquisition = acquisition_factory()
     kwargs: dict[str, Any] = {
         "algorithm": algorithm,
@@ -1456,7 +1461,7 @@ def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
         "acquisition": acquisition,
     }
     if mode == "deferred":
-        kwargs["strategy"] = IndividualBasedStrategy(0.5)
+        kwargs["strategy"] = IndividualBased(0.5)
     optimizer = driving.Optimizer(
         problem if mode == "omitted" else None,
         **kwargs,
@@ -1464,10 +1469,10 @@ def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
 
     path = save_preset(optimizer, tmp_path / f"{mode}.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
-    assert saved["strategy"]["type"] == "IndividualBasedStrategy"
+    assert saved["strategy"]["type"] == "IndividualBased"
     if mode == "deferred":
         assert saved["strategy"]["params"]["evaluation_ratio"] == 0.5
-    if isinstance(acquisition, NoveltyAcquisition):
+    if isinstance(acquisition, Novelty):
         assert saved["strategy"]["params"]["acquisition"]["params"]["k"] == 3
 
     reloaded = driving.Optimizer(problem, **load_preset(path))
@@ -1475,10 +1480,10 @@ def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
     try:
         placed = runtime.optimizer.strategy
         assert placed.algorithm.mutation.prob_var == pytest.approx(0.42)
-        assert isinstance(placed.surrogate_manager.surrogate, RBFSurrogate)
+        assert isinstance(placed.surrogate_manager.surrogate, RBF)
         assert placed.surrogate_manager.surrogate.alpha == pytest.approx(0.123)
         assert type(placed.acquisition) is type(acquisition)
-        if isinstance(acquisition, NoveltyAcquisition):
+        if isinstance(acquisition, Novelty):
             assert placed.acquisition.k == 3
         if mode == "deferred":
             assert placed.evaluation_ratio == pytest.approx(0.5)
@@ -1500,17 +1505,17 @@ def test_deferred_surrogate_preset_keeps_constrained_defaults(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "deferred_constrained.yaml")
     reloaded = driving.Optimizer(problem, **load_preset(path))
     runtime = reloaded.create_runtime(seed=1)
     try:
         manager = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(manager, LocalSurrogateManager)
+        assert isinstance(manager, Local)
         assert manager.targets == ["f", "g"]
-        assert isinstance(manager.surrogate, RBFSurrogate)
+        assert isinstance(manager.surrogate, RBF)
         assert manager.surrogate.alpha == pytest.approx(0.123)
     finally:
         runtime.close()
@@ -1519,9 +1524,9 @@ def test_deferred_surrogate_preset_keeps_constrained_defaults(
     runtime_again = reloaded_again.create_runtime(seed=1)
     try:
         manager_again = runtime_again.optimizer.strategy.surrogate_manager
-        assert isinstance(manager_again, LocalSurrogateManager)
+        assert isinstance(manager_again, Local)
         assert manager_again.targets == ["f", "g"]
-        assert isinstance(manager_again.surrogate, RBFSurrogate)
+        assert isinstance(manager_again.surrogate, RBF)
         assert manager_again.surrogate.alpha == pytest.approx(0.123)
     finally:
         runtime_again.close()
@@ -1541,9 +1546,9 @@ def test_default_preset_creates_and_runs_on_constrained_problem_silently(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
-        initializer=LHSInitializer(4, 4),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
+        initializer=LHS(4, 4),
         termination=max_fe(8),
     )
     path = save_preset(optimizer, tmp_path / "deferred_constrained.yaml")
@@ -1552,7 +1557,7 @@ def test_default_preset_creates_and_runs_on_constrained_problem_silently(
         warnings.simplefilter("always")
         with checked_runtime(reloaded, seed=1) as runtime:
             manager = runtime.optimizer.strategy.surrogate_manager
-            assert isinstance(manager, LocalSurrogateManager)
+            assert isinstance(manager, Local)
             assert manager.targets == ["f", "g"]
             result = runtime.run()
     assert result.fe > 0
@@ -1578,8 +1583,8 @@ def test_deferred_surrogate_preset_preserves_explicit_manager_settings(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "deferred.yaml")
     text = path.read_text("utf-8")
@@ -1633,12 +1638,12 @@ def test_deferred_surrogate_preset_preserves_explicit_manager_settings(
         runtime.close()
 
     loaded_accuracy = load_preset(path)
-    evaluator = LOOAccuracyEvaluator()
+    evaluator = LOO()
     loaded_accuracy["strategy"].surrogate_manager.accuracy_evaluator = evaluator
     runtime = driving.Optimizer(constrained, **loaded_accuracy).create_runtime(seed=1)
     try:
         live_accuracy = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(live_accuracy.accuracy_evaluator, LOOAccuracyEvaluator)
+        assert isinstance(live_accuracy.accuracy_evaluator, LOO)
         assert getattr(live_accuracy, "targets", None) is None
     finally:
         runtime.close()
@@ -1650,8 +1655,8 @@ def test_saved_preset_keeps_pending_children_of_nested_optimizer(
     problem = _problem()
     island = driving.Optimizer(
         algorithm=_ga_variant(),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
-        acquisition=NoveltyAcquisition(k=2),
+        surrogate=RBF(Gaussian(), alpha=0.123),
+        acquisition=Novelty(k=2),
     )
     root = Islands([island, driving.Optimizer()], problem=problem)
 
@@ -1659,22 +1664,22 @@ def test_saved_preset_keeps_pending_children_of_nested_optimizer(
     loaded = load_preset(path)["optimizer"]
     placed = loaded.islands[0].strategy
     assert placed.algorithm.mutation.prob_var == pytest.approx(0.42)
-    assert isinstance(placed.surrogate_manager.surrogate, RBFSurrogate)
+    assert isinstance(placed.surrogate_manager.surrogate, RBF)
     assert placed.surrogate_manager.surrogate.alpha == pytest.approx(0.123)
-    assert isinstance(placed.acquisition, NoveltyAcquisition)
+    assert isinstance(placed.acquisition, Novelty)
     assert placed.acquisition.k == 2
 
 
 def test_pending_value_that_cannot_be_written_is_unknown_with_position(
     tmp_path: Path,
 ) -> None:
-    class _LocalSurrogate(RBFSurrogate):
+    class _LocalSurrogate(RBF):
         pass
 
     optimizer = driving.Optimizer(
         None,
         algorithm=_ga_variant(),
-        surrogate=_LocalSurrogate(GaussianKernel()),
+        surrogate=_LocalSurrogate(Gaussian()),
     )
 
     with warnings.catch_warnings(record=True) as recorded:
@@ -1700,12 +1705,12 @@ def test_pending_value_that_cannot_be_written_is_unknown_with_position(
     ("child_arguments", "term"),
     (
         pytest.param(
-            {"algorithm": CrossoverBLXAlpha(prob=0.7, alpha=0.4)},
+            {"algorithm": BLXAlpha(prob=0.7, alpha=0.4)},
             "algorithm",
             id="algorithm_wrong_role",
         ),
         pytest.param(
-            {"acquisition": CrossoverBLXAlpha(prob=0.7, alpha=0.4)},
+            {"acquisition": BLXAlpha(prob=0.7, alpha=0.4)},
             "acquisition",
             id="acquisition_wrong_role",
         ),
@@ -1758,26 +1763,26 @@ def test_pending_children_in_nested_holder_optimizer_are_unknown_with_position(
 
 
 @register("PresetNoArgumentStrategy")
-class _NoArgumentStrategy(DirectStrategy):
+class _NoArgumentStrategy(Direct):
     def __init__(self) -> None:
         super().__init__()
 
 
 @register("PresetFixedOffspringStrategy")
-class _FixedOffspringStrategy(DirectStrategy):
+class _FixedOffspringStrategy(Direct):
     def __init__(self, n_offspring: int = 2) -> None:
         super().__init__(n_offspring)
 
 
 @register("PresetDiscardingAlgorithmStrategy")
-class _DiscardingAlgorithmStrategy(DirectStrategy):
+class _DiscardingAlgorithmStrategy(Direct):
     def __init__(self, n_offspring: int = 2, *, algorithm: Any = None) -> None:
         del algorithm
         super().__init__(n_offspring)
 
 
 @register("PresetSlotHolderStrategy")
-class _SlotHolderStrategy(DirectStrategy):
+class _SlotHolderStrategy(Direct):
     surrogate_manager: Any
     acquisition: Any
 
@@ -1788,7 +1793,7 @@ class _SlotHolderStrategy(DirectStrategy):
 
 
 @register("PresetConfiguredAlgorithmStrategy")
-class _ConfiguredAlgorithmStrategy(DirectStrategy):
+class _ConfiguredAlgorithmStrategy(Direct):
     def __init__(self, n_offspring: int = 2, *, algorithm: Any = None) -> None:
         super().__init__(n_offspring, algorithm=algorithm)
 
@@ -1816,7 +1821,7 @@ class _ConfiguredAlgorithmStrategy(DirectStrategy):
         ),
         pytest.param(
             lambda: _SlotHolderStrategy(),
-            {"surrogate": RBFSurrogate(GaussianKernel(), alpha=0.123)},
+            {"surrogate": RBF(Gaussian(), alpha=0.123)},
             "strategy.surrogate_manager",
             id="surrogate_slot",
         ),
@@ -1850,7 +1855,7 @@ def test_save_preset_refuses_deferred_surrogate_a_custom_strategy_does_not_repro
     optimizer = driving.Optimizer(
         None,
         strategy=_SlotHolderStrategy(),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     destination = tmp_path / "deferred_custom.yaml"
     with pytest.raises(ValidationError) as refused:
@@ -1886,7 +1891,7 @@ def test_save_preset_round_trips_a_custom_strategy_with_algorithm(
 @pytest.mark.parametrize(
     ("place", "component"),
     (
-        ("comparator", "SingleObjectiveComparator"),
+        ("comparator", "SingleObjective"),
         ("strategy", "MeanPrediction"),
     ),
 )
@@ -1896,8 +1901,8 @@ def test_a_preset_with_a_component_direction_explains_what_to_do(
     problem = _problem()
     optimizer = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.1, acquisition=MeanPrediction()),
-        comparator=SingleObjectiveComparator(),
+        strategy=IndividualBased(0.1, acquisition=MeanPrediction()),
+        comparator=SingleObjective(),
     )
     path = save_preset(optimizer, tmp_path / "preset.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
@@ -1923,13 +1928,13 @@ def test_saved_preset_keeps_omitted_and_explicit_obj_idx(tmp_path: Path) -> None
     problem = _problem()
     omitted = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.2, algorithm=_ga(), acquisition=ProbabilityOfFeasibility(constraint_idx=0)
         ),
     )
     explicit = driving.Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.2,
             algorithm=_ga(),
             acquisition=ProbabilityOfFeasibility(obj_idx=0, constraint_idx=0),
@@ -1956,7 +1961,7 @@ def test_saved_start_values_exclude_running_shared_values(
     optimizer = driving.Optimizer(
         _problem(),
         strategy=_SharedCountingStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         shared={"v": 5},
     )
@@ -2003,8 +2008,8 @@ def test_saved_preset_round_trips_islands_with_shared_island_values(
 ) -> None:
     problem = _problem()
     island = driving.Optimizer(
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         shared={
             "v": np.array([1, 2], dtype=np.int32),
@@ -2033,7 +2038,7 @@ def test_high_level_runner_passes_saved_shared_values_to_optimizer(
     optimizer = driving.Optimizer(
         _problem(),
         strategy=_SharedCountingStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 3},
     )
@@ -2068,7 +2073,7 @@ def test_shared_preset_reaches_problem_file_experiment_and_optimizer_form(
     problem_file.write_text(problem_source, encoding="utf-8")
     optimizer = driving.Optimizer(
         strategy=_SharedCountingStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 3},
     )
@@ -2088,7 +2093,7 @@ def test_shared_preset_reaches_problem_file_experiment_and_optimizer_form(
 
     island = driving.Optimizer(
         strategy=_SharedCountingStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 4},
     )
@@ -2293,7 +2298,7 @@ def test_branch_copy_of_subclass_that_changes_shared_values_is_refused(
     outer = driving.Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     with checked_runtime(outer, seed=0) as runtime:
@@ -2352,8 +2357,8 @@ def test_plain_optimizer_is_not_constructed_again_on_saving(
     from saealib.component.base import ComponentMeta
 
     optimizer = driving.Optimizer(
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 1},
     )
@@ -2372,8 +2377,8 @@ def test_plain_optimizer_is_not_constructed_again_on_saving(
 
 def test_inherited_subclass_is_not_constructed_again_on_saving(tmp_path: Path) -> None:
     optimizer = _InheritedSharedOptimizer(
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 1},
     )
@@ -2444,7 +2449,7 @@ def test_preset_with_unknown_component_and_shared_values_saves_and_can_be_filled
     optimizer = driving.Optimizer(
         _problem(),
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as recorded:
@@ -2515,7 +2520,7 @@ def test_unknown_placeholder_in_another_branch_does_not_bypass_shared_value_refu
     optimizer = driving.Optimizer(
         _problem(),
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     path = tmp_path / "another_branch.yaml"
@@ -2575,7 +2580,7 @@ def test_wrapped_dictionary_warning_position_is_a_valid_fill_key(
     optimizer = driving.Optimizer(
         _problem(),
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as recorded:
@@ -2638,7 +2643,7 @@ def test_unwritable_argument_saves_with_warning_and_gives_values_after_fill(
     optimizer = driving.Optimizer(
         _problem(),
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as recorded:
@@ -2687,7 +2692,7 @@ def test_type_dependent_optimizer_with_unknown_component_saves_and_fills(
     optimizer = driving.Optimizer(
         _problem(),
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as recorded:
@@ -2725,7 +2730,7 @@ def test_doubling_optimizer_with_unknown_component_saves_with_shared_warning(
     optimizer = driving.Optimizer(
         _problem(),
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as recorded:
@@ -2754,8 +2759,8 @@ def test_branch_copy_with_start_and_unknown_component_saves_with_shared_warning(
         pass
 
     template = _StartExtraComponentOptimizer(
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         start=5,
         extra=_LocalComponent(),
@@ -2773,7 +2778,7 @@ def test_branch_copy_with_start_and_unknown_component_saves_with_shared_warning(
     outer = driving.Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     with checked_runtime(outer, seed=0) as runtime:
@@ -2786,7 +2791,7 @@ def test_branch_copy_with_start_and_unknown_component_saves_with_shared_warning(
     wrapped = driving.Optimizer(
         _problem(),
         strategy=_TemplateHolderStrategy(copy, ratio=0.7),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with warnings.catch_warnings(record=True) as recorded:
@@ -2811,8 +2816,8 @@ def test_branch_copy_writes_the_shared_values_it_started_from(
     checked_runtime, tmp_path: Path
 ) -> None:
     template = driving.Optimizer(
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(1, 1),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         algorithm=None,
         surrogate=None,
@@ -2832,7 +2837,7 @@ def test_branch_copy_writes_the_shared_values_it_started_from(
     outer = driving.Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     with checked_runtime(outer, seed=0) as runtime:
@@ -2870,7 +2875,7 @@ def test_branch_copy_of_subclass_writes_started_shared_values(
     outer = driving.Optimizer(
         _problem(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     with checked_runtime(outer, seed=0) as runtime:
@@ -2901,11 +2906,11 @@ def test_saved_runtime_default_manager_keeps_constraint_fallback(
         ub=[5.0, 5.0],
         constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
     )
-    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    model = PerObjective([RBF(Gaussian())])
     optimizer = driving.Optimizer(
         constrained,
         surrogate=model,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_fe(8),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -2937,12 +2942,12 @@ def test_saved_default_manager_before_fallback_keeps_constraint_fallback(
         ub=[5.0, 5.0],
         constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
     )
-    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    model = PerObjective([RBF(Gaussian())])
     optimizer = driving.Optimizer(
         constrained,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=model,
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     path = save_preset(optimizer, tmp_path / "before_fallback.yaml")
@@ -2976,12 +2981,12 @@ def test_saved_edited_default_manager_keeps_constraint_fallback(
         ub=[5.0, 5.0],
         constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
     )
-    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    model = PerObjective([RBF(Gaussian())])
     optimizer = driving.Optimizer(
         constrained,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=model,
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -3024,12 +3029,12 @@ def test_edited_saved_targets_remove_constraint_fallback(
         ub=[5.0, 5.0],
         constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
     )
-    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    model = PerObjective([RBF(Gaussian())])
     optimizer = driving.Optimizer(
         constrained,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=model,
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     path = save_preset(optimizer, tmp_path / "library_targets.yaml")
@@ -3069,15 +3074,15 @@ def test_saved_explicit_manager_keeps_training_set_transform(
         ub=[5.0, 5.0],
         constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
     )
-    training_set = KNNObjectiveSet(50).with_transform(x=None)
-    manager = LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
+    training_set = KNNObjective(50).with_transform(x=None)
+    manager = Local(
+        RBF(Gaussian()),
         training_set,
     )
     optimizer = driving.Optimizer(
         constrained,
-        strategy=IndividualBasedStrategy(0.5, surrogate_manager=manager),
-        initializer=LHSInitializer(4, 4),
+        strategy=IndividualBased(0.5, surrogate_manager=manager),
+        initializer=LHS(4, 4),
         termination=max_fe(8),
     )
     path = save_preset(optimizer, tmp_path / "training_transform.yaml")
@@ -3087,7 +3092,7 @@ def test_saved_explicit_manager_keeps_training_set_transform(
     reloaded = driving.Optimizer(constrained, **load_preset(path))
     with checked_runtime(reloaded, seed=0) as runtime:
         live = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(live.training_set, KNNObjectiveSet)
+        assert isinstance(live.training_set, KNNObjective)
         assert live.training_set.n_neighbors == 50
         assert to_spec(live.training_set).get("transform") == {"x": []}
         assert getattr(live, "targets", None) is None
@@ -3111,8 +3116,8 @@ def test_changed_nested_manager_setting_drops_default_status(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "nested_setting.yaml")
     loaded = load_preset(path)
@@ -3143,8 +3148,8 @@ def test_edited_surrogate_in_deferred_preset_keeps_default_status(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "deferred_surrogate.yaml")
     modified = yaml.safe_load(path.read_text("utf-8"))
@@ -3154,19 +3159,19 @@ def test_edited_surrogate_in_deferred_preset_keeps_default_status(
     if edit == "alpha":
         surrogate["params"]["alpha"] = 0.456
     else:
-        surrogate["params"]["kernel"] = {"type": "CubicKernel", "params": {}}
+        surrogate["params"]["kernel"] = {"type": "Cubic", "params": {}}
     modified_path = tmp_path / f"deferred_{edit}.yaml"
     modified_path.write_text(yaml.safe_dump(modified, sort_keys=False), "utf-8")
     loaded = load_preset(modified_path)
     reloaded = driving.Optimizer(constrained, **loaded)
     with checked_runtime(reloaded, seed=1) as runtime:
         live = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(live, LocalSurrogateManager)
+        assert isinstance(live, Local)
         assert live.targets == ["f", "g"]
         if edit == "alpha":
             assert live.surrogate.alpha == pytest.approx(0.456)
         else:
-            assert type(live.surrogate.kernel).__name__ == "CubicKernel"
+            assert type(live.surrogate.kernel).__name__ == "Cubic"
         assert not any(
             item.code == "constraints_not_learned"
             for item in runtime.optimizer.diagnose()
@@ -3187,18 +3192,16 @@ def test_assigning_surrogate_after_preset_load_keeps_default_status(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "deferred_surrogate.yaml")
     loaded = load_preset(path)
-    loaded["strategy"].surrogate_manager.surrogate = RBFSurrogate(
-        GaussianKernel(), alpha=0.789
-    )
+    loaded["strategy"].surrogate_manager.surrogate = RBF(Gaussian(), alpha=0.789)
     reloaded = driving.Optimizer(constrained, **loaded)
     with checked_runtime(reloaded, seed=1) as runtime:
         live = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(live, LocalSurrogateManager)
+        assert isinstance(live, Local)
         assert live.targets == ["f", "g"]
         assert live.surrogate.alpha == pytest.approx(0.789)
         assert not any(
@@ -3222,8 +3225,8 @@ def test_default_manager_with_transform_is_treated_as_explicit(
     )
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "deferred.yaml")
     loaded = load_preset(path)
@@ -3253,8 +3256,8 @@ def test_deepcopy_and_shallow_copy_default_manager_do_not_share_status(
 ) -> None:
     optimizer = driving.Optimizer(
         None,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), alpha=0.123),
     )
     path = save_preset(optimizer, tmp_path / "deferred.yaml")
     manager = load_preset(path)["strategy"].surrogate_manager
@@ -3275,7 +3278,7 @@ def test_deepcopy_and_shallow_copy_default_manager_do_not_share_status(
     }
 
     shallow = copy.copy(manager)
-    shallow.accuracy_evaluator = LOOAccuracyEvaluator()
+    shallow.accuracy_evaluator = LOO()
     assert (
         to_spec(manager)["_registry_stage_metadata"]["_default_surrogate_manager"]
         is True

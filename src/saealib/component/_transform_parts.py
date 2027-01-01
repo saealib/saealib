@@ -291,19 +291,19 @@ def _measures_distances(training_set: Any, manager: Any) -> bool:
     Apart from the nearest-neighbour sets, only the accuracy of a local model does:
     it leaves out the row nearest to the candidate, unless rows are objective values.
     """
-    from saealib.surrogate.manager import LocalSurrogateManager
+    from saealib.surrogate.manager import Local
     from saealib.surrogate.training_set import (
-        KNNConstraintObjectiveSet,
-        KNNObjectiveSet,
+        KNNConstraintObjective,
+        KNNObjective,
     )
 
     selects_all = getattr(training_set, "selects_all", None)
     if selects_all is not None:
         return not selects_all
-    if isinstance(training_set, (KNNObjectiveSet, KNNConstraintObjectiveSet)):
+    if isinstance(training_set, (KNNObjective, KNNConstraintObjective)):
         return True
     return (
-        isinstance(manager, LocalSurrogateManager)
+        isinstance(manager, Local)
         and manager.accuracy_evaluator is not None
         and _learned_kind(manager) != "objective"
     )

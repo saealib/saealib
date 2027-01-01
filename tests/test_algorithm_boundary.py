@@ -10,11 +10,11 @@ from saealib.algorithm import (
     Algorithm,
     GenomeGA,
 )
-from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm.pymoo_algorithm import Pymoo
 
 
 def test_builtin_algorithms_expose_only_canonical_ask_tell_signatures() -> None:
-    for algorithm_type in (GA, PSO, GenomeGA, PymooAlgorithm):
+    for algorithm_type in (GA, PSO, GenomeGA, Pymoo):
         assert issubclass(algorithm_type, Algorithm)
         ask = inspect.signature(algorithm_type.ask)
         tell = inspect.signature(algorithm_type.tell)

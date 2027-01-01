@@ -10,12 +10,9 @@ import pytest
 from _support.sticky import StickyList, StickySet
 
 from saealib import (
-    DirectStrategy,
     Optimizer,
     Problem,
-    RandomInitializer,
     Runtime,
-    SerialEvaluator,
     max_gen,
     minimize,
 )
@@ -25,15 +22,16 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
     logging_generation,
 )
-from saealib.evaluator import EvaluationStatus
+from saealib.evaluator import EvaluationStatus, Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.initializer import Random
 from saealib.population import Population
 from saealib.result import Result
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import Direct, OptimizationStrategy
 
 _STATUS_CODES = {
     EvaluationStatus.PENDING: 0,
@@ -59,8 +57,8 @@ def _problem() -> Problem:
 def _leaf(problem: Problem, generations: int = 1) -> Optimizer:
     return Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(),
+        initializer=Random(2, 2),
         termination=max_gen(generations),
     )
 
@@ -92,7 +90,7 @@ class _ChildStepStrategy(OptimizationStrategy):
                         self.template,
                         key=f"failed-{self.progress.step}",
                         problem=_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                     self.solve_results.append(solved)
                 raise RuntimeError("the step failed after the inner optimization")
@@ -101,7 +99,7 @@ class _ChildStepStrategy(OptimizationStrategy):
                     self.template,
                     key="held",
                     problem=_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
                 copy.step_once()
                 self.branch_copies.append(copy)
@@ -111,7 +109,7 @@ class _ChildStepStrategy(OptimizationStrategy):
                         self.template,
                         key="solved",
                         problem=_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
         return Proposal(candidates=population.empty_like())
@@ -164,7 +162,7 @@ class _CopyCallsStrategy(OptimizationStrategy):
             self.template,
             key=f"k1-{step}",
             problem=_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         for _ in range(4):
             if copy.step_once() is StepStatus.FINISHED:
@@ -176,7 +174,7 @@ class _CopyCallsStrategy(OptimizationStrategy):
                 self.template,
                 key=f"k2-{step}",
                 problem=_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         )
         self.solve_results.append(
@@ -184,7 +182,7 @@ class _CopyCallsStrategy(OptimizationStrategy):
                 self.template,
                 key=f"k3-{step}",
                 problem=_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         )
 
@@ -440,7 +438,7 @@ def test_runtime_result_resolves_component_held_and_original_optimizations() -> 
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with root.create_runtime(
@@ -470,7 +468,7 @@ def test_history_channels_errors_name_positions_and_patterns() -> None:
     root = Optimizer(
         _problem(),
         strategy=_ChildStepStrategy(child),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     with pytest.raises(ValidationError) as unused:
@@ -502,7 +500,7 @@ def test_runtime_result_refuses_non_run_and_branch_copy_optimizers() -> None:
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with root.create_runtime(
@@ -524,7 +522,7 @@ def test_branch_and_solve_histories_are_kept_without_event_handlers() -> None:
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with root.create_runtime(
@@ -556,7 +554,7 @@ def test_child_branch_and_solve_histories_match_delivered_events() -> None:
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with root.create_runtime(
@@ -583,14 +581,14 @@ def test_branch_and_solve_copies_share_call_keys_and_steps_at_every_depth() -> N
     template = Optimizer(
         _problem(),
         strategy=_NestedStrategy(nested),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     strategy = _CopyCallsStrategy(template)
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with root.create_runtime(
@@ -641,14 +639,14 @@ def test_failed_outer_step_removes_nested_branch_histories_at_every_depth() -> N
     template = Optimizer(
         _problem(),
         strategy=_NestedStrategy(nested),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     strategy = _CopyCallsStrategy(template, fail_step=1, fail_nested=True)
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with root.create_runtime(
@@ -682,7 +680,7 @@ def test_failed_outer_step_leaves_no_history_records_and_retry_records_once(
     root = Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(3),
     )
     with root.create_runtime(
@@ -722,7 +720,7 @@ def test_create_runtime_refuses_the_same_optimizer_placed_twice() -> None:
     root = Optimizer(
         _problem(),
         strategy=_HolderStrategy((child, child)),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     with pytest.raises(ConfigurationError, match="duplicate_component_placement"):

@@ -3,21 +3,10 @@ import logging
 import numpy as np
 from opfunu.cec_based import cec2015
 
+import saealib as sl
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    GaussianKernel,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MutationUniform,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
     max_fe,
 )
 
@@ -26,7 +15,7 @@ logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
 
 
 def main():
-    """Run SAGA-RBF with PreSelectionStrategy."""
+    """Run SAGA-RBF with PreSelection."""
     dim = 10
     seed = 1
     knn = 50
@@ -45,29 +34,29 @@ def main():
         lb=lb,
         ub=ub,
     )
-    initializer = LHSInitializer(
+    initializer = sl.initializer.LHS(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
     )
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = Termination(max_fe(200 * dim))
-    surrogate = RBFSurrogate(kernel=GaussianKernel())
+    termination = sl.termination.Termination(max_fe(200 * dim))
+    surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
     # n_candidates=40: screen 40 candidates with surrogate each generation
     # n_select=5: evaluate only the top 5 with the true objective
-    strategy = PreSelectionStrategy(n_candidates=n_candidates, n_select=n_select)
+    strategy = sl.strategy.PreSelection(n_candidates=n_candidates, n_select=n_select)
 
     optimizer = Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,
         termination=termination,
-        surrogate=LocalSurrogateManager(
-            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        surrogate=sl.surrogate.manager.Local(
+            surrogate, training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn)
         ),
         strategy=strategy,
     )

@@ -6,7 +6,7 @@ from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.evaluator import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation import (
     _checks,
@@ -90,7 +90,7 @@ def test_validate_entry_passes_evaluator_to_evaluator_check(monkeypatch) -> None
     monkeypatch.setattr(_components, "_evaluator_diagnostics", check)
     problem = optional_constraint_sphere_problem()
     root = diagnostics_root(individual_strategy(problem))
-    evaluator = SerialEvaluator()
+    evaluator = Serial()
 
     issues = validate_preparation(root, problem, evaluator=evaluator)
 

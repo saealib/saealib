@@ -7,14 +7,14 @@ from inspect import getattr_static
 
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Position
-from saealib.crossover.crossover import PostCrossover
+from saealib.crossover.crossover import Post as _CrossoverPost
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
-from saealib.mutation.mutation import PostMutation
+from saealib.mutation.mutation import Post as _MutationPost
 from saealib.surrogate.base import PostFitSurrogate
 
 _MISSING = object()
-_WRAPPER_TYPES = (PostCrossover, PostMutation, PostFitSurrogate)
+_WRAPPER_TYPES = (_CrossoverPost, _MutationPost, PostFitSurrogate)
 
 
 def _read_declaration(

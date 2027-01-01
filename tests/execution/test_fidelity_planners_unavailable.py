@@ -22,9 +22,7 @@ from _support.strategy_builders import baseline_ga
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    DirectStrategy,
     EvaluationPlan,
-    FidelityEvaluation,
     FidelityPromotion,
     Optimizer,
     load_preset,
@@ -32,8 +30,8 @@ from saealib import (
     minimize,
 )
 from saealib.component.position import Position
-from saealib.evaluation_planner import EvaluationPlanner
-from saealib.evaluation_planner import FidelityEvaluation as PlanningFidelityEvaluation
+from saealib.evaluation_planner import EvaluationPlanner, Fidelity
+from saealib.evaluation_planner import Fidelity as PlanningFidelityEvaluation
 from saealib.evaluation_planner import FidelityPromotion as PlanningFidelityPromotion
 from saealib.exceptions import (
     ConfigurationError,
@@ -45,6 +43,7 @@ from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
 from saealib.registry import build, to_spec
+from saealib.strategy import Direct
 
 _MESSAGE_PARTS = (
     "lower fidelity level could be returned as the answer",
@@ -76,7 +75,7 @@ def _optimizer(planner: Any) -> Optimizer:
     problem = optional_constraint_sphere_problem()
     return Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             2,
             algorithm=baseline_ga(problem),
             evaluation_planner=planner,
@@ -97,16 +96,16 @@ def _direct_refusal(planner: Any) -> ConfigurationError:
 
 
 def test_fidelity_planners_remain_exported_in_both_namespaces() -> None:
-    assert FidelityEvaluation is PlanningFidelityEvaluation
+    assert Fidelity is PlanningFidelityEvaluation
     assert FidelityPromotion is PlanningFidelityPromotion
 
 
 @pytest.mark.parametrize(
     "planner",
     (
-        FidelityEvaluation(),
-        FidelityEvaluation(2),
-        FidelityEvaluation(fidelity=2),
+        Fidelity(),
+        Fidelity(2),
+        Fidelity(fidelity=2),
         FidelityPromotion(0, 1, promotion_count=1),
         FidelityPromotion(fidelity=0, next_fidelity=1, promotion_count=1),
         FidelityPromotion(next_fidelity=1),
@@ -138,7 +137,7 @@ def test_fidelity_planner_configurations_are_refused_before_a_run(
             PromotionHolder(FidelityPromotion(0, 1)),
             "strategy.evaluation_planner.planner",
         ),
-        (_NestedPlanner(FidelityEvaluation(0)), "strategy.evaluation_planner.planner"),
+        (_NestedPlanner(Fidelity(0)), "strategy.evaluation_planner.planner"),
         (_ClassLevelHolder(), "strategy.evaluation_planner.planner"),
     ),
     ids=["attribute-holder", "nested-attribute", "class-attribute"],
@@ -155,10 +154,10 @@ def test_nested_fidelity_planners_are_refused_with_their_position(
     ("planner_spec", "name"),
     (
         (
-            {"type": "FidelityEvaluation", "params": {"fidelity": 2}},
-            "FidelityEvaluation",
+            {"type": "Fidelity", "params": {"fidelity": 2}},
+            "Fidelity",
         ),
-        ({"type": "FidelityEvaluation", "params": [2]}, "FidelityEvaluation"),
+        ({"type": "Fidelity", "params": [2]}, "Fidelity"),
         (
             {
                 "type": "FidelityPromotion",
@@ -185,7 +184,7 @@ def test_old_presets_with_fidelity_planners_give_the_same_error(
     preset = {
         "schema_version": 2,
         "strategy": {
-            "type": "DirectStrategy",
+            "type": "Direct",
             "params": {
                 "n_offspring": 2,
                 "algorithm": to_spec(baseline_ga(optional_constraint_sphere_problem())),
@@ -195,8 +194,8 @@ def test_old_presets_with_fidelity_planners_give_the_same_error(
         "termination": {"type": "max_gen", "params": {"value": 1}},
     }
     planner = (
-        FidelityEvaluation(2)
-        if name == "FidelityEvaluation"
+        Fidelity(2)
+        if name == "Fidelity"
         else FidelityPromotion(0, 1, promotion_count=1)
     )
     direct = _direct_refusal(planner)
@@ -221,17 +220,17 @@ def test_flat_preset_with_fidelity_planner_is_refused() -> None:
     preset = {
         "schema_version": 1,
         "strategy": {
-            "type": "DirectStrategy",
+            "type": "Direct",
             "params": {"n_offspring": 2},
         },
         "evaluation_planner": {
-            "type": "FidelityEvaluation",
+            "type": "Fidelity",
             "params": {"fidelity": 2},
         },
         "termination": {"type": "max_gen", "params": {"value": 1}},
     }
     with pytest.raises(
-        ConfigurationError, match="FidelityEvaluation cannot be used in this beta"
+        ConfigurationError, match="Fidelity cannot be used in this beta"
     ) as raised:
         load_preset(preset)
     assert raised.value.code == "fidelity_planner_unavailable"
@@ -246,7 +245,7 @@ def test_optimizer_form_preset_with_fidelity_planner_is_refused(
             "type": "Optimizer",
             "params": {
                 "strategy": {
-                    "type": "DirectStrategy",
+                    "type": "Direct",
                     "params": {
                         "n_offspring": 2,
                         "evaluation_planner": {
@@ -300,11 +299,11 @@ def test_from_problem_file_with_optimizer_form_fidelity_preset_is_refused(
             "type": "Optimizer",
             "params": {
                 "strategy": {
-                    "type": "DirectStrategy",
+                    "type": "Direct",
                     "params": {
                         "n_offspring": 2,
                         "evaluation_planner": {
-                            "type": "FidelityEvaluation",
+                            "type": "Fidelity",
                             "params": {"fidelity": 2},
                         },
                     },
@@ -314,7 +313,7 @@ def test_from_problem_file_with_optimizer_form_fidelity_preset_is_refused(
         },
     }
     with pytest.raises(
-        ConfigurationError, match="FidelityEvaluation cannot be used in this beta"
+        ConfigurationError, match="Fidelity cannot be used in this beta"
     ) as raised:
         Optimizer.from_problem_file(problem_file, preset=preset)
     assert raised.value.code == "fidelity_planner_unavailable"
@@ -346,7 +345,7 @@ def test_commit_point_refuses_replacing_the_planner_with_a_fidelity_planner(
     problem = optional_constraint_sphere_problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             2,
             algorithm=baseline_ga(problem),
             evaluation_planner=FidelityPlanPlanner(0),

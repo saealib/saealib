@@ -9,73 +9,73 @@ import saealib
 from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,
-    FidelityEvaluation,
+    Fidelity,
     FidelityPromotion,
-    RatioEvaluation,
-    RepeatedEvaluation,
-    TopKEvaluation,
+    Ratio,
+    Repeated,
+    TopK,
 )
 from saealib.exceptions import ValidationError
 from saealib.parent_selection import (
-    LinearRankSelection,
+    LinearRank,
     ParentSelection,
-    SequentialSelection,
-    TournamentSelection,
+    Sequential,
+    Tournament,
 )
 from saealib.population import Archive, Population
 from saealib.surrogate.manager import (
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
+    Composite,
+    Global,
+    Local,
+    Pairwise,
     SurrogateManager,
 )
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
-    LevelBasedSet,
-    PairwiseComparisonSet,
-    ReferencePointComparisonSet,
-    TopKBipartitionSet,
+    ArchiveObjective,
+    ConstraintObjective,
+    FeasibilityClassification,
+    KNNConstraintObjective,
+    KNNObjective,
+    LevelBased,
+    PairwiseComparison,
+    ReferencePointComparison,
+    TopKBipartition,
     TrainingSet,
 )
 from saealib.survivor_selection import (
     SurvivorSelection,
-    TruncationSelection,
+    Truncation,
 )
 
 # (hook owner class, hook method name) pairs for every built-in override.
 HOOK_OWNERS: list[tuple[type, str]] = [
     (EvaluationPlanner, "plan"),
     (EvaluateAll, "plan"),
-    (TopKEvaluation, "plan"),
-    (RatioEvaluation, "plan"),
-    (RepeatedEvaluation, "plan"),
-    (FidelityEvaluation, "plan"),
+    (TopK, "plan"),
+    (Ratio, "plan"),
+    (Repeated, "plan"),
+    (Fidelity, "plan"),
     (FidelityPromotion, "plan"),
     (TrainingSet, "build"),
-    (ArchiveObjectiveSet, "build"),
-    (KNNObjectiveSet, "build"),
-    (ConstraintObjectiveSet, "build"),
-    (KNNConstraintObjectiveSet, "build"),
-    (FeasibilityClassificationSet, "build"),
-    (TopKBipartitionSet, "build"),
-    (LevelBasedSet, "build"),
-    (PairwiseComparisonSet, "build"),
-    (ReferencePointComparisonSet, "build"),
+    (ArchiveObjective, "build"),
+    (KNNObjective, "build"),
+    (ConstraintObjective, "build"),
+    (KNNConstraintObjective, "build"),
+    (FeasibilityClassification, "build"),
+    (TopKBipartition, "build"),
+    (LevelBased, "build"),
+    (PairwiseComparison, "build"),
+    (ReferencePointComparison, "build"),
     (SurrogateManager, "fit"),
-    (GlobalSurrogateManager, "fit"),
-    (LocalSurrogateManager, "fit"),
-    (CompositeSurrogateManager, "fit"),
-    (PairwiseSurrogateManager, "fit"),
+    (Global, "fit"),
+    (Local, "fit"),
+    (Composite, "fit"),
+    (Pairwise, "fit"),
     (SurrogateManager, "predict"),
-    (GlobalSurrogateManager, "predict"),
-    (LocalSurrogateManager, "predict"),
-    (CompositeSurrogateManager, "predict"),
-    (PairwiseSurrogateManager, "predict"),
+    (Global, "predict"),
+    (Local, "predict"),
+    (Composite, "predict"),
+    (Pairwise, "predict"),
 ]
 
 
@@ -104,29 +104,29 @@ def test_target_hooks_reject_context():
     with pytest.raises(TypeError):
         _call_dynamic(EvaluateAll().plan, pop, None, pop)
     with pytest.raises(TypeError):
-        _call_dynamic(ArchiveObjectiveSet().build, arc, None, ctx=arc)
+        _call_dynamic(ArchiveObjective().build, arc, None, ctx=arc)
 
 
 def test_selections_take_a_required_keyword_only_comparator():
     pop = cast(Population, object())
-    truncation = TruncationSelection()
+    truncation = Truncation()
     with pytest.raises(TypeError):
-        _call_dynamic(TournamentSelection(2).select, pop, 1, 1)
+        _call_dynamic(Tournament(2).select, pop, 1, 1)
     with pytest.raises(TypeError):
-        _call_dynamic(SequentialSelection().select, pop, 1, 1)
+        _call_dynamic(Sequential().select, pop, 1, 1)
     with pytest.raises(TypeError):
-        _call_dynamic(LinearRankSelection().select, pop, 1, 1)
+        _call_dynamic(LinearRank().select, pop, 1, 1)
     with pytest.raises(TypeError):
         _call_dynamic(truncation.select, pop, 1)
     with pytest.raises(TypeError):
         _call_dynamic(truncation.select, pop, pop, 1)
     for owner in (
         ParentSelection,
-        TournamentSelection,
-        SequentialSelection,
-        LinearRankSelection,
+        Tournament,
+        Sequential,
+        LinearRank,
         SurvivorSelection,
-        TruncationSelection,
+        Truncation,
     ):
         signature = inspect.signature(owner.select)
         comparator = signature.parameters["comparator"]
@@ -137,20 +137,18 @@ def test_selections_take_a_required_keyword_only_comparator():
 
 def test_training_sets_keep_their_required_comparator_rejections():
     archive = object()
+    with pytest.raises(ValidationError, match="TopKBipartition requires a comparator"):
+        _call_dynamic(TopKBipartition().build, archive, None)
+    with pytest.raises(ValidationError, match="LevelBased requires a comparator"):
+        _call_dynamic(LevelBased().build, archive, None)
     with pytest.raises(
-        ValidationError, match="TopKBipartitionSet requires a comparator"
+        ValidationError, match="PairwiseComparison requires a comparator"
     ):
-        _call_dynamic(TopKBipartitionSet().build, archive, None)
-    with pytest.raises(ValidationError, match="LevelBasedSet requires a comparator"):
-        _call_dynamic(LevelBasedSet().build, archive, None)
+        _call_dynamic(PairwiseComparison().build, archive, None)
     with pytest.raises(
-        ValidationError, match="PairwiseComparisonSet requires a comparator"
+        ValidationError, match="ReferencePointComparison requires a comparator"
     ):
-        _call_dynamic(PairwiseComparisonSet().build, archive, None)
-    with pytest.raises(
-        ValidationError, match="ReferencePointComparisonSet requires a comparator"
-    ):
-        _call_dynamic(ReferencePointComparisonSet().build, archive, None)
+        _call_dynamic(ReferencePointComparison().build, archive, None)
 
 
 def test_optimization_state_stays_exported():

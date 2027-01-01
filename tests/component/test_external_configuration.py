@@ -444,7 +444,7 @@ def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
 
     import torch
 
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
     model = _torch_model()
     same = copy.deepcopy(model)
@@ -453,12 +453,12 @@ def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
         reweighted[0].weight.add_(1.0)
     wider = _torch_model(hidden=8)
 
-    first = _capture(TorchSurrogate(model))
-    assert first.fingerprint() == _capture(TorchSurrogate(same)).fingerprint()
-    assert first.fingerprint() != _capture(TorchSurrogate(reweighted)).fingerprint()
-    assert first.fingerprint() != _capture(TorchSurrogate(wider)).fingerprint()
+    first = _capture(Torch(model))
+    assert first.fingerprint() == _capture(Torch(same)).fingerprint()
+    assert first.fingerprint() != _capture(Torch(reweighted)).fingerprint()
+    assert first.fingerprint() != _capture(Torch(wider)).fingerprint()
 
-    configuration = require(TorchSurrogate._external_configuration("model", model))
+    configuration = require(Torch._external_configuration("model", model))
     comparison, rebuild = configuration
     assert set(comparison) == {"modules", "state"}
     assert list(comparison["state"]) == list(model.state_dict())
@@ -473,7 +473,7 @@ def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
     )
     assert activation[2] == model[1].extra_repr()
     assert rebuild is None
-    assert TorchSurrogate._external_configuration("epochs", 3) is None
+    assert Torch._external_configuration("epochs", 3) is None
 
 
 def test_torch_module_structure_with_identical_weights_changes_the_fingerprint() -> (
@@ -483,7 +483,7 @@ def test_torch_module_structure_with_identical_weights_changes_the_fingerprint()
 
     import torch.nn as nn
 
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
     base = _torch_model()
     relu = copy.deepcopy(base)
@@ -493,13 +493,10 @@ def test_torch_module_structure_with_identical_weights_changes_the_fingerprint()
     deep_dropout = copy.deepcopy(base)
     deep_dropout[1] = nn.Dropout(0.9)
 
+    assert _capture(Torch(base)).fingerprint() != _capture(Torch(relu)).fingerprint()
     assert (
-        _capture(TorchSurrogate(base)).fingerprint()
-        != _capture(TorchSurrogate(relu)).fingerprint()
-    )
-    assert (
-        _capture(TorchSurrogate(shallow_dropout)).fingerprint()
-        != _capture(TorchSurrogate(deep_dropout)).fingerprint()
+        _capture(Torch(shallow_dropout)).fingerprint()
+        != _capture(Torch(deep_dropout)).fingerprint()
     )
 
 
@@ -508,7 +505,7 @@ def test_a_torch_module_with_extra_state_captures() -> None:
 
     import torch.nn as nn
 
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
     class WithExtraState(nn.Module):
         def __init__(self, note: int) -> None:
@@ -530,9 +527,9 @@ def test_a_torch_module_with_extra_state_captures() -> None:
     changed = copy.deepcopy(model)
     changed.note = 2
 
-    first = _capture(TorchSurrogate(model))
-    second = _capture(TorchSurrogate(same))
-    third = _capture(TorchSurrogate(changed))
+    first = _capture(Torch(model))
+    second = _capture(Torch(same))
+    third = _capture(Torch(changed))
 
     assert first.fingerprint() == second.fingerprint()
     assert first.fingerprint() != third.fingerprint()
@@ -540,10 +537,10 @@ def test_a_torch_module_with_extra_state_captures() -> None:
 
 
 def test_torch_configuration_hook_returns_none_for_a_non_module() -> None:
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
-    assert TorchSurrogate._external_configuration("model", object()) is None
-    configuration = _capture(TorchSurrogate(object()))
+    assert Torch._external_configuration("model", object()) is None
+    configuration = _capture(Torch(object()))
     assert _unverified(configuration) == [(Position.root(), "model", "builtins.object")]
 
 
@@ -552,7 +549,7 @@ def test_torch_module_types_with_identical_state_have_different_fingerprints() -
 
     import torch.nn as nn
 
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
     class FirstModule(nn.Module):
         def __init__(self, layer: nn.Module) -> None:
@@ -574,17 +571,17 @@ def test_torch_module_types_with_identical_state_have_different_fingerprints() -
     second = SecondModule(copy.deepcopy(first.layer))
     assert list(first.state_dict()) == list(second.state_dict())
 
-    first_configuration = _capture(TorchSurrogate(first))
-    second_configuration = _capture(TorchSurrogate(second))
+    first_configuration = _capture(Torch(first))
+    second_configuration = _capture(Torch(second))
 
     assert first_configuration.fingerprint() != second_configuration.fingerprint()
 
 
 def test_torch_model_spec_export_is_refused_naming_model() -> None:
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
     model = _torch_model()
-    configuration = _capture(TorchSurrogate(model))
+    configuration = _capture(Torch(model))
 
     message = _spec_error(configuration)
     assert "model" in message
@@ -595,11 +592,11 @@ def test_torch_model_spec_export_is_refused_naming_model() -> None:
 def test_capturing_a_torch_model_leaves_the_template_unchanged() -> None:
     import torch
 
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
+    from saealib.surrogate.torch_surrogate import Torch
 
     model = _torch_model()
     model.train()
-    component = TorchSurrogate(model)
+    component = Torch(model)
     before = {
         name: value.detach().clone() for name, value in model.state_dict().items()
     }
@@ -615,7 +612,7 @@ def test_capturing_a_torch_model_leaves_the_template_unchanged() -> None:
 
     _capture(component)
     assert_unchanged()
-    configuration = require(TorchSurrogate._external_configuration("model", model))
+    configuration = require(Torch._external_configuration("model", model))
     comparison, _ = configuration
     assert_unchanged()
     for array in comparison["state"].values():

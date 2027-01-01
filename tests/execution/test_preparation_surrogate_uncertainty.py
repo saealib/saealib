@@ -12,8 +12,9 @@ from _support.strategy_builders import (
     rbf_surrogate_manager,
 )
 
+import saealib.acquisition as _sl_acquisition
+import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib.acquisition import (
-    CompositeAcquisition,
     ExpectedImprovement,
     MeanPrediction,
 )
@@ -21,15 +22,14 @@ from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.surrogate import (
-    RBFSurrogate,
-    SklearnGPRSurrogate,
+    RBF,
+    SklearnGPR,
 )
 from saealib.surrogate.manager import (
-    CompositeSurrogateManager,
     SurrogateManager,
     product_combine,
 )
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rbf_kernel import Gaussian
 
 _CODES = frozenset(
     {
@@ -43,7 +43,7 @@ _ACQUISITION = Position.parse("strategy.acquisition")
 _MANAGER = Position.parse("strategy.surrogate_manager")
 
 
-class _UndeclaredSurrogate(RBFSurrogate):
+class _UndeclaredSurrogate(RBF):
     provides_uncertainty: Any = None
 
 
@@ -54,12 +54,12 @@ class _UndeclaredManager(SurrogateManager):
 class _DeclaredManager(SurrogateManager):
     def __init__(self, provides_uncertainty: bool) -> None:
         self.provides_uncertainty = provides_uncertainty
-        self.surrogate = RBFSurrogate(GaussianKernel())
+        self.surrogate = RBF(Gaussian())
 
 
 class _UnreadableProviderManager(SurrogateManager):
     def __init__(self) -> None:
-        self.surrogate = SklearnGPRSurrogate()
+        self.surrogate = SklearnGPR()
 
     @property
     def provides_uncertainty(self):  # ty: ignore[incompatible-property-override]
@@ -97,11 +97,11 @@ class _NonBooleanRequiresUncertainty(MeanPrediction):
 
 
 def _gpr_manager():
-    return rbf_surrogate_manager(SklearnGPRSurrogate())
+    return rbf_surrogate_manager(SklearnGPR())
 
 
 def _composite_manager(managers):
-    return CompositeSurrogateManager(managers)
+    return _sl_surrogate_manager.Composite(managers)
 
 
 def _selected(diagnostics):
@@ -131,7 +131,7 @@ def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
     assert mismatch.path == _ACQUISITION
     assert mismatch.related == (_MANAGER,)
     assert "ExpectedImprovement" in mismatch.message
-    assert "RBFSurrogate" in mismatch.message
+    assert "RBF" in mismatch.message
     assert "channel 'objective'" in mismatch.message
     assert "needs the standard deviation of prediction channel 'objective'" in (
         mismatch.message
@@ -153,7 +153,7 @@ def test_composite_channels_are_matched_by_name() -> None:
     manager = _composite_manager(
         {"objective": rbf_surrogate_manager(), "secondary": _gpr_manager()}
     )
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {"objective": ExpectedImprovement(), "secondary": MeanPrediction()},
         product_combine,
     )
@@ -173,7 +173,7 @@ def test_composite_channels_are_matched_by_name() -> None:
     valid_manager = _composite_manager(
         {"objective": rbf_surrogate_manager(), "secondary": _gpr_manager()}
     )
-    valid_acquisition = CompositeAcquisition(
+    valid_acquisition = _sl_acquisition.Composite(
         {"secondary": ExpectedImprovement(), "objective": MeanPrediction()},
         product_combine,
     )
@@ -186,7 +186,9 @@ def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
     root, diagnostics = _rooted(
         problem,
         _composite_manager({"objective": _gpr_manager()}),
-        CompositeAcquisition({"secondary": ExpectedImprovement()}, product_combine),
+        _sl_acquisition.Composite(
+            {"secondary": ExpectedImprovement()}, product_combine
+        ),
     )
 
     selected = _selected(diagnostics)
@@ -206,7 +208,9 @@ def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
     _, valid_diagnostics = _rooted(
         valid_problem,
         _composite_manager({"secondary": _gpr_manager()}),
-        CompositeAcquisition({"secondary": ExpectedImprovement()}, product_combine),
+        _sl_acquisition.Composite(
+            {"secondary": ExpectedImprovement()}, product_combine
+        ),
     )
     assert _selected(valid_diagnostics) == []
 
@@ -219,7 +223,7 @@ def test_nested_composite_without_objective_channel_is_error(
     manager = _composite_manager(
         {"objective": _composite_manager({"x": _gpr_manager()})}
     )
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {"objective": acquisition_type()}, product_combine
     )
     _, diagnostics = _rooted(problem, manager, acquisition)
@@ -240,7 +244,7 @@ def test_nested_composite_without_objective_channel_is_error(
     valid_manager = _composite_manager(
         {"objective": _composite_manager({"objective": _gpr_manager()})}
     )
-    valid_acquisition = CompositeAcquisition(
+    valid_acquisition = _sl_acquisition.Composite(
         {"objective": acquisition_type()}, product_combine
     )
     _, valid_diagnostics = _rooted(valid_problem, valid_manager, valid_acquisition)
@@ -255,7 +259,9 @@ def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
     root, diagnostics = _rooted(
         problem,
         manager,
-        CompositeAcquisition({"objective": ExpectedImprovement()}, product_combine),
+        _sl_acquisition.Composite(
+            {"objective": ExpectedImprovement()}, product_combine
+        ),
     )
 
     selected = _selected(diagnostics)
@@ -267,14 +273,14 @@ def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
     )
     assert mismatch.path == _ACQUISITION
     assert mismatch.related == (_MANAGER,)
-    assert "RBFSurrogate" in mismatch.message
+    assert "RBF" in mismatch.message
     assert "channel 'objective'" in mismatch.message
     assert validate_preparation(root, problem) == [str(mismatch)]
 
 
-def _inside(acquisition: Any, name: str = "objective") -> CompositeAcquisition:
-    return CompositeAcquisition(
-        {"objective": CompositeAcquisition({name: acquisition}, product_combine)},
+def _inside(acquisition: Any, name: str = "objective") -> _sl_acquisition.Composite:
+    return _sl_acquisition.Composite(
+        {"objective": _sl_acquisition.Composite({name: acquisition}, product_combine)},
         product_combine,
     )
 
@@ -283,14 +289,14 @@ def _inside(acquisition: Any, name: str = "objective") -> CompositeAcquisition:
     ("surrogate", "expected"),
     [
         (
-            RBFSurrogate(GaussianKernel()),
+            RBF(Gaussian()),
             [(Severity.ERROR, "surrogate_uncertainty_mismatch")],
         ),
         (
-            _UndeclaredSurrogate(GaussianKernel()),
+            _UndeclaredSurrogate(Gaussian()),
             [(Severity.WARNING, "cannot_verify_surrogate_uncertainty")],
         ),
-        (SklearnGPRSurrogate(), []),
+        (SklearnGPR(), []),
     ],
     ids=("without", "undeclared", "with"),
 )
@@ -311,9 +317,9 @@ def test_uncertainty_is_checked_for_the_acquisition_inside_nested_composites(
 def test_a_channel_a_nested_composite_cannot_get_is_always_an_error(
     outer: str,
 ) -> None:
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {
-            outer: CompositeAcquisition(
+            outer: _sl_acquisition.Composite(
                 {"objective": MeanPrediction(), "secondary": MeanPrediction()},
                 product_combine,
             )
@@ -349,7 +355,7 @@ def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> No
     assert mismatch.path == _ACQUISITION
     assert mismatch.related == (_MANAGER,)
     assert "_DeclaredManager" in mismatch.message
-    assert "RBFSurrogate" not in mismatch.message
+    assert "RBF" not in mismatch.message
     assert validate_preparation(root, problem) == [str(mismatch)]
 
     valid_problem = optional_constraint_sphere_problem()
@@ -365,7 +371,7 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
     root, diagnostics = _rooted(
         problem,
         rbf_surrogate_manager(),
-        CompositeAcquisition({"secondary": MeanPrediction()}, product_combine),
+        _sl_acquisition.Composite({"secondary": MeanPrediction()}, product_combine),
     )
 
     selected = _selected(diagnostics)
@@ -380,7 +386,7 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
     assert "'secondary'" in warning.message
     assert "does not declare its channel names" in warning.message
     assert warning.resolutions == (
-        "If GlobalSurrogateManager defines predict(), name every channel it returns, "
+        "If Global defines predict(), name every channel it returns, "
         "as in predicts = {'objective': 'objective', 'secondary': 'score'}. "
         "Otherwise check that its surrogate returns this channel.",
     )
@@ -390,7 +396,7 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
     _, valid_diagnostics = _rooted(
         valid_problem,
         _composite_manager({"secondary": _gpr_manager()}),
-        CompositeAcquisition({"secondary": MeanPrediction()}, product_combine),
+        _sl_acquisition.Composite({"secondary": MeanPrediction()}, product_combine),
     )
     assert _selected(valid_diagnostics) == []
 
@@ -459,7 +465,7 @@ def test_unreadable_provider_uncertainty_does_not_fall_through_to_surrogate() ->
 def test_undeclared_surrogate_uncertainty_emits_cannot_verify_warning() -> None:
     cases = (
         (
-            rbf_surrogate_manager(_UndeclaredSurrogate(GaussianKernel())),
+            rbf_surrogate_manager(_UndeclaredSurrogate(Gaussian())),
             "_UndeclaredSurrogate",
         ),
         (_UndeclaredManager(), "_UndeclaredManager"),

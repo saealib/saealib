@@ -13,12 +13,12 @@ from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 
+import saealib.algorithm as _sl_algorithm
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib._external import _external_settings
-from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
 from saealib.component import Component, build_tree, capture_configuration
-from saealib.crossover import PymooCrossover
 from saealib.exceptions import ValidationError
-from saealib.mutation import PymooMutation
 from saealib.problem import Problem
 
 
@@ -34,7 +34,7 @@ def _problem() -> Problem:
 
 
 def _pymoo(engine: Any) -> Any:
-    return PymooAlgorithm(engine)
+    return _sl_algorithm.Pymoo(engine)
 
 
 class _Holder(Component):
@@ -63,22 +63,22 @@ def _capture(component: Component) -> Any:
 
 
 def test_pymoo_engine_and_operator_settings_change_the_fingerprint() -> None:
-    first_engine = _capture(PymooAlgorithm(NSGA2(pop_size=4)))
-    same_engine = _capture(PymooAlgorithm(NSGA2(pop_size=4)))
-    other_engine = _capture(PymooAlgorithm(NSGA2(pop_size=6)))
+    first_engine = _capture(_sl_algorithm.Pymoo(NSGA2(pop_size=4)))
+    same_engine = _capture(_sl_algorithm.Pymoo(NSGA2(pop_size=4)))
+    other_engine = _capture(_sl_algorithm.Pymoo(NSGA2(pop_size=6)))
     assert first_engine.fingerprint() == same_engine.fingerprint()
     assert first_engine.fingerprint() != other_engine.fingerprint()
 
-    first_crossover = _capture(PymooCrossover(SBX(eta=15)))
-    same_crossover = _capture(PymooCrossover(SBX(eta=15)))
-    other_crossover = _capture(PymooCrossover(SBX(eta=20)))
+    first_crossover = _capture(_sl_crossover.Pymoo(SBX(eta=15)))
+    same_crossover = _capture(_sl_crossover.Pymoo(SBX(eta=15)))
+    other_crossover = _capture(_sl_crossover.Pymoo(SBX(eta=20)))
     assert first_crossover.unverified == ()
     assert first_crossover.fingerprint() == same_crossover.fingerprint()
     assert first_crossover.fingerprint() != other_crossover.fingerprint()
 
-    first_mutation = _capture(PymooMutation(PM(eta=20)))
-    same_mutation = _capture(PymooMutation(PM(eta=20)))
-    other_mutation = _capture(PymooMutation(PM(eta=40)))
+    first_mutation = _capture(_sl_mutation.Pymoo(PM(eta=20)))
+    same_mutation = _capture(_sl_mutation.Pymoo(PM(eta=20)))
+    other_mutation = _capture(_sl_mutation.Pymoo(PM(eta=40)))
     assert first_mutation.unverified == ()
     assert first_mutation.fingerprint() == same_mutation.fingerprint()
     assert first_mutation.fingerprint() != other_mutation.fingerprint()
@@ -88,11 +88,11 @@ def test_pymoo_engine_and_operator_settings_change_the_fingerprint() -> None:
     ("build", "argument"),
     [
         (
-            lambda: PymooAlgorithm(NSGA2(pop_size=4)),
+            lambda: _sl_algorithm.Pymoo(NSGA2(pop_size=4)),
             "pymoo_algorithm",
         ),
-        (lambda: PymooCrossover(SBX(eta=15)), "operator"),
-        (lambda: PymooMutation(PM(eta=20)), "operator"),
+        (lambda: _sl_crossover.Pymoo(SBX(eta=15)), "operator"),
+        (lambda: _sl_mutation.Pymoo(PM(eta=20)), "operator"),
     ],
 )
 def test_pymoo_configuration_spec_export_is_refused_with_position_and_argument(

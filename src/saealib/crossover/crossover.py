@@ -290,7 +290,7 @@ class _CheckedProbabilityCrossover(Crossover):
 
 
 @register()
-class CrossoverBLXAlpha(_CheckedProbabilityCrossover):
+class BLXAlpha(_CheckedProbabilityCrossover):
     """
     BLX-alpha crossover operator.
 
@@ -384,7 +384,7 @@ class CrossoverBLXAlpha(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverSBX(_CheckedProbabilityCrossover):
+class SBX(_CheckedProbabilityCrossover):
     """
     Simulated Binary Crossover (SBX) operator.
 
@@ -574,7 +574,7 @@ class CrossoverSBX(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverUniform(_CheckedProbabilityCrossover):
+class Uniform(_CheckedProbabilityCrossover):
     """
     Uniform crossover operator.
 
@@ -657,7 +657,7 @@ class CrossoverUniform(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverOnePoint(_CheckedProbabilityCrossover):
+class OnePoint(_CheckedProbabilityCrossover):
     """
     One-point crossover operator.
 
@@ -730,7 +730,7 @@ class CrossoverOnePoint(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverTwoPoint(_CheckedProbabilityCrossover):
+class TwoPoint(_CheckedProbabilityCrossover):
     """
     Two-point crossover operator.
 
@@ -820,7 +820,7 @@ class CrossoverTwoPoint(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
+class IntegerSBX(_CheckedProbabilityCrossover):
     """
     Simulated Binary Crossover (SBX) for integer-valued dimensions.
 
@@ -1003,7 +1003,7 @@ class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverCategorical(_CheckedProbabilityCrossover):
+class Categorical(_CheckedProbabilityCrossover):
     """
     Uniform crossover for categorical dimensions.
 
@@ -1076,7 +1076,7 @@ class CrossoverCategorical(_CheckedProbabilityCrossover):
         return np.stack([c1, c2], axis=1)
 
 
-class PostCrossover(Crossover):
+class Post(Crossover):
     """Crossover that applies hooks to each parent group's offspring.
 
     Parameters
@@ -1173,10 +1173,10 @@ class PostCrossover(Crossover):
         """Return the state pickle carries."""
         return _wrapper_state(self)
 
-    def __copy__(self) -> PostCrossover:
+    def __copy__(self) -> Post:
         """Return a shallow copy that keeps the hooks."""
         return _wrapper_copy(self)
 
-    def __deepcopy__(self, memo: dict[int, Any]) -> PostCrossover:
+    def __deepcopy__(self, memo: dict[int, Any]) -> Post:
         """Return a deep copy that keeps the hooks."""
         return _wrapper_deepcopy(self, memo)

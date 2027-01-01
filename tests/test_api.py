@@ -9,23 +9,23 @@ import pytest
 import saealib.api as api
 from saealib import (
     BoundReflect,
-    SingleObjectiveComparator,
     ViolationAggregator,
     maximize,
     minimize,
 )
-from saealib.acquisition.winrate import WinRateAcquisition
+from saealib.acquisition.winrate import WinRate
 from saealib.algorithm.pso import PSO
 from saealib.api import _UNSET, _UnsetType
+from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError
 from saealib.problem import Problem
 from saealib.surrogate.manager import (
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
+    Local,
+    Pairwise,
 )
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.sklearn_surrogate import SklearnRFCClassificationSurrogate
+from saealib.surrogate.rbf import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.sklearn_surrogate import SklearnRFCClassification
 from saealib.transform import BoundsScaling
 
 
@@ -36,8 +36,8 @@ class _ResolvedConfigurationError(Exception):
 def _component_type(component: Any) -> str:
     name = type(component).__name__
     aliases = {
-        "_StrategyRatioPlanner": "RatioEvaluation",
-        "_StrategyTopKPlanner": "TopKEvaluation",
+        "_StrategyRatioPlanner": "Ratio",
+        "_StrategyTopKPlanner": "TopK",
         "_MaxFe": "max_fe",
         "_MaxGen": "max_gen",
     }
@@ -197,11 +197,11 @@ class TestResolvedConfiguration:
     def test_api_resolution_snapshot(self, monkeypatch, case_id):
         ga = {
             "type": "GA",
-            "crossover": {"type": "CrossoverBLXAlpha", "prob": 0.7, "alpha": 0.4},
-            "mutation": {"type": "MutationUniform", "prob": 1.0, "prob_var": 0.3},
-            "parent_selection": {"type": "SequentialSelection"},
+            "crossover": {"type": "BLXAlpha", "prob": 0.7, "alpha": 0.4},
+            "mutation": {"type": "Uniform", "prob": 1.0, "prob_var": 0.3},
+            "parent_selection": {"type": "Sequential"},
             "survivor_selection": {
-                "type": "TruncationSelection",
+                "type": "Truncation",
                 "randomize_ties": False,
             },
         }
@@ -217,18 +217,18 @@ class TestResolvedConfiguration:
             "survivor_selection": None,
         }
         local_rbf = {
-            "type": "LocalSurrogateManager",
-            "training_set": {"type": "KNNObjectiveSet", "n_neighbors": 50},
+            "type": "Local",
+            "training_set": {"type": "KNNObjective", "n_neighbors": 50},
             "surrogate": {
-                "type": "RBFSurrogate",
+                "type": "RBF",
                 "alpha": 1e-8,
-                "kernel": {"type": "GaussianKernel"},
+                "kernel": {"type": "Gaussian"},
             },
         }
         pairwise = {
-            "type": "PairwiseSurrogateManager",
-            "training_set": {"type": "PairwiseComparisonSet"},
-            "surrogate": {"type": "SklearnRFCClassificationSurrogate"},
+            "type": "Pairwise",
+            "training_set": {"type": "PairwiseComparison"},
+            "surrogate": {"type": "SklearnRFCClassification"},
         }
         common = {
             "initializer": {
@@ -247,17 +247,17 @@ class TestResolvedConfiguration:
                     "surrogate_manager": local_rbf,
                     "acquisition": {"type": "MeanPrediction", "direction": (-1.0,)},
                     "strategy": {
-                        "type": "IndividualBasedStrategy",
+                        "type": "IndividualBased",
                         "evaluation_ratio": 0.1,
                     },
                     "evaluation_planner": {
-                        "type": "RatioEvaluation",
+                        "type": "Ratio",
                         "ratio": 0.1,
                         "sanitize_nonfinite": True,
                     },
                     "feedback_builder": {
                         "type": "ComparatorWorstFallback",
-                        "inner": {"type": "MixedFeedback"},
+                        "inner": {"type": "Mixed"},
                     },
                     **common,
                 },
@@ -270,15 +270,15 @@ class TestResolvedConfiguration:
                     "surrogate_manager": local_rbf,
                     "acquisition": {"type": "MeanPrediction", "direction": (-1.0,)},
                     "strategy": {
-                        "type": "IndividualBasedStrategy",
+                        "type": "IndividualBased",
                         "evaluation_ratio": 0.1,
                     },
                     "evaluation_planner": {
-                        "type": "RatioEvaluation",
+                        "type": "Ratio",
                         "ratio": 0.1,
                         "sanitize_nonfinite": True,
                     },
-                    "feedback_builder": {"type": "MixedFeedback"},
+                    "feedback_builder": {"type": "Mixed"},
                     **common,
                 },
             ),
@@ -286,16 +286,16 @@ class TestResolvedConfiguration:
                 maximize,
                 {
                     "algorithm": "PSO",
-                    "surrogate": RBFSurrogate(GaussianKernel()),
+                    "surrogate": RBF(Gaussian()),
                     "strategy": "gb",
                 },
                 {
                     "algorithm": pso,
                     "surrogate_manager": local_rbf,
                     "acquisition": {"type": "MeanPrediction", "direction": (1.0,)},
-                    "strategy": {"type": "GenerationBasedStrategy", "gen_ctrl": 5},
+                    "strategy": {"type": "GenerationBased", "gen_ctrl": 5},
                     "evaluation_planner": {"type": "EvaluateAll"},
-                    "feedback_builder": {"type": "TrueOnlyFeedback"},
+                    "feedback_builder": {"type": "TrueOnly"},
                     **common,
                 },
             ),
@@ -303,7 +303,7 @@ class TestResolvedConfiguration:
                 minimize,
                 {
                     "algorithm": PSO(),
-                    "surrogate": LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
+                    "surrogate": Local(RBF(Gaussian())),
                     "strategy": "ps",
                 },
                 {
@@ -311,15 +311,15 @@ class TestResolvedConfiguration:
                     "surrogate_manager": local_rbf,
                     "acquisition": {"type": "MeanPrediction", "direction": (-1.0,)},
                     "strategy": {
-                        "type": "PreSelectionStrategy",
+                        "type": "PreSelection",
                         "n_candidates": 6,
                         "n_select": 1,
                     },
                     "evaluation_planner": {
-                        "type": "TopKEvaluation",
+                        "type": "TopK",
                         "sanitize_nonfinite": True,
                     },
-                    "feedback_builder": {"type": "TrueOnlyFeedback"},
+                    "feedback_builder": {"type": "TrueOnly"},
                     **common,
                 },
             ),
@@ -327,28 +327,26 @@ class TestResolvedConfiguration:
                 minimize,
                 {
                     "algorithm": "GA",
-                    "surrogate": PairwiseSurrogateManager(
-                        SklearnRFCClassificationSurrogate()
-                    ),
+                    "surrogate": Pairwise(SklearnRFCClassification()),
                     "strategy": "ib",
                 },
                 {
                     "algorithm": ga,
                     "surrogate_manager": pairwise,
                     "acquisition": {
-                        "type": "WinRateAcquisition",
+                        "type": "WinRate",
                         "direction": (-1.0,),
                     },
                     "strategy": {
-                        "type": "IndividualBasedStrategy",
+                        "type": "IndividualBased",
                         "evaluation_ratio": 0.1,
                     },
                     "evaluation_planner": {
-                        "type": "RatioEvaluation",
+                        "type": "Ratio",
                         "ratio": 0.1,
                         "sanitize_nonfinite": True,
                     },
-                    "feedback_builder": {"type": "MixedFeedback"},
+                    "feedback_builder": {"type": "Mixed"},
                     **common,
                 },
             ),
@@ -375,11 +373,10 @@ class TestResolvedConfiguration:
         import saealib.registry as registry
         from saealib.algorithm.base import Algorithm
         from saealib.registry import register
-        from saealib.strategy.gb import GenerationBasedStrategy
+        from saealib.strategy.gb import GenerationBased
 
         previous = {
-            name: registry._REGISTRY.pop(name)
-            for name in ("GA", "GenerationBasedStrategy")
+            name: registry._REGISTRY.pop(name) for name in ("GA", "GenerationBased")
         }
         try:
 
@@ -395,8 +392,8 @@ class TestResolvedConfiguration:
                     raise NotImplementedError
                     return population
 
-            @register("GenerationBasedStrategy")
-            class _DimensionAwareStrategy(GenerationBasedStrategy):
+            @register("GenerationBased")
+            class _DimensionAwareStrategy(GenerationBased):
                 def __init__(self, dim: int) -> None:
                     super().__init__(gen_ctrl=1)
                     self.dim = dim
@@ -404,7 +401,7 @@ class TestResolvedConfiguration:
             bundled_preset = {
                 "algorithm": {"type": "GA", "params": {}},
                 "strategy": {
-                    "type": "GenerationBasedStrategy",
+                    "type": "GenerationBased",
                     "params": {},
                 },
             }
@@ -436,7 +433,7 @@ class TestMinimizePreset:
     def test_completes_with_preset_dict(self):
         preset = {
             "strategy": {
-                "type": "GenerationBasedStrategy",
+                "type": "GenerationBased",
                 "params": {"gen_ctrl": 2},
             },
         }
@@ -459,7 +456,7 @@ class TestMinimizePreset:
     def test_preset_strategy_is_actually_used(self, monkeypatch):
         preset = {
             "strategy": {
-                "type": "GenerationBasedStrategy",
+                "type": "GenerationBased",
                 "params": {"gen_ctrl": 2},
             },
         }
@@ -479,13 +476,13 @@ class TestMinimizePreset:
             verbose=False,
         )
         prepared = captured["prepared"]
-        assert _component_type(prepared.strategy) == "GenerationBasedStrategy"
+        assert _component_type(prepared.strategy) == "GenerationBased"
         assert prepared.strategy.gen_ctrl == 2
 
     def test_preset_strategy_and_explicit_strategy_are_refused(self):
         preset = {
             "strategy": {
-                "type": "PreSelectionStrategy",
+                "type": "PreSelection",
                 "params": {"n_candidates": 6, "n_select": 2},
             },
         }
@@ -510,7 +507,7 @@ class TestMaximizePreset:
     def test_completes_with_preset_dict(self):
         preset = {
             "strategy": {
-                "type": "GenerationBasedStrategy",
+                "type": "GenerationBased",
                 "params": {"gen_ctrl": 2},
             },
         }
@@ -533,7 +530,7 @@ class TestMaximizePreset:
 
 class TestMinimizeOptionalComponents:
     def test_forwarded_to_optimizer(self, monkeypatch):
-        comparator = SingleObjectiveComparator()
+        comparator = SingleObjective()
         repair = BoundReflect()
         aggregator = ViolationAggregator()
         captured = _prepared_optimizer(
@@ -560,7 +557,7 @@ class TestMinimizeOptionalComponents:
         [
             ("repair", BoundReflect()),
             ("violation_aggregator", ViolationAggregator()),
-            ("comparator", SingleObjectiveComparator()),
+            ("comparator", SingleObjective()),
         ],
     )
     def test_preset_and_explicit_component_are_refused(self, key, value):
@@ -601,10 +598,10 @@ class TestPopSizeExceedsDefaultArchive:
 
 class TestSurrogateResolution:
     def test_pairwise_subclass_instance_keeps_auto_acquisition(self, monkeypatch):
-        class CustomPairwiseManager(PairwiseSurrogateManager):
+        class CustomPairwiseManager(Pairwise):
             pass
 
-        surrogate = CustomPairwiseManager(SklearnRFCClassificationSurrogate())
+        surrogate = CustomPairwiseManager(SklearnRFCClassification())
         problem = api.Problem(
             func=lambda x: np.sum(x**2),
             dim=2,
@@ -614,7 +611,7 @@ class TestSurrogateResolution:
             ub=[1, 1],
         )
         _, direct_acquisition = api._resolve_surrogate(surrogate, problem, {})
-        assert isinstance(direct_acquisition, WinRateAcquisition)
+        assert isinstance(direct_acquisition, WinRate)
 
         optimizer = _constructed_optimizer(
             monkeypatch,
@@ -633,7 +630,7 @@ class TestSurrogateResolution:
         )
 
         assert optimizer.strategy.surrogate_manager is surrogate
-        assert isinstance(optimizer.strategy.acquisition, WinRateAcquisition)
+        assert isinstance(optimizer.strategy.acquisition, WinRate)
 
     def test_pairwise_subclass_spec_uses_win_rate_acquisition(self):
         import saealib.registry as registry
@@ -644,21 +641,21 @@ class TestSurrogateResolution:
         try:
 
             @register()
-            class CustomPairwiseManager(PairwiseSurrogateManager):
+            class CustomPairwiseManager(Pairwise):
                 pass
 
             manager, acquisition = api._build_components_from_spec_static(
                 {
                     "type": "CustomPairwiseManager",
                     "params": {
-                        "surrogate": SklearnRFCClassificationSurrogate(),
+                        "surrogate": SklearnRFCClassification(),
                     },
                 },
                 2,
             )
 
             assert isinstance(manager, CustomPairwiseManager)
-            assert isinstance(acquisition, WinRateAcquisition)
+            assert isinstance(acquisition, WinRate)
         finally:
             if previous is missing:
                 registry._REGISTRY.pop("CustomPairwiseManager", None)
@@ -675,7 +672,7 @@ class TestSurrogateResolution:
 
             @register("FactoryMadeManager")
             def factory_made_manager(**kw):
-                return LocalSurrogateManager(**kw)
+                return Local(**kw)
 
             spec = api._default_acquisition_spec("FactoryMadeManager")
 
@@ -687,7 +684,7 @@ class TestSurrogateResolution:
                 registry._REGISTRY["FactoryMadeManager"] = previous
 
     def test_api_path_preserves_user_surrogate_identity(self, monkeypatch):
-        surrogate = RBFSurrogate(GaussianKernel())
+        surrogate = RBF(Gaussian())
         captured = _prepared_optimizer(
             monkeypatch,
             minimize,
@@ -712,13 +709,13 @@ class TestSurrogateResolution:
         default_spec = ga_rbf_ib()["surrogate_manager"]
         default_spec_snapshot = copy.deepcopy(default_spec)
         spec = copy.deepcopy(default_spec)
-        spec.setdefault("params", {})["surrogate"] = RBFSurrogate(GaussianKernel())
+        spec.setdefault("params", {})["surrogate"] = RBF(Gaussian())
 
         manager1, _ = api._build_components_from_spec_static(spec, 2)
         manager2, _ = api._build_components_from_spec_static(spec, 2)
 
-        assert isinstance(manager1, LocalSurrogateManager)
-        assert isinstance(manager2, LocalSurrogateManager)
+        assert isinstance(manager1, Local)
+        assert isinstance(manager2, Local)
         assert manager1.surrogate is not manager2.surrogate
         assert default_spec == default_spec_snapshot
 

@@ -1,6 +1,6 @@
 """
 
-Tests for TorchSurrogate.
+Tests for Torch.
 
 Covers:
 - fit/predict: single/multi-objective, 1D input
@@ -8,7 +8,7 @@ Covers:
 - the template model is never trained and refitting starts from it
 - seeded training randomness on bound components and restored CPU generator state
 - missing torch raises ImportError and non-copyable models are refused
-- Integration with GlobalSurrogateManager
+- Integration with Global
 """
 
 import copy
@@ -33,11 +33,11 @@ from saealib.execution._random_streams import (
 )
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
-from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
-from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import Global
 from saealib.surrogate.metric import RMSE
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.torch_surrogate import TorchSurrogate
+from saealib.surrogate.torch_surrogate import Torch
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -103,12 +103,12 @@ def candidates():
 
 
 # ===========================================================================
-# TorchSurrogate Tests
+# Torch Tests
 # ===========================================================================
 class TestTorchSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(_make_model_1obj(), epochs=10)
+        s = Torch(_make_model_1obj(), epochs=10)
         s.fit(X, y)
         pred = s.predict(test_x)
         assert isinstance(pred, SurrogatePrediction)
@@ -116,28 +116,28 @@ class TestTorchSurrogate:
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         X, y = two_objective_training_data
-        s = TorchSurrogate(_make_model_2obj(), epochs=10)
+        s = Torch(_make_model_2obj(), epochs=10)
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 2)
 
     def test_predict_1d_input(self, single_objective_training_data) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(_make_model_1obj(), epochs=10)
+        s = Torch(_make_model_1obj(), epochs=10)
         s.fit(X, y)
         pred = s.predict(X[0])  # 1D input
         assert pred.value.shape == (1, 1)
 
     def test_std_is_none(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(_make_model_1obj(), epochs=10)
+        s = Torch(_make_model_1obj(), epochs=10)
         s.fit(X, y)
         assert s.predict(test_x).std is None
 
     def test_1d_train_y_accepted(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
         assert y.ndim == 1
-        s = TorchSurrogate(_make_model_1obj(), epochs=10)
+        s = Torch(_make_model_1obj(), epochs=10)
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 1)
 
@@ -147,7 +147,7 @@ class TestTorchSurrogate:
         X, y = single_objective_training_data
         model = _make_model_1obj()
         before = _model_state(model)
-        s = TorchSurrogate(model, epochs=20)
+        s = Torch(model, epochs=20)
 
         s.fit(X, y)
 
@@ -162,7 +162,7 @@ class TestTorchSurrogate:
         self, single_objective_training_data, test_x
     ) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(_make_model_1obj(), epochs=30)
+        s = Torch(_make_model_1obj(), epochs=30)
 
         s.fit(X, y)
         first = s.predict(test_x).value.copy()
@@ -179,7 +179,7 @@ class TestTorchSurrogate:
         template = _make_dropout_model()
 
         def run(seed: int) -> np.ndarray:
-            s = TorchSurrogate(copy.deepcopy(template), epochs=20)
+            s = Torch(copy.deepcopy(template), epochs=20)
             with _standalone(s, SingleObjectiveProblemStub(), seed=seed):
                 s.fit(X, y)
                 return s.predict(test_x).value
@@ -195,7 +195,7 @@ class TestTorchSurrogate:
         template = _make_dropout_model()
 
         def run(seed: int, problem: Any = None) -> np.ndarray:
-            surrogate = TorchSurrogate(copy.deepcopy(template), epochs=10)
+            surrogate = Torch(copy.deepcopy(template), epochs=10)
             options = {} if problem is None else {"problem": problem}
             with standalone(surrogate, rng=np.random.default_rng(seed), **options):
                 surrogate.fit(X, y)
@@ -212,7 +212,7 @@ class TestTorchSurrogate:
         template = _make_dropout_model()
 
         def run(seed: int, problem: Any = None) -> np.ndarray:
-            surrogate = TorchSurrogate(copy.deepcopy(template), epochs=10)
+            surrogate = Torch(copy.deepcopy(template), epochs=10)
             surrogate.seed = 7
             options = {} if problem is None else {"problem": problem}
             with standalone(surrogate, rng=np.random.default_rng(seed), **options):
@@ -227,7 +227,7 @@ class TestTorchSurrogate:
         self, single_objective_training_data
     ) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(_make_model_1obj(), epochs=2)
+        s = Torch(_make_model_1obj(), epochs=2)
         with _standalone(s, SingleObjectiveProblemStub(), seed=5):
             reference = _RandomStreams(seed=5).stream(Position.root())
             _external_seed(reference)
@@ -245,12 +245,12 @@ class TestTorchSurrogate:
             try:
                 torch.manual_seed(global_seed)
                 before = torch.get_rng_state().clone()
-                surrogate = TorchSurrogate(copy.deepcopy(template), epochs=5)
+                surrogate = Torch(copy.deepcopy(template), epochs=5)
                 with _standalone(surrogate, SingleObjectiveProblemStub(), seed=23):
                     stream_before = surrogate.rng.bit_generator.state
-                    accuracy = KFoldAccuracyEvaluator(
-                        metrics=[RMSE()], n_splits=2
-                    ).evaluate(surrogate, X, y)
+                    accuracy = KFold(metrics=[RMSE()], n_splits=2).evaluate(
+                        surrogate, X, y
+                    )
                     assert surrogate.rng.bit_generator.state == stream_before
                 assert torch.equal(torch.get_rng_state(), before)
             finally:
@@ -267,7 +267,7 @@ class TestTorchSurrogate:
         X, y = single_objective_training_data
         template = _make_dropout_model()
         initial = torch.get_rng_state().clone()
-        s = TorchSurrogate(copy.deepcopy(template), epochs=10)
+        s = Torch(copy.deepcopy(template), epochs=10)
         with _standalone(s, SingleObjectiveProblemStub(), seed=7):
             s.fit(X, y)
             assert torch.equal(torch.get_rng_state(), initial)
@@ -275,9 +275,7 @@ class TestTorchSurrogate:
         def failing_loss(pred, target):
             raise RuntimeError("loss failed")
 
-        failing = TorchSurrogate(
-            copy.deepcopy(template), loss_fn=failing_loss, epochs=5
-        )
+        failing = Torch(copy.deepcopy(template), loss_fn=failing_loss, epochs=5)
         with _standalone(failing, SingleObjectiveProblemStub(), seed=7):
             with pytest.raises(RuntimeError, match="loss failed"):
                 failing.fit(X, y)
@@ -288,7 +286,7 @@ class TestTorchSurrogate:
     ) -> None:
         X, y = single_objective_training_data
         template = _make_dropout_model()
-        s = TorchSurrogate(copy.deepcopy(template), epochs=5)
+        s = Torch(copy.deepcopy(template), epochs=5)
 
         def forbidden(*args, **kwargs):
             raise AssertionError("a CUDA generator was touched")
@@ -309,7 +307,7 @@ class TestTorchSurrogate:
         saved = torch.get_rng_state().clone()
         try:
             before = torch.get_rng_state().clone()
-            TorchSurrogate(copy.deepcopy(template), epochs=5).fit(X, y)
+            Torch(copy.deepcopy(template), epochs=5).fit(X, y)
             assert not torch.equal(torch.get_rng_state(), before)
         finally:
             torch.set_rng_state(saved)
@@ -318,7 +316,7 @@ class TestTorchSurrogate:
         self, single_objective_training_data, two_objective_training_data, test_x
     ) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(_make_model_1obj(), epochs=20)
+        s = Torch(_make_model_1obj(), epochs=20)
         s.fit(X, y)
         prediction = s.predict(test_x).value.copy()
         working = s._model
@@ -340,7 +338,7 @@ class TestTorchSurrogate:
     def test_predict_before_any_fit_uses_the_template_model(self, test_x) -> None:
         model = _make_model_1obj()
         before = _model_state(model)
-        s = TorchSurrogate(model, epochs=10)
+        s = Torch(model, epochs=10)
         assert s._model is None and s.n_obj is None
 
         with torch.no_grad():
@@ -354,14 +352,14 @@ class TestTorchSurrogate:
 
     def test_non_copyable_model_is_refused_at_construction(self) -> None:
         with pytest.raises(ValidationError, match="model"):
-            TorchSurrogate(_UncopyableModule())
+            Torch(_UncopyableModule())
 
     def test_torch_surrogate_is_not_checkpointable(self) -> None:
-        assert TorchSurrogate._assumptions["state.checkpointable"] is False
+        assert Torch._assumptions["state.checkpointable"] is False
 
     def test_custom_optimizer(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(
+        s = Torch(
             _make_model_1obj(),
             optimizer_cls=torch.optim.SGD,
             optimizer_kwargs={"lr": 1e-3},
@@ -372,7 +370,7 @@ class TestTorchSurrogate:
 
     def test_custom_loss_fn(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
-        s = TorchSurrogate(
+        s = Torch(
             _make_model_1obj(),
             loss_fn=nn.L1Loss(),
             epochs=10,
@@ -383,19 +381,19 @@ class TestTorchSurrogate:
     def test_missing_torch_raises(self, monkeypatch) -> None:
         monkeypatch.setitem(sys.modules, "torch", None)
         with pytest.raises(ImportError, match="PyTorch"):
-            TorchSurrogate(_make_model_1obj())
+            Torch(_make_model_1obj())
 
 
 # ===========================================================================
-# Integration: GlobalSurrogateManager
+# Integration: Global
 # ===========================================================================
 class TestTorchSurrogateIntegration:
     def test_global_manager_1obj(self, archive_1obj, candidates) -> None:
         model = _make_model_1obj()
         before = _model_state(model)
-        s = TorchSurrogate(model, epochs=10)
+        s = Torch(model, epochs=10)
         acquisition = MeanPrediction()
-        manager = GlobalSurrogateManager(s)
+        manager = Global(s)
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),

@@ -20,17 +20,17 @@ from saealib.algorithm.base import (
 from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.callback import PostCrossoverEvent, PostMutationEvent
 from saealib.component.parameters import updates
+from saealib.crossover.crossover import Categorical as _CrossoverCategorical
 from saealib.crossover.crossover import (
     Crossover,
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
+    IntegerSBX,
 )
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.mutation.mutation import Categorical as _MutationCategorical
 from saealib.mutation.mutation import (
+    IntegerUniform,
     Mutation,
-    MutationCategorical,
-    MutationIntegerUniform,
 )
 from saealib.population import Archive, Population
 from saealib.problem import Problem, ProblemView
@@ -605,19 +605,19 @@ class GA(Algorithm):
             ``SetParameter`` or a ``ParameterSchedule``.
         integer_crossover : Crossover, optional
             Crossover operator for integer dimensions.
-            Defaults to ``CrossoverIntegerSBX`` with
+            Defaults to ``IntegerSBX`` with
             ``crossover.prob`` copied at construction.
         integer_mutation : Mutation, optional
             Mutation operator for integer dimensions.
-            Defaults to ``MutationIntegerUniform`` with
+            Defaults to ``IntegerUniform`` with
             ``mutation.prob_var`` copied at construction.
         categorical_crossover : Crossover, optional
             Crossover operator for categorical dimensions.
-            Defaults to ``CrossoverCategorical`` with
+            Defaults to ``Categorical`` with
             ``crossover.prob`` copied at construction.
         categorical_mutation : Mutation, optional
             Mutation operator for categorical dimensions.
-            Defaults to ``MutationCategorical`` with
+            Defaults to ``Categorical`` with
             ``mutation.prob_var`` copied at construction.
 
         Notes
@@ -669,22 +669,22 @@ class GA(Algorithm):
         self.integer_crossover: Crossover = (
             integer_crossover
             if integer_crossover is not None
-            else CrossoverIntegerSBX(typed_prob, eta=20.0)
+            else IntegerSBX(typed_prob, eta=20.0)
         )
         self.integer_mutation: Mutation = (
             integer_mutation
             if integer_mutation is not None
-            else MutationIntegerUniform(prob_var=typed_prob_var)
+            else IntegerUniform(prob_var=typed_prob_var)
         )
         self.categorical_crossover: Crossover = (
             categorical_crossover
             if categorical_crossover is not None
-            else CrossoverCategorical(typed_prob)
+            else _CrossoverCategorical(typed_prob)
         )
         self.categorical_mutation: Mutation = (
             categorical_mutation
             if categorical_mutation is not None
-            else MutationCategorical(prob_var=typed_prob_var)
+            else _MutationCategorical(prob_var=typed_prob_var)
         )
 
         self.integer_crossover = cast(
@@ -743,13 +743,13 @@ class GA(Algorithm):
                 problem.integer_mask,
                 self.integer_mutation,
                 "integer_mutation",
-                MutationIntegerUniform,
+                IntegerUniform,
             ),
             (
                 problem.categorical_mask,
                 self.categorical_mutation,
                 "categorical_mutation",
-                MutationCategorical,
+                _MutationCategorical,
             ),
         ):
             if mask.any() and type(typed) is bundled and typed.prob_var is None:

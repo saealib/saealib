@@ -1,4 +1,4 @@
-"""SingleSurrogateManager for f and g full columns with IB, PS, and GB."""
+"""Single for f and g full columns with IB, PS, and GB."""
 
 from __future__ import annotations
 
@@ -32,37 +32,38 @@ import saealib as sl
 from saealib import (
     ConfigurationError,
     EqualityConstraint,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    KNNConstraintObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    LOOAccuracyEvaluator,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
     ValidationError,
     max_fe,
     standalone,
 )
-from saealib.surrogate import (
-    PerObjectiveSurrogate,
-    PostFitSurrogate,
-    RBFSurrogate,
-    SklearnGPRSurrogate,
+from saealib.initializer import LHS
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
 )
+from saealib.surrogate import (
+    RBF,
+    PerObjective,
+    PostFitSurrogate,
+    SklearnGPR,
+)
+from saealib.surrogate.accuracy_evaluator import LOO
 from saealib.surrogate.fit_scope import (
     FitScope,
     PerCandidate,
     Shared,
 )
-from saealib.surrogate.manager import SingleSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.manager import Local, Single
+from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.rows import (
     AllRows,
-    NearestRows,
+    Nearest,
 )
+from saealib.surrogate.training_set import KNNConstraintObjective
 
 ARCHIVE_X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [0.5, 0.5]])
 ARCHIVE_F = np.array([[1.0], [2.0], [3.0], [4.0]])
@@ -71,48 +72,48 @@ ARCHIVE_G = np.array([[0.1], [0.2], [0.3], [0.4]])
 
 def _optimizer(problem: Any, manager: Any, strategy: str) -> Optimizer:
     if strategy == "IB":
-        choice = IndividualBasedStrategy(0.1, surrogate_manager=manager)
+        choice = IndividualBased(0.1, surrogate_manager=manager)
     elif strategy == "PS":
-        choice = PreSelectionStrategy(6, 2, surrogate_manager=manager)
+        choice = PreSelection(6, 2, surrogate_manager=manager)
     else:
-        choice = GenerationBasedStrategy(2, surrogate_manager=manager)
+        choice = GenerationBased(2, surrogate_manager=manager)
     return Optimizer(
         problem,
         strategy=choice,
-        initializer=LHSInitializer(10, 10),
+        initializer=LHS(10, 10),
         termination=max_fe(32),
     )
 
 
-def _model() -> RBFSurrogate:
-    return RBFSurrogate(GaussianKernel())
+def _model() -> RBF:
+    return RBF(Gaussian())
 
 
 def test_manager_imports_from_its_public_module_and_declares_models() -> None:
     import saealib.surrogate as surrogate
     import saealib.surrogate.manager as manager
 
-    assert SingleSurrogateManager.__module__ == "saealib.surrogate.manager"
-    assert manager.SingleSurrogateManager is SingleSurrogateManager
-    assert "SingleSurrogateManager" in manager.__all__
-    assert "SingleSurrogateManager" not in surrogate.__all__
-    assert not hasattr(surrogate, "SingleSurrogateManager")
+    assert Single.__module__ == "saealib.surrogate.manager"
+    assert manager.Single is Single
+    assert "Single" in manager.__all__
+    assert "Single" not in surrogate.__all__
+    assert not hasattr(surrogate, "Single")
     assert "F" not in surrogate.__all__ and not hasattr(surrogate, "F")
     assert "G" not in surrogate.__all__ and not hasattr(surrogate, "G")
-    assert not hasattr(sl, "SingleSurrogateManager")
-    assert sl.NearestRows is NearestRows
+    assert not hasattr(sl, "Single")
+    assert sl.surrogate.rows.Nearest is Nearest
     assert sl.PerCandidate is PerCandidate
-    assert RBFSurrogate.independent_outputs is True
-    assert SklearnGPRSurrogate.independent_outputs is True
+    assert RBF.independent_outputs is True
+    assert SklearnGPR.independent_outputs is True
     model = _model()
-    manager = SingleSurrogateManager(model, targets=["f"])
+    manager = Single(model, targets=["f"])
     assert manager.surrogate is model
     assert isinstance(manager.fit_scope, Shared)
     assert manager.fit_scope.one_fit is True
     problem = optional_constraint_sphere_problem(constrained=True)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F, g=ARCHIVE_G)
     evaluator = FixedAccuracyEvaluator(0.8)
-    objective = SingleSurrogateManager(
+    objective = Single(
         RecordingScaledModel(),
         targets=["f"],
         rows=AllRows(),
@@ -122,7 +123,7 @@ def test_manager_imports_from_its_public_module_and_declares_models() -> None:
         objective.fit(archive)
     assert objective.last_accuracy is not None
     with pytest.raises(ConfigurationError, match="no accuracy target") as error:
-        SingleSurrogateManager(
+        Single(
             RecordingScaledModel(),
             targets=["g"],
             rows=AllRows(),
@@ -139,13 +140,11 @@ def test_accuracy_evaluator_checks_the_accuracy_target_flag(monkeypatch: Any) ->
 
     evaluator = FixedAccuracyEvaluator(0.8)
     monkeypatch.setattr(G, "accuracy_target", True)
-    constrained = SingleSurrogateManager(
-        _model(), targets=["g"], accuracy_evaluator=evaluator
-    )
+    constrained = Single(_model(), targets=["g"], accuracy_evaluator=evaluator)
     assert constrained.accuracy_evaluator is evaluator
     monkeypatch.setattr(F, "accuracy_target", False)
     with pytest.raises(ConfigurationError, match="no accuracy target"):
-        SingleSurrogateManager(_model(), targets=["f"], accuracy_evaluator=evaluator)
+        Single(_model(), targets=["f"], accuracy_evaluator=evaluator)
 
 
 @pytest.mark.parametrize("strategy", ["IB", "PS", "GB"])
@@ -153,9 +152,7 @@ def test_full_objective_targets_run_through_each_strategy(
     checked_runtime: Any, strategy: str
 ) -> None:
     problem = multi_objective_sphere_problem(1)
-    manager = SingleSurrogateManager(
-        _model(), targets=["f"], rows=AllRows(), fit_scope="shared"
-    )
+    manager = Single(_model(), targets=["f"], rows=AllRows(), fit_scope="shared")
     optimizer = _optimizer(problem, manager, strategy)
     with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()
@@ -169,10 +166,10 @@ def test_full_objective_and_constraint_targets_run_per_candidate(
     checked_runtime: Any, strategy: str
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = SingleSurrogateManager(
+    manager = Single(
         _model(),
         targets=["f", "g"],
-        rows=NearestRows(3),
+        rows=Nearest(3),
         fit_scope="candidate",
     )
     optimizer = _optimizer(problem, manager, strategy)
@@ -187,9 +184,7 @@ def test_full_objective_and_constraint_targets_run_per_candidate(
 def test_named_channels_hold_all_objective_and_constraint_columns() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F, g=ARCHIVE_G)
-    manager = SingleSurrogateManager(
-        _model(), targets=["f", "g"], rows=AllRows(), fit_scope="shared"
-    )
+    manager = Single(_model(), targets=["f", "g"], rows=AllRows(), fit_scope="shared")
     candidates = np.array([[0.0, 0.0], [1.0, 1.0]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
         manager.fit(archive)
@@ -206,9 +201,7 @@ def test_shared_manager_fits_once_for_repeated_predictions() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)
     model = RecordingScaledModel()
-    manager = SingleSurrogateManager(
-        model, targets=["f"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(model, targets=["f"], rows=AllRows(), fit_scope=Shared())
     candidates = np.array([[0.0, 0.0], [1.0, 1.0]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(4)):
         manager.fit(archive)
@@ -224,9 +217,7 @@ def test_candidate_scope_fits_once_per_candidate_group() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)
     model = RecordingScaledModel()
-    manager = SingleSurrogateManager(
-        model, targets=["f"], rows=NearestRows(2), fit_scope="candidate"
-    )
+    manager = Single(model, targets=["f"], rows=Nearest(2), fit_scope="candidate")
     with standalone(manager, problem=problem, rng=np.random.default_rng(7)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -254,9 +245,9 @@ def test_candidate_scope_fits_each_candidate_with_its_own_nearest_rows() -> None
     model = RecordingScaledModel()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=model,
-        initializer=LHSInitializer(1, 1),
+        initializer=LHS(1, 1),
         termination=max_fe(1),
     )
     manager = optimizer.strategy.surrogate_manager
@@ -276,9 +267,7 @@ def test_candidate_scope_fits_each_candidate_with_its_own_nearest_rows() -> None
 def test_candidate_scope_with_string_works_and_feeds_rows() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)
-    manager = SingleSurrogateManager(
-        _model(), targets=["f"], rows=NearestRows(2), fit_scope="candidate"
-    )
+    manager = Single(_model(), targets=["f"], rows=Nearest(2), fit_scope="candidate")
     with standalone(manager, problem=problem, rng=np.random.default_rng(5)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -289,14 +278,12 @@ def test_candidate_scope_with_string_works_and_feeds_rows() -> None:
 
 def test_invalid_targets_scopes_and_shared_candidate_rows_are_refused() -> None:
     with pytest.raises(ValidationError):
-        SingleSurrogateManager(_model(), targets=[])
+        Single(_model(), targets=[])
     with pytest.raises(ValidationError):
-        SingleSurrogateManager(_model(), targets=["missing"])
+        Single(_model(), targets=["missing"])
     with pytest.raises(ConfigurationError):
-        SingleSurrogateManager(_model(), targets=["f"], fit_scope="other")
-    manager = SingleSurrogateManager(
-        _model(), targets=["f"], rows=NearestRows(2), fit_scope="shared"
-    )
+        Single(_model(), targets=["f"], fit_scope="other")
+    manager = Single(_model(), targets=["f"], rows=Nearest(2), fit_scope="shared")
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)
     with (
@@ -309,9 +296,7 @@ def test_invalid_targets_scopes_and_shared_candidate_rows_are_refused() -> None:
 def test_empty_row_selection_is_refused_without_warning() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)
-    manager = SingleSurrogateManager(
-        _model(), targets=["f"], rows=EmptyRows(), fit_scope="candidate"
-    )
+    manager = Single(_model(), targets=["f"], rows=EmptyRows(), fit_scope="candidate")
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(8)),
         warnings.catch_warnings(record=True) as caught,
@@ -327,9 +312,7 @@ def test_candidate_scope_predicts_immediately_without_state_data() -> None:
     values = np.array([[1.0, 10.0], [np.inf, 20.0], [3.0, 30.0], [4.0, np.inf]])
     archive = archive_with_columns(ARCHIVE_X, values)
     model = IndependentStateForbiddenModel()
-    manager = SingleSurrogateManager(
-        model, targets=["f"], rows=NearestRows(2), fit_scope="candidate"
-    )
+    manager = Single(model, targets=["f"], rows=Nearest(2), fit_scope="candidate")
     with standalone(manager, problem=problem, rng=np.random.default_rng(9)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -352,9 +335,7 @@ def test_per_objective_gpr_children_receive_standardized_targets() -> None:
     )
     archive = archive_with_columns(ARCHIVE_X, objectives)
     children = [RecordingGPR(), RecordingGPR()]
-    manager = SingleSurrogateManager(
-        PerObjectiveSurrogate(children), targets=["f"], rows=AllRows()
-    )
+    manager = Single(PerObjective(children), targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(11)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -374,9 +355,7 @@ def test_post_fit_gpr_inner_receives_standardized_targets() -> None:
     objectives = np.array([[5000.0], [5300.0], [5600.0], [5100.0]])
     archive = archive_with_columns(ARCHIVE_X, objectives)
     inner = RecordingGPR()
-    manager = SingleSurrogateManager(
-        PostFitSurrogate(inner), targets=["f"], rows=AllRows()
-    )
+    manager = Single(PostFitSurrogate(inner), targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(12)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -394,7 +373,7 @@ def test_combined_objective_and_constraint_columns_are_scaled_separately() -> No
     constraints = np.array([[0.020], [0.024], [0.016], [0.028]])
     archive = archive_from_rows(ARCHIVE_X, f=objectives, g=constraints)
     model = RecordingScaledModel()
-    manager = SingleSurrogateManager(model, targets=["f", "g"], rows=AllRows())
+    manager = Single(model, targets=["f", "g"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(13)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -419,9 +398,7 @@ def test_per_objective_children_scale_combined_objective_and_constraint() -> Non
     constraints = np.array([[0.020], [0.024], [0.016], [0.028]])
     archive = archive_from_rows(ARCHIVE_X, f=objectives, g=constraints)
     children = [RecordingScaledModel(), RecordingScaledModel()]
-    manager = SingleSurrogateManager(
-        PerObjectiveSurrogate(children), targets=["f", "g"], rows=AllRows()
-    )
+    manager = Single(PerObjective(children), targets=["f", "g"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(15)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
@@ -444,9 +421,7 @@ def test_checked_runtime_scales_per_objective_children_and_restores_units(
     checked_runtime: Any,
 ) -> None:
     children = [RecordingScaledModel(), RecordingScaledModel()]
-    manager = SingleSurrogateManager(
-        PerObjectiveSurrogate(children), targets=["f"], rows=AllRows()
-    )
+    manager = Single(PerObjective(children), targets=["f"], rows=AllRows())
     optimizer = probe_optimizer(manager=manager, problem=probe_problem(2))
     with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
@@ -466,7 +441,7 @@ def test_multi_column_covariance_that_cannot_be_rescaled_is_refused() -> None:
     problem = multi_objective_sphere_problem(2)
     objectives = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]])
     archive = archive_with_columns(ARCHIVE_X, objectives)
-    manager = SingleSurrogateManager(JointScaledModel(), targets=["f"], rows=AllRows())
+    manager = Single(JointScaledModel(), targets=["f"], rows=AllRows())
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(14)),
         pytest.raises(ValidationError, match="cannot be rescaled"),
@@ -484,22 +459,22 @@ def test_candidate_or_custom_group_scope_refuses_accuracy_evaluator() -> None:
             return np.zeros(len(data.candidates), dtype=np.intp)
 
     with pytest.raises(ConfigurationError, match="accuracy_evaluator"):
-        SingleSurrogateManager(
+        Single(
             _model(),
             targets=["f"],
-            rows=NearestRows(2),
+            rows=Nearest(2),
             fit_scope="candidate",
             accuracy_evaluator=evaluator,
         )
     with pytest.raises(ConfigurationError, match="accuracy_evaluator"):
-        SingleSurrogateManager(
+        Single(
             _model(),
             targets=["f"],
             fit_scope=AlternatingGroups(),
             accuracy_evaluator=evaluator,
         )
     scope = OneFitScope()
-    manager = SingleSurrogateManager(
+    manager = Single(
         _model(), targets=["f"], fit_scope=scope, accuracy_evaluator=evaluator
     )
     assert manager.fit_scope is scope
@@ -509,7 +484,7 @@ def test_candidate_or_custom_group_scope_refuses_accuracy_evaluator() -> None:
 def test_repeated_targets_are_refused_at_construction() -> None:
     for targets in (["f", "f"], ["g", "g"], ["f", "g", "f"]):
         with pytest.raises(ValidationError, match="must not repeat"):
-            SingleSurrogateManager(_model(), targets=targets)
+            Single(_model(), targets=targets)
 
 
 def test_fit_override_drops_inherited_independent_outputs() -> None:
@@ -522,14 +497,14 @@ def test_fit_override_drops_inherited_independent_outputs() -> None:
     values = np.array([[1.0, 10.0], [np.nan, 20.0], [3.0, 30.0], [4.0, np.inf]])
     archive = archive_with_columns(ARCHIVE_X, values)
     grouped = OverridingFitModel()
-    manager = SingleSurrogateManager(grouped, targets=["f"], fit_scope=Shared())
+    manager = Single(grouped, targets=["f"], fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(16)):
         manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
     assert len(grouped.seen_y) == 1
     assert grouped.seen_y[0].shape == (2, 2)
 
     declared = OverridingFitDeclaredModel()
-    manager = SingleSurrogateManager(declared, targets=["f"], fit_scope=Shared())
+    manager = Single(declared, targets=["f"], fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(17)):
         manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
     assert len(declared.seen_y) == 2
@@ -562,10 +537,10 @@ def test_local_accuracy_fit_excludes_computed_constraint_columns() -> None:
             seen.append(np.asarray(train_y).shape)
             super().fit(train_x, train_y)
 
-    manager = LocalSurrogateManager(
+    manager = Local(
         RecordingColumns(),
-        KNNConstraintObjectiveSet(3),
-        LOOAccuracyEvaluator(),
+        KNNConstraintObjective(3),
+        LOO(),
     )
     with standalone(manager, problem=problem, rng=np.random.default_rng(22)):
         manager.fit(archive)
@@ -588,10 +563,10 @@ def test_local_accuracy_fit_excludes_computed_constraint_columns() -> None:
         f=np.sum(x**2, axis=1, keepdims=True),
         g=x[:, :1],
     )
-    refused = LocalSurrogateManager(
+    refused = Local(
         RecordingScaledModel(),
-        KNNConstraintObjectiveSet(3),
-        LOOAccuracyEvaluator(),
+        KNNConstraintObjective(3),
+        LOO(),
     )
     with (
         standalone(refused, problem=computed_only, rng=np.random.default_rng(23)),
@@ -624,12 +599,12 @@ def test_shared_g_manager_with_only_computed_constraints_reports_empty_accuracy(
         g=(x[:, 0] - x[:, 1])[:, None],
     )
     model = RecordingScaledModel()
-    manager = SingleSurrogateManager(
+    manager = Single(
         model,
         targets=["g"],
         rows=AllRows(),
         fit_scope=Shared(),
-        accuracy_evaluator=LOOAccuracyEvaluator(),
+        accuracy_evaluator=LOO(),
     )
     with standalone(manager, problem=problem, rng=np.random.default_rng(36)):
         manager.fit(archive)

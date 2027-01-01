@@ -25,13 +25,17 @@ from _support.strategy_builders import (
     sequence_genome_algorithm,
 )
 
-from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
+from saealib import (
+    GA,
+    max_gen,
+)
 from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition import MeanPrediction
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
-from saealib.evaluator import SerialEvaluator
+from saealib.crossover import BLXAlpha
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import (
@@ -40,12 +44,13 @@ from saealib.execution.driving import (
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    MixedFeedback,
+    Mixed,
 )
 from saealib.initializer import (
-    GenomeInitializer,
-    RandomInitializer,
+    Genome,
+    Random,
 )
+from saealib.mutation import Uniform
 from saealib.population import (
     DenseVectorBatch,
     PopulationAttribute,
@@ -55,11 +60,11 @@ from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem, ProblemView
 from saealib.space import SequenceSpace
 from saealib.space.services import BoundsService
-from saealib.strategy.direct import DirectStrategy
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.strategy.direct import Direct
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective
 
 _TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])
 _SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
@@ -184,7 +189,7 @@ class _PlainCMAES(Algorithm):
         return population
 
 
-class _RecordingTrainingSet(ArchiveObjectiveSet):
+class _RecordingTrainingSet(ArchiveObjective):
     target_kind = "objective"
 
     def __init__(self) -> None:
@@ -221,7 +226,7 @@ class _WatchingAcquisition(MeanPrediction):
     reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
-class _WatchingFeedback(MixedFeedback):
+class _WatchingFeedback(Mixed):
     def __init__(self) -> None:
         super().__init__()
         self.comparators: list[Any] = []
@@ -311,11 +316,11 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainDE(bounds=bounds)
-    strategy = DirectStrategy(n_offspring=None, algorithm=algorithm)
+    strategy = Direct(n_offspring=None, algorithm=algorithm)
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(6, 5), termination=max_gen(2)
+        strategy=strategy, initializer=Random(6, 5), termination=max_gen(2)
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4, trace=True)
+    runtime = _runtime_configured(root, problem, Serial(), seed=4, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert role_call_methods(runtime, "algorithm") == []
@@ -435,14 +440,12 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
     builder = _WatchingFeedback()
     acquisition = _WatchingAcquisition()
     algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.5),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=0.5),
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    manager = GlobalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), training_set=training_set
-    )
+    manager = Global(RBF(Gaussian()), training_set=training_set)
     strategy = individual_strategy(
         problem,
         algorithm=algorithm,
@@ -545,7 +548,7 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
         problem,
         evaluator,
         direct_strategy_for_algorithm(algorithm),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
 
     def check_published() -> None:
@@ -616,7 +619,7 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
             bad_problem,
             bad_evaluator,
             direct_strategy_for_algorithm(bad_algorithm),
-            initializer=GenomeInitializer(8, 5),
+            initializer=Genome(8, 5),
         )
         try:
             with pytest.raises(
@@ -637,13 +640,11 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
-    strategy = DirectStrategy(n_offspring=None, algorithm=algorithm)
+    strategy = Direct(n_offspring=None, algorithm=algorithm)
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(6, 5), termination=max_gen(5)
+        strategy=strategy, initializer=Random(6, 5), termination=max_gen(5)
     )
-    with closing(
-        _runtime_configured(root, problem, SerialEvaluator(), seed=4)
-    ) as runtime:
+    with closing(_runtime_configured(root, problem, Serial(), seed=4)) as runtime:
         status = runtime.step()
         assert status is StepStatus.ADVANCED
         initial = np.asarray(
@@ -676,7 +677,7 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
     unchanged_evaluator = ScriptedEvaluator()
     changed = _runtime_configured(
         Optimizer(
-            strategy=DirectStrategy(n_offspring=None, algorithm=algorithm),
+            strategy=Direct(n_offspring=None, algorithm=algorithm),
             initializer=FixedRows(rows),
             termination=max_gen(3),
         ),
@@ -686,7 +687,7 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
     )
     unchanged_run = _runtime_configured(
         Optimizer(
-            strategy=DirectStrategy(n_offspring=None, algorithm=unchanged),
+            strategy=Direct(n_offspring=None, algorithm=unchanged),
             initializer=FixedRows(rows),
             termination=max_gen(3),
         ),
@@ -728,20 +729,18 @@ def test_a_population_size_change_rebuilds_the_algorithm_and_recomputes_weights(
     bounds = problem.space.services.require("BoundsService")
     assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
-    strategy = DirectStrategy(n_offspring=None, algorithm=algorithm)
+    strategy = Direct(n_offspring=None, algorithm=algorithm)
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(6, 5), termination=max_gen(3)
+        strategy=strategy, initializer=Random(6, 5), termination=max_gen(3)
     )
-    with closing(
-        _runtime_configured(root, problem, SerialEvaluator(), seed=4)
-    ) as runtime:
+    with closing(_runtime_configured(root, problem, Serial(), seed=4)) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         position = runtime.tree.position_of(algorithm)
         version = runtime.configuration_version
         weights = algorithm.weights.copy()
         runtime.request(SetParameter(position, "pop_size", 8))
         assert runtime.step() is StepStatus.ADVANCED
-        rebuilt = root_strategy(runtime, DirectStrategy).algorithm
+        rebuilt = root_strategy(runtime, Direct).algorithm
         assert rebuilt is not algorithm
         assert rebuilt.pop_size == 8
         assert rebuilt.sigma == pytest.approx(0.5)

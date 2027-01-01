@@ -22,33 +22,39 @@ from _support.values import recorded_problem
 
 from saealib import (
     Algorithm,
-    ArchiveObjectiveSet,
-    AsyncEvaluator,
-    DirectStrategy,
     EvaluationLimits,
-    FeasibilityClassificationSet,
-    GlobalSurrogateManager,
     InequalityConstraint,
     Initializer,
-    JoblibEvaluator,
-    LevelBasedSet,
     MeanPrediction,
     Optimizer,
     Population,
     PopulationAttribute,
-    PreSelectionStrategy,
     Problem,
-    ReferencePointComparisonSet,
-    SerialEvaluator,
     Surrogate,
-    TopKBipartitionSet,
-    TopKEvaluation,
-    TrueOnlyFeedback,
     f_target,
     max_steps,
     stalled,
 )
+from saealib.evaluation_planner import TopK
+from saealib.evaluator import (
+    Async,
+    Joblib,
+    Serial,
+)
+from saealib.feedback import TrueOnly
+from saealib.strategy import (
+    Direct,
+    PreSelection,
+)
 from saealib.surrogate import SurrogatePrediction
+from saealib.surrogate.manager import Global
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    FeasibilityClassification,
+    LevelBased,
+    ReferencePointComparison,
+    TopKBipartition,
+)
 
 
 def _case(**kw: Any) -> CaseConfig:
@@ -358,7 +364,7 @@ PATH_BASE_CASES = (
 PATH = ("row", "batch", "joblib", "async")
 
 
-class _ReservingEvaluator(SerialEvaluator):
+class _ReservingEvaluator(Serial):
     """Reserve at most two rows at a time."""
 
     def __init__(self) -> None:
@@ -370,10 +376,10 @@ def _evaluator(path: str, *, on_failure: str = "raise") -> Any:
     if path == "reserving":
         return _ReservingEvaluator()
     if path in {"row", "batch"}:
-        return SerialEvaluator(on_failure=on_failure)
+        return Serial(on_failure=on_failure)
     if path == "joblib":
-        return JoblibEvaluator(n_jobs=2, backend="threading", on_failure=on_failure)
-    return AsyncEvaluator(SerialEvaluator(), max_workers=1, on_failure=on_failure)
+        return Joblib(n_jobs=2, backend="threading", on_failure=on_failure)
+    return Async(Serial(), max_workers=1, on_failure=on_failure)
 
 
 def _rows(observation: Any) -> list[tuple[bytes, bytes, bytes, bytes]]:
@@ -529,11 +535,11 @@ def _oracle_func(x: Any) -> Any:
 
 
 _KINDS = {
-    "objective": lambda: ArchiveObjectiveSet(),
-    "top_k": lambda: TopKBipartitionSet(source="archive", top_ratio=0.5),
-    "level": lambda: LevelBasedSet(source="archive", n_levels=3),
-    "reference": lambda: ReferencePointComparisonSet(ref_source="population_best"),
-    "feasibility": lambda: FeasibilityClassificationSet(source="archive"),
+    "objective": lambda: ArchiveObjective(),
+    "top_k": lambda: TopKBipartition(source="archive", top_ratio=0.5),
+    "level": lambda: LevelBased(source="archive", n_levels=3),
+    "reference": lambda: ReferencePointComparison(ref_source="population_best"),
+    "feasibility": lambda: FeasibilityClassification(source="archive"),
 }
 
 
@@ -563,14 +569,14 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
             constraints=[InequalityConstraint(lambda x: float(x[0]) + 0.7)],
         )
     oracle = _Oracle()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         3,
         1,
         algorithm=_FixedAlgorithm(candidates),
-        surrogate_manager=GlobalSurrogateManager(oracle, _KINDS[kind]()),
+        surrogate_manager=Global(oracle, _KINDS[kind]()),
         acquisition=MeanPrediction(),
-        evaluation_planner=TopKEvaluation(1),
-        feedback_builder=TrueOnlyFeedback(),
+        evaluation_planner=TopK(1),
+        feedback_builder=TrueOnly(),
     )
     wrapped, recorder = recorded_problem(problem)
     rebuilt = Optimizer(
@@ -642,7 +648,7 @@ def _rows_to_rank(cv: Any) -> Population:
 def test_a_comparator_ranks_by_its_current_rule_and_ties_violations_by_objective(
     name: str,
 ) -> None:
-    # NSGA3Comparator is left out: it breaks ties with random numbers.
+    # NSGA3 is left out: it breaks ties with random numbers.
     problem = make_problem("multi_min_2d", "row")[0]
     comparator: Any = build_comparator(name, problem)
     feasible = comparator.sort_population(_rows_to_rank(0.0))
@@ -721,7 +727,7 @@ def test_constrained_termination_uses_threshold_definitions(
     wrapped, recorder = recorded_problem(_threshold_problem())
     optimizer = Optimizer(
         wrapped,
-        strategy=DirectStrategy(algorithm=_StepAlgorithm([[0.3, 0.0], [0.5, 0.0]])),
+        strategy=Direct(algorithm=_StepAlgorithm([[0.3, 0.0], [0.5, 0.0]])),
         initializer=_RowsInitializer(rows),
         termination=max_steps(3) | stalled(1),
     )

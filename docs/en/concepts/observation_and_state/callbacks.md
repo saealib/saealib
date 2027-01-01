@@ -53,11 +53,11 @@ A commit point that leaves the configuration unchanged publishes nothing and fir
 
 `RunStartEvent` and `RunEndEvent` fire once per run.
 `InitialEvaluationStartEvent` and `InitialEvaluationEndEvent` fire once around the initial evaluation when initial candidates need evaluation.
-Each later step around a strategy fires `GenerationStartEvent` before proposing and `GenerationEndEvent` after publishing: `DirectStrategy`, `SteadyStateStrategy`, `IndividualBasedStrategy`, and `PreSelectionStrategy` advance one counted generation per step, while `GenerationBasedStrategy(gen_ctrl)` advances `gen_ctrl + 1` counted generations per step and still fires both events once per step.
-`DirectStrategy` and `SteadyStateStrategy` fire no surrogate or acquisition events.
-`IndividualBasedStrategy` and `PreSelectionStrategy` fire `PostSurrogateFitEvent` once per step and `SurrogateStartEvent` and `SurrogateEndEvent` once per surrogate prediction and `AcquisitionStartEvent` and `AcquisitionEndEvent` once per acquisition evaluation.
-`GenerationBasedStrategy(gen_ctrl)` with `gen_ctrl > 0` fits once per step, predicts and evaluates the acquisition once for each of its `gen_ctrl` inner generations, and does so once more for the last generation when it predicts or scores it; with `gen_ctrl = 0` it fits, predicts, or scores only when its planner, feedback builder, or accuracy measurement needs it. `PostSurrogateFitEvent` also fires after a prediction that refits.
-`PostAskEvent` fires once per `Algorithm.ask()` call that returns dense `x` candidates, so `GenerationBasedStrategy(gen_ctrl)` fires it `gen_ctrl + 1` times per step; `PostCrossoverEvent` and `PostMutationEvent` fire once per crossover or mutation call, so `GA` fires them with `PostAskEvent`, while `PSO` fires only `PostAskEvent`.
+Each later step around a strategy fires `GenerationStartEvent` before proposing and `GenerationEndEvent` after publishing: `sl.strategy.Direct`, `sl.strategy.SteadyState`, `sl.strategy.IndividualBased`, and `sl.strategy.PreSelection` advance one counted generation per step, while `sl.strategy.GenerationBased(gen_ctrl)` advances `gen_ctrl + 1` counted generations per step and still fires both events once per step.
+`sl.strategy.Direct` and `sl.strategy.SteadyState` fire no surrogate or acquisition events.
+`sl.strategy.IndividualBased` and `sl.strategy.PreSelection` fire `PostSurrogateFitEvent` once per step and `SurrogateStartEvent` and `SurrogateEndEvent` once per surrogate prediction and `AcquisitionStartEvent` and `AcquisitionEndEvent` once per acquisition evaluation.
+`sl.strategy.GenerationBased(gen_ctrl)` with `gen_ctrl > 0` fits once per step, predicts and evaluates the acquisition once for each of its `gen_ctrl` inner generations, and does so once more for the last generation when it predicts or scores it; with `gen_ctrl = 0` it fits, predicts, or scores only when its planner, feedback builder, or accuracy measurement needs it. `PostSurrogateFitEvent` also fires after a prediction that refits.
+`PostAskEvent` fires once per `sl.algorithm.Algorithm.ask()` call that returns dense `x` candidates, so `sl.strategy.GenerationBased(gen_ctrl)` fires it `gen_ctrl + 1` times per step; `PostCrossoverEvent` and `PostMutationEvent` fire once per crossover or mutation call, so `sl.algorithm.GA` fires them with `PostAskEvent`, while `sl.algorithm.PSO` fires only `PostAskEvent`.
 `PostEvaluationEvent` fires once per published evaluation plan and not for evaluations a transition requests; `PostEvaluationRequestEvent` fires once for every counted evaluation request, including the initial request and transition requests.
 `ConfigurationCommittedEvent` fires only on a publication that changes the configuration, and `RoleCallEvent` fires before and after each observed role-method call.
 `RoleCallEvent` notifications are queued until the outermost step commits, so after a failed and retried step, the `violation_aggregator` calls for rows evaluated before the failure still happen, but their `RoleCallEvent` notifications are not delivered.
@@ -183,13 +183,13 @@ with optimizer.create_runtime(seed=0) as runtime:
 The `candidates` field on `PostCrossoverEvent`/`PostMutationEvent`/`PostAskEvent` is a read-only array view of the candidates at that boundary.
 Reassigning it inside a handler (`event.candidates = new_array`) has no effect on the algorithm's output, and changing it in place (`event.candidates[:] = ...`) raises `ValueError` because the array is read-only.
 
-If you want to actually swap out the candidate array, use `with_post(fn)` on [Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md) instead of `CallbackManager`.
+If you want to actually swap out the candidate array, use `with_post(fn)` on [sl.crossover.Crossover](../search_algorithms/crossover.md)/[sl.mutation.Mutation](../search_algorithms/mutation.md) instead of `CallbackManager`.
 Think of `CallbackManager` as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting algorithm data.
 
 ## Switching configuration at runtime
 
 `Event` is for observation, and directly changing `Optimizer` internals from a callback closure is not the standard procedure.
-Use `with_post()` or `with_post_fit()` to change data flow, and queue a runtime change with `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))`, or register a `Controller` with `runtime.add_controller()`.
+Use `with_post()` or `with_post_fit()` to change data flow, and queue a runtime change with `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))`, or register a `sl.controller.Controller` with `runtime.add_controller()`.
 Changes are applied at the next commit point and raise `ConfigurationCommittedEvent` when they publish a new binding version.
 A callback handler cannot return a runtime command; register a separate controller for conditional configuration changes.
 
@@ -197,7 +197,7 @@ A callback handler cannot return a runtime command; register a separate controll
 
 | Aspect | CallbackManager | Controller / `iterate()` |
 |---|---|---|
-| Granularity of invocation | When a specific event occurs | Once per committed step (a `for` loop on the host side or `Controller.decide`) |
+| Granularity of invocation | When a specific event occurs | Once per committed step (a `for` loop on the host side or `sl.controller.Controller.decide`) |
 | Main use | Logging, observation, conditional side effects | Intervening in configuration, e.g. switching components based on surrogate accuracy |
 | Relationship to `run()` | Works with either `run()` or `iterate()` | Applied at commit points while the run advances |
 
@@ -211,7 +211,7 @@ See [Checkpointing](../../tutorials/checkpoint.md) for reproducibility and the c
 ## Related components
 
 - [Extension guidelines](../extension_guidelines.md): When to use `with_post`-style hooks or controllers instead
-- [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md): The actual means of swapping the candidate array
+- [sl.crossover.Crossover](../search_algorithms/crossover.md) / [sl.mutation.Mutation](../search_algorithms/mutation.md): The actual means of swapping the candidate array
 - [strategies](../execution_and_evaluation/strategies.md): Proposal and result-application roles
 - [Surrogate accuracy evaluation and dynamic switching](../surrogate_modeling/surrogate_switching.md): Dynamic switching with controllers
 - [Checkpointing](../../tutorials/checkpoint.md): Checkpoint status and reproducibility

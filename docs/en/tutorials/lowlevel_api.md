@@ -53,30 +53,19 @@ A strategy that already holds one of those children refuses the same argument, a
 `minimize` wires up each component with a default combination, but doesn't let you tune individual parameters.
 Instantiating components individually and passing them to `Optimizer` removes this limitation.
 
-`surrogate` takes a `Surrogate` or a `SurrogateManager`.
-A bare `Surrogate` is wrapped in a default manager for the problem; pass a `LocalSurrogateManager` or `GlobalSurrogateManager` to choose how its training data is built.
+`surrogate` takes a `sl.surrogate.Surrogate` or a `sl.surrogate.manager.SurrogateManager`.
+A bare `sl.surrogate.Surrogate` is wrapped in a default manager for the problem; pass a `sl.surrogate.manager.Local` or `sl.surrogate.manager.Global` to choose how its training data is built.
 The acquisition function is a separate argument; do not treat the two as the same constructor argument.
 
 ```python
 import numpy as np
 
+import saealib as sl
 from saealib import (
-    GA,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
     Problem,
     max_fe,
 )
-from saealib.acquisition import MeanPrediction
-from saealib.crossover import CrossoverBLXAlpha
-from saealib.mutation import MutationUniform
-from saealib.parent_selection import SequentialSelection
-from saealib.survivor_selection import TruncationSelection
-from saealib.surrogate.rbf_kernel import GaussianKernel
-from saealib.surrogate.training_set import KNNObjectiveSet
-from saealib.surrogate.manager import LocalSurrogateManager
-from saealib.surrogate import RBFSurrogate
 
 DIM = 10
 
@@ -89,25 +78,25 @@ problem = Problem(
     ub=[5.0] * DIM,
 )
 
-algorithm = GA(
-    crossover=CrossoverBLXAlpha(0.7, 0.4),
-    mutation=MutationUniform(prob_var=0.3),
-    parent_selection=SequentialSelection(),
-    survivor_selection=TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+    mutation=sl.mutation.Uniform(prob_var=0.3),
+    parent_selection=sl.parent_selection.Sequential(),
+    survivor_selection=sl.survivor_selection.Truncation(),
 )
 
-surrogate_manager = LocalSurrogateManager(
-    RBFSurrogate(kernel=GaussianKernel()),
-    training_set=KNNObjectiveSet(n_neighbors=50),
+surrogate_manager = sl.surrogate.manager.Local(
+    sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()),
+    training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=50),
 )
 
 optimizer = Optimizer(
     problem,
-    initializer=LHSInitializer(n_init_archive=5 * DIM, n_init_population=4 * DIM),
+    initializer=sl.initializer.LHS(n_init_archive=5 * DIM, n_init_population=4 * DIM),
     algorithm=algorithm,
     surrogate=surrogate_manager,
-    acquisition=MeanPrediction(),
-    strategy=IndividualBasedStrategy(evaluation_ratio=0.1),
+    acquisition=sl.acquisition.MeanPrediction(),
+    strategy=sl.strategy.IndividualBased(evaluation_ratio=0.1),
     termination=max_fe(500),
 )
 
@@ -122,25 +111,30 @@ print("Evaluations:", result.fe)
 ```
 
 The seed belongs to the run, not to the optimizer: pass it to `create_runtime(seed=...)`.
-`LHSInitializer` also has an optional `seed` of its own. A component's explicit `seed` replaces its derived stream, so it draws the same values under every run seed and branch key. For independent streams in each branch, leave out both this `seed` and the `common` argument of `branch()`/`solve()`, and use different keys.
+`sl.initializer.LHS` also has an optional `seed` of its own. A component's explicit `seed` replaces its derived stream, so it draws the same values under every run seed and branch key. For independent streams in each branch, leave out both this `seed` and the `common` argument of `branch()`/`solve()`, and use different keys.
 
 ## Combine termination conditions
 
-`Termination` accepts multiple conditions.
+`sl.termination.Termination` accepts multiple conditions.
 
 The run ends as soon as any one of the listed conditions is met (logical OR).
 
 ```python
-from saealib import Termination, max_fe, max_gen
+import saealib as sl
+from saealib import (
+    max_fe,
+    max_gen,
+)
 
-termination = Termination(max_fe(500), max_gen(200))
+termination = sl.termination.Termination(max_fe(500), max_gen(200))
 ```
 
 You can also add a custom condition with a lambda.
 The condition receives the observation the run published.
 
 ```python
-termination = Termination(
+import saealib as sl
+termination = sl.termination.Termination(
     max_fe(500),
     lambda state: state.archive.get_array("f")[:, 0].min() < 1e-4,
 )
@@ -186,7 +180,7 @@ The observation is read-only: read a column with `get_array()` instead of indexi
 To change a component or a parameter mid-run, do not write to it directly.
 Ask the runtime with `runtime.request(...)` using `SetParameter` or `ReplaceComponent`, or register a controller with `runtime.add_controller(...)`; the run applies the change at its next commit point.
 For the root optimizer, `runtime.optimizer.pending.name = value` holds a change for the same commit point.
-See [Runtime](../framework/runtime.md) for the commands and [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) for swapping a strategy mid-run.
+See [Runtime](../framework/runtime.md) for the commands and [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) for swapping a strategy mid-run.
 Saving and resuming a run is covered in [Checkpointing](checkpoint.md).
 
 ## Related concepts and reference
@@ -195,9 +189,9 @@ Saving and resuming a run is covered in [Checkpointing](checkpoint.md).
 - [Runtime](../framework/runtime.md)
 - [Optimizer reference](../api/optimizer.md)
 - [Termination reference](../api/termination.md)
-- {py:class}`saealib.LocalSurrogateManager`
-- {py:class}`saealib.RBFSurrogate`
-- {py:class}`saealib.MeanPrediction`
-- {py:class}`saealib.LHSInitializer`
-- {py:class}`saealib.IndividualBasedStrategy`
-- {py:class}`saealib.Termination` / {py:func}`saealib.max_fe` / {py:func}`saealib.max_gen`
+- {py:class}`saealib.surrogate.manager.Local`
+- {py:class}`saealib.surrogate.RBF`
+- {py:class}`sl.acquisition.MeanPrediction`
+- {py:class}`saealib.initializer.LHS`
+- {py:class}`saealib.strategy.IndividualBased`
+- {py:class}`sl.termination.Termination` / {py:func}`saealib.max_fe` / {py:func}`saealib.max_gen`

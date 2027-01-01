@@ -8,15 +8,15 @@ from _support.component_fixtures import FixedRows
 
 from saealib import Initializer, Optimizer, Problem
 from saealib.algorithm import GenomeGA
-from saealib.crossover import OrderCrossover
+from saealib.crossover import Order
 from saealib.exceptions import ValidationError
 from saealib.experiment import RunResult, run_trial
-from saealib.initializer import GenomeInitializer
-from saealib.mutation import SwapMutation
-from saealib.parent_selection import SequentialSelection
+from saealib.initializer import Genome
+from saealib.mutation import Swap
+from saealib.parent_selection import Sequential
 from saealib.space import PermutationSpace
-from saealib.strategy import DirectStrategy
-from saealib.survivor_selection import TruncationSelection
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 from saealib.termination import Termination, max_gen
 
 
@@ -115,7 +115,7 @@ def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=FixedRows([[1.0, 0.0], [1.0, 0.0]]),
         termination=max_gen(0),
     )
@@ -203,7 +203,7 @@ def test_run_trial_without_a_true_answer_reports_no_best_value(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=OutsideStoredRows(),
         termination=max_gen(1),
     )
@@ -230,15 +230,15 @@ def test_run_trial_on_a_non_dense_space_writes_an_archive_without_x(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Order(),
+                Swap(),
+                Sequential(),
+                Truncation(),
             )
         ),
-        initializer=GenomeInitializer(24, 24),
+        initializer=Genome(24, 24),
         termination=Termination(max_gen(3)),
     )
     out = tmp_path / "permutation"

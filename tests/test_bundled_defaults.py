@@ -26,7 +26,7 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "alpha": 0.4,
     }
     assert composition["strategy"] == {
-        "type": "IndividualBasedStrategy",
+        "type": "IndividualBased",
         "params": {"evaluation_ratio": 0.1},
     }
     assert composition["surrogate_manager"]["params"]["training_set"]["params"] == {
@@ -36,6 +36,4 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "ratio": 0.1,
         "sanitize_nonfinite": True,
     }
-    assert composition["feedback_builder"]["params"]["inner"]["type"] == (
-        "MixedFeedback"
-    )
+    assert composition["feedback_builder"]["params"]["inner"]["type"] == ("Mixed")

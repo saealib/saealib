@@ -912,7 +912,7 @@ class Component(metaclass=ComponentMeta):
         ----------
         x : None, step, or list of steps, optional
             Steps for the variables, applied in order, such as
-            ``[LogTransform(columns=[0]), BoundsScaling()]``. ``None`` keeps the
+            ``[Log(columns=[0]), BoundsScaling()]``. ``None`` keeps the
             units of the problem.
         f : None, step, or list of steps, optional
             Steps for the objectives. Only steps that subtract and divide are

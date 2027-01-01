@@ -66,9 +66,9 @@ __all__ = [
     "EpsilonSchedule",
     "FixedSchedule",
     "ParameterSchedule",
-    "SmoothedController",
-    "StagnationController",
-    "ThresholdController",
+    "Smoothed",
+    "Stagnation",
+    "Threshold",
 ]
 
 _MISSING = object()
@@ -352,7 +352,7 @@ class FixedSchedule(Controller):
         return tuple(self.schedule.get(index, ()))
 
 
-class ThresholdController(Controller):
+class Threshold(Controller):
     """Replace a component when an accuracy metric crosses a threshold.
 
     The levels are ``(lower_bound, component)`` pairs in ascending order: the
@@ -389,12 +389,10 @@ class ThresholdController(Controller):
         source: str = "strategy.surrogate_manager",
     ) -> None:
         if not levels:
-            raise ValidationError("ThresholdController levels must not be empty")
+            raise ValidationError("Threshold levels must not be empty")
         bounds = [float(bound) for bound, _ in levels]
         if any(later <= earlier for earlier, later in itertools.pairwise(bounds)):
-            raise ValidationError(
-                "ThresholdController levels must be in ascending order"
-            )
+            raise ValidationError("Threshold levels must be in ascending order")
         self.position = position
         self.levels = tuple((float(bound), component) for bound, component in levels)
         self.metric = metric
@@ -415,7 +413,7 @@ class ThresholdController(Controller):
         return (ReplaceComponent(position=self.position, component=component),)
 
 
-class SmoothedController(Controller):
+class Smoothed(Controller):
     r"""Smooth an accuracy metric and write it to an integer parameter.
 
     The error is estimated from the metric, exponentially smoothed, and mapped
@@ -510,7 +508,7 @@ class SmoothedController(Controller):
         return (SetParameter(position=self.position, name=self.name, value=written),)
 
 
-class StagnationController(Controller):
+class Stagnation(Controller):
     """Emit a command sequence once per patience window without improvement.
 
     Parameters

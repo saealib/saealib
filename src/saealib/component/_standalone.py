@@ -70,7 +70,7 @@ def standalone(
         Finished generation count the components read as ``self.progress.gen``.
         The counters of a block stay as given; while a strategy with inner
         generations runs, its finished inner generations are added to
-        ``gen``.  ``GenerationBasedStrategy.propose`` starts again from the
+        ``gen``.  ``GenerationBased.propose`` starts again from the
         given ``gen``; an overridden ``propose`` that reads
         ``self.progress.gen`` before it calls ``super().propose()`` still sees
         the finished inner generations of the preceding proposal in the same
@@ -109,10 +109,10 @@ def standalone(
     >>> import numpy as np
     >>> import saealib as sl
     >>> ga = sl.GA(
-    ...     sl.CrossoverSBX(prob=0.9, eta=15),
-    ...     sl.MutationPolynomial(eta=20),
-    ...     sl.TournamentSelection(2),
-    ...     sl.TruncationSelection(),
+    ...     sl.SBX(prob=0.9, eta=15),
+    ...     sl.Polynomial(eta=20),
+    ...     sl.Tournament(2),
+    ...     sl.Truncation(),
     ... )
     >>> bounds = (np.full(2, -1.0), np.full(2, 1.0))
     >>> with sl.standalone(ga, rng=np.random.default_rng(0), fe=8, gen=3):

@@ -9,7 +9,7 @@ import numpy as np
 
 __all__ = [
     "BoundsScaling",
-    "LogTransform",
+    "Log",
     "RangeScaling",
     "Scaling",
     "StandardScaling",
@@ -114,7 +114,7 @@ class StandardScaling(Scaling):
         return values.mean(axis=0), values.std(axis=0)
 
 
-class LogTransform(Transform):
+class Log(Transform):
     """Take the base-10 logarithm, so that one unit is a factor of ten."""
 
     def apply(self, values: np.ndarray) -> np.ndarray:

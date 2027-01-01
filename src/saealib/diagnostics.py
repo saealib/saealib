@@ -447,7 +447,7 @@ DIAGNOSTIC_CODES.register(
         name="pymoo_constraint_rule_locked",
         description=(
             "A change to the constraint rule or its parameters was refused "
-            "while a PymooAlgorithm takes part in the run."
+            "while a Pymoo takes part in the run."
         ),
     ),
 )
@@ -456,8 +456,7 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="pymoo_unsupported_constraint_rule",
         description=(
-            "A PymooAlgorithm run requires a FeasibilityFirst or Penalty "
-            "constraint rule."
+            "A Pymoo run requires a FeasibilityFirst or Penalty constraint rule."
         ),
     ),
 )
@@ -520,13 +519,11 @@ DIAGNOSTIC_CODES.register(
     DiagnosticCodeDescriptor(
         name="gradient_repair_integer_only",
         description=(
-            "GradientRepair finite-difference gradients cannot be used on an "
+            "Gradient finite-difference gradients cannot be used on an "
             "integer-only problem."
         ),
         severity=Severity.ERROR,
-        resolution=(
-            "Drop GradientRepair, or use continuous variables for the problem."
-        ),
+        resolution=("Drop Gradient, or use continuous variables for the problem."),
     ),
 )
 DIAGNOSTIC_CODES.register(

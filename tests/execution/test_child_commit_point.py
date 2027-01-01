@@ -14,7 +14,10 @@ from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, max_fe, max_gen
+from saealib import (
+    max_fe,
+    max_gen,
+)
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component.parameters import runtime_parameters
 from saealib.component.position import Position
@@ -31,6 +34,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     SURROGATE,
 )
+from saealib.initializer import Random
 from saealib.population import PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
@@ -71,7 +75,7 @@ class _TransitionParent(Optimizer):
     def __init__(self, child: Optimizer) -> None:
         super().__init__(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(5),
         )
         self.first = child
@@ -117,7 +121,7 @@ def _true_ids(runtime: _Runtime, optimization: Any) -> set[int]:
 def test_root_and_child_transition_changes_are_published_together() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -169,7 +173,7 @@ def test_root_and_child_transition_changes_are_published_together() -> None:
 def test_a_refusal_of_the_second_optimization_prepares_nothing() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -236,7 +240,7 @@ def test_a_refusal_of_the_second_optimization_prepares_nothing() -> None:
 def test_a_failure_in_the_second_transition_keeps_the_first_evaluations() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -296,7 +300,7 @@ def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> No
     child_problem = repeated_sphere_problem(2).derive(hard_max_fe=50)
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=child_problem,
     )
@@ -349,13 +353,13 @@ def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> No
 def test_a_column_enters_a_used_child_and_leaves_with_its_component() -> None:
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -416,13 +420,13 @@ def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
 
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -454,13 +458,13 @@ def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
 def test_replacing_a_used_child_strategy_updates_its_completion() -> None:
     first = Optimizer(
         strategy=ScriptedStrategy(n=3),
-        initializer=RandomInitializer(3, 3),
+        initializer=Random(3, 3),
         termination=max_gen(6),
         problem=repeated_sphere_problem(2),
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=3),
-        initializer=RandomInitializer(3, 3),
+        initializer=Random(3, 3),
         termination=max_gen(6),
         problem=repeated_sphere_problem(2),
     )
@@ -496,7 +500,7 @@ def test_replacing_a_used_child_strategy_updates_its_completion() -> None:
 def test_root_history_records_only_the_root_transition_evaluations() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(2),
     )
@@ -560,13 +564,13 @@ def test_a_transition_in_an_unused_child_sees_the_empty_child(
     problem = repeated_sphere_problem(3)
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=problem,
     )
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
     )
     root.strategy.extra = child
@@ -601,18 +605,18 @@ def test_a_refusal_before_the_transitions_leaves_unused_children_without_state()
 ):
     good = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(3),
     )
     shared = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_fe(10),
     )
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
     )
     root.strategy.extra = [good, shared]
@@ -651,13 +655,13 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
     look = _Look()
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(3),
     )
     child.strategy.extra = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(5),
         problem=repeated_sphere_problem(4),
     )
@@ -674,7 +678,7 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
         position = runtime.tree.position_of(child.strategy.extra)
         new = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(5),
             problem=repeated_sphere_problem(5),
         )
@@ -705,13 +709,13 @@ def test_a_child_transition_evaluates_in_the_step_of_the_run(
         problem = repeated_sphere_problem(3)
         child = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(9),
             problem=problem,
         )
         root = Parent(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(9),
         )
         root.child = child
@@ -767,7 +771,7 @@ def test_a_child_transition_evaluates_in_the_step_of_the_run(
 def test_a_change_in_a_finished_child_keeps_its_finish_reason() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=repeated_sphere_problem(3),
     )

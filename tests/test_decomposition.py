@@ -3,9 +3,9 @@ Tests for decomposition strategies and DecompositionComparator.
 
 Coverage:
 - uniform_weight_vectors: count, non-negativity, sum-to-one, edge cases
-- WeightedSumDecomposition: formula, ideal_point ignored
-- TchebycheffDecomposition: formula, zero-weight handling
-- PBIDecomposition: d1/d2 geometry, theta parameter
+- WeightedSum: formula, ideal_point ignored
+- Tchebycheff: formula, zero-weight handling
+- PBI: d1/d2 geometry, theta parameter
 - DecompositionComparator: sort, compare_population, compare, feasibility rule,
   caching, direction transform, ideal_point auto-compute
 - Non-convex Pareto front: WS vs Tchebycheff behavior on ZDT2-like problem
@@ -19,10 +19,10 @@ import numpy as np
 import pytest
 
 from saealib.decomposition import (
+    PBI,
     DecompositionComparator,
-    PBIDecomposition,
-    TchebycheffDecomposition,
-    WeightedSumDecomposition,
+    Tchebycheff,
+    WeightedSum,
 )
 from saealib.indicators.weight_vectors import uniform_weight_vectors
 from saealib.population import Population, PopulationAttribute
@@ -101,13 +101,13 @@ class TestUniformWeightVectors:
 
 
 # ===========================================================================
-# WeightedSumDecomposition
+# WeightedSum
 # ===========================================================================
 
 
 class TestWeightedSumDecomposition:
     def setup_method(self) -> None:
-        self.ws = WeightedSumDecomposition()
+        self.ws = WeightedSum()
         self.f = np.array([[1.0, 2.0], [3.0, 0.5]])
         self.w = np.array([0.5, 0.5])
         self.z = np.array([0.0, 0.0])  # not used
@@ -139,13 +139,13 @@ class TestWeightedSumDecomposition:
 
 
 # ===========================================================================
-# TchebycheffDecomposition
+# Tchebycheff
 # ===========================================================================
 
 
 class TestTchebycheffDecomposition:
     def setup_method(self) -> None:
-        self.tch = TchebycheffDecomposition()
+        self.tch = Tchebycheff()
         self.w = np.array([0.5, 0.5])
         self.z = np.array([0.0, 0.0])
 
@@ -188,18 +188,18 @@ class TestTchebycheffDecomposition:
 
 
 # ===========================================================================
-# PBIDecomposition
+# PBI
 # ===========================================================================
 
 
 class TestPBIDecomposition:
     def test_theta_property(self) -> None:
-        pbi = PBIDecomposition(theta=3.0)
+        pbi = PBI(theta=3.0)
         assert pbi.theta == 3.0
 
     def test_parallel_point_d2_is_zero(self) -> None:
         """A point exactly on the weight-vector ray has d2 = 0."""
-        pbi = PBIDecomposition(theta=5.0)
+        pbi = PBI(theta=5.0)
         z = np.array([0.0, 0.0])
         w = np.array([1.0, 1.0])
         # Point on ray: (2, 2) — exactly aligned with w
@@ -212,7 +212,7 @@ class TestPBIDecomposition:
 
     def test_perpendicular_point_d1_is_zero(self) -> None:
         """A point orthogonal to w from z* has d1 ≈ 0."""
-        pbi = PBIDecomposition(theta=5.0)
+        pbi = PBI(theta=5.0)
         w = np.array([1.0, 0.0])  # weight vector along f1 axis
         z = np.array([0.0, 0.0])
         # Point (0, 3) is perpendicular to w from z*
@@ -226,13 +226,13 @@ class TestPBIDecomposition:
         z = np.array([0.0, 0.0])
         w = np.array([1.0, 0.0])
         f = np.array([[1.0, 2.0]])  # some off-axis point
-        s_low = PBIDecomposition(theta=1.0).aggregate(f, w, z)[0]
-        s_high = PBIDecomposition(theta=10.0).aggregate(f, w, z)[0]
+        s_low = PBI(theta=1.0).aggregate(f, w, z)[0]
+        s_high = PBI(theta=10.0).aggregate(f, w, z)[0]
         assert s_high > s_low
 
     def test_output_shape(self) -> None:
         rng = np.random.default_rng(0)
-        pbi = PBIDecomposition()
+        pbi = PBI()
         f = rng.random((8, 2))
         w = np.array([0.5, 0.5])
         z = np.zeros(2)
@@ -252,7 +252,7 @@ class TestDecompositionComparatorSort:
         # So [1, 0, 2] or [1, 2, 0]
         pop = _make_pop(f)
         cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=np.array([0.5, 0.5]),
             ideal_point=np.array([0.0, 0.0]),
         )
@@ -264,7 +264,7 @@ class TestDecompositionComparatorSort:
         cv = np.array([1.0, 0.0])  # first is infeasible
         pop = _make_pop(f, cv)
         cmp = DecompositionComparator(
-            WeightedSumDecomposition(),
+            WeightedSum(),
             weights=np.array([1.0, 1.0]),
             ideal_point=np.array([0.0, 0.0]),
         )
@@ -276,7 +276,7 @@ class TestDecompositionComparatorSort:
         cv = np.array([2.0, 0.5, 1.0])
         pop = _make_pop(f, cv)
         cmp = DecompositionComparator(
-            WeightedSumDecomposition(),
+            WeightedSum(),
             weights=np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
         )
@@ -288,7 +288,7 @@ class TestDecompositionComparatorSort:
         f = np.array([[2.0, 0.0], [1.0, 1.0]])
         pop = _make_pop(f)
         cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
         )
@@ -305,7 +305,7 @@ class TestDecompositionComparatorSort:
         f = np.array([[1.0, 3.0], [3.0, 1.0]])
         pop = _make_pop(f)
         cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=np.array([0.5, 0.5]),
             ideal_point=None,
         )
@@ -323,7 +323,7 @@ class TestDecompositionComparatorSort:
         f = np.array([[5.0, 1.0], [1.0, 5.0]])
         pop = _make_pop(f)
         cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=np.array([0.5, 0.5]),
         )
         order = cmp.sort_population(pop, direction=[1.0, 1.0])
@@ -333,7 +333,7 @@ class TestDecompositionComparatorSort:
 class TestDecompositionComparatorCompare:
     def setup_method(self) -> None:
         self.cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=np.array([0.5, 0.5]),
             ideal_point=np.array([0.0, 0.0]),
         )
@@ -348,7 +348,7 @@ class TestDecompositionComparatorCompare:
 
     def test_equal_within_eps(self) -> None:
         cmp = DecompositionComparator(
-            WeightedSumDecomposition(),
+            WeightedSum(),
             weights=np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
             eps_obj=0.5,
@@ -394,7 +394,7 @@ class TestDecompositionComparatorCompare:
 
     def test_no_ideal_point_uses_group_minimum(self) -> None:
         cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=np.array([0.5, 0.5]),
             ideal_point=None,
         )
@@ -434,21 +434,21 @@ class TestNonConvexParetoBehavior:
 
     def test_ws_balanced_point_is_worst(self) -> None:
         """WeightedSum assigns the highest (worst) score to the balanced point."""
-        ws = WeightedSumDecomposition()
+        ws = WeightedSum()
         s = self._scores(ws, [self.F_EXTREME_A, self.F_BALANCED, self.F_EXTREME_B])
         # balanced (index 1) must have the highest score (worst)
         assert s[1] > s[0] and s[1] > s[2]
 
     def test_tch_balanced_point_is_best(self) -> None:
         """Tchebycheff assigns the lowest (best) score to the balanced point."""
-        tch = TchebycheffDecomposition()
+        tch = Tchebycheff()
         s = self._scores(tch, [self.F_EXTREME_A, self.F_BALANCED, self.F_EXTREME_B])
         # balanced (index 1) must have the lowest score (best)
         assert s[1] < s[0] and s[1] < s[2]
 
     def test_pbi_balanced_point_is_best(self) -> None:
         """PBI also assigns the best score to the balanced point."""
-        pbi = PBIDecomposition(theta=5.0)
+        pbi = PBI(theta=5.0)
         s = self._scores(pbi, [self.F_EXTREME_A, self.F_BALANCED, self.F_EXTREME_B])
         assert s[1] < s[0] and s[1] < s[2]
 
@@ -457,7 +457,7 @@ class TestNonConvexParetoBehavior:
         f = np.stack([self.F_EXTREME_A, self.F_BALANCED, self.F_EXTREME_B])
         pop = _make_pop(f)
         cmp = DecompositionComparator(
-            TchebycheffDecomposition(),
+            Tchebycheff(),
             weights=self.W,
             ideal_point=self.Z,
         )
@@ -469,7 +469,7 @@ class TestNonConvexParetoBehavior:
         f = np.stack([self.F_EXTREME_A, self.F_BALANCED, self.F_EXTREME_B])
         pop = _make_pop(f)
         cmp = DecompositionComparator(
-            WeightedSumDecomposition(),
+            WeightedSum(),
             weights=self.W,
             ideal_point=self.Z,
         )

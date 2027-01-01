@@ -14,29 +14,31 @@ import saealib._defaults
 from saealib import (
     GA,
     PSO,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MutationUniform,
     Optimizer,
     Problem,
-    RBFSurrogate,
     Result,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
     max_gen,
     minimize,
 )
 from saealib.acquisition.mean import MeanPrediction
-from saealib.evaluator import SerialEvaluator
+from saealib.crossover import BLXAlpha
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.observation import OptimizationState as DrivenObservation
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Local
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _problem(dim: int = 3, n_obj: int = 1) -> Problem:
@@ -58,10 +60,10 @@ def _problem(dim: int = 3, n_obj: int = 1) -> Problem:
 
 def _ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=Uniform(prob_var=0.3),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -69,7 +71,7 @@ def _prepared_strategy(strategy: Any) -> Any:
     optimizer = Optimizer(
         _problem(dim=2),
         strategy=strategy,
-        initializer=LHSInitializer(10, 4),
+        initializer=LHS(10, 4),
         termination=max_fe(5),
     )
     runtime = optimizer.create_runtime(seed=1)
@@ -83,7 +85,7 @@ class _StopBeforeRunError(Exception):
     pass
 
 
-class _CountingEvaluator(SerialEvaluator):
+class _CountingEvaluator(Serial):
     def __init__(self) -> None:
         super().__init__()
         self.calls = 0
@@ -121,16 +123,16 @@ def test_optimizer_create_runtime_example_iterates() -> None:
     problem = _problem(dim=3)
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.1,
             algorithm=_ga(),
-            surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=Local(RBF(Gaussian())),
             acquisition=MeanPrediction(),
         ),
-        initializer=LHSInitializer(50, 20),
+        initializer=LHS(50, 20),
         termination=max_fe(200),
     )
-    with optimizer.create_runtime(seed=1, evaluator=SerialEvaluator()) as runtime:
+    with optimizer.create_runtime(seed=1, evaluator=Serial()) as runtime:
         states = list(runtime.iterate())
 
     assert states
@@ -166,7 +168,7 @@ def test_minimize_duplicate_max_fe_and_termination_names_both() -> None:
 
 
 def test_minimize_duplicate_algorithm_and_strategy_child_names_both() -> None:
-    strategy = IndividualBasedStrategy(0.1, algorithm=_ga())
+    strategy = IndividualBased(0.1, algorithm=_ga())
     with pytest.raises(ValidationError) as refused:
         minimize(
             lambda x: np.sum(x**2),
@@ -181,9 +183,9 @@ def test_minimize_duplicate_algorithm_and_strategy_child_names_both() -> None:
 
 
 def test_minimize_duplicate_surrogate_and_strategy_child_names_both() -> None:
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.1,
-        surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        surrogate_manager=Local(RBF(Gaussian())),
     )
     with pytest.raises(ValidationError) as refused:
         minimize(
@@ -218,7 +220,7 @@ def test_minimize_duplicate_surrogate_and_strategy_child_names_both() -> None:
             ("termination", "termination"),
         ),
         (
-            {"schema_version": 2, "initializer": LHSInitializer(10, 5)},
+            {"schema_version": 2, "initializer": LHS(10, 5)},
             {"pop_size": 4},
             ("initializer", "pop_size"),
         ),
@@ -226,7 +228,7 @@ def test_minimize_duplicate_surrogate_and_strategy_child_names_both() -> None:
             {
                 "schema_version": 2,
                 "strategy": {
-                    "type": "IndividualBasedStrategy",
+                    "type": "IndividualBased",
                     "params": {"evaluation_ratio": 0.2},
                 },
             },
@@ -312,8 +314,8 @@ def test_minimize_preset_reads_nested_preset_file(tmp_path: Any) -> None:
     path = saealib.save_preset(
         Optimizer(
             problem,
-            strategy=GenerationBasedStrategy(gen_ctrl=2),
-            initializer=LHSInitializer(10, 4),
+            strategy=GenerationBased(gen_ctrl=2),
+            initializer=LHS(10, 4),
             termination=max_fe(30),
         ),
         tmp_path / "nested.yaml",
@@ -327,10 +329,10 @@ def test_minimize_preset_reads_nested_preset_file(tmp_path: Any) -> None:
 
 def test_minimize_duplicate_algorithm_on_driven_strategy_names_both() -> None:
     driven = _prepared_strategy(
-        IndividualBasedStrategy(
+        IndividualBased(
             0.1,
             algorithm=_ga(),
-            surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=Local(RBF(Gaussian())),
             acquisition=MeanPrediction(),
         )
     )
@@ -351,10 +353,10 @@ def test_minimize_duplicate_algorithm_on_driven_strategy_names_both() -> None:
 
 def test_minimize_duplicate_surrogate_on_driven_strategy_names_both() -> None:
     driven = _prepared_strategy(
-        IndividualBasedStrategy(
+        IndividualBased(
             0.1,
             algorithm=_ga(),
-            surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=Local(RBF(Gaussian())),
             acquisition=MeanPrediction(),
         )
     )
@@ -375,7 +377,7 @@ def test_minimize_duplicate_surrogate_on_driven_strategy_names_both() -> None:
 
 
 def test_minimize_refuses_added_child_on_driven_strategy() -> None:
-    driven = _prepared_strategy(DirectStrategy())
+    driven = _prepared_strategy(Direct())
     with pytest.raises(ValidationError) as refused:
         minimize(
             _problem(dim=2),
@@ -391,7 +393,7 @@ def test_minimize_refuses_added_child_on_driven_strategy() -> None:
 
 
 def test_minimize_copies_given_strategy_before_placing_children() -> None:
-    shared = IndividualBasedStrategy(0.1)
+    shared = IndividualBased(0.1)
     result = minimize(
         _problem(dim=2),
         strategy=shared,
@@ -466,7 +468,7 @@ def test_preset_strategy_without_algorithm_child_accepts_explicit_algorithm() ->
     preset = {
         "schema_version": 2,
         "strategy": {
-            "type": "IndividualBasedStrategy",
+            "type": "IndividualBased",
             "params": {"evaluation_ratio": 0.1},
         },
     }

@@ -41,15 +41,15 @@ Configuration changes requested with `runtime.request`, controllers, or `pending
 | Component | Role |
 |---|---|
 | [Problem](problem_and_ranking/problem.md) | Defines the objective function, design variables, search bounds, constraints, and optimization direction. |
-| [Initializer](execution_and_evaluation/initialization.md) | Proposes the candidates of step 0. |
-| [Algorithm](search_algorithms/algorithm.md) | Generates candidates with `ask()` and applies evaluation results to the population with `tell()`. |
-| [OptimizationStrategy](execution_and_evaluation/strategies.md) | Builds each step's proposal and applies evaluation results. |
-| [SurrogateManager](surrogate_modeling/surrogate_manager.md) | Coordinates Surrogate training and prediction. |
-| [Surrogate](surrogate_modeling/surrogate.md) | Predicts from training data; it does not define scoring. |
-| [AcquisitionFunction](surrogate_modeling/acquisition_functions.md) | Converts predictions into scores for candidate selection. |
-| [Evaluator](execution_and_evaluation/evaluation.md) | Evaluates the objective function sequentially or in parallel. |
+| [sl.initializer.Initializer](execution_and_evaluation/initialization.md) | Proposes the candidates of step 0. |
+| [sl.algorithm.Algorithm](search_algorithms/algorithm.md) | Generates candidates with `ask()` and applies evaluation results to the population with `tell()`. |
+| [sl.strategy.OptimizationStrategy](execution_and_evaluation/strategies.md) | Builds each step's proposal and applies evaluation results. |
+| [sl.surrogate.manager.SurrogateManager](surrogate_modeling/surrogate_manager.md) | Coordinates Surrogate training and prediction. |
+| [sl.surrogate.Surrogate](surrogate_modeling/surrogate.md) | Predicts from training data; it does not define scoring. |
+| [sl.acquisition.AcquisitionFunction](surrogate_modeling/acquisition_functions.md) | Converts predictions into scores for candidate selection. |
+| [sl.evaluator.Evaluator](execution_and_evaluation/evaluation.md) | Evaluates the objective function sequentially or in parallel. |
 | [Population](observation_and_state/population.md) | Holds evaluated individuals and population data. |
-| [Termination](execution_and_evaluation/termination.md) | Determines when generation processing ends. |
+| [sl.termination.Termination](execution_and_evaluation/termination.md) | Determines when generation processing ends. |
 | [CallbackManager](observation_and_state/callbacks.md) | Observes and records events from the run. |
 
 ::::{grid} 1 2 2 3

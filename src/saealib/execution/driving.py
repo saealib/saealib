@@ -48,7 +48,7 @@ from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.evaluation_planner import (
     FidelityPromotion,
-    RepeatedEvaluation,
+    Repeated,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._active import _current_optimization
@@ -595,7 +595,7 @@ class Optimizer(Component):
             Seed of the run's stream table.
         evaluator : Evaluator or None, optional
             Evaluator the run submits to.  ``None`` uses a
-            :class:`~saealib.evaluator.SerialEvaluator`.
+            :class:`~saealib.evaluator.Serial`.
         history_channels : sequence of str, mapping, or None, optional
             History channels to record.  ``None`` records ``"summary"`` for the
             outermost optimization; an empty sequence records nothing.  A
@@ -755,7 +755,7 @@ class Optimizer(Component):
         ----------
         evaluator : Evaluator or None, optional
             Evaluator checked with the configuration.  ``None`` uses a
-            :class:`~saealib.evaluator.SerialEvaluator`.
+            :class:`~saealib.evaluator.Serial`.
 
         Returns
         -------
@@ -779,7 +779,7 @@ class Optimizer(Component):
         ----------
         evaluator : Evaluator or None, optional
             Evaluator checked with the configuration.  ``None`` uses a
-            :class:`~saealib.evaluator.SerialEvaluator`.
+            :class:`~saealib.evaluator.Serial`.
 
         Returns
         -------
@@ -879,7 +879,7 @@ class Optimizer(Component):
         A candidate that already carries an objective value is recorded in the
         archives through `_intake` here and stays outside the plan.  Every other
         candidate is repaired once and evaluated as often as a
-        `RepeatedEvaluation` of the strategy evaluates later candidates.
+        `Repeated` of the strategy evaluates later candidates.
         Without an initializer the rows of the population are the proposal,
         with nothing to evaluate or record.
         """
@@ -1162,7 +1162,7 @@ register_role(Optimizer, OPTIMIZATION_ROLE)
 def _initial_replicates(root: Any) -> int:
     """Return how often each initial candidate of ``root`` is evaluated."""
     planner = getattr(getattr(root, "strategy", None), "evaluation_planner", None)
-    return int(planner.replicates) if isinstance(planner, RepeatedEvaluation) else 1
+    return int(planner.replicates) if isinstance(planner, Repeated) else 1
 
 
 @contextmanager

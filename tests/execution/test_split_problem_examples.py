@@ -9,42 +9,42 @@ from _evaluator_limits import _runtime_configured
 
 from saealib import (
     GA,
-    CrossoverBLXAlpha,
     EvaluateAll,
-    MutationUniform,
     Problem,
-    RandomInitializer,
-    SequentialSelection,
-    SerialEvaluator,
-    TruncationSelection,
     max_gen,
 )
-from saealib.decomposition import TchebycheffDecomposition
+from saealib.crossover import BLXAlpha
+from saealib.decomposition import Tchebycheff
+from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
     Proposal,
     StepStatus,
 )
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.population import Population
 from saealib.strategy import (
-    DirectStrategy,
+    Direct,
     OptimizationStrategy,
 )
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _search(size: int, generations: int, problem: Problem | None = None) -> Optimizer:
     algorithm = GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
     return Optimizer(
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=RandomInitializer(size, size),
+        strategy=Direct(algorithm=algorithm),
+        initializer=Random(size, size),
         termination=max_gen(generations),
         problem=problem,
     )
@@ -125,9 +125,9 @@ def test_cooperative_search_counts_every_call_of_the_whole_problem() -> None:
         problem, [np.array([0, 2]), np.array([1, 3])], _search(6, 4)
     )
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(5)
+        strategy=strategy, initializer=Random(1, 1), termination=max_gen(5)
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=3)
+    runtime = _runtime_configured(root, problem, Serial(), seed=3)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         first = float(runtime.optimization.observation.population.get_array("f")[0, 0])
@@ -156,9 +156,7 @@ class _WeightedPrediction(Problem):
         self._predict, self._weight, self._ideal = predict, weight, ideal
 
     def _values(self, x: np.ndarray) -> np.ndarray:
-        return TchebycheffDecomposition().aggregate(
-            self._predict(x), self._weight, self._ideal
-        )
+        return Tchebycheff().aggregate(self._predict(x), self._weight, self._ideal)
 
 
 class _SearchPerWeight(OptimizationStrategy):
@@ -172,7 +170,7 @@ class _SearchPerWeight(OptimizationStrategy):
         self.weights = weights
         self.ideal = ideal
         self.search = search
-        self.surrogate_manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+        self.surrogate_manager = Global(RBF(Gaussian()))
         self.evaluation_planner = EvaluateAll()
 
     def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
@@ -194,7 +192,7 @@ class _SearchPerWeight(OptimizationStrategy):
                 self.search,
                 key=index,
                 problem=_WeightedPrediction(self.problem, predict, weight, self.ideal),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             ).population.get_array("x")[0]
             for index, weight in enumerate(self.weights)
         ]
@@ -222,10 +220,10 @@ def test_one_search_for_each_weight_spreads_points_along_the_front() -> None:
     weights = np.array([[0.9, 0.1], [0.5, 0.5], [0.1, 0.9]])
     root = Optimizer(
         strategy=_SearchPerWeight(weights, np.zeros(2), _search(12, 6)),
-        initializer=RandomInitializer(12, 12),
+        initializer=Random(12, 12),
         termination=max_gen(4),
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, problem, Serial(), seed=5)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -293,7 +291,7 @@ def test_two_tasks_exchange_points_and_each_evaluates_them_itself() -> None:
         ]
         root = _TransferBetweenTasks(tasks[0], tasks[1], exchange)
         own = Problem(lambda x: np.zeros(1), 1, 1, np.array([-1.0]), lb=[0.0], ub=[1.0])
-        runtime = _runtime_configured(root, own, SerialEvaluator(), seed=7)
+        runtime = _runtime_configured(root, own, Serial(), seed=7)
         try:
             runtime.run()
             fe[exchange] = [task.observation.fe for task in tasks]

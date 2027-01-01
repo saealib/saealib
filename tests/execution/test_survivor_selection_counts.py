@@ -8,17 +8,17 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_builders import baseline_ga
 
 from saealib import (
-    DirectStrategy,
-    LHSInitializer,
     Optimizer,
     SetParameter,
-    TruncationSelection,
     max_gen,
 )
 from saealib.exceptions import ValidationError
+from saealib.initializer import LHS
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
-class _WrongCount(TruncationSelection):
+class _WrongCount(Truncation):
     def __init__(self, drop: int) -> None:
         super().__init__()
         self.drop = drop
@@ -39,8 +39,8 @@ def test_a_survivor_selection_must_return_the_asked_count(drop: int) -> None:
     algorithm.survivor_selection = _WrongCount(drop)
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
     with (
@@ -55,17 +55,15 @@ def test_a_survivor_selection_must_return_the_asked_count(drop: int) -> None:
 
 
 def _selection_ga(*, survivor_selection, population_size=None):
-    from saealib import (
-        GA,
-        CrossoverBLXAlpha,
-        MutationPolynomial,
-        TournamentSelection,
-    )
+    from saealib import GA
+    from saealib.crossover import BLXAlpha
+    from saealib.mutation import Polynomial
+    from saealib.parent_selection import Tournament
 
     return GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationPolynomial(eta=20),
-        TournamentSelection(2),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
         survivor_selection,
         population_size=population_size,
     )
@@ -76,7 +74,7 @@ def test_ga_supplies_first_child_and_uses_runtime_population_size(
 ) -> None:
     seen: list[tuple[int, int, int | None]] = []
 
-    class RecordingSurvivors(TruncationSelection):
+    class RecordingSurvivors(Truncation):
         def select(self, pool, n_survivors, rng=None, *, first_child=None, comparator):
             seen.append((len(pool), n_survivors, first_child))
             return super().select(
@@ -93,8 +91,8 @@ def test_ga_supplies_first_child_and_uses_runtime_population_size(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=LHSInitializer(6, 4),
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(6, 4),
         termination=max_gen(4),
     )
     with checked_runtime(optimizer, seed=13) as runtime:
@@ -109,7 +107,7 @@ def test_ga_supplies_first_child_and_uses_runtime_population_size(
 
 
 def test_survivor_selection_without_first_child_still_runs(checked_runtime) -> None:
-    class SelectorWithoutFirstChild(TruncationSelection):
+    class SelectorWithoutFirstChild(Truncation):
         def select(  # ty: ignore[incompatible-method-override]
             self, pool, n_survivors, rng=None, *, comparator
         ):
@@ -117,10 +115,10 @@ def test_survivor_selection_without_first_child_still_runs(checked_runtime) -> N
 
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=_selection_ga(survivor_selection=SelectorWithoutFirstChild())
         ),
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
     population_size = None
@@ -142,13 +140,13 @@ def test_survivor_selection_first_child_on_partial_and_empty_offspring(
     from saealib import (
         Population,
         PopulationAttribute,
-        SingleObjectiveComparator,
         standalone,
     )
+    from saealib.comparator import SingleObjective
 
     seen: list[tuple[int, int, int | None]] = []
 
-    class RecordingSelection(TruncationSelection):
+    class RecordingSelection(Truncation):
         def select(self, pool, n_survivors, rng=None, *, first_child=None, comparator):
             seen.append((len(pool), n_survivors, first_child))
             return super().select(
@@ -165,8 +163,8 @@ def test_survivor_selection_first_child_on_partial_and_empty_offspring(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(n_offspring=2, algorithm=algorithm),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=67) as runtime:
@@ -197,7 +195,7 @@ def test_survivor_selection_first_child_on_partial_and_empty_offspring(
             population,
             empty,
             None,
-            comparator=SingleObjectiveComparator(),
+            comparator=SingleObjective(),
         )
     assert len(result) == 4
     assert seen[-1] == (4, 4, 4)

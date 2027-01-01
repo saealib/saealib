@@ -7,9 +7,9 @@ page_type: entry
 # 問題定義とランキング
 
 `Problem`は、評価対象の関数、目的方向、探索空間、制約を一つの最適化対象としてまとめます。
-制約処理は候補の実行可能性と制約違反を計算し、その結果を`Comparator`が目的値と合わせて比較します。
-複数目的では`Dominator`が優越関係を定め、`NonDominatedSorter`がその関係から非劣解の階層を作ります。
-`Decomposition`は複数の目的をスカラー化し、分解に基づく比較を可能にします。
+制約処理は候補の実行可能性と制約違反を計算し、その結果を`sl.comparator.Comparator`が目的値と合わせて比較します。
+複数目的では`sl.comparator.dominator.Dominator`が優越関係を定め、`NonDominatedSorter`がその関係から非劣解の階層を作ります。
+`sl.decomposition.Decomposition`は複数の目的をスカラー化し、分解に基づく比較を可能にします。
 
 ::::{grid} 1 2 2 3
 :gutter: 3

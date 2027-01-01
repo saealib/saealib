@@ -279,7 +279,7 @@ def _keyword_only_prob_init(init: Callable[..., None]) -> Callable[..., None]:
 
 
 @register()
-class MutationUniform(Mutation):
+class Uniform(Mutation):
     """
     Uniform mutation operator.
 
@@ -345,7 +345,7 @@ class MutationUniform(Mutation):
         gate on a selected row keep their original value exactly. If no row
         passes the individual-level gate (``gate.sum() == 0``), no further
         random draws happen at all and the input is returned unchanged,
-        mirroring ``PymooMutation.mutate_batch``'s empty-gate skip.
+        mirroring ``Pymoo.mutate_batch``'s empty-gate skip.
 
         Parameters
         ----------
@@ -411,7 +411,7 @@ class MutationUniform(Mutation):
         return result
 
 
-class MutationPolynomial(Mutation):
+class Polynomial(Mutation):
     """
     Polynomial mutation operator.
 
@@ -484,7 +484,7 @@ class MutationPolynomial(Mutation):
         ``rng.random(n) < self.prob``) selects which rows are touched at all;
         a per-dimension ``prob_var`` gate is then drawn only for the selected
         rows, and only dimensions passing that gate are
-        replaced. Unlike :meth:`~MutationUniform.mutate_batch`, the
+        replaced. Unlike :meth:`~Uniform.mutate_batch`, the
         replacement value is not a plain uniform draw: it is the asymmetric
         ``delta1``/``delta2`` polynomial perturbation formula (Deb & Goyal,
         1996), which itself branches on a second per-dimension draw ``u``
@@ -493,14 +493,14 @@ class MutationPolynomial(Mutation):
         full ``(k, dim)`` array unconditionally and selecting between them
         with ``np.where(u <= 0.5, delta_q_lo, delta_q_hi)`` -- the same
         "compute both sides, select after" pattern already used by
-        :meth:`CrossoverSBX.crossover_batch`'s ``_beta_q`` helper. Rows that
+        :meth:`SBX.crossover_batch`'s ``_beta_q`` helper. Rows that
         fail the individual-level gate are returned byte-identical to the
         input; dimensions failing the per-dimension gate on a selected row
         keep their original value exactly (``np.where`` copies rather than
         recomputes them). If no row passes the individual-level gate
         (``gate.sum() == 0``), no further random draws happen at all and the
         input is returned unchanged, mirroring
-        ``MutationUniform.mutate_batch``'s empty-gate skip.
+        ``Uniform.mutate_batch``'s empty-gate skip.
 
         Parameters
         ----------
@@ -573,7 +573,7 @@ class MutationPolynomial(Mutation):
         return result
 
 
-class MutationGaussian(Mutation):
+class Gaussian(Mutation):
     """
     Gaussian mutation operator.
 
@@ -650,8 +650,8 @@ class MutationGaussian(Mutation):
         a per-dimension ``prob_var`` gate is then drawn only for the selected
         rows, and only dimensions passing that gate are
         replaced by adding ``Normal(0.0, self.sigma)`` noise. Unlike
-        :meth:`~MutationUniform.mutate_batch` and
-        :meth:`~MutationPolynomial.mutate_batch`, the replacement value has
+        :meth:`~Uniform.mutate_batch` and
+        :meth:`~Polynomial.mutate_batch`, the replacement value has
         no branching formula -- it is simply ``sub + noise`` -- so this is
         the simplest of the three ``mutate_batch`` overrides. Rows that fail
         the individual-level gate are returned byte-identical to the input;
@@ -660,7 +660,7 @@ class MutationGaussian(Mutation):
         recomputes them). If no row passes the individual-level gate
         (``gate.sum() == 0``), no further random draws happen at all and the
         input is returned unchanged, mirroring
-        ``MutationUniform.mutate_batch``'s empty-gate skip.
+        ``Uniform.mutate_batch``'s empty-gate skip.
 
         Parameters
         ----------
@@ -761,7 +761,7 @@ class _MutationDiscreteUniform(Mutation):
         recomputes them). If no row passes the individual-level gate
         (``gate.sum() == 0``), no further random draws happen at all and the
         input is returned unchanged, mirroring
-        ``MutationUniform.mutate_batch``'s empty-gate skip.
+        ``Uniform.mutate_batch``'s empty-gate skip.
 
         Parameters
         ----------
@@ -815,7 +815,7 @@ class _MutationDiscreteUniform(Mutation):
         return result
 
 
-class MutationIntegerUniform(_MutationDiscreteUniform):
+class IntegerUniform(_MutationDiscreteUniform):
     """
     Uniform integer mutation.
 
@@ -850,7 +850,7 @@ class MutationIntegerUniform(_MutationDiscreteUniform):
         super().__init__(prob=prob, prob_var=prob_var)
 
 
-class MutationCategorical(_MutationDiscreteUniform):
+class Categorical(_MutationDiscreteUniform):
     """
     Uniform categorical mutation.
 
@@ -886,7 +886,7 @@ class MutationCategorical(_MutationDiscreteUniform):
         super().__init__(prob=prob, prob_var=prob_var)
 
 
-class PostMutation(Mutation):
+class Post(Mutation):
     """Mutation that applies hooks to each mutated individual.
 
     Parameters
@@ -977,10 +977,10 @@ class PostMutation(Mutation):
         """Return the state pickle carries."""
         return _wrapper_state(self)
 
-    def __copy__(self) -> PostMutation:
+    def __copy__(self) -> Post:
         """Return a shallow copy that keeps the hooks."""
         return _wrapper_copy(self)
 
-    def __deepcopy__(self, memo: dict[int, Any]) -> PostMutation:
+    def __deepcopy__(self, memo: dict[int, Any]) -> Post:
         """Return a deep copy that keeps the hooks."""
         return _wrapper_deepcopy(self, memo)

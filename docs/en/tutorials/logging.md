@@ -126,23 +126,23 @@ By minimization convention, `reference_point` should be a value larger than the 
 
 Some components record numerical issues via `logger.warning(...)`.
 
-For example, `RBFSurrogate` issues a warning when the kernel matrix becomes ill-conditioned.
+For example, `sl.surrogate.RBF` issues a warning when the kernel matrix becomes ill-conditioned.
 
 saealib does not configure an output handler of its own. It installs only a `NullHandler`, which
 produces no output.
 
 If you want to display warnings or other `saealib` logs, configure Python's `logging` module
 yourself. For example, enabling WARNING-level logs makes an ill-conditioned kernel matrix warning
-from `RBFSurrogate` visible.
+from `sl.surrogate.RBF` visible.
 
 ```python
 import logging
 import numpy as np
-from saealib import GaussianKernel, RBFSurrogate
+import saealib as sl
 
 logging.basicConfig(level=logging.WARNING)
 
-surrogate = RBFSurrogate(kernel=GaussianKernel(length_scale=1.0), solver="solve")
+surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian(length_scale=1.0), solver="solve")
 surrogate.fit(np.array([[0.0], [0.0], [0.0]]), np.array([1.0, 2.0, 3.0]))
 ```
 

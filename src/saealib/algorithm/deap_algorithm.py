@@ -51,11 +51,11 @@ class _DeapIndividual(np.ndarray):
 def _check_problem(problem: Problem | ProblemView) -> None:
     if problem.n_constraints:
         raise ConfigurationError(
-            "DeapGenerateUpdateAlgorithm supports unconstrained problems only"
+            "DeapGenerateUpdate supports unconstrained problems only"
         )
     if problem.n_obj != 1:
         raise ConfigurationError(
-            "DeapGenerateUpdateAlgorithm supports single-objective problems only"
+            "DeapGenerateUpdate supports single-objective problems only"
         )
 
 
@@ -115,7 +115,7 @@ def _told_individuals(
         raise ConfigurationError("deap_idx contains duplicate positions")
     if len(idx) != len(last_individuals) and not allow_partial_tell:
         raise ConfigurationError(
-            f"DeapGenerateUpdateAlgorithm.tell() received {len(idx)} of "
+            f"DeapGenerateUpdate.tell() received {len(idx)} of "
             f"{len(last_individuals)} generated candidates"
         )
     f = offspring.get_array("f")
@@ -142,7 +142,7 @@ def _adopt_offspring(
     population._extend_internal(offspring, preserve_ids=True)
 
 
-class DeapGenerateUpdateAlgorithm(Algorithm):
+class DeapGenerateUpdate(Algorithm):
     """Wrap a DEAP ``generate``/``update`` strategy.
 
     The wrapped strategy owns its evolving state; this adapter does not mirror
@@ -188,7 +188,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             import deap  # noqa: F401
         except ImportError as exc:
             raise ImportError(
-                "DeapGenerateUpdateAlgorithm requires DEAP; install it with "
+                "DeapGenerateUpdate requires DEAP; install it with "
                 "pip install 'saealib[deap]'"
             ) from exc
         self.strategy = strategy
@@ -286,9 +286,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         """Set fitness by generation index, update the strategy, adopt offspring."""
         del feedback, comparator
         if self._last_individuals is None:
-            raise ConfigurationError(
-                "DeapGenerateUpdateAlgorithm.tell() called before ask()"
-            )
+            raise ConfigurationError("DeapGenerateUpdate.tell() called before ask()")
         source: Any = (
             self._working_strategy
             if self._working_strategy is not None

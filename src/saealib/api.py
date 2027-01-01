@@ -20,12 +20,12 @@ from saealib.execution._bindings import (
     _strategy_accepts_slot,
 )
 from saealib.execution.driving import Optimizer
-from saealib.initializer import LHSInitializer
+from saealib.initializer import LHS
 from saealib.problem import Problem
 from saealib.result import Result
-from saealib.strategy.gb import GenerationBasedStrategy
-from saealib.strategy.ib import IndividualBasedStrategy
-from saealib.strategy.ps import PreSelectionStrategy
+from saealib.strategy.gb import GenerationBased
+from saealib.strategy.ib import IndividualBased
+from saealib.strategy.ps import PreSelection
 from saealib.surrogate.manager import SurrogateManager
 from saealib.termination import max_fe as max_fe_cond
 
@@ -53,9 +53,9 @@ _UNSET = _UnsetType()
 # ---------------------------------------------------------------------------
 
 _STRATEGY_TYPE_NAMES = {
-    "ib": "IndividualBasedStrategy",
-    "gb": "GenerationBasedStrategy",
-    "ps": "PreSelectionStrategy",
+    "ib": "IndividualBased",
+    "gb": "GenerationBased",
+    "ps": "PreSelection",
 }
 
 
@@ -179,12 +179,12 @@ def _resolve_strategy(
 
         return build(_inject_params(spec, dim=problem.dim))
     if name == "ib":
-        return IndividualBasedStrategy()
+        return IndividualBased()
     if name == "gb":
-        return GenerationBasedStrategy(gen_ctrl=5)
+        return GenerationBased(gen_ctrl=5)
     if name == "ps":
         n_select = max(1, pop_size // 10)
-        return PreSelectionStrategy(n_candidates=pop_size, n_select=n_select)
+        return PreSelection(n_candidates=pop_size, n_select=n_select)
 
 
 def _driven_strategy_children(strategy: Component) -> Mapping[str, Any]:
@@ -214,7 +214,7 @@ def _default_strategy(bundled_preset: dict, problem: Problem) -> Any:
     spec = bundled_preset.get("strategy")
     if isinstance(spec, dict):
         return build(_inject_params(spec, dim=problem.dim))
-    return IndividualBasedStrategy()
+    return IndividualBased()
 
 
 def _run(
@@ -363,9 +363,7 @@ def _run(
             optimizer_kwargs["strategy"] = strategy_value
         optimizer_kwargs.update(placement)
         if pop_size is not None:
-            optimizer_kwargs["initializer"] = LHSInitializer(
-                max(5 * dim, pop_size), pop_size
-            )
+            optimizer_kwargs["initializer"] = LHS(max(5 * dim, pop_size), pop_size)
         if max_fe is not None:
             optimizer_kwargs["termination"] = max_fe_cond(max_fe)
         elif termination_given:
@@ -470,7 +468,7 @@ def minimize(
         evaluated even when there are more than ``max_fe``. Cannot be combined
         with ``termination`` or a preset ``termination``.
     pop_size : int or None
-        Population size. Uses an :class:`LHSInitializer` sized for the
+        Population size. Uses an :class:`LHS` sized for the
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
@@ -623,7 +621,7 @@ def maximize(
         evaluated even when there are more than ``max_fe``. Cannot be combined
         with ``termination`` or a preset ``termination``.
     pop_size : int or None
-        Population size. Uses an :class:`LHSInitializer` sized for the
+        Population size. Uses an :class:`LHS` sized for the
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.

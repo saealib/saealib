@@ -23,20 +23,10 @@ page_type: guide
 
 ```python
 import numpy as np
+import saealib as sl
 from saealib import (
-    CrossoverBLXAlpha,
-    GA,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
     Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
 )
 
@@ -59,23 +49,23 @@ problem = Problem(
 
 
 def build_optimizer(max_fe_value):
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(0.7, 0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    manager = LocalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
-    strategy = IndividualBasedStrategy(
+    manager = sl.surrogate.manager.Local(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()))
+    strategy = sl.strategy.IndividualBased(
         evaluation_ratio=0.1,
         algorithm=algorithm,
         surrogate_manager=manager,
-        acquisition=MeanPrediction(),
+        acquisition=sl.acquisition.MeanPrediction(),
     )
     return Optimizer(
         problem,
         strategy=strategy,
-        initializer=LHSInitializer(
+        initializer=sl.initializer.LHS(
             n_init_archive=5 * DIM, n_init_population=4 * DIM, seed=SEED
         ),
         termination=max_fe(max_fe_value),
@@ -93,8 +83,8 @@ result2 = run_once(100)
 print(np.allclose(result1.x, result2.x), result1.fe, result2.fe)
 ```
 
-再現性を保つには、実行ごとに同じ構成で`SurrogateManager`と`AcquisitionFunction`を作り直し、同じシードを`create_runtime`に渡します。ラップしたpymooエンジンに設定した`seed`は、実行内では効果がありません。`ParEGOAcquisition`/`EHVIAcquisition`のコンストラクタの`rng`は、[AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md)で説明する直接呼び出しでだけ使われます。
-`LocalSurrogateManager`はacquisition関数を受け取らないため、`Optimizer`または戦略の`acquisition`引数として別に渡します。
+再現性を保つには、実行ごとに同じ構成で`sl.surrogate.manager.SurrogateManager`と`sl.acquisition.AcquisitionFunction`を作り直し、同じシードを`create_runtime`に渡します。ラップしたpymooエンジンに設定した`seed`は、実行内では効果がありません。`sl.acquisition.ParEGO`/`sl.acquisition.EHVI`のコンストラクタの`rng`は、[sl.acquisition.AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md)で説明する直接呼び出しでだけ使われます。
+`sl.surrogate.manager.Local`はacquisition関数を受け取らないため、`Optimizer`または戦略の`acquisition`引数として別に渡します。
 
 ## このバージョンのチェックポイント対応
 

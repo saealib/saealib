@@ -2961,15 +2961,13 @@ def test_deep_user_object_chain_rolls_back_without_recursion_error() -> None:
             self.value = value
             self.parent = parent
 
-    root = Link(0)
-    for index in range(1, 1200):
-        root = Link(index, parent=root)
-
     class HoldsChain(OptimizationStrategy):
         reads = ()
 
-        def __init__(self, head: Link) -> None:
-            self.head = head
+        def __init__(self) -> None:
+            self.head = Link(0)
+            for index in range(1, 1200):
+                self.head = Link(index, parent=self.head)
 
         def propose(self, population, archive, *, limit, comparator=None):
             del population, archive, limit, comparator
@@ -2983,7 +2981,7 @@ def test_deep_user_object_chain_rolls_back_without_recursion_error() -> None:
             del results, archive, comparator
             return population
 
-    strategy = HoldsChain(root)
+    strategy = HoldsChain()
     with (
         pytest.raises(RuntimeError, match="chain failure"),
         standalone(strategy, problem=_problem()),

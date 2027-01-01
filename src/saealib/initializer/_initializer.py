@@ -12,7 +12,7 @@ from saealib.exceptions import ValidationError
 from saealib.initializer.base import Initializer
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.space.representation import (
+from saealib.space._representation import (
     RepresentationSpec,
 )
 from saealib.space.services import BoundsService

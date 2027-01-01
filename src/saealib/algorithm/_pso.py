@@ -18,7 +18,7 @@ from saealib.population import Archive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem._view import ProblemView
 from saealib.registry import register
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 if TYPE_CHECKING:
     from saealib.feedback import FeedbackResult

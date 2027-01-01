@@ -10,7 +10,7 @@ from saealib.crossover._crossover import _CheckedProbabilityCrossover
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, PermutationBatch
 from saealib.registry import register
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 __all__ = ["Order"]
 

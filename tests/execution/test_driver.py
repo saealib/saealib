@@ -3021,7 +3021,7 @@ def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
 def _object_space_identifying_weight_arrays():
     """Return an object space whose equivalence service compares weight bytes."""
     from saealib.space import ObjectSpace
-    from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+    from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
 
     class SameWeights:
         atol, rtol = 1e-16, 0.0

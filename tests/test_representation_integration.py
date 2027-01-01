@@ -41,7 +41,7 @@ from saealib.space import (
     SequenceSpace,
     VectorSpace,
 )
-from saealib.space.representation import (
+from saealib.space._representation import (
     REPRESENTATION_KINDS,
     Fixed,
     ParameterSpec,

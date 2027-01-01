@@ -14,8 +14,8 @@ import saealib
 @pytest.mark.parametrize(
     "order",
     [
-        ("saealib.diagnostics", "saealib.space.representation"),
-        ("saealib.space.representation", "saealib.diagnostics"),
+        ("saealib.diagnostics", "saealib.space._representation"),
+        ("saealib.space._representation", "saealib.diagnostics"),
     ],
 )
 def test_vocabulary_modules_import_in_either_order(order: tuple[str, str]) -> None:

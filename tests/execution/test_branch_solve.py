@@ -45,7 +45,7 @@ from saealib.execution.step_status import (
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.space import PermutationSpace
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 from saealib.strategy import OptimizationStrategy, Proposal
 
 

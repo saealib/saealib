@@ -27,7 +27,7 @@ from saealib.feedback import (
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.space import ObjectSpace
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 from saealib.strategy import IndividualBased
 from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 

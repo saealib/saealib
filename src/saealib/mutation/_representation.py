@@ -18,7 +18,7 @@ from saealib.population.genome import (
     VariableLengthBatch,
 )
 from saealib.registry import register
-from saealib.space.representation import (
+from saealib.space._representation import (
     Contained,
     Fixed,
     ParameterSpec,

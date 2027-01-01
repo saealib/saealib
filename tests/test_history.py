@@ -26,7 +26,7 @@ from saealib.problem import (
     InequalityConstraint,
 )
 from saealib.space import ObjectSpace
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 TRUE_SOURCE = 0
 SURROGATE_SOURCE = 1

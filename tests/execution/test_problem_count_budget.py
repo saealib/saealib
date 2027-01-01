@@ -43,7 +43,7 @@ from saealib.space import (
     SearchSpace,
     VectorSpace,
 )
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 from saealib.strategy.direct import Direct
 from saealib.variables import (
     CategoricalVariable,

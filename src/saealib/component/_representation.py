@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from saealib._component_names import _component_name
 from saealib.exceptions import ValidationError
-from saealib.space.representation import (
+from saealib.space._representation import (
     RepresentationSpec,
     UnificationResult,
     unify_representation_specs,

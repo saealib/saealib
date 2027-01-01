@@ -31,7 +31,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.registry import register
-from saealib.space.representation import (
+from saealib.space._representation import (
     RepresentationSpec,
 )
 

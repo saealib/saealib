@@ -32,7 +32,7 @@ from saealib.population._population import (
 )
 from saealib.problem._problem import Problem
 from saealib.problem._view import ProblemView
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 if TYPE_CHECKING:
     from pymoo.core.problem import Problem as PymooCoreProblem

@@ -9,7 +9,7 @@ import numpy as np
 
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, VariableLengthBatch
-from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
 from saealib.space.space import (
     DerivedSamplingService,
     DerivedValidationService,

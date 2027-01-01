@@ -6,7 +6,7 @@ import numpy as np
 
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, ObjectBatch
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 from saealib.space.space import ServiceRegistry, ValidationResult
 
 __all__ = ["ObjectSpace"]

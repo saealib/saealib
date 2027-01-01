@@ -564,7 +564,7 @@ class RepresentationKind(VocabularyDescriptor):
         where both mappings are ``{param_name: SchemaBinding}`` and
         ``registry`` is the per-kind parameter name vocabulary.  When ``None``
         (the default), per-parameter equality via
-        :func:`~saealib.space.representation.unify_bindings` is used.
+        :func:`~saealib.space._representation.unify_bindings` is used.
         Override only when a parameter must unify by containment instead of
         equality (e.g. the ``sequence`` kind's ``alphabet`` parameter).
     """
@@ -670,7 +670,7 @@ class RepresentationSpec:
     """A concrete representation: a registered kind name plus its parameters.
 
     This is the value that binds the ``representation`` schema variable
-    declared in :data:`~saealib.space.representation.SCHEMA_VARIABLES`.
+    declared in :data:`~saealib.space._representation.SCHEMA_VARIABLES`.
 
     Parameters
     ----------
@@ -716,7 +716,7 @@ def unify_representation_specs(
 ) -> UnificationResult:
     """Check whether *provided* satisfies *required*.
 
-    Returns a :class:`~saealib.space.representation.UnificationResult`.
+    Returns a :class:`~saealib.space._representation.UnificationResult`.
     The result is unified (``result.unified is True``) iff:
 
     1. Both specs share the same kind name.

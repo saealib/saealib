@@ -22,7 +22,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem._view import ProblemView
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 
 class _DeapGenerateUpdateLike(Protocol):

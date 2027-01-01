@@ -15,7 +15,7 @@ from saealib.execution.preparation._declaration_helpers import (
     _declaration_positions,
     _read_declaration,
 )
-from saealib.space.representation import (
+from saealib.space._representation import (
     RepresentationSpec,
     UnificationResult,
     unify_representation_specs,

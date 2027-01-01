@@ -45,7 +45,7 @@ from saealib.mutation import (
 from saealib.parent_selection import Sequential
 from saealib.problem import Problem
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
-from saealib.space.representation import (
+from saealib.space._representation import (
     Contained,
     Fixed,
     ParameterSpec,

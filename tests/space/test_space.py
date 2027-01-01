@@ -23,7 +23,7 @@ from saealib.space import (
     SearchSpace,
     VectorSpace,
 )
-from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
 
 # ---------------------------------------------------------------------------
 # Protocol runtime / static compatibility check

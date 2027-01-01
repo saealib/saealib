@@ -13,7 +13,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.space.representation import (
+from saealib.space._representation import (
     RepresentationSpec,
 )
 

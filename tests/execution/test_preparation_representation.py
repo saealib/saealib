@@ -30,12 +30,7 @@ from saealib.mutation import (
 )
 from saealib.problem import Problem
 from saealib.space import ObjectSpace, SearchSpace
-from saealib.space.representation import (
-    Fixed,
-    ParameterSpec,
-    RepresentationSpec,
-    Var,
-)
+from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec, Var
 from saealib.strategy import OptimizationStrategy
 
 

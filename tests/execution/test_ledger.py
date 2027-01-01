@@ -61,7 +61,7 @@ from saealib.execution._true_evaluations import (
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
 from saealib.space import ObjectSpace
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 
 def _failure_ticket(error: BaseException) -> _PlanTicket:

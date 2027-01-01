@@ -477,7 +477,8 @@ class ViolationAggregator(Component):
 
     The default aggregates by summing every constraint's violation.  Subclass
     it and override :meth:`aggregate`, or pass a plain function
-    ``f(violations, x, g)`` to :class:`~saealib.Optimizer`.
+    ``f(violations, x, g)`` to
+    :class:`~saealib.execution.driving.Optimizer`.
     """
 
     def aggregate(

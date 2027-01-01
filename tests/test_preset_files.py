@@ -654,7 +654,7 @@ def test_saved_preset_keeps_user_dictionaries_apart_from_specs(
     assert to_spec(reloaded) == to_spec(optimizer)
 
 
-def test_saved_preset_with_spec_like_user_dictionary_uses_schema_version_three(
+def test_saved_preset_with_spec_like_user_dictionary_uses_current_schema_version(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
@@ -665,12 +665,12 @@ def test_saved_preset_with_spec_like_user_dictionary_uses_schema_version_three(
     path = save_preset(optimizer, tmp_path / "settings.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
 
-    assert saved["schema_version"] == 3
+    assert saved["schema_version"] == 4
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert reloaded.strategy.settings == {"type": "custom", "x": 1}
 
 
-def test_saved_preset_uses_schema_version_three_for_literal_in_registry_spec(
+def test_saved_preset_uses_current_schema_version_for_literal_in_registry_spec(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
@@ -683,7 +683,7 @@ def test_saved_preset_uses_schema_version_three_for_literal_in_registry_spec(
     saved = yaml.safe_load(path.read_text("utf-8"))
     reloaded = driving.Optimizer(problem, **load_preset(path))
 
-    assert saved["schema_version"] == 3
+    assert saved["schema_version"] == 4
     assert reloaded.strategy.inner.settings == {"type": "custom", "x": 1}
 
 
@@ -760,7 +760,7 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     path = save_preset(optimizer, tmp_path / "configured.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
 
-    assert saved["schema_version"] == 2
+    assert saved["schema_version"] == 4
     assert set(saved) == {"schema_version", "strategy"}
     assert saved["strategy"]["type"] == "strategy.IndividualBased"
     assert saved["strategy"]["params"]["evaluation_ratio"] == 0.25

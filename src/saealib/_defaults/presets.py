@@ -11,13 +11,21 @@ from typing import Any
 import numpy as np
 import yaml
 
+from saealib._migration import (
+    _NESTED_PRESET_KEYS,
+    _PRESET_TOP_LEVEL_KEYS,
+    PRESET_SCHEMA_VERSION,
+    _converted_preset_document,
+    _is_component_spec,
+    _is_unknown,
+    _nested_from_flat_keys,
+)
 from saealib.acquisition.pof import ProbabilityOfFeasibility
 from saealib.component._direction import _Directed
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import (
-    _contains_literal_dict,
     _find_registered_name,
     _numpy_array_is_plain,
     _numpy_array_values,
@@ -28,39 +36,6 @@ from saealib.registry import (
     build,
 )
 
-_PRESET_TOP_LEVEL_KEYS = (
-    "strategy",
-    "initializer",
-    "termination",
-    "comparator",
-    "repair",
-    "violation_aggregator",
-    "shared",
-)
-_PASSTHROUGH_TOP_LEVEL_KEYS = tuple(
-    key
-    for key in _PRESET_TOP_LEVEL_KEYS
-    if key not in ("strategy", "initializer", "termination")
-)
-_FLAT_CHILD_KEYS = (
-    "algorithm",
-    "surrogate_manager",
-    "acquisition",
-    "evaluation_planner",
-    "feedback",
-)
-_FLAT_PRESET_KEYS = frozenset(
-    {
-        "schema_version",
-        "strategy",
-        "termination",
-        *_PASSTHROUGH_TOP_LEVEL_KEYS,
-        *_FLAT_CHILD_KEYS,
-    }
-)
-_NESTED_PRESET_KEYS = frozenset(
-    {"schema_version", "optimizer", *_PRESET_TOP_LEVEL_KEYS}
-)
 _STRIPPED_PARAMS = ("dim",)
 
 
@@ -418,7 +393,8 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Values that cannot be represented as constructors are written as
     ``{"unknown": "TypeName"}`` with a warning naming their position; supply the
     missing value under that position with ``load_preset(..., fill=...)``.
-    Shared start values, never running values, are written for an optimiser; an
+    The file is written with schema version 4.  Shared start values, never
+    running values, are written for an optimiser; an
     ``Optimizer`` subclass with its own constructor is checked by rebuilding it
     from the written arguments, except when ``shared`` is empty or an argument
     that could not be written is among the arguments (the shared values may then
@@ -457,8 +433,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
         preset = _serialize_spec_values(preset, Position.root(), policy)
         for message in policy.events:
             warnings.warn(message, UserWarning, stacklevel=2)
-    version = 3 if _contains_literal_dict(preset) else 2
-    preset = {"schema_version": version, **preset}
+    preset = {"schema_version": PRESET_SCHEMA_VERSION, **preset}
     destination = Path(path)
     if not destination.suffix:
         destination = destination.with_suffix(".yaml")
@@ -543,119 +518,30 @@ def _read_mapping(source: str | Path | Mapping[str, Any]) -> dict[str, Any]:
     return loaded
 
 
-def _default_strategy_spec() -> dict[str, Any]:
-    from saealib._defaults.builtin import ga_rbf_ib
-
-    return copy.deepcopy(ga_rbf_ib()["strategy"])
-
-
-def _nested_from_flat_keys(
-    flat: Mapping[str, Any],
-    nested: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Map flat component keys into one nested strategy mapping."""
-    merged = dict(nested or {})
-    children = {
-        key: flat[key]
-        for key in _FLAT_CHILD_KEYS
-        if key in flat and flat[key] is not None
-    }
-    if "termination" in flat:
-        merged["termination"] = flat["termination"]
-    strategy = merged.get("strategy")
-    if isinstance(strategy, str):
-        strategy = {"type": strategy, "params": {}}
-    existing_children: dict[str, Any] = {}
-    if isinstance(strategy, Mapping) and not _is_unknown(strategy):
-        params = strategy.get("params")
-        if isinstance(params, Mapping):
-            for key in _FLAT_CHILD_KEYS:
-                if key in params:
-                    existing_children[key] = params[key]
-    if "strategy" in flat and flat["strategy"] is not None:
-        replacement = flat["strategy"]
-        if isinstance(replacement, str):
-            replacement = {"type": replacement, "params": {}}
-        if isinstance(replacement, Mapping) and not _is_unknown(replacement):
-            if "params" in replacement and not isinstance(
-                replacement["params"], Mapping
-            ):
-                if existing_children or children:
-                    raise ValidationError(
-                        "Cannot add flat component keys to a positional strategy "
-                        "specification."
-                    )
-            else:
-                params = dict(replacement.get("params", {}))
-                for key, value in existing_children.items():
-                    if params.get(key) is None:
-                        params[key] = value
-                replacement = {**replacement, "params": params}
-        strategy = replacement
-    elif strategy is None and (children or existing_children):
-        strategy = _default_strategy_spec()
-    if isinstance(strategy, Mapping) and not _is_unknown(strategy):
-        if "params" in strategy and not isinstance(strategy["params"], Mapping):
-            if children:
-                raise ValidationError(
-                    "Cannot add flat component keys to a positional strategy "
-                    "specification."
-                )
-        else:
-            params = dict(strategy.get("params", {}))
-            params.update(children)
-            strategy = {**strategy, "params": params}
-    elif children:
-        raise ValidationError(
-            "Cannot place flat component keys under a strategy that is not a "
-            "component specification."
-        )
-    if strategy is not None:
-        merged["strategy"] = strategy
-    for key in _PASSTHROUGH_TOP_LEVEL_KEYS:
-        if key in flat and flat[key] is not None:
-            merged[key] = flat[key]
-    return merged
-
-
 def _read_nested(source: str | Path | Mapping[str, Any]) -> dict[str, Any]:
-    data = _read_mapping(source)
-    version = data.get("schema_version", 1)
-    if isinstance(version, bool) or not isinstance(version, int):
-        raise ValidationError(f"Unsupported preset schema_version: {version!r}.")
-    if version == 1:
-        unknown = set(data) - _FLAT_PRESET_KEYS
-        if unknown:
+    data = _converted_preset_document(_read_mapping(source))
+    unknown = set(data) - _NESTED_PRESET_KEYS
+    if unknown:
+        raise ValidationError(
+            f"Unknown preset key(s): {sorted(unknown)}. Allowed keys: "
+            f"{sorted(_NESTED_PRESET_KEYS)}."
+        )
+    if "optimizer" in data:
+        extra = sorted(set(data) & set(_PRESET_TOP_LEVEL_KEYS))
+        if extra:
             raise ValidationError(
-                f"Unknown preset key(s): {sorted(unknown)}. Allowed keys: "
-                f"{sorted(_FLAT_PRESET_KEYS)}."
+                "Preset with top-level 'optimizer' must not also specify "
+                f"{extra}; put the root optimizer's arguments inside "
+                "'optimizer.params'."
             )
-        flat = {key: value for key, value in data.items() if key != "schema_version"}
-        return _nested_from_flat_keys(flat)
-    if version in (2, 3):
-        unknown = set(data) - _NESTED_PRESET_KEYS
-        if unknown:
+        opt_spec = data["optimizer"]
+        if not _is_component_spec(opt_spec):
             raise ValidationError(
-                f"Unknown preset key(s): {sorted(unknown)}. Allowed keys: "
-                f"{sorted(_NESTED_PRESET_KEYS)}."
+                "Preset 'optimizer' must be a component spec mapping with "
+                "'type' and optional 'params'."
             )
-        if "optimizer" in data:
-            extra = sorted(set(data) & set(_PRESET_TOP_LEVEL_KEYS))
-            if extra:
-                raise ValidationError(
-                    "Preset with top-level 'optimizer' must not also specify "
-                    f"{extra}; put the root optimizer's arguments inside "
-                    "'optimizer.params'."
-                )
-            opt_spec = data["optimizer"]
-            if not _is_component_spec(opt_spec):
-                raise ValidationError(
-                    "Preset 'optimizer' must be a component spec mapping with "
-                    "'type' and optional 'params'."
-                )
-            return {"optimizer": opt_spec}
-        return {key: data[key] for key in _PRESET_TOP_LEVEL_KEYS if key in data}
-    raise ValidationError(f"Unsupported preset schema_version: {version!r}.")
+        return {"optimizer": opt_spec}
+    return {key: data[key] for key in _PRESET_TOP_LEVEL_KEYS if key in data}
 
 
 def _contains_unknown(node: Any) -> bool:
@@ -666,22 +552,6 @@ def _contains_unknown(node: Any) -> bool:
     if isinstance(node, list | tuple):
         return any(_contains_unknown(value) for value in node)
     return False
-
-
-def _is_unknown(node: Any) -> bool:
-    return (
-        isinstance(node, Mapping)
-        and set(node) == {"unknown"}
-        and isinstance(node["unknown"], str)
-    )
-
-
-def _is_component_spec(node: Any) -> bool:
-    return (
-        isinstance(node, Mapping)
-        and isinstance(node.get("type"), str)
-        and set(node) <= {"type", "params", "_registry_stage_metadata"}
-    )
 
 
 def _param_position(position: Position, key: Any) -> Position:
@@ -928,10 +798,10 @@ def load_preset(
     ----------
     source : str, Path, or Mapping
         Path to a YAML preset file, or an already loaded preset mapping.
-        Versions 2 and 3 use the nested component form. Version 3 wraps
-        dictionaries containing spec keys as literal values.
-        Version 1 flat files are mapped into that form before
-        loading.
+        Saved schema versions 1 to 3 are converted to the current nested form
+        before loading. Component names and the feedback keyword from those
+        versions are replaced with their current names; saving writes schema
+        version 4 with literal dictionaries wrapped.
     fill : mapping of str to object, optional
         Values or whole components keyed by positions such as
         ``"strategy.algorithm.pymoo_algorithm"``.  A value replaces the node at

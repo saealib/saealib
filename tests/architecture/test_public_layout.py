@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import importlib
 import importlib.util
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -376,3 +377,26 @@ def test_private_module_boundaries_and_removed_public_modules():
                 f"{relative} is a public module with only private definitions"
             )
             assert not any(name.startswith("_") for name in namespace)
+
+
+def test_old_public_names_live_only_in_the_migration_module():
+    migration = importlib.import_module("saealib._migration")
+    table = migration._OLD_TO_NEW
+    assert table
+    assert all(old != new for old, new in table.items())
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_.])("
+        + "|".join(re.escape(old) for old in sorted(table, key=len, reverse=True))
+        + r")(?![A-Za-z0-9_.])"
+    )
+    migration_path = SOURCE_ROOT / "_migration.py"
+    found: dict[str, list[str]] = {}
+    for path in sorted(SOURCE_ROOT.rglob("*")):
+        if path == migration_path or path.suffix not in (".py", ".pyi"):
+            continue
+        if "__pycache__" in path.relative_to(SOURCE_ROOT).parts:
+            continue
+        matches = sorted(set(pattern.findall(path.read_text(encoding="utf-8"))))
+        if matches:
+            found[str(path.relative_to(SOURCE_ROOT))] = matches
+    assert not found

@@ -16,7 +16,7 @@ from typing_extensions import Self
 from saealib._deprecation import deprecated_argument_alias
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.space.services import DenseNumericView
+from saealib.space._services import DenseNumericView
 
 OBJECTIVE_SOURCE_COLUMN = "objective_source"
 CONSTRAINT_SOURCE_COLUMN = "_constraint_source"

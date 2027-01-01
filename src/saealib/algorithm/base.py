@@ -19,7 +19,7 @@ from saealib.component.roles import (
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, Population
 from saealib.problem import Problem
-from saealib.space.services import BoundsService
+from saealib.space._services import BoundsService
 
 if TYPE_CHECKING:
     from saealib.comparator import Comparator

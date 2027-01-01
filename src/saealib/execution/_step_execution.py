@@ -7008,7 +7008,7 @@ def _source_row_values(
             else:
                 values[name] = np.asarray(column[row]).copy()
         elif name == "x" and payload is not None and payload_index is not None:
-            from saealib.space.services import DenseNumericView
+            from saealib.space._services import DenseNumericView
 
             view_service = getattr(archive, "space", None)
             services = getattr(view_service, "services", None)

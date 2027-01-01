@@ -19,7 +19,7 @@ from saealib.population._population import (
     _mapping_row_count,
 )
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.space.services import (
+from saealib.space._services import (
     DenseNumericView,
     DistanceService,
     EquivalenceService,

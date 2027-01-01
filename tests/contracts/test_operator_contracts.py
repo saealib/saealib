@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from saealib.space.services import SERVICE_VOCABULARY
+from saealib.space._services import SERVICE_VOCABULARY
 
 
 def test_comparison_service_is_registered_with_problem_provider() -> None:

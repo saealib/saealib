@@ -20,7 +20,7 @@ import numpy as np
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch
 from saealib.space._representation import RepresentationSpec
-from saealib.space.services import SERVICE_VOCABULARY
+from saealib.space._services import SERVICE_VOCABULARY
 
 __all__ = ["SearchSpace", "ServiceRegistry", "ValidationResult", "encode_features"]
 

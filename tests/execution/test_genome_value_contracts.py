@@ -28,7 +28,7 @@ from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.execution.step_status import StepStatus
 from saealib.initializer import Genome
 from saealib.population.genome import DenseVectorBatch, VariableLengthBatch
-from saealib.strategy.direct import SteadyState
+from saealib.strategy import SteadyState
 from saealib.termination import max_gen
 
 

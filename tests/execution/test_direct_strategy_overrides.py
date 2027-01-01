@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from _support.runtime_control import run_runtime_to_end
 
-import saealib.strategy.direct as direct_module
+import saealib.strategy._direct as direct_module
 from saealib import (
     Optimizer,
     Problem,

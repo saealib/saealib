@@ -60,10 +60,7 @@ from saealib.initializer import (
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
-from saealib.strategy.direct import (
-    Direct,
-    SteadyState,
-)
+from saealib.strategy import Direct, SteadyState
 from saealib.termination import max_fe, max_gen
 
 

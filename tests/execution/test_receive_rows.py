@@ -41,8 +41,7 @@ from saealib.execution.step_status import (
 from saealib.initializer import Genome, Random
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
-from saealib.strategy import Proposal, SteadyState
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, Proposal, SteadyState
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian

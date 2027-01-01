@@ -39,8 +39,7 @@ from saealib.feedback import (
     Predicted,
     TrueOnly,
 )
-from saealib.strategy import OptimizationStrategy
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, OptimizationStrategy
 
 
 def _binding_diagnostics(root: Optimizer, problem: Any) -> list[Any]:

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from saealib.strategy import Direct
 from saealib.strategy.base import OptimizationStrategy
-from saealib.strategy.direct import Direct
 
 
 class TestDirect:

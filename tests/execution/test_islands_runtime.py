@@ -67,8 +67,7 @@ from saealib.population import Population, PopulationAttribute
 from saealib.population._population import UNKNOWN_SOURCE_CODE
 from saealib.population.genome import genome_value
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.strategy import Proposal
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, Proposal
 from saealib.survivor_selection import Truncation
 from saealib.variables import (
     CategoricalVariable,

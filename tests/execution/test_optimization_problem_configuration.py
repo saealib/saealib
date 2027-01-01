@@ -47,7 +47,7 @@ from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.initializer import Random
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct
 
 
 def _with_inner(

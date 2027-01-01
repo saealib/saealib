@@ -32,11 +32,11 @@ from saealib.parent_selection import (
     Tournament,
 )
 from saealib.strategy import (
+    Direct,
     GenerationBased,
     IndividualBased,
     PreSelection,
 )
-from saealib.strategy.direct import Direct
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian

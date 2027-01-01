@@ -36,8 +36,7 @@ from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Genome, Random
 from saealib.population import Population
 from saealib.space import PermutationSpace
-from saealib.strategy import OptimizationStrategy, Proposal
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
 
 
 def _sphere(x: Any) -> np.ndarray:

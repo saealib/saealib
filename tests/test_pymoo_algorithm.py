@@ -37,7 +37,7 @@ from saealib.initializer import LHS
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct
 from saealib.strategy.ps import PreSelection
 
 DIM = 5

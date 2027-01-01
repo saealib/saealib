@@ -44,8 +44,7 @@ from saealib.feedback import (
     Predicted,
 )
 from saealib.mutation import Uniform
-from saealib.strategy import OptimizationStrategy
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, OptimizationStrategy
 from saealib.surrogate import PostFitSurrogate
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian

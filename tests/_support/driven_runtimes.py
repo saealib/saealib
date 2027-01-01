@@ -34,7 +34,7 @@ from saealib.evaluator import (
 from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.problem import Problem
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct
 
 
 class ScriptedOptimizer(Optimizer):

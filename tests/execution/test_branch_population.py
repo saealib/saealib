@@ -49,11 +49,11 @@ from saealib.parent_selection import Sequential
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.strategy import (
+    Direct,
     GenerationBased,
     OptimizationStrategy,
     Proposal,
 )
-from saealib.strategy.direct import Direct
 from saealib.strategy.ib import _apply_completed_results
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global

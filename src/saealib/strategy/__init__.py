@@ -184,11 +184,11 @@ class ProposalResults:
     final: bool
 
 
-from saealib.strategy.base import OptimizationStrategy
-from saealib.strategy.direct import (
+from saealib.strategy._direct import (
     Direct,
     SteadyState,
 )
+from saealib.strategy.base import OptimizationStrategy
 from saealib.strategy.gb import GenerationBased
 from saealib.strategy.ib import IndividualBased
 from saealib.strategy.ps import PreSelection

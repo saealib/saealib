@@ -3704,7 +3704,7 @@ class _Optimization:
 
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
         """Call the root's ``apply_results`` once and keep the next population."""
-        from saealib.strategy.direct import _require_next_population
+        from saealib.strategy._direct import _require_next_population
 
         population = trial.population
         result = self._parent_call(

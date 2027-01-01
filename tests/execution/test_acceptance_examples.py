@@ -58,7 +58,7 @@ from saealib.population import (
 )
 from saealib.problem import Problem
 from saealib.space import SequenceSpace
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian

@@ -27,7 +27,7 @@ from saealib.feedback import (
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct
 from saealib.strategy.gb import GenerationBased
 from saealib.strategy.ib import IndividualBased
 from saealib.strategy.ps import PreSelection

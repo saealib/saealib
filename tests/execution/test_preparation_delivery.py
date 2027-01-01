@@ -25,8 +25,7 @@ from saealib.evaluation_planner import (
     Repeated,
 )
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.strategy import OptimizationStrategy
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, OptimizationStrategy
 from saealib.surrogate import (
     RBF,
     PostFitSurrogate,

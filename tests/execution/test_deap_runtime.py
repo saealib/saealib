@@ -62,8 +62,7 @@ from saealib.parent_selection import Sequential
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
-from saealib.strategy import SteadyState
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, SteadyState
 from saealib.survivor_selection import Truncation
 
 

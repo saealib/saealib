@@ -55,10 +55,7 @@ from saealib.mutation import Swap, Uniform
 from saealib.parent_selection import Sequential
 from saealib.problem import Problem
 from saealib.space import PermutationSpace
-from saealib.strategy.direct import (
-    Direct,
-    SteadyState,
-)
+from saealib.strategy import Direct, SteadyState
 from saealib.survivor_selection import Truncation
 from saealib.termination import max_fe, max_gen
 

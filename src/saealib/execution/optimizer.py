@@ -839,7 +839,7 @@ class Optimizer(Component):
                 raise ConfigurationError(
                     "the optimizer has no strategy to apply results with"
                 )
-            from saealib.strategy.direct import _require_next_population
+            from saealib.strategy._direct import _require_next_population
 
             result = self.strategy.apply_results(
                 results,

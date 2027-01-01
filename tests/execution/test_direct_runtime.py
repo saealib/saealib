@@ -81,10 +81,10 @@ from saealib.space import (
     VectorSpace,
 )
 from saealib.strategy import (
+    Direct,
     Proposal,
     ProposalResults,
 )
-from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable

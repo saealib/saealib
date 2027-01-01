@@ -44,8 +44,7 @@ from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.result import _result_from_observation
-from saealib.strategy import GenerationBased
-from saealib.strategy.direct import SteadyState
+from saealib.strategy import GenerationBased, SteadyState
 from saealib.termination import max_gen
 from saealib.transition import (
     EvaluateRows,

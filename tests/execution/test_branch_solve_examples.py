@@ -27,8 +27,7 @@ from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy, Proposal
-from saealib.strategy.direct import Direct
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian

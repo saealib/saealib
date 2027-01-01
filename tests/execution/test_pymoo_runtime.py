@@ -96,11 +96,11 @@ from saealib.problem.constraint import (
     InequalityConstraint,
 )
 from saealib.strategy import (
+    Direct,
     PreSelection,
     ProposalResults,
     SteadyState,
 )
-from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 from saealib.variables import ContinuousVariable, IntegerVariable
 

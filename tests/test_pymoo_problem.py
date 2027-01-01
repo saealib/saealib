@@ -10,8 +10,8 @@ from pymoo.problems import get_problem
 from saealib import minimize
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
+from saealib.problem import PymooProblem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
-from saealib.problem.pymoo_problem import PymooProblem
 from saealib.variables import ContinuousVariable
 
 

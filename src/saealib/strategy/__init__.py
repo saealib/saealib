@@ -190,8 +190,8 @@ from saealib.strategy._direct import (
 )
 from saealib.strategy._gb import GenerationBased
 from saealib.strategy._ib import IndividualBased
+from saealib.strategy._ps import PreSelection
 from saealib.strategy.base import OptimizationStrategy
-from saealib.strategy.ps import PreSelection
 
 __all__ = [
     "Direct",

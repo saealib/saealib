@@ -17,7 +17,7 @@ from saealib import Problem
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
-from saealib.execution._driven_history import record_publication
+from saealib.execution._history_recording import record_publication
 from saealib.execution._true_evaluations import _Arrival, _ProblemRecord
 from saealib.execution.commit import record_commit_point
 from saealib.execution.history import History

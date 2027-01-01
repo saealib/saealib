@@ -68,7 +68,7 @@ PRIVATE_MODULES = (
     "saealib.execution._branch",
     "saealib.execution._component_streams",
     "saealib.execution._continuation",
-    "saealib.execution._driven_history",
+    "saealib.execution._history_recording",
     "saealib.execution._step_execution",
     "saealib.execution._event_translation",
     "saealib.execution._events",

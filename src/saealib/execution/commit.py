@@ -105,7 +105,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
-from saealib.execution._driven_history import record_commit_point
+from saealib.execution._history_recording import record_commit_point
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,

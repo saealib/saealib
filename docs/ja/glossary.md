@@ -65,6 +65,12 @@ predicted quantity
 
 history table
     実行データの種類ごとに記録した行を保持する、履歴コンテナ内の名前付きの表です。`summary`、`front`、`evaluation`などの名前があります。`record=`が履歴テーブルを選び、`sl.execution.History.table()`が1つの表を読みます。
+
+prediction channel
+    {term}`predicted quantity`に改名されました。
+
+history channel
+    {term}`history table`に改名されました。
 ```
 
 ## 開発向けの語

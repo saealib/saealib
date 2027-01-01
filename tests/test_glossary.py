@@ -46,6 +46,7 @@ def _entries(path: Path) -> dict[str, str]:
     duplicates = [term for term, count in Counter(terms).items() if count > 1]
     assert not duplicates, f"Duplicate glossary terms in {path}: {duplicates}"
     entries = {term: "\n".join(bodies[term]).strip() for term in terms}
+    assert entries, f"No glossary entries in {path}"
     assert all(entries.values()), f"Empty glossary entry in {path}"
     return entries
 

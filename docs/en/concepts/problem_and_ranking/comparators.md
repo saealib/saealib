@@ -158,7 +158,7 @@ Subclass `sl.comparator.Comparator`, call `super().__init__(...)`, and implement
 The base class applies the comparator's constraint rule, splits the population
 into tiers, sorts each tier with `order`, and derives `compare_population` and
 the default pairwise `compare` from the order. Override `compare(group, idx_a,
-idx_b)` only when the pairwise result cannot be read from the {term}`positions <position>` in
+idx_b)` only when the pairwise result cannot be read from the positions in
 `order`.
 
 ```python

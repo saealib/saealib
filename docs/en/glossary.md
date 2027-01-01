@@ -65,6 +65,12 @@ predicted quantity
 
 history table
     One named table in a history container that stores recorded rows for a kind of execution data, such as `summary`, `front`, or `evaluation`. `record=` selects history tables, and `sl.execution.History.table()` reads one of them.
+
+prediction channel
+    Renamed to {term}`predicted quantity`.
+
+history channel
+    Renamed to {term}`history table`.
 ```
 
 ## Words for development

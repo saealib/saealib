@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import warnings
 from typing import Any
 
 import numpy as np
 
 from saealib._argument_checks import _positive_int
 from saealib._component_names import _component_name
+from saealib._deprecation import _warn_outside_package
 from saealib.algorithm.base import (
     _population_size_of,
     _require_role,
@@ -406,14 +406,13 @@ def _warn_dropped_generation(algorithm: Any, missing: int, total: int) -> None:
         if run._dropped_generation_warned:
             return
         run._dropped_generation_warned = True
-    warnings.warn(
+    _warn_outside_package(
         f"{_component_name(algorithm)} needs a value for every candidate, and "
         f"{missing} of {total} candidates got none, so the population stays as it "
         "was; later generations of this run are not reported. Evaluate every "
         "candidate and retry failed evaluations, or use "
         "feedback=feedback.ComparatorWorstFallback() with a surrogate strategy.",
         RuntimeWarning,
-        stacklevel=2,
     )
 
 

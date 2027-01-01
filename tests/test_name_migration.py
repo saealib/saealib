@@ -15,12 +15,7 @@ import numpy as np
 import pytest
 
 import saealib
-from saealib._migration import (
-    _LITERAL_PREFIX,
-    _NO_LONGER_PUBLIC,
-    _OLD_TO_NEW,
-    _replacement_for,
-)
+from saealib import _migration
 from saealib.acquisition import MeanPrediction
 from saealib.component import Component
 from saealib.component.config import build_from_spec, capture_configuration
@@ -66,8 +61,16 @@ def _result_with_summary_history() -> Result:
     )
 
 
-_NAMES = {old: new for old, new in _OLD_TO_NEW.items() if old.startswith("saealib.")}
-_LITERALS = {old: new for old, new in _NAMES.items() if new.startswith(_LITERAL_PREFIX)}
+_NAMES = {
+    old: new
+    for old, new in _migration._OLD_TO_NEW.items()
+    if old.startswith("saealib.")
+}
+_LITERALS = {
+    old: new
+    for old, new in _NAMES.items()
+    if new.startswith(_migration._LITERAL_PREFIX)
+}
 _TARGETS = {old: new for old, new in _NAMES.items() if old not in _LITERALS}
 _ROOT = {
     old: new
@@ -193,7 +196,7 @@ def test_every_changed_spelling_import_fails_with_its_target(
 
 @pytest.mark.parametrize(("old", "new"), sorted(_LITERALS.items()))
 def test_removed_string_constants_name_their_literal(old: str, new: str) -> None:
-    literal = new.removeprefix(_LITERAL_PREFIX)
+    literal = new.removeprefix(_migration._LITERAL_PREFIX)
     name = old.removeprefix("saealib.")
     assert not hasattr(saealib, name)
     for action in (
@@ -317,7 +320,7 @@ def test_current_imports_pickle_and_inspection_still_work() -> None:
     ],
 )
 def test_retired_dotted_paths_report_their_current_location(old: str, new: str) -> None:
-    assert _replacement_for(old) == new
+    assert _migration._replacement_for(old) == new
 
 
 def test_from_import_of_retired_accuracy_name_reports_the_right_module() -> None:
@@ -425,10 +428,10 @@ def test_names_without_a_destination_are_not_published() -> None:
     assert len(_NO_DESTINATION_PATHS) == 20
     for old_path, current_path in _NO_DESTINATION_PATHS:
         name = old_path.rsplit(".", 1)[1]
-        assert old_path in _NO_LONGER_PUBLIC
-        assert current_path in _NO_LONGER_PUBLIC
-        assert _replacement_for(old_path) is None
-        assert _replacement_for(current_path) is None
+        assert old_path in _migration._NO_LONGER_PUBLIC
+        assert current_path in _migration._NO_LONGER_PUBLIC
+        assert _migration._replacement_for(old_path) is None
+        assert _migration._replacement_for(current_path) is None
         module_name = current_path.rpartition(".")[0]
         module = importlib.import_module(module_name)
         assert name not in getattr(module, "__all__", ())
@@ -468,7 +471,7 @@ def test_names_without_a_destination_report_no_longer_public(
 
 def test_retired_representation_module_reports_no_destination() -> None:
     old_module = "saealib.space.representation"
-    assert _replacement_for(old_module) is None
+    assert _migration._replacement_for(old_module) is None
     with pytest.raises(ImportError) as raised:
         importlib.import_module(old_module)
     message = str(raised.value)
@@ -917,7 +920,7 @@ def test_wrapped_callables_keep_signatures_and_source() -> None:
 
 def test_old_registered_names_guide_in_registry_and_spec_building() -> None:
     pairs = {}
-    for old, new in _OLD_TO_NEW.items():
+    for old, new in _migration._OLD_TO_NEW.items():
         old_name = old.removeprefix("saealib.")
         new_name = new.removeprefix("saealib.")
         if "." in old_name or new_name not in _BUILTIN_REGISTRY:

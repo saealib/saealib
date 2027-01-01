@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import warnings
 import weakref
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar, NamedTuple, cast
@@ -11,6 +10,7 @@ from typing import Any, ClassVar, NamedTuple, cast
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._deprecation import _warn_outside_package
 from saealib.algorithm.base import _require_role
 from saealib.component._transformed_calls import _search_transform
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -478,12 +478,11 @@ def _warn_constraint_fallback(manager: Any, reason: str) -> None:
     manager._constraint_fallback_warning_memory = _FallbackModelMemory(
         manager.surrogate
     )
-    warnings.warn(
+    _warn_outside_package(
         f"{_component_name(manager)} cannot learn the problem's constraints with "
         f"{_component_name(manager.surrogate)}: {reason}; learning objective values "
         f"only. {_CONSTRAINT_FALLBACK_ADVICE}",
         RuntimeWarning,
-        stacklevel=3,
     )
 
 
@@ -519,12 +518,11 @@ def _remember_constraint_fallback(manager: Any, reason: str) -> None:
 
 def _warn_constraint_fit_failure(manager: Any, error: Exception) -> None:
     with contextlib.suppress(Warning):
-        warnings.warn(
+        _warn_outside_package(
             f"{_component_name(manager)} could not fit the problem's constraints with "
             f"{_component_name(manager.surrogate)}: {error}; "
             f"{_CONSTRAINT_FALLBACK_ADVICE}",
             RuntimeWarning,
-            stacklevel=3,
         )
 
 

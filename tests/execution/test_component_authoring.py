@@ -27,6 +27,8 @@ from saealib import (
     Severity,
     max_fe,
     max_gen,
+    maximize,
+    minimize,
     standalone,
 )
 from saealib.acquisition import (
@@ -3191,6 +3193,37 @@ def test_create_runtime_warning_points_at_the_caller() -> None:
         expected_line = frame.f_lineno + 1
         runtime = optimizer.create_runtime(seed=1)
         runtime.close()
+    matching = [
+        item for item in caught if "missing_access_declaration" in str(item.message)
+    ]
+    assert matching
+    assert matching[0].filename == __file__
+    assert matching[0].lineno == expected_line
+
+
+@pytest.mark.parametrize("entry", ("minimize", "maximize"))
+def test_minimize_and_maximize_warnings_point_at_the_caller(entry: str) -> None:
+    import inspect
+
+    class Undeclared(Direct):
+        reads = ()
+
+        def helper(self) -> int:
+            return self.progress.gen
+
+    run = minimize if entry == "minimize" else maximize
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        frame = inspect.currentframe()
+        assert frame is not None
+        expected_line = frame.f_lineno + 1
+        run(
+            _problem(),
+            strategy=Undeclared(algorithm=_simple_ga()),
+            max_fe=6,
+            seed=1,
+            verbose=False,
+        )
     matching = [
         item for item in caught if "missing_access_declaration" in str(item.message)
     ]

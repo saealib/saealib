@@ -31,7 +31,6 @@ Literature patterns covered by this module:
 
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -43,6 +42,7 @@ from saealib._argument_checks import (
     _probability,
 )
 from saealib._component_names import _component_name
+from saealib._deprecation import _warn_outside_package
 from saealib.component._declared import Declared, _stating_class
 from saealib.component._transformed_calls import (
     _running_source,
@@ -338,13 +338,12 @@ def _warn_excluded_target_rows(count: int) -> None:
         if getattr(run, "_infinite_training_rows_warned", False):
             return
         run._infinite_training_rows_warned = True
-    warnings.warn(
+    _warn_outside_package(
         f"{count} rows were left out of fitting the affected target columns "
         "because a constraint target is infinite; other target columns can "
         "still use them. If an evaluation failed, raise an exception, or "
         'return NaN and use on_failure="skip" to skip the row',
         RuntimeWarning,
-        stacklevel=3,
     )
 
 
@@ -358,13 +357,12 @@ def _warn_excluded_training_rows(count: int) -> None:
         if getattr(run, "_infinite_training_rows_warned", False):
             return
         run._infinite_training_rows_warned = True
-    warnings.warn(
+    _warn_outside_package(
         f"{count} rows were left out of surrogate learning because their "
         "objective or constraint target is infinite; if an evaluation failed, "
         'raise an exception, or return NaN and use on_failure="skip" to skip '
         "the row",
         RuntimeWarning,
-        stacklevel=3,
     )
 
 

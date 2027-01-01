@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import warnings
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
@@ -11,6 +10,7 @@ import numpy as np
 
 from saealib._argument_checks import _positive_int, _probability, _variable_probability
 from saealib._component_names import _component_name
+from saealib._deprecation import _warn_outside_package
 from saealib._rng import _operator_rng
 from saealib.algorithm._duplicate_elimination import DuplicateElimination
 from saealib.algorithm.base import (
@@ -763,13 +763,12 @@ class GA(Algorithm):
                 targets = ", ".join(
                     f"{option} ({_component_name(cls)})" for option, cls in affected
                 )
-                warnings.warn(
+                _warn_outside_package(
                     f"{_component_name(self.mutation)}.prob_var={value!r} could not be "
                     f"passed to the default {targets}, which use prob_var=None; set "
                     "integer_mutation= or categorical_mutation= on GA to set the "
                     "per-variable mutation rate",
                     RuntimeWarning,
-                    stacklevel=2,
                 )
         return ()
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import copy
 import types
-import warnings
 from collections import deque
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._deprecation import _warn_outside_package
 from saealib.callback import CallbackManager, GenerationStartEvent, logging_generation
 from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
@@ -265,10 +265,9 @@ class Runtime:
             from saealib.execution._violation_values import rederive_collection_cv
             from saealib.problem._view import _unwrap_problem
 
-            warnings.warn(
+            _warn_outside_package(
                 "island aggregators differ; merged archive cv uses the default sum",
                 RuntimeWarning,
-                stacklevel=2,
             )
             rederive_collection_cv(
                 merged,
@@ -412,10 +411,9 @@ def _warn_preparation(diagnostics: Any) -> None:
         if key in seen:
             continue
         seen.add(key)
-        warnings.warn(
+        _warn_outside_package(
             f"{diagnostic.path}: {diagnostic.code}: {diagnostic.message}",
             RuntimeWarning,
-            stacklevel=4,
         )
 
 

@@ -21,10 +21,9 @@ from saealib.acquisition import MeanPrediction
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
-from saealib.surrogate import PerObjective, SurrogatePrediction
+from saealib.surrogate import RBF, PerObjective, SurrogatePrediction
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import Global
-from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.sklearn_surrogate import (
     SklearnRFR,

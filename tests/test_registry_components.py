@@ -13,8 +13,8 @@ from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.registry import build, get
 from saealib.strategy import GenerationBased, IndividualBased, PreSelection
+from saealib.surrogate import RBF
 from saealib.surrogate.manager import Local
-from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import KNNObjective
 from saealib.survivor_selection import Truncation

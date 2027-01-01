@@ -224,11 +224,11 @@ def test_unresolved_length_scale_pairwise_raises_validation_error(kernel):
 def test_old_kernel_functions_are_not_importable(name):
     import saealib
     import saealib.surrogate
-    import saealib.surrogate.rbf
+    import saealib.surrogate._rbf
 
     assert not hasattr(saealib, name)
     assert not hasattr(saealib.surrogate, name)
-    assert not hasattr(saealib.surrogate.rbf, name)
+    assert not hasattr(saealib.surrogate._rbf, name)
 
 
 def test_pairwise_returns_cross_kernel_matrix_shape():

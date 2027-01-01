@@ -45,8 +45,7 @@ from saealib.feedback import (
 )
 from saealib.mutation import Uniform
 from saealib.strategy import Direct, OptimizationStrategy
-from saealib.surrogate import PostFitSurrogate
-from saealib.surrogate.rbf import RBF
+from saealib.surrogate import RBF, PostFitSurrogate
 from saealib.surrogate.rbf_kernel import Gaussian
 
 _CODES = (

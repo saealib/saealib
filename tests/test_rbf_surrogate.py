@@ -5,7 +5,7 @@ import pytest
 
 from saealib.exceptions import ValidationError
 from saealib.registry import build, to_spec
-from saealib.surrogate.rbf import RBF
+from saealib.surrogate import RBF
 from saealib.surrogate.rbf_kernel import (
     Cubic,
     Gaussian,
@@ -261,7 +261,7 @@ def test_repeated_singular_fits_warn_only_once(caplog):
     duplicate_y = np.array([1.0, 2.0, 3.0])
     surrogate = RBF(kernel=Gaussian(length_scale=1.0), solver="solve")
 
-    with caplog.at_level("WARNING", logger="saealib.surrogate.rbf"):
+    with caplog.at_level("WARNING", logger="saealib.surrogate._rbf"):
         surrogate.fit(duplicate_x, duplicate_y)
         surrogate.fit(duplicate_x, duplicate_y)
         surrogate.fit(duplicate_x, duplicate_y)
@@ -275,7 +275,7 @@ def test_singular_fit_after_clean_fit_warns_again(caplog):
     duplicate_y = np.array([1.0, 2.0, 3.0])
     surrogate = RBF(kernel=Gaussian(length_scale=1.0), solver="solve")
 
-    with caplog.at_level("WARNING", logger="saealib.surrogate.rbf"):
+    with caplog.at_level("WARNING", logger="saealib.surrogate._rbf"):
         surrogate.fit(duplicate_x, duplicate_y)
         surrogate.fit(TRAIN_X, TRAIN_Y)
         surrogate.fit(duplicate_x, duplicate_y)
@@ -292,7 +292,7 @@ def test_singular_fit_after_failed_fit_warns_again(caplog):
     train_y = np.array([1.0, 2.0, 2.0, 3.0])
     surrogate = RBF(kernel=Gaussian(), solver="solve")
 
-    with caplog.at_level("WARNING", logger="saealib.surrogate.rbf"):
+    with caplog.at_level("WARNING", logger="saealib.surrogate._rbf"):
         surrogate.fit(train_x, train_y)
         # A single training point makes kernel.resolve()'s auto length_scale
         # heuristic fail (no pairwise distance to take a median of) — an

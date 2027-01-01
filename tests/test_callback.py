@@ -38,7 +38,7 @@ from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.surrogate.rbf import RBF
+from saealib.surrogate import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 
 # ---------------------------------------------------------------------------

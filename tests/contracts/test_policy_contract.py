@@ -28,8 +28,7 @@ from saealib.feedback import (
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.strategy import Direct, GenerationBased, IndividualBased, PreSelection
-from saealib.surrogate import PredictedQuantity, SurrogatePrediction
-from saealib.surrogate.rbf import RBF
+from saealib.surrogate import RBF, PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 
 

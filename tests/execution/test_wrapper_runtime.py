@@ -26,12 +26,12 @@ from saealib.execution.commit import SetParameter
 from saealib.execution.step_status import StepStatus
 from saealib.mutation import Mutation
 from saealib.surrogate import (
+    RBF,
     ComparisonSurrogate,
     PostFitComparison,
     PostFitSurrogate,
     SurrogatePrediction,
 )
-from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 
 

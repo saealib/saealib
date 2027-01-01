@@ -21,7 +21,7 @@ from saealib import (
 from saealib.evaluator import EvaluationResult
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
 
 
 class ParallelEvaluator(sl.evaluator.Evaluator):
@@ -95,7 +95,8 @@ def main():
         algorithm=algorithm,
         termination=termination,
         surrogate=sl.surrogate.manager.Local(
-            surrogate, training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn)
+            surrogate,
+            training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn),
         ),
         strategy=strategy,
     )

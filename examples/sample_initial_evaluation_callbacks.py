@@ -27,7 +27,7 @@ from saealib import (
 from saealib.callback import InitialEvaluationEndEvent, InitialEvaluationStartEvent
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,9 @@ def main():
 
     optimizer = Optimizer(
         problem,
-        initializer=sl.initializer.LHS(n_init_archive=5 * dim, n_init_population=4 * dim),
+        initializer=sl.initializer.LHS(
+            n_init_archive=5 * dim, n_init_population=4 * dim
+        ),
         algorithm=sl.algorithm.GA(
             crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
             mutation=sl.mutation.Uniform(prob_var=0.3),
@@ -103,7 +105,9 @@ def main():
         strategy=sl.strategy.IndividualBased(evaluation_ratio=rsm),
     )
 
-    with optimizer.create_runtime(seed=seed, evaluator=sl.evaluator.Joblib()) as runtime:
+    with optimizer.create_runtime(
+        seed=seed, evaluator=sl.evaluator.Joblib()
+    ) as runtime:
         runtime.callbacks.register(
             InitialEvaluationStartEvent, on_initial_evaluation_start
         )

@@ -60,7 +60,7 @@ from saealib.population import (
 )
 from saealib.survivor_selection import Truncation
 
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
 
 _default_dominator = Pareto()
 

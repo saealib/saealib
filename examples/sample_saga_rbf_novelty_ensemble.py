@@ -21,7 +21,7 @@ from saealib import (
 from saealib.surrogate.manager import rank_weighted_combine
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
 
 
 def main():
@@ -61,8 +61,12 @@ def main():
 
     surrogate_manager = sl.surrogate.manager.Composite(
         managers={
-            "objective": sl.surrogate.manager.Global(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())),
-            "novelty": sl.surrogate.manager.Global(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())),
+            "objective": sl.surrogate.manager.Global(
+                sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+            ),
+            "novelty": sl.surrogate.manager.Global(
+                sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+            ),
         }
     )
     acquisition = sl.acquisition.Composite(

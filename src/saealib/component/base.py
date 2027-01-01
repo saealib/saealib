@@ -1013,7 +1013,7 @@ class Component(metaclass=ComponentMeta):
             self.take(result)
             self.surrogate_manager.fit(archive, population=population)
         """
-        from saealib.execution._driver import _take_from_component
+        from saealib.execution._step_execution import _take_from_component
 
         _take_from_component(self, result)
 

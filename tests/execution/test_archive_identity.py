@@ -20,7 +20,7 @@ from saealib.core import ValidationResult
 from saealib.crossover.crossover import Crossover
 from saealib.evaluator import EvaluationQuery
 from saealib.exceptions import ValidationError
-from saealib.execution._driver import _copy_collection
+from saealib.execution._step_execution import _copy_collection
 from saealib.execution.optimizer import Optimizer as DrivenOptimizer
 from saealib.execution.step_status import StepStatus
 from saealib.initializer import Genome

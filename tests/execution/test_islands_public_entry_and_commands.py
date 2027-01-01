@@ -598,7 +598,7 @@ def test_preset_file_is_read_once_per_entry_point(tmp_path: Path) -> None:
     from unittest.mock import patch
 
     from saealib import minimize
-    from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
+    from saealib.experiment import AlgorithmEntry, ExperimentConfig, TrialSpec
 
     preset_path = (tmp_path / "preset.yaml").resolve()
     preset_path.write_text(

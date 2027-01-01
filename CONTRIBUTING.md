@@ -174,5 +174,5 @@ represented in `src/saealib/__init__.pyi`, and covered by the export tests.
 Use `saealib` or its public subpackages as the canonical import surface. Use
 `saealib.component` for component base classes, roles, parameters, and
 positions, and `saealib.execution` for runtime handles and commit commands.
-Modules beginning with an underscore, such as `saealib.execution._driver`, are
+Modules beginning with an underscore, such as `saealib.execution._step_execution`, are
 private implementation paths and carry no compatibility guarantee.

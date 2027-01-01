@@ -52,7 +52,7 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.step_status import (
     StepStatus,

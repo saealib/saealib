@@ -482,7 +482,7 @@ def test_a_configuration_error_from_the_commit_point_propagates() -> None:
     error = ConfigurationError("the copy failed")
     try:
         runtime.request(ReplaceComponent("strategy.first.second", ScoreColumns()))
-        from saealib.execution import _driver as driver_module
+        from saealib.execution import _step_execution as driver_module
 
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(driver_module, "_copy_collection", _raiser(error))

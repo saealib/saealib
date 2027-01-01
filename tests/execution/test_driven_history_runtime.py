@@ -35,7 +35,7 @@ from _support.strategy_builders import (
 )
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.acquisition import MeanPrediction
 from saealib.callback import GenerationEndEvent
 from saealib.evaluation_planner import Repeated

@@ -14,7 +14,7 @@ class AllowlistEntry:
 
 PERMANENT: dict[tuple[str, str, str], AllowlistEntry] = {
     (
-        "execution/_driver.py",
+        "execution/_step_execution.py",
         "_Runtime.__init__",
         "os-entropy",
     ): AllowlistEntry(

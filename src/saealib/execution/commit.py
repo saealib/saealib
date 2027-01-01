@@ -584,7 +584,7 @@ class _PreparedOptimization:
         """Read the declarations and facts of this optimization's new tree."""
         from saealib.component._access import declaration_problem
         from saealib.component._archives import method_archive_names
-        from saealib.execution._driver import _columns
+        from saealib.execution._step_execution import _columns
 
         part = self.commit._applied_parts[self.position]
         with declaration_problem(self.tables.store.problem_view(self.problem)):
@@ -607,7 +607,7 @@ class _PreparedOptimization:
             hand_over_personal_bests,
             handover_columns,
         )
-        from saealib.execution._driver import _copy_collection
+        from saealib.execution._step_execution import _copy_collection
 
         declared_now = (
             frozenset().union(*declared.values()) if declared else frozenset()
@@ -694,7 +694,7 @@ class _PreparedOptimization:
         protected_extra: frozenset[str] = frozenset(),
     ) -> Any:
         """Return ``base`` with the optimization's new declared columns."""
-        from saealib.execution._driver import _copy_collection
+        from saealib.execution._step_execution import _copy_collection
 
         schema = dict(base.schema)
         protected = base._reserved_columns() | {"x"} | set(protected_extra)
@@ -740,7 +740,10 @@ class _PreparedOptimization:
         leaving: set[str],
     ) -> None:
         """Align evaluations and method archives with the new tree."""
-        from saealib.execution._driver import _EVALUATION_COLUMNS, _empty_archive_like
+        from saealib.execution._step_execution import (
+            _EVALUATION_COLUMNS,
+            _empty_archive_like,
+        )
 
         published = self.owner.published
         evaluations = self.values.get("evaluations", published.evaluations)
@@ -827,7 +830,7 @@ class _PreparedOptimization:
         return add, drop
 
     def _read_facts(self) -> None:
-        from saealib.execution._driver import (
+        from saealib.execution._step_execution import (
             _mode_facts,
             _refill_planner_conflict,
         )
@@ -2636,7 +2639,7 @@ class _CommitPoint:
                 self.position_problems[position],
             )
             self._temporary_bindings.append(component)
-        from saealib.execution._driver import _copy_collection
+        from saealib.execution._step_execution import _copy_collection
 
         pending: dict[Position, dict[str, Any]] = {}
         for owner_position, source_position in changed.items():
@@ -4773,7 +4776,7 @@ def _run_commit_point(optimization: Any) -> None:
 
 def _request_payloads(optimization: Any, tickets: list[Any]) -> list[tuple[Any, ...]]:
     """Return one request event payload and origin per final arrival, in order."""
-    from saealib.execution._driver import _request_payload
+    from saealib.execution._step_execution import _request_payload
 
     payloads: list[tuple[Any, ...]] = []
     for ticket in tickets:

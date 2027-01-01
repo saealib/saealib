@@ -11,7 +11,7 @@ import numpy as np
 from _support.driven_runtimes import scripted_runtime
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.execution._driver import _Optimization
+from saealib.execution._step_execution import _Optimization
 
 
 def _is_scalar(value: Any) -> bool:

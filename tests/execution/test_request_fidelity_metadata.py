@@ -14,7 +14,7 @@ from saealib import max_gen
 from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
 from saealib.evaluation_planner import PlannedEvaluation
 from saealib.exceptions import ValidationError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.optimizer import (
     Optimizer,
 )

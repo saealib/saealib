@@ -21,7 +21,7 @@ from saealib.exceptions import (
     ConfigurationError,
     ValidationError,
 )
-from saealib.execution import _driver
+from saealib.execution import _step_execution as _driver
 from saealib.execution._derivation import (
     _rows_to_hand_over,
     hand_over_personal_bests,

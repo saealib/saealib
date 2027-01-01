@@ -9,13 +9,13 @@ import numpy as np
 
 from saealib.callback import Event
 from saealib.core import OptimizationState, Position
-from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import (
     _PlanTicket,
     _ProblemRecord,
     _Request,
     _RequestState,
 )
+from saealib.execution._step_execution import _Runtime
 
 T = TypeVar("T")
 

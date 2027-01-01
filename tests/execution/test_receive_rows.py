@@ -19,7 +19,7 @@ from _support.strategy_builders import (
 )
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib import max_gen
 from saealib.algorithm import PSO
 from saealib.callback import (
@@ -31,7 +31,7 @@ from saealib.component import Component
 from saealib.core import Position
 from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.optimizer import (
     Optimizer,
 )

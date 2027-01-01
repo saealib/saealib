@@ -118,7 +118,7 @@ class _EventTranslator:
             pareto_archive = observation.pareto_archive
             source = optimization.published
         else:
-            from saealib.execution._driver import _copy_collection
+            from saealib.execution._step_execution import _copy_collection
 
             population = _copy_collection(trial.population)
             archive = _copy_collection(trial.archive)

@@ -211,7 +211,7 @@ def rederive_collection_cv(
 def rebuild_pareto_archive(archive: Any, pareto_archive: Any) -> Any:
     """Return a Pareto archive rebuilt from ``archive`` by its insertion rule."""
     from saealib.execution._archive_rows import add_owner_rows
-    from saealib.execution._driver import _copy_collection
+    from saealib.execution._step_execution import _copy_collection
 
     rebuilt = _copy_collection(pareto_archive)
     rebuilt.clear()

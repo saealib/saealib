@@ -17,7 +17,7 @@ from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import max_gen
 from saealib.core import ProblemView
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.optimizer import (
     Optimizer,
 )

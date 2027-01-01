@@ -19,7 +19,7 @@ from _support.sticky import StickyDict
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
@@ -46,10 +46,7 @@ from saealib.evaluator import (
     EvaluationUpdate,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import (
-    _Optimization,
-    _Runtime,
-)
+from saealib.execution._step_execution import _Optimization, _Runtime
 from saealib.execution.step_status import StepStatus
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch

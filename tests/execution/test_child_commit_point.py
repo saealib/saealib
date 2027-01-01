@@ -22,7 +22,7 @@ from saealib.callback import ConfigurationCommittedEvent
 from saealib.component.parameters import runtime_parameters
 from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.optimizer import (
     Optimizer,

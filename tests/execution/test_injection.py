@@ -28,7 +28,7 @@ from _support.runtime_control import settle_runtime as _settle
 from _support.sticky import StickyList
 from _support.strategy_nodes import CapturingStrategy, RefillingStrategy
 
-import saealib.execution._driver as driver
+import saealib.execution._step_execution as driver
 from saealib.core import (
     DenseNumericView,
     GenomeCodec,
@@ -44,7 +44,7 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,

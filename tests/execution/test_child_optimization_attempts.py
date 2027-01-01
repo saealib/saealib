@@ -23,7 +23,7 @@ from saealib import (
 )
 from saealib.callback import InitialEvaluationStartEvent, RunStartEvent
 from saealib.exceptions import ReplacementRejectedError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.optimizer import (
     Optimizer,

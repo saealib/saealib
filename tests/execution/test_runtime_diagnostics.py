@@ -9,7 +9,7 @@ from types import ModuleType
 from saealib import transition
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.execution import (
-    _driver as driver,
+    _step_execution as driver,
 )
 from saealib.execution import commit
 

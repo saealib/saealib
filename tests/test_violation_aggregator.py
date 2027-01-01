@@ -191,7 +191,7 @@ def test_replacing_or_retuning_aggregator_recomputes_without_evaluations() -> No
         worst_cv = runtime.result().archive.get_array("cv")
         g = runtime.result().archive.get_array("g")
         if len(g):
-            from saealib.execution._derivation import violation_amounts
+            from saealib.problem.constraint import violation_amounts
 
             expected = violation_amounts(problem.constraints, g).max(axis=1)
             rows = len(expected)
@@ -297,7 +297,7 @@ def test_replacing_aggregator_with_plain_function_at_runtime() -> None:
         assert aggregator.function is worst
         g = runtime.result().archive.get_array("g")
         if len(g):
-            from saealib.execution._derivation import violation_amounts
+            from saealib.problem.constraint import violation_amounts
 
             expected = violation_amounts(problem.constraints, g).max(axis=1)
             np.testing.assert_allclose(
@@ -523,7 +523,7 @@ def test_aggregator_change_rebuilds_pareto_archive_from_the_archive() -> None:
 
 def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
     from saealib import Islands
-    from saealib.execution._derivation import violation_amounts
+    from saealib.problem.constraint import violation_amounts
 
     problem = _problem()
 
@@ -557,7 +557,7 @@ def test_islands_merge_warns_for_separate_equal_aggregators_and_not_for_none() -
     import warnings
 
     from saealib import Islands
-    from saealib.execution._derivation import violation_amounts
+    from saealib.problem.constraint import violation_amounts
 
     problem = _problem()
 

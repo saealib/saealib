@@ -23,7 +23,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,

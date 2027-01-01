@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from joblib.externals import cloudpickle
 
+from saealib.acquisition.base import Declared
 from saealib.component import Component
-from saealib.component._declared import Declared
 from saealib.exceptions import ConfigurationError
 
 

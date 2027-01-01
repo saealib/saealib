@@ -443,8 +443,8 @@ def test_minimize_max_fe_with_termination_none_matches_omitted() -> None:
 
 def test_public_optimizer_names_driven_class_and_keeps_other_names() -> None:
     from saealib import load_preset, save_preset
-    from saealib._defaults.presets import load_preset as source_load_preset
-    from saealib._defaults.presets import save_preset as source_save_preset
+    from saealib import load_preset as source_load_preset
+    from saealib import save_preset as source_save_preset
 
     assert saealib.Optimizer is DrivenOptimizer
     assert "seed" not in inspect.signature(saealib.Optimizer).parameters

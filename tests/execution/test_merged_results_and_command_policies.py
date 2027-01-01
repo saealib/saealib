@@ -30,7 +30,7 @@ from saealib.comparator import SingleObjective
 from saealib.core import Position, same_evaluated_problem
 from saealib.evaluator import Serial
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
+from saealib.experiment import AlgorithmEntry, ExperimentConfig, TrialSpec
 from saealib.initializer import Random
 from saealib.population import DenseVectorBatch, Population
 from saealib.strategy import OptimizationStrategy, Proposal

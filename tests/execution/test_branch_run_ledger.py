@@ -20,7 +20,7 @@ from _support.runtime_control import drive_to_finish
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib import (
     InequalityConstraint,
     Problem,

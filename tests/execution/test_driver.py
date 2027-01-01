@@ -46,7 +46,7 @@ from _support.sticky import StickyList
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.comparator import SingleObjective
 from saealib.component import (
     Component,
@@ -79,7 +79,6 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
-from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import (
     _PlanTicket,
     _TicketState,
@@ -87,6 +86,7 @@ from saealib.execution._ledger import (
 from saealib.execution._row_recording import (
     _intake,
 )
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.optimizer import (
     Optimizer,

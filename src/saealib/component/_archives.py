@@ -362,7 +362,7 @@ class _TemporaryArchiveStore:
 
     def _collections(self) -> dict[str, Any]:
         if self._values is None:
-            from saealib.execution._driver import _copy_collection
+            from saealib.execution._step_execution import _copy_collection
 
             optimization = self._optimization
             source = (
@@ -399,7 +399,7 @@ class _TemporaryArchiveStore:
     def write(self, component: Any, name: str, path: str, rows: Any) -> None:
         """Replace one method archive inside a temporary copy."""
         from saealib.component.base import _write_is_internal
-        from saealib.execution._driver import (
+        from saealib.execution._step_execution import (
             _archive_from_rows,
             _empty_archive_like,
         )

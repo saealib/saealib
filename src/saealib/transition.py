@@ -515,7 +515,7 @@ def _split_request(
     limit is set; the ledger's queue waits when the free capacity is
     momentarily empty.
     """
-    from saealib.execution._driver import _split_plan
+    from saealib.execution._step_execution import _split_plan
 
     tables = optimization.tables
     plan = EvaluationPlan.of(ids, metadata=dict(metadata))
@@ -541,7 +541,7 @@ def _copy_values(
     overrides: dict[str, Any] | None = None,
 ) -> None:
     """Fill *values* with copies of the optimization's current collections."""
-    from saealib.execution._driver import _copy_collection
+    from saealib.execution._step_execution import _copy_collection
 
     for slot in _SLOTS:
         base = None if overrides is None else overrides.get(slot)
@@ -562,13 +562,13 @@ def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> N
     interrupt leaves the copies built so far in place.  Evaluation records keep
     failed attempts that establish no row.
     """
-    from saealib.execution._driver import (
+    from saealib.execution._row_recording import _intake
+    from saealib.execution._step_execution import (
         _append_evaluation_arrivals,
         _apply_true_rows,
         _arrival_true_rows,
         _copy_collection,
     )
-    from saealib.execution._row_recording import _intake
 
     rows = _arrival_true_rows(arrival)
     population = values["population"]

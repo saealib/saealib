@@ -28,8 +28,8 @@ from saealib.core import Position, build_tree
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import Repeated
 from saealib.evaluator import Serial
-from saealib.execution._driver import _columns
 from saealib.execution._optimization_parts import _optimization_parts
+from saealib.execution._step_execution import _columns
 from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import validate_preparation
 from saealib.feedback import Predicted

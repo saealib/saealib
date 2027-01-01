@@ -118,7 +118,7 @@ from saealib.transition import (
 
 ## 4. Deep implementation paths
 
-Paths below the public facades, such as `saealib.execution._driver`, are
+Paths below the public facades, such as `saealib.execution._step_execution`, are
 implementation paths. Modules beginning with an underscore are private and
 carry no compatibility guarantee; do not use them as the basis for application
 imports or extension documentation.

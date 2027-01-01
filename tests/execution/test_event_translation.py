@@ -57,11 +57,11 @@ from saealib.callback import (
 )
 from saealib.crossover.crossover import Crossover
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution._driver import _Runtime
 from saealib.execution._events import (
     register_role_event,
     unregister_role_event,
 )
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.optimizer import (
     Optimizer,
 )

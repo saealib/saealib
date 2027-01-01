@@ -31,7 +31,7 @@ from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     GenerationEndEvent,
     PostEvaluationEvent,
@@ -45,7 +45,6 @@ from saealib.evaluator import (
     EvaluationStatus,
 )
 from saealib.exceptions import EvaluationError, EvaluationFatalError
-from saealib.execution._driver import _Plan, _Publication, _Runtime
 from saealib.execution._ledger import (
     _ClosingReason,
     _EvaluationLedger,
@@ -54,6 +53,7 @@ from saealib.execution._ledger import (
     _RetryFailure,
     _TicketState,
 )
+from saealib.execution._step_execution import _Plan, _Publication, _Runtime
 from saealib.execution.step_status import StepStatus
 
 

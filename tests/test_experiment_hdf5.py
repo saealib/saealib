@@ -12,9 +12,10 @@ from saealib.experiment import (
     AlgorithmEntry,
     ExperimentConfig,
     ExperimentRunner,
+    read_hdf5_trial,
     run_trial,
 )
-from saealib.experiment._hdf5 import _require_h5py, read_hdf5_trial, write_trial
+from saealib.experiment._hdf5 import _require_h5py, write_trial
 from saealib.space import PermutationSpace
 from saealib.termination import Termination, max_fe
 

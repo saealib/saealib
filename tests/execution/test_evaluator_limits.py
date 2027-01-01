@@ -45,7 +45,7 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import (

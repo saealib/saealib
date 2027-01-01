@@ -30,7 +30,7 @@ from _support.strategy_nodes import RefillingStrategy as RefillNode
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     ConfigurationCommittedEvent,
     Event,
@@ -56,13 +56,13 @@ from saealib.evaluator import (
     EvaluationUpdate,
 )
 from saealib.exceptions import ConfigurationError, EvaluationFatalError
-from saealib.execution._driver import _Runtime
 from saealib.execution._events import (
     CollectionView,
     borrow_array,
     register_role_event,
     unregister_role_event,
 )
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import _CloseRequestedError
 from saealib.execution.observation import _ReadOnlyCollection
 from saealib.execution.step_status import StepStatus

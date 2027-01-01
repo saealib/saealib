@@ -20,7 +20,7 @@ from saealib.comparator import (
     Pareto,
     SingleObjective,
 )
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.problem import Problem

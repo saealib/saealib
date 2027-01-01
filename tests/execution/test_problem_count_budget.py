@@ -29,8 +29,8 @@ from saealib.exceptions import (
     CheckpointError,
     ValidationError,
 )
-from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import _EvaluationLedger
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.optimizer import (
     Optimizer,
 )

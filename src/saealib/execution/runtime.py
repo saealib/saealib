@@ -35,7 +35,7 @@ from saealib.result import Result, _result_from_observation
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
-    from saealib.execution._driver import (
+    from saealib.execution._step_execution import (
         _HistoryEntry,
         _Runtime,
     )
@@ -447,7 +447,7 @@ def _create_runtime(
     tables = ("summary",) if record is None else record
     callbacks = CallbackManager()
     callbacks.register(GenerationStartEvent, logging_generation)
-    from saealib.execution._driver import _Runtime
+    from saealib.execution._step_execution import _Runtime
 
     runtime = _Runtime(
         copied,

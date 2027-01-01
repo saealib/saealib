@@ -34,7 +34,7 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import SetParameter
 from saealib.execution.optimizer import (
     Optimizer,

@@ -15,7 +15,7 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import max_gen
 from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import (

@@ -696,7 +696,7 @@ def _evaluation_column_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
     """Refuse declared columns whose names belong to the evaluations archive."""
-    from saealib.execution._driver import _EVALUATION_COLUMNS
+    from saealib.execution._step_execution import _EVALUATION_COLUMNS
 
     found: list[Diagnostic] = []
     for position in part.positions:

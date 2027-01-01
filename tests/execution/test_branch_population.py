@@ -31,7 +31,7 @@ from saealib.comparator import SPEA2
 from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import (
     Optimizer,

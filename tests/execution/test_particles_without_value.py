@@ -558,7 +558,7 @@ class _Forgetful(PSO):
 def test_a_particle_without_personal_best_adds_no_attraction(
     known: int, checked_runtime: Any, monkeypatch: Any
 ) -> None:
-    from saealib.algorithm import pso
+    from saealib.algorithm import _pso as pso
 
     seen: list[tuple[np.ndarray, np.ndarray]] = []
     original = pso._moved_positions

@@ -11,7 +11,7 @@ from saealib import (
     max_fe,
     max_gen,
 )
-from saealib.algorithm.pso import PSO
+from saealib.algorithm import PSO
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random

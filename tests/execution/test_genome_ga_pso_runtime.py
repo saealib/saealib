@@ -36,12 +36,9 @@ from _support.strategy_builders import (
 )
 from _support.warnings import allows_skipped_evaluation
 
-from saealib.algorithm import GA, GenomeGA
+from saealib.algorithm import GA, PSO, GenomeGA
+from saealib.algorithm._pso import _particle_columns
 from saealib.algorithm.base import Algorithm
-from saealib.algorithm.pso import (
-    PSO,
-    _particle_columns,
-)
 from saealib.core import Position
 from saealib.crossover import BLXAlpha, Order
 from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan

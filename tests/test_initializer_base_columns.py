@@ -9,8 +9,7 @@ from saealib import (
     Problem,
     max_gen,
 )
-from saealib.algorithm import GA, GenomeGA
-from saealib.algorithm.pso import PSO
+from saealib.algorithm import GA, PSO, GenomeGA
 from saealib.core import OptimizationState
 from saealib.crossover import BLXAlpha, Order
 from saealib.execution.optimizer import Optimizer

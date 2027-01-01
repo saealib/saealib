@@ -11,7 +11,7 @@ from saealib import (
     Problem,
     max_fe,
 )
-from saealib.algorithm.pso import PSO
+from saealib.algorithm import PSO
 from saealib.execution.optimizer import Optimizer
 from saealib.initializer import LHS
 from saealib.strategy import Direct

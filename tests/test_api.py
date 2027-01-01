@@ -12,7 +12,7 @@ from saealib import (
     minimize,
 )
 from saealib.acquisition import WinRate
-from saealib.algorithm.pso import PSO
+from saealib.algorithm import PSO
 from saealib.api import _UNSET, _UnsetType
 from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError

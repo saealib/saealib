@@ -19,7 +19,7 @@ from _algorithm_boundary import ask as _ask
 from _algorithm_boundary import tell as _tell
 from _support.algorithm_fixtures import PopulationCountingContext
 
-from saealib.algorithm.pso import PSO
+from saealib.algorithm import PSO
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem

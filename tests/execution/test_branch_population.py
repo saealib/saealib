@@ -26,7 +26,7 @@ from saealib.algorithm import (
     GA,
     PSO,
 )
-from saealib.algorithm import pso as pso_module
+from saealib.algorithm import _pso as pso_module
 from saealib.comparator import SPEA2
 from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
 from saealib.evaluator import Serial

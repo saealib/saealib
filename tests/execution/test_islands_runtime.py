@@ -27,8 +27,7 @@ from saealib import (
     Problem,
     max_gen,
 )
-from saealib.algorithm import GenomeGA, Pymoo
-from saealib.algorithm.pso import PSO
+from saealib.algorithm import PSO, GenomeGA, Pymoo
 from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import ConstraintRule
 from saealib.component import (

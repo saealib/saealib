@@ -29,6 +29,7 @@ from saealib.acquisition import (
     InverseDensity,
     LowerConfidenceBound,
     MaximinDistance,
+    MaxUncertainty,
     MeanPrediction,
     Novelty,
     ParEGO,
@@ -40,7 +41,6 @@ from saealib.acquisition.base import (
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.uncertainty import MaxUncertainty
 from saealib.acquisition.winrate import WinRate
 from saealib.component._bindings import (
     _binding_of,

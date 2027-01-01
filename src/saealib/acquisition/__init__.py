@@ -19,13 +19,13 @@ from saealib.acquisition._mean import CORSDistance, CORSReference, MeanPredictio
 from saealib.acquisition._parego import ParEGO
 from saealib.acquisition._pof import ProbabilityOfFeasibility, ProductOfFeasibility
 from saealib.acquisition._smsego import SMSEGO
+from saealib.acquisition._uncertainty import MaxUncertainty
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.uncertainty import MaxUncertainty
 from saealib.acquisition.winrate import WinRate
 
 __all__ = [

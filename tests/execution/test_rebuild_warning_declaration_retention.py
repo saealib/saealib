@@ -20,10 +20,15 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib.component import Component
+
+
+class DeclaredArchiveWriter(Component):
+    writes = ("archives.declared_read",)
 
 
 def _optimizer(mutation: MutationPolynomial) -> Optimizer:
-    return Optimizer(
+    optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=DirectStrategy(
             algorithm=GA(
@@ -37,6 +42,8 @@ def _optimizer(mutation: MutationPolynomial) -> Optimizer:
         termination=max_gen(2),
         shared={"kept": 3},
     )
+    optimizer.declared_archive_writer = DeclaredArchiveWriter()
+    return optimizer
 
 
 def test_rebuild_warning_retains_configured_shared_state_and_declared_archives(

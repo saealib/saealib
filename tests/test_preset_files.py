@@ -27,11 +27,11 @@ from saealib import (
     save_preset,
 )
 from saealib.acquisition import (
+    EHVI,
     MeanPrediction,
     Novelty,
     ProbabilityOfFeasibility,
 )
-from saealib.acquisition.ehvi import EHVI
 from saealib.algorithm import GA
 from saealib.algorithm.pymoo_algorithm import Pymoo
 from saealib.comparator import SingleObjective

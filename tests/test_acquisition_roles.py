@@ -21,6 +21,7 @@ from _support.component_fakes import first_score as _first_score
 
 from saealib import standalone
 from saealib.acquisition import (
+    EHVI,
     BatchExpectedImprovement,
     InverseDensity,
     MaximinDistance,
@@ -31,7 +32,6 @@ from saealib.acquisition.base import (
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.ehvi import EHVI
 from saealib.acquisition.ei import ExpectedImprovement
 from saealib.acquisition.lcb import LowerConfidenceBound
 from saealib.acquisition.mean import CORSDistance, MeanPrediction

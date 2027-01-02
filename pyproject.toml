@@ -168,5 +168,9 @@ markers = [
 ]
 filterwarnings = ["error::RuntimeWarning:saealib.*"]
 
+[tool.uv]
+# xgboost pulls nvidia-nccl-cu12, whose libnccl.so.2 collides with torch's nvidia-nccl-cu13
+override-dependencies = ["nvidia-nccl-cu12; sys_platform == 'never'"]
+
 [tool.uv.dependency-groups]
 docs = { requires-python = ">=3.13" }

@@ -5,8 +5,10 @@ from __future__ import annotations
 import sys
 from typing import Any
 
+import numpy as np
 import pytest
 
+import saealib as sl
 from saealib.exceptions import ConfigurationError
 
 
@@ -65,10 +67,13 @@ class Custom(sl.strategy.Direct):
     note: NDArray
 """
     namespace = _exec_source(source, future=future)
-    from saealib.execution._composition_defaults import _strategy_accepts_slot
-
-    strategy = namespace["Custom"].__new__(namespace["Custom"])
-    assert _strategy_accepts_slot(strategy, "note") is True
+    optimizer = sl.Optimizer(
+        sl.benchmarks.rastrigin(n_var=3),
+        strategy=namespace["Custom"](),
+        algorithm=sl.algorithm.PSO(),
+        termination=sl.max_fe(30),
+    )
+    assert optimizer.create_runtime(seed=0).run().fe >= 30
 
 
 @pytest.mark.parametrize("future", [False, True])
@@ -108,7 +113,13 @@ class Mine(sl.mutation.Uniform):
         return candidates_batch.copy()
 """
     namespace = _exec_source(source, future=future)
-    assert namespace["Mine"].__name__ == "Mine"
+    component = namespace["Mine"]()
+    values = np.array([[0.2, 0.3]])
+    bounds = (np.array([-1.0, -1.0]), np.array([1.0, 1.0]))
+    np.testing.assert_array_equal(
+        component.mutate_batch(values, bounds),
+        values,
+    )
 
 
 @pytest.mark.parametrize("future", [False, True])
@@ -130,13 +141,19 @@ class Mine(sl.strategy.Direct):
         )
 """
     namespace = _exec_source(source, future=future)
-    assert namespace["Mine"].__name__ == "Mine"
+    optimizer = sl.Optimizer(
+        sl.benchmarks.rastrigin(n_var=2),
+        strategy=namespace["Mine"](),
+        algorithm=sl.algorithm.PSO(),
+        termination=sl.max_fe(20),
+    )
+    assert optimizer.create_runtime(seed=0).run().fe >= 20
 
 
 @pytest.mark.parametrize("future", [False, True])
 def test_registered_function_annotations_with_undefined_names(future: bool) -> None:
     _skip_without_future(future)
-    name = "LazyAnnotatedFunctionForTest"
+    name = f"LazyAnnotatedFunctionForTest{int(future)}"
     source = f"""\
 import typing
 import saealib as sl
@@ -145,14 +162,12 @@ if typing.TYPE_CHECKING:
     from numpy.typing import NDArray
 
 @sl.register({name!r})
-def custom(value: NDArray) -> NDArray:
-    return value
-"""
-    _exec_source(source, future=future)
-    from saealib.registry import _REGISTRY, _inject_params
+def custom(self, value: NDArray) -> NDArray:
+    self.value = value
 
-    try:
-        injected = _inject_params({"type": name, "params": {}}, value=3)
-        assert injected["params"] == {"value": 3}
-    finally:
-        _REGISTRY.pop(name, None)
+class Holder(sl.component.Component):
+    __init__ = custom
+"""
+    namespace = _exec_source(source, future=future)
+    holder = namespace["Holder"](3)
+    assert holder.value == 3

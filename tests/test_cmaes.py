@@ -688,7 +688,6 @@ class TestCMAESConstruction:
         algorithm = CMAES(
             lam=6,
             mu=2,
-            rho=2,
             survivor_selection=Truncation(),
             recombination=IntermediateRecombination(),
             covariance=DiagonalCovariance(),
@@ -707,10 +706,9 @@ class TestCMAESConstruction:
         assert isinstance(rebuilt.step_size, CSAStepSize)
         assert rebuilt.initial_step == pytest.approx(0.5)
 
-    @pytest.mark.parametrize("kwargs", [{"mu": 3}, {"rho": 2}])
-    def test_deferred_lam_refuses_explicit_sizes(self, kwargs):
+    def test_deferred_lam_refuses_explicit_mu(self):
         with pytest.raises(ValidationError, match="deferred lam"):
-            CMAES(**kwargs)
+            CMAES(mu=3)
 
     def test_sep_cma_constructs_with_diagonal_covariance(self):
         algorithm = CMAES(lam=6, covariance=DiagonalCovariance())
@@ -735,14 +733,11 @@ class TestCMAESConstruction:
         assert type(rebuilt.step_size) is SelfAdaptationStepSize
         assert rebuilt.step_size.per_variable is True
 
-    def test_explicit_rho_below_mu_is_refused_with_covariance(self):
-        with pytest.raises(ConfigurationError, match="rho == mu"):
-            CMAES(
-                lam=9,
-                mu=4,
-                rho=3,
-                step_size=SelfAdaptationStepSize(),
-            )
+    def test_rho_is_always_mu_and_is_not_a_constructor_argument(self):
+        algorithm = CMAES(lam=9, mu=4)
+        assert algorithm.rho == 4
+        with pytest.raises(TypeError):
+            CMAES(lam=8, rho=2)
 
     def test_deferred_lam_preserves_component_arguments(self):
         algorithm = CMAES(
@@ -1410,7 +1405,9 @@ class TestCMAESRuntime:
             )
         message = str(raised.value)
         assert "increase the initial population to at least 8" in message
-        assert "pass smaller lam, mu, or rho before the run" in message
+        assert "pass smaller lam or mu before the run" in message
+        assert "or rho before the run" not in message
+        assert "covariance=None" not in message
         assert "lower lam so that mu and rho" not in message
         with (
             standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),

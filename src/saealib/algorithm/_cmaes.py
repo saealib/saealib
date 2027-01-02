@@ -56,9 +56,6 @@ class CMAES(ES):
     mu : int or None, optional
         Positive number of parent positions and survivors. ``None`` uses
         ``floor(lam / 2)``; it may be set only together with ``lam``.
-    rho : int or None, optional
-        Positive number of parents recombined into each offspring. ``None``
-        uses ``mu``; it may be set only together with ``lam``.
     survivor_selection : SurvivorSelection or None, optional
         Survivor selection component. ``None`` uses
         :class:`~saealib.survivor_selection.OffspringTruncation` (comma
@@ -98,9 +95,10 @@ class CMAES(ES):
 
     When ``lam`` is ``None``, the resolved ``lam``, ``mu``, and ``rho`` are set
     on the running copy at the first generation; the template keeps ``None``
-    and serializes as ``lam=None``. Explicit ``mu`` or ``rho`` require ``lam``.
-    The constructor arguments and live sizes round-trip through registry specs
-    and presets, including sizes and components changed during a run.
+    and serializes as ``lam=None``. Explicit ``mu`` requires ``lam``. ``rho``
+    is always ``mu`` and is not a constructor parameter. The constructor
+    arguments and live sizes round-trip through registry specs and presets,
+    including sizes and components changed during a run.
 
     References
     ----------
@@ -136,7 +134,6 @@ class CMAES(ES):
         lam: int | None = None,
         *,
         mu: int | None = None,
-        rho: int | None = None,
         survivor_selection: SurvivorSelection | None = None,
         recombination: Recombination | None = None,
         step_size: StepSize | None = None,
@@ -153,11 +150,11 @@ class CMAES(ES):
         step_part = CSAStepSize() if step_size is None else step_size
         covariance_part = FullCovariance() if covariance is None else covariance
         if lam is None:
-            if mu is not None or rho is not None:
+            if mu is not None:
                 raise ValidationError(
                     "algorithm.CMAES with deferred lam derives mu and rho from "
-                    "the problem dimension; pass lam together with mu or rho, "
-                    "or leave all three unset"
+                    "the problem dimension; pass lam together with mu, or leave "
+                    "both unset"
                 )
             super().__init__(
                 1,
@@ -183,11 +180,10 @@ class CMAES(ES):
             mu_value = lam_value // 2
         else:
             mu_value = _positive_int("mu", mu)
-        rho_value = mu_value if rho is None else _positive_int("rho", rho)
         super().__init__(
             mu_value,
             lam_value,
-            rho_value,
+            mu_value,
             survivor_selection=selection_part,
             recombination=recombination_part,
             step_size=step_part,
@@ -260,7 +256,7 @@ class CMAES(ES):
 
     def _lower_parent_advice(self) -> str:
         """Return how a caller can reduce the required parent count."""
-        return "pass smaller lam, mu, or rho before the run"
+        return "pass smaller lam or mu before the run"
 
     def _lower_survivor_advice(self) -> str:
         """Return how a caller can reduce the required survivor count."""

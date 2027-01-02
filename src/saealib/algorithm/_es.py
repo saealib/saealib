@@ -272,6 +272,16 @@ class ES(Algorithm):
                 "offspring; use IntermediateRecombination(), "
                 "WeightedRecombination(), or a different step_size"
             )
+        if self.covariance is not None and isinstance(
+            self.recombination, DominantRecombination
+        ):
+            raise error_type(
+                f"{owner} with a covariance component needs every offspring to "
+                "start from one common centre, but DominantRecombination draws "
+                "each coordinate from a uniformly chosen parent independently "
+                "per offspring; use IntermediateRecombination(), "
+                "WeightedRecombination(), or ES without a covariance component"
+            )
         if isinstance(self.step_size, OneFifthStepSize) and (mu != 1 or lam != 1):
             raise error_type(
                 f"{owner} with OneFifthStepSize implements the (1+1) "
@@ -357,6 +367,25 @@ class ES(Algorithm):
             One float column of one step size per decision variable.
         """
         return [_step_size_attribute(problem.dim)]
+
+    def on_population_change(
+        self,
+        population: Population,
+        removed: Any,
+        added: Any,
+    ) -> None:
+        """Leave learned adaptation state intact after external row changes.
+
+        Parameters
+        ----------
+        population : Population
+            The population after rows were replaced from outside.
+        removed : numpy.ndarray
+            Candidate identifiers removed by the change.
+        added : numpy.ndarray
+            Candidate identifiers added by the change.
+        """
+        del population, removed, added
 
     def check_problem(
         self, problem: ProblemView, population_size: int | None

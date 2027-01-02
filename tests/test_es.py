@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import math
 import pickle
+import warnings
 from typing import Any
 
 import numpy as np
@@ -17,6 +18,7 @@ from saealib import (
     ContinuousVariable,
     InequalityConstraint,
     IntegerVariable,
+    Islands,
     Optimizer,
     Problem,
     ReplaceComponent,
@@ -1662,6 +1664,85 @@ class TestESRuntime:
         algorithm.step_size = CSAStepSize()
         with pytest.raises(ValidationError, match="DominantRecombination"):
             algorithm._validate_for_dimension(2)
+
+    def test_covariance_and_dominant_recombination_are_refused(self):
+        with pytest.raises(ConfigurationError, match="DominantRecombination"):
+            ES(
+                4,
+                8,
+                rho=4,
+                recombination=DominantRecombination(),
+                covariance=FullCovariance(),
+            )
+        with pytest.raises(ConfigurationError, match="DominantRecombination"):
+            CMAES(lam=8, recombination=DominantRecombination())
+        algorithm = ES(4, 8, rho=4, recombination=DominantRecombination())
+        algorithm.covariance = FullCovariance()
+        with pytest.raises(ValidationError, match="DominantRecombination"):
+            algorithm._validate_for_dimension(2)
+
+    def test_live_covariance_and_dominant_recombination_are_rejected_atomically(
+        self, checked_runtime
+    ):
+        problem = sphere_problem_bounded_by_five()
+        cases = (
+            (
+                ES(4, 8, rho=4, recombination=DominantRecombination()),
+                "strategy.algorithm.covariance",
+                FullCovariance(),
+            ),
+            (
+                ES(4, 8, rho=4, covariance=FullCovariance()),
+                "strategy.algorithm.recombination",
+                DominantRecombination(),
+            ),
+            (
+                CMAES(lam=8),
+                "strategy.algorithm.recombination",
+                DominantRecombination(),
+            ),
+        )
+        for algorithm, position, replacement in cases:
+            optimizer = Optimizer(
+                problem.derive(),
+                strategy=Direct(algorithm=algorithm),
+                initializer=LHS(8, 6),
+                termination=max_gen(8),
+            )
+            with checked_runtime(optimizer, seed=4, on_rejection="stop") as runtime:
+                runtime.step()
+                runtime.step()
+                old_components = (
+                    runtime.optimizer.strategy.algorithm.covariance,
+                    runtime.optimizer.strategy.algorithm.recombination,
+                )
+                runtime.request(ReplaceComponent(position, replacement))
+                with pytest.raises(ReplacementRejectedError):
+                    runtime.step()
+                placed = runtime.optimizer.strategy.algorithm
+                assert placed.covariance is old_components[0]
+                assert placed.recombination is old_components[1]
+                status = runtime.step()
+                assert status.name == "ADVANCED"
+
+    def test_es_and_cmaes_run_in_islands_without_warnings(self, checked_runtime):
+        problem = _sphere_problem(4)
+        for make_algorithm in (lambda: ES(3, 9), lambda: CMAES(lam=8)):
+            islands = [
+                Optimizer(
+                    problem.derive(),
+                    strategy=Direct(algorithm=make_algorithm()),
+                    initializer=LHS(10, 10),
+                    termination=max_gen(8),
+                )
+                for _ in range(3)
+            ]
+            root = Islands(islands, problem=problem)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                with checked_runtime(root, seed=3) as runtime:
+                    runtime.run()
+            assert [str(item.message) for item in caught] == []
 
     def test_multi_objective_problem_is_refused_before_running(self):
         problem = _two_objective_problem()

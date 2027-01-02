@@ -8,7 +8,11 @@ from saealib._argument_checks import _finite_min, _positive_int
 from saealib._component_names import _component_name
 from saealib.algorithm.de._base import Base, _checked_donor_requirements
 from saealib.algorithm.de._control import Control
-from saealib.algorithm.de._helpers import _checked_component, _supports_child_rate
+from saealib.algorithm.de._helpers import (
+    _checked_component,
+    _child_rate_error,
+    _supports_child_rate,
+)
 from saealib.component.base import Component
 from saealib.component.parameters import updates
 from saealib.crossover._crossover import Crossover
@@ -59,10 +63,7 @@ def _checked_variant_configuration(
                 "supplies the crossover rate for each child"
             )
         if not _supports_child_rate(checked_crossover):
-            raise ConfigurationError(
-                f"{owner} needs a crossover that accepts a per-child rate when "
-                f"control is set, and {_component_name(checked_crossover)} does not"
-            )
+            raise ConfigurationError(_child_rate_error(owner, checked_crossover))
     resolved_f = (
         None
         if checked_control is not None

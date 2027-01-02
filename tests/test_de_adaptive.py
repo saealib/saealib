@@ -1178,7 +1178,7 @@ def test_current_to_rand_base_formula_and_no_crossover_passthrough() -> None:
     parents = np.stack([x[:2], np.array([[9.0, 9.0], [8.0, 8.0]])], axis=1)
     with standalone(crossover, problem=problem, rng=np.random.default_rng(0)):
         out = crossover.crossover_batch(parents, rng=_TapeRNG())
-        out_rate = crossover._crossover_batch_with_rate(
+        out_rate = crossover.crossover_batch_with_rate(
             parents, np.array([0.1, 0.9]), rng=_TapeRNG()
         )
     np.testing.assert_allclose(out[:, 0, :], parents[:, 1, :])
@@ -1883,6 +1883,139 @@ def test_ensemble_refuses_variant_count_change_after_allocation_learned(
         runtime.step()
         runtime.step()
         assert len(runtime.optimizer.observation.population) == 12
+
+
+def test_ensemble_also_refuses_partial_allowed_completion() -> None:
+    problem = _sphere()
+    ensemble = EnsembleDE(
+        [Variant(RandomBase(), 1, Binomial(), F=0.5)], CoDEAllocation()
+    )
+    strategy = Direct(algorithm=ensemble)
+    strategy.completion = "partial_allowed"
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=sl.initializer.LHS(4, 4),
+        termination=max_gen(1),
+    )
+    with pytest.raises(ConfigurationError, match=r"complete-batch|partial"):
+        optimizer.create_runtime(seed=0)
+
+
+def test_ensemble_accepts_variant_replacement_with_same_count_after_learning(
+    checked_runtime,
+) -> None:
+    def make_variants(count: int, *, f: float = 0.5) -> list[Variant]:
+        return [Variant(RandomBase(), 1, Binomial(rate=0.9), F=f) for _ in range(count)]
+
+    optimizer = Optimizer(
+        sl.benchmarks.sphere(n_var=4),
+        strategy=Direct(
+            algorithm=EnsembleDE(make_variants(2), SaDEAllocation(learning_period=2))
+        ),
+        initializer=sl.initializer.LHS(12, 12),
+        termination=sl.max_fe(120),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        for _ in range(4):
+            runtime.step()
+        allocation = runtime.optimizer.strategy.algorithm.allocation
+        assert allocation._learned_variant_count() == 2
+        original = list(runtime.optimizer.strategy.algorithm.variants)
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.variants", make_variants(2, f=0.7))
+        )
+        runtime.step()
+        current = runtime.optimizer.strategy.algorithm.variants
+        assert len(current) == 2
+        assert all(
+            left is not right for left, right in zip(current, original, strict=True)
+        )
+        assert pytest.approx(0.7) == current[0].F
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 12
+
+
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_ensemble_refuses_variant_count_reduction_after_allocation_learned(
+    mode: str, checked_runtime
+) -> None:
+    def make_variants(count: int) -> list[Variant]:
+        return [
+            Variant(RandomBase(), 1, Binomial(rate=0.9), F=0.5) for _ in range(count)
+        ]
+
+    optimizer = Optimizer(
+        sl.benchmarks.sphere(n_var=4),
+        strategy=Direct(
+            algorithm=EnsembleDE(make_variants(2), SaDEAllocation(learning_period=2))
+        ),
+        initializer=sl.initializer.LHS(12, 12),
+        termination=sl.max_fe(120),
+    )
+    with checked_runtime(optimizer, seed=0, on_rejection=mode) as runtime:
+        for _ in range(4):
+            runtime.step()
+        algorithm = runtime.optimizer.strategy.algorithm
+        assert algorithm.allocation._learned_variant_count() == 2
+        original = list(algorithm.variants)
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.variants", make_variants(1))
+        )
+        _reject_runtime_step(runtime, mode)
+        current = runtime.optimizer.strategy.algorithm.variants
+        assert len(current) == 2
+        assert all(left is right for left, right in zip(current, original, strict=True))
+        allocation = runtime.optimizer.strategy.algorithm.allocation
+        assert allocation._learned_variant_count() == 2
+        runtime.step()
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 12
+
+
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_ensemble_refuses_top_level_f_change(mode: str, checked_runtime) -> None:
+    problem = sphere_problem_bounded_by_five()
+    ensemble = EnsembleDE(
+        [Variant(RandomBase(), 1, Binomial(), F=0.5)], CoDEAllocation()
+    )
+    with pytest.raises(ConfigurationError, match="Variant"):
+        ensemble.set_params(F=0.7)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=ensemble),
+        initializer=sl.initializer.LHS(5, 5),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=43, on_rejection=mode) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "F", 0.7))
+        _reject_runtime_step(runtime, mode)
+        assert pytest.approx(0.5) == runtime.optimizer.strategy.algorithm.variants[0].F
+        runtime.step()
+
+
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_variant_refuses_invalid_f_update(mode: str, checked_runtime) -> None:
+    problem = sphere_problem_bounded_by_five()
+    variant = Variant(RandomBase(), 1, Binomial(), F=0.5)
+    for bad in (-0.1, float("nan")):
+        with pytest.raises(ValidationError):
+            variant.set_params(F=bad)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=EnsembleDE([variant], CoDEAllocation())),
+        initializer=sl.initializer.LHS(5, 5),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=44, on_rejection=mode) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm.variants[0]", "F", -0.1))
+        _reject_runtime_step(runtime, mode)
+        assert pytest.approx(0.5) == runtime.optimizer.strategy.algorithm.variants[0].F
+        runtime.step()
 
 
 def test_ensemble_validates_variant_minimum_and_current_to_rand_counts() -> None:

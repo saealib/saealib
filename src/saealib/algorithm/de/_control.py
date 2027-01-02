@@ -162,8 +162,9 @@ class Control(Component):
 
     A control part samples a mutation scale and crossover rate for each child
     and learns from the evaluated children of one generation.  Values travel
-    with the candidate rows in the ``F`` and ``CR`` population columns, so a
-    partial feedback delivery keeps each child's values beside its candidate.
+    with the candidate rows in the ``F`` and ``CR`` population columns, so
+    every returned child keeps its sampled values beside the candidate;
+    ``DE`` and ``EnsembleDE`` require complete feedback batches.
     """
 
     @abstractmethod

@@ -32,10 +32,12 @@ from saealib.algorithm.de import (
     CurrentToPBestBase,
     CurrentToRandBase,
     DominanceReplacement,
+    JADEControl,
     JDEControl,
     MidpointToParentMutantRepair,
     OneToOneReplacement,
     RandomBase,
+    RandomToBestBase,
     SHADEControl,
 )
 from saealib.comparator import NSGA2, SingleObjective
@@ -1341,6 +1343,27 @@ def test_de_invalid_parameter_changes_warn_and_keep_running(checked_runtime) -> 
         runtime.step()
 
 
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_de_refuses_f_change_when_control_is_set(mode: str, checked_runtime) -> None:
+    problem = sphere_problem_bounded_by_five()
+    de = DE(RandomBase(), 1, Binomial(), control=JDEControl())
+    with pytest.raises(ConfigurationError, match="F and control"):
+        de.set_params(F=0.7)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de),
+        initializer=sl.initializer.LHS(5, 5),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=38, on_rejection=mode) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "F", 0.7))
+        _reject_step(runtime, mode)
+        assert runtime.optimizer.strategy.algorithm.F is None
+        runtime.step()
+
+
 def test_de_requires_complete_batch_and_strategies_keep_running(
     checked_runtime,
 ) -> None:
@@ -1466,6 +1489,64 @@ def test_pre_selection_refuses_candidates_above_known_population(
             runtime.step()
         assert runtime.optimizer.strategy.n_candidates == 6
         runtime.step()
+
+
+def test_pre_selection_refuses_population_shrink_below_candidates(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import rbf_surrogate_manager
+
+    from saealib.acquisition import MeanPrediction
+    from saealib.core import ProblemView
+    from saealib.diagnostics import Severity
+    from saealib.strategy import PreSelection
+
+    problem = sl.benchmarks.sphere(n_var=4)
+    too_small = DE(RandomBase(), 1, Binomial(rate=0.9), population_size=8)
+    construction = PreSelection(
+        12,
+        6,
+        algorithm=too_small,
+        surrogate_manager=rbf_surrogate_manager(),
+        acquisition=MeanPrediction(),
+    )
+    diagnostics = construction.check_problem(ProblemView(problem), None)
+    assert any(
+        item.severity is Severity.ERROR and "12" in item.message and "8" in item.message
+        for item in diagnostics
+    )
+    construction_optimizer = Optimizer(
+        problem,
+        strategy=construction,
+        initializer=sl.initializer.LHS(24, 12),
+        termination=sl.max_fe(70),
+    )
+    with pytest.raises(ConfigurationError):
+        construction_optimizer.create_runtime(seed=0)
+
+    de = DE(RandomBase(), 1, Binomial(rate=0.9), population_size=12)
+    strategy = PreSelection(
+        12,
+        6,
+        algorithm=de,
+        surrogate_manager=rbf_surrogate_manager(),
+        acquisition=MeanPrediction(),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=sl.initializer.LHS(24, 12),
+        termination=sl.max_fe(70),
+    )
+    with checked_runtime(optimizer, seed=0, on_rejection="continue") as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 8))
+        with pytest.warns(RuntimeWarning, match="refused a change"):
+            runtime.step()
+        assert runtime.optimizer.strategy.algorithm.population_size == 12
+        runtime.run()
+        assert len(runtime.optimizer.observation.population) == 12
 
 
 def test_de_runtime_population_size_change_and_invalid_value(checked_runtime) -> None:
@@ -1847,6 +1928,9 @@ def test_custom_base_declares_minimum_population_and_check_problem_checks_it() -
     assert CurrentToBestBase().minimum_population(2) == 5
     assert CurrentToPBestBase().minimum_population(2) == 5
     assert CurrentToRandBase().minimum_population(1) == 4
+    assert RandomToBestBase().minimum_population(1) == 4
+    assert RandomToBestBase().minimum_population(2) == 6
+    assert RandomToBestBase().minimum_population(3) == 8
     with pytest.raises(ConfigurationError, match="at least 6"):
         DE(LimitedBase(), 1, Binomial(), population_size=5)
     accepted = DE(LimitedBase(), 1, Binomial(), population_size=6)
@@ -1863,12 +1947,27 @@ def test_custom_base_declares_minimum_population_and_check_problem_checks_it() -
     )
 
 
-def test_gde3_replaced_parent_archive_records_only_strictly_dominated_parents() -> None:
-    from saealib.algorithm.de._replacement import (
-        DominanceReplacement,
-        _comparison_cache,
-        _recorded_strict_outcome,
-    )
+def test_gde3_archive_and_jade_learning_use_only_strict_dominance() -> None:
+    seen: list[np.ndarray] = []
+
+    class RecordingArchiveBase(Base):
+        def __init__(self) -> None:
+            pass
+
+        def donor(
+            self,
+            x,
+            target_indices,
+            F,  # noqa: N803
+            *,
+            ranking,
+            archive,
+            n_differences,
+            rng,
+        ):
+            del F, ranking, n_differences, rng
+            seen.append(np.asarray(archive, dtype=float).copy())
+            return np.asarray(x[target_indices], dtype=float).copy()
 
     problem = Problem(
         lambda x: np.array([float(x[0] ** 2), float(x[1] ** 2)]),
@@ -1882,7 +1981,11 @@ def test_gde3_replaced_parent_archive_records_only_strictly_dominated_parents() 
     parent_f = [[1.0, 1.0], [0.6, 0.6], [0.2, 0.2]]
     child_x = [[0.5, 0.5], [0.2, 0.8], [0.5, 0.5]]
     child_f = [[0.5, 0.5], [0.2, 0.8], [0.5, 0.5]]
-    gde = GDE3(F=0.5, crossover=Binomial(rate=0.9), replaced_archive=1.0)
+    gde = GDE3(
+        base=RecordingArchiveBase(),
+        control=JADEControl(c=0.5),
+        replaced_archive=1.0,
+    )
     population = _population(
         problem,
         parent_x,
@@ -1897,25 +2000,23 @@ def test_gde3_replaced_parent_archive_records_only_strictly_dominated_parents() 
         template=gde,
         ids=[10, 11, 12],
         target_idx=[0, 1, 2],
-        f_scale=[0.5, 0.5, 0.5],
-        cr=[0.9, 0.9, 0.9],
+        f_scale=[0.2, 0.8, 0.4],
+        cr=[0.2, 0.8, 0.6],
     )
     comparator = NSGA2()
-    with _comparison_cache():
-        replacement = DominanceReplacement().replace(
-            population,
-            offspring,
-            parent_indices=np.array([0, 1, 2]),
+    with standalone(gde, problem=problem, rng=np.random.default_rng(0)):
+        updated = gde.tell(population, offspring, None, comparator=comparator)
+        assert 11 in updated.get_array("id")
+        assert gde.control.mu_f == pytest.approx(0.35)
+        assert gde.control.mu_cr == pytest.approx(0.35)
+        gde.ask(
+            updated,
+            Archive(_attrs(problem, gde)),
+            n_offspring=None,
             comparator=comparator,
         )
-        assert len(replacement) == 4
-        assert _recorded_strict_outcome(offspring, 0, population, 0) is True
-        assert _recorded_strict_outcome(offspring, 1, population, 1) is False
-        assert _recorded_strict_outcome(offspring, 2, population, 2) is False
-    with standalone(gde, problem=problem, rng=np.random.default_rng(0)):
-        gde.tell(population, offspring, None, comparator=comparator)
-    assert len(gde._archive_x) == 1
-    np.testing.assert_allclose(gde._archive_x[0], [1.0, 1.0])
+    assert len(seen) == 1
+    np.testing.assert_allclose(seen[0], [[1.0, 1.0]])
 
 
 def test_de_assembly_rejects_impossible_donor_counts_and_minimum_size() -> None:

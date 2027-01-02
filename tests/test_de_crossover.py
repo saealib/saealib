@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 import saealib as sl
-from saealib.crossover import Binomial, Exponential
-from saealib.exceptions import ValidationError
+from saealib.crossover import Binomial, Exponential, NoCrossover
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import build, to_spec
 
 
@@ -169,3 +169,91 @@ def test_binomial_works_with_ga_for_one_child_per_pair() -> None:
         runtime.step()
         runtime.step()
         assert len(runtime.optimizer.observation.population) == 4
+
+
+def test_binomial_subclass_public_rate_override_is_called_with_control() -> None:
+    called: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+
+    class CustomBinomial(Binomial):
+        def __init__(self) -> None:
+            super().__init__()
+
+        def crossover_batch_with_rate(self, parents_batch, rate, bounds=None, rng=None):
+            called.append((np.asarray(parents_batch).shape, np.asarray(rate).shape))
+            return super().crossover_batch_with_rate(
+                parents_batch, rate, bounds, rng=rng
+            )
+
+    algorithm = sl.algorithm.DE(
+        sl.algorithm.de.RandomBase(),
+        1,
+        CustomBinomial(),
+        control=sl.algorithm.de.JDEControl(),
+    )
+    optimizer = sl.Optimizer(
+        sl.benchmarks.sphere(n_var=4),
+        strategy=sl.strategy.Direct(algorithm=algorithm),
+        initializer=sl.initializer.LHS(6, 6),
+        termination=sl.max_gen(2),
+    )
+    with optimizer.create_runtime(seed=0) as runtime:
+        runtime.step()
+        runtime.step()
+    assert called == [((6, 2, 4), (6,))]
+
+
+@pytest.mark.parametrize("base", [Binomial, Exponential, NoCrossover])
+def test_builtin_crossover_subclass_overriding_batch_only_is_refused_with_control(
+    base,
+) -> None:
+    class BatchOnly(base):
+        def __init__(self) -> None:
+            super().__init__()
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            return super().crossover_batch(parents_batch, bounds, rng=rng)
+
+    with pytest.raises(ConfigurationError, match="crossover_batch_with_rate"):
+        sl.algorithm.DE(
+            sl.algorithm.de.RandomBase(),
+            1,
+            BatchOnly(),
+            control=sl.algorithm.de.JDEControl(),
+        )
+    with pytest.raises(ConfigurationError, match="crossover_batch_with_rate"):
+        sl.algorithm.de.Variant(
+            sl.algorithm.de.RandomBase(),
+            1,
+            BatchOnly(),
+            control=sl.algorithm.de.JDEControl(),
+        )
+    accepted = sl.algorithm.DE(sl.algorithm.de.RandomBase(), 1, BatchOnly(), F=0.5)
+    assert isinstance(accepted.crossover, BatchOnly)
+
+
+def test_exponential_rate_update_takes_effect() -> None:
+    crossover = Exponential(rate=0.0)
+    parents = _parents(4, 5)
+    before = crossover.crossover_batch(parents, rng=np.random.default_rng(3))[:, 0]
+    np.testing.assert_array_equal(before.sum(axis=1), 1.0)
+    crossover.set_params(rate=1.0)
+    after = crossover.crossover_batch(parents, rng=np.random.default_rng(3))[:, 0]
+    np.testing.assert_array_equal(after, 1.0)
+
+    runtime_crossover = Exponential(rate=0.0)
+    algorithm = sl.algorithm.DE(
+        sl.algorithm.de.RandomBase(), 1, runtime_crossover, F=0.5
+    )
+    optimizer = sl.Optimizer(
+        sl.benchmarks.sphere(n_var=4),
+        strategy=sl.strategy.Direct(algorithm=algorithm),
+        initializer=sl.initializer.LHS(4, 4),
+        termination=sl.max_gen(2),
+    )
+    with optimizer.create_runtime(seed=0) as runtime:
+        runtime.step()
+        runtime.request(sl.SetParameter("strategy.algorithm.crossover", "rate", 0.25))
+        runtime.step()
+        assert runtime.optimizer.strategy.algorithm.crossover.rate == pytest.approx(
+            0.25
+        )

@@ -73,7 +73,7 @@ class Binomial(Crossover):
     def _effective_rate(self) -> float:
         return _DEFAULT_RATE if self.rate is None else float(self.rate)
 
-    def _crossover_batch_with_rate(
+    def crossover_batch_with_rate(
         self,
         parents_batch: np.ndarray,
         rate: object,
@@ -107,7 +107,7 @@ class Binomial(Crossover):
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """Return one binomial child for each target and donor pair."""
-        return self._crossover_batch_with_rate(
+        return self.crossover_batch_with_rate(
             parents_batch, self._effective_rate(), bounds, rng
         )
 
@@ -143,7 +143,7 @@ class Exponential(Crossover):
     def _effective_rate(self) -> float:
         return _DEFAULT_RATE if self.rate is None else float(self.rate)
 
-    def _crossover_batch_with_rate(
+    def crossover_batch_with_rate(
         self,
         parents_batch: np.ndarray,
         rate: object,
@@ -183,7 +183,7 @@ class Exponential(Crossover):
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """Return one exponential child for each target and donor pair."""
-        return self._crossover_batch_with_rate(
+        return self.crossover_batch_with_rate(
             parents_batch, self._effective_rate(), bounds, rng
         )
 
@@ -204,7 +204,7 @@ class NoCrossover(Crossover):
     def __init__(self) -> None:
         super().__init__()
 
-    def _crossover_batch_with_rate(
+    def crossover_batch_with_rate(
         self,
         parents_batch: np.ndarray,
         rate: object,
@@ -226,9 +226,7 @@ class NoCrossover(Crossover):
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """Return the donor parent as the child."""
-        return self._crossover_batch_with_rate(
-            parents_batch, _DEFAULT_RATE, bounds, rng
-        )
+        return self.crossover_batch_with_rate(parents_batch, _DEFAULT_RATE, bounds, rng)
 
 
 __all__ = ["Binomial", "Exponential", "NoCrossover"]

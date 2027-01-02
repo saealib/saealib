@@ -95,8 +95,9 @@ class EnsembleDE(DE):
     -----
     Categorical variables are refused when the problem is checked.  Candidate
     rows carry ``target_idx``, ``variant_idx``, ``F``, and ``CR`` columns, so
-    partial feedback keeps each child's target and variant.  Each variant's
-    control learns only from the children of that variant.
+    every returned child keeps its target and variant metadata.  The algorithm
+    requires complete feedback batches, and each variant's control learns only
+    from the children of that variant.
     """
 
     _child_roles: ClassVar[Mapping[str, str]] = {

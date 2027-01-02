@@ -86,10 +86,18 @@ class PreSelection(_ScoredStrategyComponent):
     def check_problem(self, problem, population_size):
         """Refuse more candidates than a population-limited algorithm can ask."""
         diagnostics = list(super().check_problem(problem, population_size))
+        limit = population_size
+        configured = getattr(self.algorithm, "population_size", None)
         if (
-            population_size is not None
+            isinstance(configured, int)
+            and not isinstance(configured, bool)
+            and configured > 0
+        ):
+            limit = configured if limit is None else min(int(limit), configured)
+        if (
+            limit is not None
             and bool(getattr(self.algorithm, "_offspring_limited_by_population", False))
-            and self.n_candidates > int(population_size)
+            and self.n_candidates > int(limit)
         ):
             diagnostics.append(
                 Diagnostic(
@@ -98,8 +106,8 @@ class PreSelection(_ScoredStrategyComponent):
                     message=(
                         f"{_component_name(self)} asks for {self.n_candidates} "
                         f"candidates, but {_component_name(self.algorithm)} can "
-                        f"ask for at most {int(population_size)} child rows for a "
-                        f"population of {int(population_size)} rows"
+                        f"ask for at most {int(limit)} child rows for a "
+                        f"population of {int(limit)} rows"
                     ),
                     path=ContractPath(components=("strategy",)),
                     resolutions=(

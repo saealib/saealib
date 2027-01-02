@@ -19,6 +19,7 @@ from saealib.algorithm.de._base import _checked_donor_requirements
 from saealib.algorithm.de._control import Control
 from saealib.algorithm.de._helpers import (
     _checked_component,
+    _child_rate_error,
     _default_replacement,
     _default_survivor_selection,
     _supports_child_rate,
@@ -62,12 +63,6 @@ def _crossover_with_rates(
     bounds: tuple[np.ndarray, np.ndarray],
     rng: np.random.Generator,
 ) -> np.ndarray:
-    method = getattr(crossover, "_crossover_batch_with_rate", None)
-    if callable(method):
-        return cast(
-            np.ndarray,
-            method(parents_batch, rates, bounds, rng=rng),
-        )
     method = getattr(crossover, "crossover_batch_with_rate", None)
     if callable(method):
         return cast(
@@ -76,7 +71,9 @@ def _crossover_with_rates(
         )
     raise ConfigurationError(
         f"{_component_name(crossover)} cannot take per-child crossover rates, so it "
-        "cannot be used with a differential-evolution control"
+        "cannot be used with a differential-evolution control; provide a public "
+        "crossover_batch_with_rate(parents_batch, rates, bounds=None, rng=None) "
+        "method"
     )
 
 
@@ -342,10 +339,7 @@ class DE(Algorithm):
                     "supplies the crossover rate for each child"
                 )
             if not _supports_child_rate(self.crossover):
-                raise ConfigurationError(
-                    f"{owner} needs a crossover that accepts a per-child rate when "
-                    f"control is set, and {_component_name(self.crossover)} does not"
-                )
+                raise ConfigurationError(_child_rate_error(owner, self.crossover))
         self.control = checked_control
         self.F = (
             None
@@ -443,10 +437,7 @@ class DE(Algorithm):
                     "supplies the crossover rate for each child"
                 )
             if not _supports_child_rate(crossover):
-                raise ConfigurationError(
-                    f"{owner} needs a crossover that accepts a per-child rate when "
-                    f"control is set, and {_component_name(crossover)} does not"
-                )
+                raise ConfigurationError(_child_rate_error(owner, crossover))
         _checked_component(
             getattr(self, "replacement", None), "replacement", owner=owner
         )

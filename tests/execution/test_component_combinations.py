@@ -5,7 +5,8 @@ Short factor ids in case ids:
   ib=IndividualBased, gb=GenerationBased,
   ps=PreSelection.
 - algorithm: ga_*=GA with the named operators, pso=PSO,
-  pymoo_engine=Pymoo, deap_strategy=DeapGenerateUpdate.
+  pymoo_engine=Pymoo, deap_strategy=DeapGenerateUpdate,
+  ga_state_mutation=GA with StateMutation.
 - surrogate: global_rbf/local_rbf are Global/Local with RBF,
   rfr is SklearnRFR, pairwise is Pairwise.
 - planner: all=EvaluateAll, ratio=Ratio, topk=TopK;
@@ -130,6 +131,15 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
             "external_libraries.md/algorithm.md: DeapGenerateUpdate "
             "supports unconstrained single-objective continuous problems only; "
             "ConfigurationError from deap_algorithm._check_problem"
+        ),
+    ),
+    (
+        lambda c: c.get("algorithm") == "ga_state_mutation"
+        and c.get("problem") is not None
+        and c["problem"] in DISCRETE,
+        (
+            "StateMutation returns dense numeric candidates and cannot serve a "
+            "mixed-variable algorithm"
         ),
     ),
     (
@@ -415,6 +425,26 @@ def completion_cases(*, size: int = 2) -> list[CaseConfig]:
 
 PAIRWISE_CASES = completion_cases(size=2)
 _DEEP_PARTS = 4
+
+
+def test_user_components_have_complete_pairwise_coverage() -> None:
+    universe = _pair_universe()
+    covered = set().union(*(_tuple_set(case.as_dict(), 2) for case in PAIRWISE_CASES))
+    assert universe - covered == set()
+    for factor, value in (
+        ("algorithm", "ga_state_mutation"),
+        ("surrogate", "state"),
+    ):
+        pairs = [
+            pair
+            for pair in universe
+            if any(
+                pair[index] == factor and pair[index + 1] == value
+                for index in range(0, len(pair), 2)
+            )
+        ]
+        assert pairs
+        assert all(pair in covered for pair in pairs)
 
 
 def _case_id(case: CaseConfig) -> str:

@@ -15,6 +15,7 @@ import saealib.algorithm as _sl_algorithm
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 import saealib.surrogate.rbf_kernel as _sl_surrogate_rbf_kernel
+from _support.component_state_cases import StateMutation, StateSurrogate
 from saealib import (
     CategoricalVariable,
     ContinuousVariable,
@@ -145,6 +146,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "IntegerSBX",
         "OnePoint",
         "SBX",
+        "StateCrossover",
         "TwoPoint",
         "Uniform",
         "Deap",
@@ -174,7 +176,10 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "Categorical",
         "Gaussian",
         "IntegerUniform",
+        "NewArgumentMutation",
+        "ObjectDefaultMutation",
         "Polynomial",
+        "StateMutation",
         "Uniform",
         "Pymoo",
     ),
@@ -193,7 +198,13 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "PreSelection",
         "SteadyState",
     ),
-    "surrogate": ("RBF", "SklearnGPR", "SklearnRFR", "SklearnRFCClassification"),
+    "surrogate": (
+        "RBF",
+        "SklearnGPR",
+        "SklearnRFR",
+        "SklearnRFCClassification",
+        "StateSurrogate",
+    ),
     "surrogate_manager": (
         "Global",
         "Local",
@@ -469,6 +480,7 @@ _PROBLEM_PROFILES: dict[str, ProblemProfile] = {
 PROBLEM_PROFILES = tuple(_PROBLEM_PROFILES)
 ALGORITHM_NAMES = (
     "ga_blx_uniform",
+    "ga_state_mutation",
     "ga_sbx_poly",
     "ga_uniform_gaussian",
     "ga_onepoint_uniform",
@@ -481,7 +493,15 @@ ALGORITHM_NAMES = (
     "deap_strategy",
 )
 STRATEGY_NAMES = ("direct", "steady", "ib", "gb", "ps")
-SURROGATE_NAMES = ("none", "global_rbf", "local_rbf", "gpr", "rfr", "pairwise")
+SURROGATE_NAMES = (
+    "none",
+    "global_rbf",
+    "local_rbf",
+    "gpr",
+    "rfr",
+    "pairwise",
+    "state",
+)
 ACQUISITION_NAMES = (
     "mean",
     "ei",
@@ -664,6 +684,8 @@ def build_algorithm(name: str, problem: Problem) -> Any:
         return _sl_algorithm.Pymoo(_pymoo_engine(problem), allow_partial_tell=True)
     if name == "pso":
         return PSO()
+    if name == "ga_state_mutation":
+        return GA(BLXAlpha(0.7, 0.4), StateMutation(), Sequential(), Truncation())
     if name == "ga_discrete":
         return _ga_discrete()
     if name in {"ga_deap_ops", "ga_pymoo_ops"}:
@@ -731,6 +753,8 @@ def build_surrogate_manager(name: str, training_set: str) -> Any:
         return Global(SklearnRFR(n_estimators=1), selected)
     if name == "pairwise":
         return Pairwise(SklearnRFCClassification(n_estimators=1), selected)
+    if name == "state":
+        return Global(StateSurrogate(), selected)
     raise KeyError(name)
 
 

@@ -178,10 +178,12 @@ def test_binomial_subclass_public_rate_override_is_called_with_control() -> None
         def __init__(self) -> None:
             super().__init__()
 
-        def crossover_batch_with_rate(self, parents_batch, rate, bounds=None, rng=None):
-            called.append((np.asarray(parents_batch).shape, np.asarray(rate).shape))
+        def crossover_batch_with_rate(
+            self, parents_batch, rates, bounds=None, rng=None
+        ):
+            called.append((np.asarray(parents_batch).shape, np.asarray(rates).shape))
             return super().crossover_batch_with_rate(
-                parents_batch, rate, bounds, rng=rng
+                parents_batch, rates, bounds, rng=rng
             )
 
     algorithm = sl.algorithm.DE(
@@ -257,3 +259,43 @@ def test_exponential_rate_update_takes_effect() -> None:
         assert runtime.optimizer.strategy.algorithm.crossover.rate == pytest.approx(
             0.25
         )
+
+
+def test_binomial_override_uses_per_pair_rates_with_and_without_control() -> None:
+    shapes: list[tuple[int, ...]] = []
+
+    class PerPairBinomial(Binomial):
+        def crossover_batch_with_rate(
+            self, parents_batch, rates, bounds=None, rng=None
+        ):
+            shapes.append(np.asarray(rates).shape)
+            assert rng is not None
+            mask = (
+                rng.random((len(parents_batch), parents_batch.shape[2]))
+                < rates[:, None]
+            )
+            return np.where(mask, parents_batch[:, 1], parents_batch[:, 0])[:, None, :]
+
+    for control in (sl.algorithm.de.JDEControl(), None):
+        shapes.clear()
+        algorithm = sl.algorithm.DE(
+            sl.algorithm.de.RandomBase(), 1, PerPairBinomial(), control=control
+        )
+        sl.minimize(
+            sl.benchmarks.sphere(n_var=4),
+            strategy=sl.strategy.Direct(algorithm=algorithm),
+            max_fe=60,
+            pop_size=12,
+            seed=0,
+        )
+        assert shapes == [(12,)] * len(shapes)
+
+
+@pytest.mark.parametrize("base", [Binomial, Exponential, NoCrossover])
+def test_builtin_crossovers_accept_rates_keyword(base) -> None:
+    operator = base()
+    parents = _parents(2, 4)
+    child = operator.crossover_batch_with_rate(
+        parents, rates=np.array([0.2, 0.8]), rng=np.random.default_rng(0)
+    )
+    assert child.shape == (2, 1, 4)

@@ -76,10 +76,38 @@ class Binomial(Crossover):
     def crossover_batch_with_rate(
         self,
         parents_batch: np.ndarray,
-        rate: object,
+        rates: object,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
+        """Return one binomial child for each target and donor pair.
+
+        Parameters
+        ----------
+        parents_batch : ndarray
+            Array of shape ``(n, 2, dim)``.  ``parents_batch[:, 0]`` holds the
+            target parents and ``parents_batch[:, 1]`` holds the donor parents.
+        rates : float or array_like
+            Crossover probability in ``[0, 1]``.  A scalar applies to every
+            pair; a one-dimensional array must hold one probability per pair.
+        bounds : tuple of ndarray or None, optional
+            Ignored; accepted for compatibility with other crossover operators.
+        rng : numpy.random.Generator or None, optional
+            Random number generator.  ``None`` uses the operator's internal
+            generator.
+
+        Returns
+        -------
+        ndarray
+            Array of shape ``(n, 1, dim)`` containing one child per pair.
+
+        Raises
+        ------
+        ValidationError
+            If ``parents_batch`` does not have shape ``(n, 2, dim)`` or
+            ``rates`` is not a probability in ``[0, 1]`` or a matching
+            per-pair array.
+        """
         del bounds
         parents = np.asarray(parents_batch, dtype=float)
         if parents.ndim != 3 or parents.shape[1] != 2:
@@ -87,7 +115,7 @@ class Binomial(Crossover):
                 "Binomial crossover expects parents_batch with shape (n, 2, dim)"
             )
         count, _, dim = parents.shape
-        rates = _rate_array("rate", rate, count)
+        rate_values = _rate_array("rates", rates, count)
         generator = _operator_rng(self, rng)
         target = parents[:, 0, :]
         donor = parents[:, 1, :]
@@ -95,7 +123,7 @@ class Binomial(Crossover):
             return target[:, np.newaxis, :].copy()
         forced = generator.integers(0, dim, size=count)
         draws = generator.random((count, dim))
-        mask = draws <= rates[:, np.newaxis]
+        mask = draws <= rate_values[:, np.newaxis]
         mask[np.arange(count), forced] = True
         child = np.where(mask, donor, target)
         return child[:, np.newaxis, :]
@@ -108,7 +136,10 @@ class Binomial(Crossover):
     ) -> np.ndarray:
         """Return one binomial child for each target and donor pair."""
         return self.crossover_batch_with_rate(
-            parents_batch, self._effective_rate(), bounds, rng
+            parents_batch,
+            np.full(len(parents_batch), self._effective_rate(), dtype=float),
+            bounds,
+            rng,
         )
 
 
@@ -146,10 +177,38 @@ class Exponential(Crossover):
     def crossover_batch_with_rate(
         self,
         parents_batch: np.ndarray,
-        rate: object,
+        rates: object,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
+        """Return one exponential child for each target and donor pair.
+
+        Parameters
+        ----------
+        parents_batch : ndarray
+            Array of shape ``(n, 2, dim)``.  ``parents_batch[:, 0]`` holds the
+            target parents and ``parents_batch[:, 1]`` holds the donor parents.
+        rates : float or array_like
+            Crossover probability in ``[0, 1]``.  A scalar applies to every
+            pair; a one-dimensional array must hold one probability per pair.
+        bounds : tuple of ndarray or None, optional
+            Ignored; accepted for compatibility with other crossover operators.
+        rng : numpy.random.Generator or None, optional
+            Random number generator.  ``None`` uses the operator's internal
+            generator.
+
+        Returns
+        -------
+        ndarray
+            Array of shape ``(n, 1, dim)`` containing one child per pair.
+
+        Raises
+        ------
+        ValidationError
+            If ``parents_batch`` does not have shape ``(n, 2, dim)`` or
+            ``rates`` is not a probability in ``[0, 1]`` or a matching
+            per-pair array.
+        """
         del bounds
         parents = np.asarray(parents_batch, dtype=float)
         if parents.ndim != 3 or parents.shape[1] != 2:
@@ -157,7 +216,7 @@ class Exponential(Crossover):
                 "Exponential crossover expects parents_batch with shape (n, 2, dim)"
             )
         count, _, dim = parents.shape
-        rates = _rate_array("rate", rate, count)
+        rate_values = _rate_array("rates", rates, count)
         generator = _operator_rng(self, rng)
         target = parents[:, 0, :]
         donor = parents[:, 1, :]
@@ -171,7 +230,7 @@ class Exponential(Crossover):
             active = np.ones(count, dtype=bool)
             columns = np.arange(count)
             for offset in range(1, dim):
-                active &= draws[:, offset - 1] < rates
+                active &= draws[:, offset - 1] < rate_values
                 mask[columns, (start + offset) % dim] = active
         child = np.where(mask, donor, target)
         return child[:, np.newaxis, :]
@@ -184,7 +243,10 @@ class Exponential(Crossover):
     ) -> np.ndarray:
         """Return one exponential child for each target and donor pair."""
         return self.crossover_batch_with_rate(
-            parents_batch, self._effective_rate(), bounds, rng
+            parents_batch,
+            np.full(len(parents_batch), self._effective_rate(), dtype=float),
+            bounds,
+            rng,
         )
 
 
@@ -207,11 +269,35 @@ class NoCrossover(Crossover):
     def crossover_batch_with_rate(
         self,
         parents_batch: np.ndarray,
-        rate: object,
+        rates: object,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
-        del rate, bounds, rng
+        """Return the donor parent as the child for each pair.
+
+        Parameters
+        ----------
+        parents_batch : ndarray
+            Array of shape ``(n, 2, dim)``.  ``parents_batch[:, 0]`` holds the
+            target parents and ``parents_batch[:, 1]`` holds the donor parents.
+        rates : float or array_like
+            Ignored; accepted so that parameter controls can be attached.
+        bounds : tuple of ndarray or None, optional
+            Ignored; accepted for compatibility with other crossover operators.
+        rng : numpy.random.Generator or None, optional
+            Ignored; no random material is consumed.
+
+        Returns
+        -------
+        ndarray
+            Array of shape ``(n, 1, dim)`` containing one donor child per pair.
+
+        Raises
+        ------
+        ValidationError
+            If ``parents_batch`` does not have shape ``(n, 2, dim)``.
+        """
+        del rates, bounds, rng
         parents = np.asarray(parents_batch, dtype=float)
         if parents.ndim != 3 or parents.shape[1] != 2:
             raise ValidationError(
@@ -226,7 +312,12 @@ class NoCrossover(Crossover):
         rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """Return the donor parent as the child."""
-        return self.crossover_batch_with_rate(parents_batch, _DEFAULT_RATE, bounds, rng)
+        return self.crossover_batch_with_rate(
+            parents_batch,
+            np.full(len(parents_batch), _DEFAULT_RATE, dtype=float),
+            bounds,
+            rng,
+        )
 
 
 __all__ = ["Binomial", "Exponential", "NoCrossover"]

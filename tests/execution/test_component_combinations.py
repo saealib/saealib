@@ -70,17 +70,25 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRate,
 )
-from saealib.algorithm import DeapGenerateUpdate
+from saealib.algorithm import GA, DeapGenerateUpdate, DuplicateElimination
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
     GenerationStartEvent,
 )
+from saealib.crossover import BLXAlpha
 from saealib.execution.step_status import StepStatus
 from saealib.initializer import LHS
+from saealib.mutation import Mutation, Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import Population
 from saealib.repair import BoundReflect
-from saealib.strategy import IndividualBased, OptimizationStrategy, Proposal
+from saealib.strategy import (
+    Direct,
+    IndividualBased,
+    OptimizationStrategy,
+    Proposal,
+)
 from saealib.surrogate import SklearnGPR, Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.manager import Composite, Global, Local, Pairwise, Single
@@ -88,6 +96,7 @@ from saealib.surrogate.rows import Nearest
 from saealib.surrogate.training_set import (
     KNNConstraintObjective,
 )
+from saealib.survivor_selection import Truncation
 from saealib.transform import BoundsScaling, Log, StandardScaling
 
 DISCRETE = {"single_min_integer", "single_max_categorical"}
@@ -542,6 +551,12 @@ def _verify_change(
                 f"set_population_size did not leave another step for "
                 f"{_case_text(case)}: step={runtime.optimizer.observation.step}"
             )
+        observation = runtime.optimizer.observation
+        if len(observation.population) != 3:
+            raise AssertionError(
+                f"set_population_size published {len(observation.population)} rows, "
+                f"expected 3 for {_case_text(case)}"
+            )
         return
     if not new_events:
         raise AssertionError(
@@ -608,11 +623,30 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
             while status is not StepStatus.FINISHED:
                 status = runtime.step()
             _verify_change(
-                runtime, case, command, events, before_events, version_before
+                runtime,
+                case,
+                command,
+                events,
+                before_events,
+                version_before,
             )
+        _assert_ga_survivor_count(runtime.optimizer.observation, case)
         predictions = _prediction_count(runtime.optimizer.observation)
     if case.surrogate != "none" and predictions <= 0:
         raise AssertionError(f"surrogate predict was not called for {_case_text(case)}")
+
+
+def _assert_ga_survivor_count(observation: Any, case: CaseConfig) -> None:
+    for position in observation.tree:
+        component = observation.tree[position]
+        if isinstance(component, GA) and component.population_size is not None:
+            count = len(observation.population)
+            expected = int(component.population_size)
+            if count != expected:
+                raise AssertionError(
+                    f"GA published {count} survivors, expected {expected} for "
+                    f"{_case_text(case)}"
+                )
 
 
 def _empty_initializer() -> Any:
@@ -757,6 +791,7 @@ def _run_multi(case: CaseConfig) -> None:
             runtime.run()
             for island in runtime.optimizer.islands:
                 snapshots.capture(island.observation)
+                _assert_ga_survivor_count(island.observation, case)
                 _check_observation(
                     runtime,
                     island.observation,
@@ -804,6 +839,7 @@ def _run_multi(case: CaseConfig) -> None:
             raise AssertionError(f"child optimization did not run: {_case_text(case)}")
         for observation in observations:
             snapshots.capture(observation)
+            _assert_ga_survivor_count(observation, case)
             _check_observation(runtime, observation, recorder, snapshots)
             if case.surrogate != "none" and _prediction_count(observation) <= 0:
                 raise AssertionError(
@@ -1000,6 +1036,130 @@ def test_repair_parts_apply_in_order_before_evaluation(
         runtime.run()
     assert recorder.objective_calls
     np.testing.assert_allclose(recorder.objective_calls[0].x, expected)
+
+
+def test_runtime_population_size_sets_published_population_and_offspring(
+    checked_runtime: Any,
+) -> None:
+    offspring_counts: list[int] = []
+
+    class RecordingGA(GA):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            offspring = super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+            offspring_counts.append(len(offspring))
+            return offspring
+
+    algorithm = RecordingGA(
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
+        population_size=6,
+    )
+    optimizer = Optimizer(
+        Problem(
+            lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+        ),
+        strategy=Direct(algorithm=algorithm),
+        initializer=FixedInitializer(
+            [
+                [-4.0, -3.0],
+                [-3.0, -2.0],
+                [-2.0, -1.0],
+                [1.0, 2.0],
+                [2.0, 3.0],
+                [3.0, 4.0],
+            ]
+        ),
+        termination=max_steps(3),
+    )
+    with checked_runtime(optimizer, seed=24) as runtime:
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 3))
+        runtime.step()
+        assert offspring_counts[-1] == 3
+        assert len(runtime.optimizer.observation.population) == 3
+
+
+def test_duplicate_elimination_compares_repaired_candidates_with_the_population(
+    checked_runtime: Any,
+) -> None:
+    evaluated: list[np.ndarray] = []
+    mutation_calls: list[int] = []
+
+    def collapsing_mutation(calls: list[int]) -> Mutation:
+        class CollapsingMutation(Mutation):
+            def __init__(self) -> None:
+                self.prob = 1.0
+                self.prob_var = 1.0
+
+            def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+                del mutate_range, rng
+                calls.append(1)
+                if len(calls) == 1:
+                    rows = np.tile(
+                        [[1.5, 0.7], [-0.5, 0.7]],
+                        ((len(candidates_batch) + 1) // 2, 1),
+                    )
+                else:
+                    rows = np.column_stack(
+                        [
+                            np.linspace(0.1, 0.4, len(candidates_batch)),
+                            np.linspace(0.2, 0.5, len(candidates_batch)),
+                        ]
+                    )
+                return rows[: len(candidates_batch)]
+
+        return CollapsingMutation()
+
+    def objective(x: Any) -> float:
+        row = np.asarray(x, dtype=float)
+        evaluated.append(row.copy())
+        return float(np.sum(row**2))
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(
+            n_offspring=4,
+            algorithm=GA(
+                BLXAlpha(prob=0.0, alpha=0.4),
+                collapsing_mutation(mutation_calls),
+                Tournament(2),
+                Truncation(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitializer([[0.5, 0.7], [0.2, 0.1], [0.3, 0.2], [0.4, 0.3]]),
+        termination=max_steps(2),
+        repair=BoundReflect(),
+    )
+    with checked_runtime(optimizer, seed=71) as runtime:
+        runtime.step()
+        parents = runtime.optimizer.observation.population.get_array("x").copy()
+        evaluated.clear()
+        runtime.step()
+    assert len(mutation_calls) >= 2
+    for row in evaluated:
+        assert not np.isclose(parents, row, atol=1e-16, rtol=0.0).all(axis=1).any()
 
 
 def test_explicit_log_and_objective_scaling_keep_problem_units(

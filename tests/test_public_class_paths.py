@@ -310,6 +310,8 @@ def _registered_component(name: str, target: type) -> object:
         return target(n_candidates=10, n_select=2)
     if name == "surrogate.RBF":
         return target(kernel=Gaussian())
+    if name == "survivor_selection.RVEA":
+        return target(reference_points=[[0.0, 1.0], [1.0, 0.0]])
     if name == "surrogate.manager.Local":
         return target(surrogate=RBF(kernel=Gaussian()))
     if name == "surrogate.manager.Single":

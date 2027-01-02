@@ -1,0 +1,280 @@
+"""Tests for the dependency-free Kriging surrogate."""
+
+from __future__ import annotations
+
+import copy
+import pickle
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from saealib.exceptions import ValidationError
+from saealib.registry import build, get, to_spec
+from saealib.surrogate import Kriging, RegressionSurrogate
+from saealib.surrogate.training_set import Data
+
+TRAIN_X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+TRAIN_Y = np.array([0.2, 1.1, -0.4, 2.0])
+TEST_X = np.array([[0.25, 0.5], [0.75, -0.25], [2.0, 1.0]])
+
+
+def _target(name: str = "f[0]", levels: object = None) -> SimpleNamespace:
+    return SimpleNamespace(name=name, levels=levels)
+
+
+def _data(*targets: SimpleNamespace) -> Data:
+    return Data(n_features=2, targets=targets)
+
+
+def _reference_gp(
+    train_x: np.ndarray,
+    train_y: np.ndarray,
+    test_x: np.ndarray,
+    length_scales: np.ndarray,
+    nugget: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def kernel(left: np.ndarray, right: np.ndarray) -> np.ndarray:
+        scaled_left = left[:, None, :] / length_scales
+        scaled_right = right[None, :, :] / length_scales
+        distance = np.sqrt(
+            np.maximum(0.0, np.sum((scaled_left - scaled_right) ** 2, axis=-1))
+        )
+        scaled = np.sqrt(5.0) * distance
+        return (1.0 + scaled + (5.0 / 3.0) * distance**2) * np.exp(-scaled)
+
+    covariance = kernel(train_x, train_x) + nugget * np.eye(len(train_x))
+    inverse = np.linalg.inv(covariance)
+    cross = kernel(test_x, train_x)
+    mean = cross @ inverse @ train_y
+    posterior = kernel(test_x, test_x) - cross @ inverse @ cross.T
+    posterior = 0.5 * (posterior + posterior.T)
+    return mean, np.sqrt(np.maximum(0.0, np.diag(posterior))), posterior
+
+
+def test_kriging_is_registered_regression_surrogate_with_defaults() -> None:
+    assert get("surrogate.Kriging") is Kriging
+    assert issubclass(Kriging, RegressionSurrogate)
+    assert Kriging.provides_uncertainty is True
+    assert Kriging.independent_outputs is True
+    model = Kriging()
+    assert model.length_scale == 1.0
+    assert model.nugget == 1e-10
+    assert model.length_scales is None
+    assert model.n_features_in_ is None
+    assert model.n_obj is None
+
+
+def test_kriging_matches_closed_form_matern52_ard_posterior() -> None:
+    model = Kriging(length_scale=(0.8, 1.4), nugget=0.05)
+    model.fit(TRAIN_X, TRAIN_Y)
+    prediction = model.predict(TEST_X)
+    length_scales = np.array([0.8, 1.4])
+    expected_mean, expected_std, expected_cov = _reference_gp(
+        TRAIN_X, TRAIN_Y[:, None], TEST_X, length_scales, 0.05
+    )
+    np.testing.assert_allclose(prediction.value, expected_mean, rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(
+        prediction.std,
+        np.repeat(expected_std[:, None], 1, axis=1),
+        rtol=1e-10,
+        atol=1e-10,
+    )
+    np.testing.assert_allclose(
+        prediction.quantities["objective"].covariance,
+        expected_cov,
+        rtol=1e-10,
+        atol=1e-10,
+    )
+    np.testing.assert_allclose(model.length_scales, length_scales)
+    assert prediction.x is not None
+    np.testing.assert_array_equal(prediction.x, TEST_X)
+
+
+def test_kriging_interpolates_training_targets_with_small_nugget() -> None:
+    model = Kriging()
+    model.fit(TRAIN_X, TRAIN_Y)
+    prediction = model.predict(TRAIN_X)
+    np.testing.assert_allclose(prediction.value[:, 0], TRAIN_Y, rtol=1e-7, atol=1e-7)
+    assert np.all(prediction.std >= 0.0)
+
+
+def test_kriging_forecasts_each_objective_independently() -> None:
+    rng = np.random.default_rng(4)
+    train_y = rng.normal(size=(len(TRAIN_X), 2))
+    model = Kriging(length_scale=0.9, nugget=0.02)
+    model.fit(TRAIN_X, train_y)
+    prediction = model.predict(TEST_X)
+    assert prediction.value.shape == (len(TEST_X), 2)
+    assert prediction.std is not None
+    assert prediction.std.shape == (len(TEST_X), 2)
+    covariance = prediction.quantities["objective"].covariance
+    assert covariance is not None
+    assert covariance.shape == (len(TEST_X), len(TEST_X), 2)
+    for column in range(2):
+        separate = Kriging(length_scale=0.9, nugget=0.02)
+        separate.fit(TRAIN_X, train_y[:, column])
+        single = separate.predict(TEST_X)
+        np.testing.assert_allclose(
+            prediction.value[:, column], single.value[:, 0], rtol=1e-10, atol=1e-10
+        )
+        np.testing.assert_allclose(
+            prediction.std[:, column], single.std[:, 0], rtol=1e-10, atol=1e-10
+        )
+        np.testing.assert_allclose(
+            covariance[:, :, column],
+            single.quantities["objective"].covariance,
+            rtol=1e-10,
+            atol=1e-10,
+        )
+
+
+def test_kriging_broadcasts_scalar_length_scale_and_tracks_hyperparameters() -> None:
+    model = Kriging(length_scale=2.5, nugget=0.1)
+    model.fit(TRAIN_X, TRAIN_Y)
+    np.testing.assert_allclose(model.length_scales, [2.5, 2.5])
+    assert model.n_features_in_ == 2
+    assert model.n_obj == 1
+    fitted = model.predict(TEST_X)
+    model.set_params(length_scale=(0.5, 3.0), nugget=0.2)
+    assert model.length_scale == (0.5, 3.0)
+    assert model.nugget == 0.2
+    assert model.length_scales is None
+    with pytest.raises(RuntimeError, match="fitted"):
+        model.predict(TEST_X)
+    model.fit(TRAIN_X, TRAIN_Y)
+    np.testing.assert_allclose(model.length_scales, [0.5, 3.0])
+    assert not np.allclose(model.predict(TEST_X).value, fitted.value)
+
+
+@pytest.mark.parametrize(
+    "length_scale",
+    [
+        0.0,
+        -1.0,
+        float("nan"),
+        float("inf"),
+        True,
+        False,
+        "1.0",
+        None,
+        [],
+        [1.0, 0.0],
+        [1.0, float("nan")],
+        [1.0, -2.0],
+        [True, 1.0],
+        [[1.0, 2.0]],
+    ],
+)
+def test_kriging_rejects_invalid_length_scale(length_scale) -> None:
+    with pytest.raises(ValidationError, match="length_scale"):
+        Kriging(length_scale=length_scale)
+
+
+@pytest.mark.parametrize(
+    "nugget",
+    [-1e-12, float("nan"), float("inf"), float("-inf"), True, False, "0.1", None],
+)
+def test_kriging_rejects_invalid_nugget(nugget) -> None:
+    with pytest.raises(ValidationError, match="nugget"):
+        Kriging(nugget=nugget)
+
+
+def test_kriging_rejects_invalid_hyperparameter_assignment() -> None:
+    model = Kriging(length_scale=1.5, nugget=0.01)
+    with pytest.raises(ValidationError, match="length_scale"):
+        model.set_params(length_scale=0.0)
+    with pytest.raises(ValidationError, match="nugget"):
+        model.set_params(nugget=-1.0)
+    assert model.length_scale == 1.5
+    assert model.nugget == 0.01
+
+
+@pytest.mark.parametrize(
+    ("train_x", "train_y"),
+    [
+        (np.empty((0, 2)), np.empty((0, 1))),
+        (np.array([0.0, 1.0]), np.array([0.0])),
+        (np.empty((2, 0)), np.array([0.0, 1.0])),
+        (np.array([[0.0, np.nan]]), np.array([0.0])),
+        (np.array([[0.0, np.inf]]), np.array([0.0])),
+        (TRAIN_X, np.zeros((3, 1))),
+        (TRAIN_X, np.full((4, 1), np.nan)),
+        (TRAIN_X, np.empty((4, 0))),
+        (TRAIN_X, np.array([1.0, 2.0, 3.0])),
+    ],
+)
+def test_kriging_fit_rejects_invalid_training_arrays(train_x, train_y) -> None:
+    with pytest.raises(ValidationError):
+        Kriging().fit(train_x, train_y)
+
+
+def test_kriging_refuses_per_feature_length_scale_width_mismatch() -> None:
+    model = Kriging(length_scale=(1.0, 2.0, 3.0))
+    with pytest.raises(ValidationError, match="features"):
+        model.fit(TRAIN_X, TRAIN_Y)
+    assert model.length_scales is None
+    assert isinstance(model._check_training_rows(TRAIN_X, 1), str)
+
+
+def test_kriging_rejects_singular_covariance_when_nugget_is_zero() -> None:
+    duplicate_x = np.array([[0.0, 0.0], [0.0, 0.0]])
+    model = Kriging(nugget=0.0)
+    with pytest.raises(ValidationError, match="increase nugget"):
+        model.fit(duplicate_x, np.array([0.0, 1.0]))
+    assert model.length_scales is None
+    with pytest.raises(RuntimeError, match="fitted"):
+        model.predict(duplicate_x)
+
+
+def test_kriging_predict_validates_state_and_queries() -> None:
+    model = Kriging()
+    with pytest.raises(RuntimeError, match="fitted"):
+        model.predict(TEST_X)
+    model.fit(TRAIN_X, TRAIN_Y)
+    single = model.predict(TRAIN_X[0])
+    assert single.value.shape == (1, 1)
+    empty = model.predict(np.empty((0, 2)))
+    assert empty.value.shape == (0, 1)
+    assert empty.std is not None and empty.std.shape == (0, 1)
+    assert empty.quantities["objective"].covariance.shape == (0, 0)
+    for bad in (
+        np.array([0.0, 1.0, 2.0]),
+        np.zeros((2, 3)),
+        np.array([[0.0, np.nan]]),
+        np.zeros((2, 1, 2)),
+    ):
+        with pytest.raises(ValidationError):
+            model.predict(bad)
+
+
+def test_kriging_check_fit_and_row_checks_describe_real_targets() -> None:
+    model = Kriging()
+    assert model.check_fit(_data(_target("f[0]"), _target("g[0]"))) is True
+    reason = model.check_fit(_data(_target("f[0]", (0, 1))))
+    assert isinstance(reason, str) and reason
+    assert model._check_training_rows(TRAIN_X, 1) is True
+    for bad in (np.empty((0, 2)), np.array([0.0, 1.0]), np.array([[np.nan, 0.0]])):
+        refusal = model._check_training_rows(bad, 1)
+        assert isinstance(refusal, str) and refusal
+
+
+def test_kriging_copy_deepcopy_pickle_and_spec_roundtrip_preserve_predictions() -> None:
+    model = Kriging(length_scale=(0.8, 1.2), nugget=0.03)
+    model.fit(TRAIN_X, TRAIN_Y)
+    expected = model.predict(TEST_X)
+    for duplicate in (
+        copy.copy(model),
+        copy.deepcopy(model),
+        pickle.loads(pickle.dumps(model)),
+    ):
+        actual = duplicate.predict(TEST_X)
+        np.testing.assert_allclose(actual.value, expected.value)
+        np.testing.assert_allclose(actual.std, expected.std)
+        assert duplicate.provides_uncertainty is True
+    rebuilt = build(to_spec(model))
+    assert isinstance(rebuilt, Kriging)
+    assert rebuilt.length_scale == (0.8, 1.2)
+    assert rebuilt.nugget == 0.03
+    rebuilt.fit(TRAIN_X, TRAIN_Y)
+    np.testing.assert_allclose(rebuilt.predict(TEST_X).value, expected.value)

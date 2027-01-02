@@ -10,14 +10,14 @@ from saealib.algorithm import GA, PSO
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ValidationError
 from saealib.mutation import Uniform
-from saealib.parent_selection import Sequential
+from saealib.parent_selection import Random, Roulette, Sequential
 from saealib.registry import build, get
 from saealib.strategy import GenerationBased, IndividualBased, PreSelection
-from saealib.surrogate import RBF
+from saealib.surrogate import RBF, Kriging, Quadratic
 from saealib.surrogate.manager import Local
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import KNNObjective
-from saealib.survivor_selection import Truncation
+from saealib.survivor_selection import RVEA, Truncation
 
 
 class TestBuiltinComponentsRegistered:
@@ -26,6 +26,8 @@ class TestBuiltinComponentsRegistered:
         [
             ("algorithm.GA", GA),
             ("algorithm.PSO", PSO),
+            ("surrogate.Kriging", Kriging),
+            ("surrogate.Quadratic", Quadratic),
             ("surrogate.RBF", RBF),
             ("surrogate.manager.Local", Local),
             ("surrogate.training_set.KNNObjective", KNNObjective),
@@ -34,7 +36,10 @@ class TestBuiltinComponentsRegistered:
             ("strategy.PreSelection", PreSelection),
             ("crossover.BLXAlpha", BLXAlpha),
             ("mutation.Uniform", Uniform),
+            ("parent_selection.Random", Random),
+            ("parent_selection.Roulette", Roulette),
             ("parent_selection.Sequential", Sequential),
+            ("survivor_selection.RVEA", RVEA),
             ("survivor_selection.Truncation", Truncation),
         ],
     )
@@ -218,6 +223,8 @@ BUILTIN_REGISTRY_NAMES = (
     "mutation.Sequence",
     "mutation.Swap",
     "mutation.Uniform",
+    "parent_selection.Random",
+    "parent_selection.Roulette",
     "parent_selection.Sequential",
     "problem.ViolationAggregator",
     "repair.BoundReflect",
@@ -228,6 +235,8 @@ BUILTIN_REGISTRY_NAMES = (
     "strategy.IndividualBased",
     "strategy.PreSelection",
     "strategy.SteadyState",
+    "surrogate.Kriging",
+    "surrogate.Quadratic",
     "surrogate.RBF",
     "surrogate.fit_scope.PerCandidate",
     "surrogate.fit_scope.Shared",
@@ -245,6 +254,7 @@ BUILTIN_REGISTRY_NAMES = (
     "surrogate.training_set.F",
     "surrogate.training_set.G",
     "surrogate.training_set.KNNObjective",
+    "survivor_selection.RVEA",
     "survivor_selection.Truncation",
     "termination.Termination",
     "termination.f_target",

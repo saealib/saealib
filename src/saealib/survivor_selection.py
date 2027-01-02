@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import numbers
 from abc import abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._argument_checks import _non_negative_int
 from saealib._rng import _operator_rng
 from saealib.component.base import Component
 from saealib.component.roles import (
@@ -16,6 +18,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Population
 from saealib.registry import register
 
@@ -176,7 +179,243 @@ class Truncation(SurvivorSelection):
         return result[:n_survivors]
 
 
+def _validate_reference_points(value: Any) -> np.ndarray:
+    try:
+        reference_points = np.asarray(value, dtype=float)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValidationError(
+            "reference_points must be convertible to a finite 2-D array"
+        ) from error
+    if reference_points.ndim != 2:
+        raise ValidationError("reference_points must be a 2-D array")
+    if reference_points.shape[0] < 2:
+        raise ValidationError("reference_points must contain at least 2 points")
+    if reference_points.shape[1] == 0:
+        raise ValidationError("reference_points must have at least one objective")
+    if not np.all(np.isfinite(reference_points)):
+        raise ValidationError("reference_points must contain only finite values")
+    norms = np.linalg.norm(reference_points, axis=1)
+    if not np.all(np.isfinite(norms)) or np.any(norms <= 0.0):
+        raise ValidationError("reference_points rows must have finite positive norms")
+    copy = np.array(reference_points, dtype=float, order="C", copy=True)
+    copy.setflags(write=False)
+    return copy
+
+
+def _validate_alpha(value: Any) -> float:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+        raise ValidationError("alpha must be a finite real number greater than 0")
+    number = float(value)
+    if not np.isfinite(number) or number <= 0.0:
+        raise ValidationError("alpha must be a finite real number greater than 0")
+    return number
+
+
+def _reference_geometry(
+    reference_points: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    norms = np.linalg.norm(reference_points, axis=1)
+    directions = reference_points / norms[:, None]
+    dot_products = directions @ directions.T
+    angles = np.arccos(np.clip(dot_products, -1.0, 1.0))
+    np.fill_diagonal(angles, np.inf)
+    minimum_angles = angles.min(axis=1)
+    if np.any(minimum_angles <= 1e-12):
+        raise ValidationError("reference_points must not contain duplicate directions")
+    return directions, minimum_angles
+
+
+@register("survivor_selection.RVEA")
+class RVEA(SurvivorSelection):
+    """Reference-vector-guided environmental selection for RVEA.
+
+    The selection translates each row of the objective matrix by the minimum
+    objective vector after converting maximization directions to minimization,
+    associates every row with the reference vector of smallest acute angle,
+    computes the angle-penalized distance
+
+    ``d = (1 + M * (t / t_max)^alpha * theta / gamma) * ||f'||``,
+
+    where ``M`` is the number of objectives, ``theta`` is the angle to the
+    associated reference vector, and ``gamma`` is that reference vector's
+    smallest angle to another reference vector. One elitist with minimum APD is
+    selected for each non-empty niche. When ``n_survivors`` differs from the
+    number of non-empty niches, the best niches are kept or the best remaining
+    rows by APD fill the requested count, so exactly ``n_survivors`` indices are
+    returned and the component works with ``GA(population_size=...)``.
+
+    Reference points are normalized to unit direction vectors internally. They
+    must be distinct directions; duplicates are refused. Objective value
+    translation respects the comparator's direction (maximization is negated
+    before taking minima). Constraint violations are not used by this selection.
+
+    The progress ratio comes from ``progress.ratio`` when the component is bound
+    to a run or standalone block with a known evaluation bound. Otherwise, such
+    as in an unbound direct call, it defaults to ``1.0`` so the angle penalty is
+    active and the result stays deterministic. ``first_child`` is accepted for
+    the common survivor-selection interface and ignored because RVEA ranks the
+    whole pool.
+
+    References
+    ----------
+    :cite:`cheng2016rvea`: Cheng, R., Jin, Y., Olhofer, M., & Sendhoff, B.
+    (2016). A reference vector guided evolutionary algorithm for many-objective
+    optimization. *IEEE Transactions on Evolutionary Computation*, 20(5),
+    773-791.
+    """
+
+    reads = ("progress.ratio",)
+
+    def __init__(self, reference_points: np.ndarray, alpha: float = 2.0) -> None:
+        self._reference_points = _validate_reference_points(reference_points)
+        self.alpha = _validate_alpha(alpha)
+        self._directions, self._minimum_angles = _reference_geometry(
+            self._reference_points
+        )
+
+    @property
+    def reference_points(self) -> np.ndarray:
+        """Return the configured reference points as a read-only array."""
+        return self._reference_points
+
+    def _progress_ratio(self) -> float:
+        try:
+            ratio = float(self.progress.ratio)
+        except ConfigurationError:
+            return 1.0
+        if not np.isfinite(ratio):
+            return 1.0
+        return float(np.clip(ratio, 0.0, 1.0))
+
+    def select(
+        self,
+        pool: Population,
+        n_survivors: int,
+        rng: np.random.Generator | None = None,
+        *,
+        first_child: int | None = None,
+        comparator: Comparator,
+    ) -> np.ndarray:
+        """Select survivors by reference-vector-guided APD elitism.
+
+        Parameters
+        ----------
+        pool : Population
+            Selection pool to rank as a whole.
+        n_survivors : int
+            Number of survivors to select.
+        rng : numpy.random.Generator or None, optional
+            Random number generator, unused by deterministic RVEA selection.
+        first_child : int or None, optional
+            Row index where offspring begin; accepted and ignored because RVEA
+            ranks the whole pool.
+        comparator : Comparator
+            Comparator whose objective direction defines maximization and
+            minimization.
+
+        Returns
+        -------
+        np.ndarray
+            Indices of selected survivors in the pool.
+
+        Raises
+        ------
+        ValidationError
+            If ``n_survivors`` is invalid or exceeds the pool, the pool has no
+            usable objective matrix, the objective dimension does not match the
+            reference points, or the objectives have non-finite values.
+        """
+        del rng, first_child
+        requested = _non_negative_int("n_survivors", n_survivors)
+        n_rows = len(pool)
+        if n_rows == 0:
+            if requested == 0:
+                return np.empty(0, dtype=np.intp)
+            raise ValidationError(
+                "survivor_selection.RVEA needs a non-empty pool to select "
+                f"{requested} survivor(s)"
+            )
+        if requested > n_rows:
+            raise ValidationError(
+                f"n_survivors={requested} exceeds the pool size {n_rows}"
+            )
+        try:
+            objective = np.asarray(pool.get_array("f"), dtype=float)
+        except KeyError as error:
+            raise ValidationError(
+                "survivor_selection.RVEA needs a pool with an 'f' column"
+            ) from error
+        if objective.ndim != 2 or objective.shape[0] != n_rows:
+            raise ValidationError(
+                "survivor_selection.RVEA needs an objective matrix with one row "
+                "per pool row"
+            )
+        n_objectives = objective.shape[1]
+        if n_objectives != self._directions.shape[1]:
+            raise ValidationError(
+                "reference_points have "
+                f"{self._directions.shape[1]} objectives, but the pool has "
+                f"{n_objectives}"
+            )
+        if not np.all(np.isfinite(objective)):
+            raise ValidationError(
+                "survivor_selection.RVEA needs finite objective values"
+            )
+        if requested == 0:
+            return np.empty(0, dtype=np.intp)
+        direction = getattr(comparator, "direction", None)
+        if direction is None:
+            direction_array = np.full(n_objectives, -1.0)
+        else:
+            direction_array = np.asarray(direction, dtype=float).reshape(-1)
+            if direction_array.shape != (n_objectives,):
+                raise ValidationError(
+                    f"direction has {direction_array.size} entries, but the pool "
+                    f"has {n_objectives} objectives"
+                )
+        minimization = objective * (-direction_array)
+        translated = minimization - np.min(minimization, axis=0)
+        norms = np.linalg.norm(translated, axis=1)
+        dots = translated @ self._directions.T
+        cosines = np.zeros((n_rows, self._directions.shape[0]), dtype=float)
+        nonzero = norms > 0.0
+        np.divide(dots, norms[:, None], out=cosines, where=nonzero[:, None])
+        np.clip(cosines, -1.0, 1.0, out=cosines)
+        associated = np.argmax(cosines, axis=1)
+        row_indices = np.arange(n_rows)
+        angles = np.arccos(cosines[row_indices, associated])
+        gamma = self._minimum_angles[associated]
+        ratio = self._progress_ratio()
+        penalty_scale = n_objectives * (ratio**self.alpha)
+        apd = (1.0 + penalty_scale * (angles / gamma)) * norms
+        niche_best: dict[int, int] = {}
+        niche_best_apd: dict[int, float] = {}
+        for row in range(n_rows):
+            niche = int(associated[row])
+            value = float(apd[row])
+            if niche not in niche_best or value < niche_best_apd[niche]:
+                niche_best[niche] = row
+                niche_best_apd[niche] = value
+        niches = sorted(niche_best)
+        if len(niches) > requested:
+            kept = sorted(
+                sorted(niches, key=lambda niche: (niche_best_apd[niche], niche))[
+                    :requested
+                ]
+            )
+            selected = [niche_best[niche] for niche in kept]
+        else:
+            selected = [niche_best[niche] for niche in niches]
+            if len(selected) < requested:
+                chosen = set(selected)
+                remaining = [row for row in range(n_rows) if row not in chosen]
+                remaining.sort(key=lambda row: (float(apd[row]), row))
+                selected.extend(remaining[: requested - len(selected)])
+        return np.asarray(selected, dtype=np.intp)
+
+
 __all__ = [
+    "RVEA",
     "SurvivorSelection",
     "Truncation",
 ]

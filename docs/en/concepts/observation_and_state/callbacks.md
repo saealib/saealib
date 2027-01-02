@@ -68,7 +68,7 @@ Each later step around a strategy fires `GenerationStartEvent` before {term}`pro
 Events delivered after a publication keep their order when a handler fails.
 This covers a generation publication, the initial publication, child publication events before their parent, a commit point's evaluation-request events and `ConfigurationCommittedEvent`, queued `RoleCallEvent` notifications, and the end of the run.
 When a handler raises an exception or `KeyboardInterrupt`, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
-Later failures are collected during {term}`delivery <delivery>` and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
+Later failures are collected during {term}`delivery <delivery>` and attached as notes to the first exception afterwards. If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
 The published state stays published, the run stays usable, and the next `step()` advances.
 Registration changes made during delivery affect later handlers as they do in direct `CallbackManager.dispatch(event)`: unregistering a handler before its turn prevents its call.
 

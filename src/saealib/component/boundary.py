@@ -626,12 +626,10 @@ def _guard_inputs(
     except BaseException as error:
         failure = _restore_input_backups(backups)
         if failure is not None:
-            add_note = getattr(error, "add_note", None)
-            if add_note is not None:
-                add_note(
-                    "restoring an input after the failure also failed: "
-                    f"{type(failure).__name__}: {failure}"
-                )
+            error.add_note(
+                "restoring an input after the failure also failed: "
+                f"{type(failure).__name__}: {failure}"
+            )
         raise
     else:
         changed = [backup for backup in backups if backup.changed()]

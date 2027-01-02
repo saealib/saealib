@@ -281,14 +281,12 @@ def _declares(root: Any, name: str) -> bool:
 
 
 def _add_exception_note(error: BaseException, note: str) -> None:
-    """Attach *note* to *error* on every supported Python version."""
-    add_note = getattr(error, "add_note", None)
-    if add_note is not None:
-        try:
-            add_note(note)
-            return
-        except (AttributeError, TypeError):
-            pass
+    """Attach *note* to *error*, handling an exception that refuses notes."""
+    try:
+        error.add_note(note)
+        return
+    except (AttributeError, TypeError):
+        pass
     notes = getattr(error, "__notes__", None)
     if notes is None:
         setattr(error, "__notes__", [note])

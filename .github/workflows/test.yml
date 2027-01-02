@@ -27,6 +27,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
+          prune-cache: true
           python-version: ${{ matrix.python-version }}
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
@@ -59,6 +60,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
+          prune-cache: true
           python-version: "3.12"
       - name: Set up Python 3.12
         run: uv python install 3.12

@@ -33,6 +33,7 @@ When `Problem.evaluation_adapter` is set, `sl.evaluator.Serial` and `sl.evaluato
 Using `sl.evaluator.Joblib` requires the `parallel` extra (`pip install saealib[parallel]`); if not installed, it raises `ImportError` at construction time.
 Besides its default `"loky"` (a process pool serializing with cloudpickle), `backend` accepts `"threading"`, `"multiprocessing"`, and the name of a third-party backend registered with joblib, such as `"dask"` or `"ray"`. saealib is tested with the first three only.
 With more than one worker, `"multiprocessing"` needs a problem that `pickle` can serialize, so define its functions at module level; any other problem is refused with a `ValidationError`.
+On Linux with Python 3.14 or newer, scripts that use several processes need an `if __name__ == "__main__":` guard, and custom components must be registered at module level.
 An exception that cannot be sent back from a worker process fails its row as an `EvaluationError` holding the type name and message.
 With `"loky"`, a worker process that dies fails every row of its request, because the row that caused it is unknown; a retry runs in a new worker. `"multiprocessing"` does not notice a dead worker, and the request never ends, so use `"loky"` when the evaluation can crash.
 In configurations using multiple `sl.evaluator.Joblib`s at once, such as an island model, CPU cores can end up over-reserved.

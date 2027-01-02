@@ -126,7 +126,7 @@ The condition receives the observation the run published.
 ```python
 import saealib as sl
 termination = sl.termination.Termination(
-    max_fe(500),
+    sl.max_fe(500),
     lambda state: state.archive.get_array("f")[:, 0].min() < 1e-4,
 )
 ```
@@ -154,7 +154,7 @@ flowchart LR
 ```
 
 ```python
-optimizer = Optimizer(problem, termination=max_fe(100))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(100))
 with optimizer.create_runtime(seed=0) as runtime:
     history = []
     for state in runtime.iterate():

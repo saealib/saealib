@@ -112,6 +112,8 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 実行可能な解が1つもない場合、既定の基準では単目的は`cv`が最小の最初の行を使い、多目的問題の`result.front()`は`cv`が最小の行のうち非劣な解を返します。
 明示した基準では独自の制約規則を保ち、規則の段が最小の行をその基準で順位付けします。
 
+0.1.0の`Problem.eps_cv`はなくなりました。報告される実行可能性は制約定義（`result.feasible`または上の制約ごとの判定）が決め、探索側の緩和は`sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)`です。
+
 ## 違反の集約と修復をカスタマイズする
 
 `Problem`は制約を評価し、制約定義から実行可能性を決めます。違反の集約や目的値の補正は行いません。

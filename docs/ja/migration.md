@@ -6,19 +6,486 @@ page_type: guide
 
 # 移行ガイド
 
-このページは、以前の`0.2.0`ベータ（基準コミット`df97a8bb7`）の公開APIと現在の公開APIの対応を示します。コンポーネント、基底クラス、コントローラーは単数形の種類モジュールに置かれ、`import saealib as sl`を使って`sl.crossover.SBX`のように参照します（以前の`sl.CrossoverSBX`や`sl.crossover.CrossoverSBX`の代わりです）。入口、イベント、コマンド、問題定義、終了条件、例外、共有データ型はルートに残ります。
+このページは、saealib 0.1.0から0.2.0b1へ移行するための手引きです。以前の0.2.0開発スナップショットで使われた名前の対応表も末尾に残しています。
 
-Pythonの旧名には動作するエイリアスがありません。古いモジュールパスをimportしたり`importlib.util.find_spec()`で調べたりすると、新しい場所を示す`ModuleNotFoundError`になり、移動先がない場合は公開をやめたことを示します。`from`による古い名前のimportも同様です。古い属性やメソッドを読むと`AttributeError`になり、組み込みコンポーネントの古い属性への代入や宣言は`ConfigurationError`、`feedback_builder=`、`history_channels=`、`channels=`のような古いコンストラクタ・関数のキーワード引数は`TypeError`になり、いずれも現在の綴りを示します。レジストリ名の参照やspecの構築は`ValidationError`になり、現在の登録名または移動先を示します。移動先のない名前（以前の`saealib.space.representation`の名前など）は、行き先を示さず公開をやめたことを示すエラーになります。以前の`0.2.0`ベータで登録されていた62個の短いレジストリ名は歴史的な組み込み名です。修飾のない名前が変換されるのはこの62個だけで、`register()`はそれらを拒否してモジュール修飾された組み込み名を示します。独自コンポーネントは自分のクラス名、モジュールパス、引数、属性を保ちます。
+新しい環境では、まずこのベータをバージョン固定でインストールします。バージョンを固定すれば`--pre`なしで入ります：`pip install "saealib==0.2.0b1"`。既存の0.1.0インストールは`pip install --upgrade "saealib==0.2.0b1"`でアップグレードします。バージョンを固定しない`pip install --pre saealib`と`pip install --upgrade --pre saealib`は最新の対象プレリリースを追いますが、`--pre`は依存関係のプレリリースも許可します。執筆時点では安定版の`scipy 1.18.1`ではなく`scipy 2.0.0rc1`が選ばれました。0.1.0がすでに入っている環境で`--upgrade`を付けずに`pip install --pre saealib`を実行すると、要件をすでに満たす0.1.0が残ることもあります。
 
-組み込みのログメッセージは、公開モジュール名のロガー`saealib.surrogate`（サロゲートの数値警告とデバッグメッセージ）と`saealib.callback`（世代の進捗と警告メッセージ）を使います。これらのロガーを設定してください。以前のモジュール名`saealib.surrogate.rbf`または`saealib.callback.handlers`に設定しても効果はありません。
+0.2.0ではPython 3.10のサポートを終了します（Python 3.10は2026年10月にEOL）。0.2.0はPython 3.11から3.15までをサポートするため、Python 3.10の利用者は0.1.0にとどまってください。
 
-保存済みプリセットは別です。`load_preset()`、`minimize()`、`maximize()`、`Optimizer.from_problem_file(..., preset=...)`は、`schema_version`が1、2、3のプリセット文書（省略時は1として扱う）を読み込み、検証の前に読み込み境界で一度だけ`schema_version: 4`の現在の形に変換します。変換で直すのは下の生成された表に載る名前だけで、引数を改名した戦略のコンストラクタでは移動した`feedback_builder`キーも`feedback`に移します。通常の文字列値、`$literal`のキーと素の文字列値、利用者のモジュールパス、`shared`の値は書かれたまま残ります。修飾のないコンポーネント名は62個の歴史的な登録名だけを変換するため、改名された名前と似た名前の利用者コンポーネントは自分の名前を保ちます。スキーマバージョン4の文書は書かれたまま使い、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は現在の形と`schema_version: 4`を書きます。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。乱数ストリームはコンポーネント木の中の位置から作られるため、乱数を使う独自のフィードバックは、位置が`strategy.feedback_builder`から`strategy.feedback`に変わったことで同じシードでも異なる値を返すことがあります。
+0.2.0b1は破壊的な変更を含むリリースです。0.1.0のパイプラインとステージによる組み立てを、コンポーネントの役割、コンストラクターで構成する`Optimizer`、コミットポイントで変更を反映する`Runtime`に置き換えます。コンポーネントはルートパッケージから種類別モジュールに移り、`import saealib as sl`を使って参照します。たとえば`sl.GA`は`sl.algorithm.GA`に、`sl.CrossoverSBX`は`sl.crossover.SBX`に、`sl.RBFSurrogate`は`sl.surrogate.RBF`になります。入口、イベント、コマンド、問題定義、終了条件、例外はルートに残ります。共有フレームワーク型は`saealib.core`（例：`sl.core.OptimizationState`）、評価器のインターフェース型は`saealib.evaluator`（例：`sl.evaluator.EvaluationResult`）、トランジション型は`saealib.transition`にあります。廃止されたPython名に動作するエイリアスはありません。
 
-`ExperimentConfig.from_yaml()`が読む実験設定YAMLと、`read_hdf5_trial()`が読むHDF5試行のメタデータは、読み込み境界で以前のトップレベルの`history_channels`キーを`record`に変換します。どちらも`history_channels`と`record`の両方を含む文書は拒否します。実験から参照するプリセットは、試行のオプティマイザーを組み立てるときに同じプリセット変換を通ります。新しい実験設定ファイル、試行の`meta.json`、HDF5メタデータは`record`を書き、ライブラリは既存の`meta.json`を読まず変換もしません。
+## 高レベルAPIから始める
 
-単独の出力は変換しません。`Configuration.to_spec()`と`registry.to_spec()`はスキーマバージョンを持たず、現在の公開パスまたは登録名を使うspecを出力します。`build_from_spec()`、`registry.build()`、`registry.get()`は以前の名前を変換せず、既知の以前の名前では現在の移動先を示す`ValidationError`を送出し、それ以外は未知の名前またはパスとして報告します。ルートから公開されていた文字列定数は、それぞれの文字列リテラルに置き換わります。
+通常の問題では`minimize()`と`maximize()`の呼び出し方は変わりません。0.1.0のREADMEクイックスタートは0.2.0b1でもそのまま実行できますが、同じシードの結果は変わります。[エラーにならずに変わること](#changes-without-error)を参照してください。
 
-下の表は基準コミットの公開APIと現在のソースから生成しています。変更された公開モジュール、名前、パス、レジストリ名、シグネチャとキーワード引数、メンバーと診断、保存設定、削除された文字列定数を扱います。旧形式の例はこのページにだけ置いています。
+```python
+import numpy as np
+from saealib import minimize
+
+
+def sphere(x):
+    return np.sum(x**2)
+
+
+result = minimize(
+    sphere,
+    dim=5,
+    lb=[-5.0] * 5,
+    ub=[5.0] * 5,
+    max_fe=500,
+    seed=0,
+)
+
+print(result.x, result.f)
+```
+
+`history_channels=`は`record=`に置き換えます。`max_fe`はステップの合間に確認する緩い上限で、始まったステップはそれを超えることがあり、初期候補が`max_fe`より多い場合もすべての初期候補を評価します。決して超えない厳密な上限には`Problem.hard_max_fe`を設定します。0.1.0では`saealib.FidelityEvaluation`と`saealib.FidelityPromotion`がルートと`saealib.policies`から公開されていました。現在は`sl.evaluation_planner.Fidelity`と`sl.evaluation_planner.FidelityPromotion`で、importはできますが、それらを含む構成は実行前に`ConfigurationError`（`fidelity_planner_unavailable`）で拒否されます。置き換えまでは独自の`sl.evaluation_planner.EvaluationPlanner`を使います。
+
+## OptimizerとRuntime
+
+`Optimizer`はコンポーネントをコンストラクター引数で受け取り、`create_runtime()`が実行の設定を受け取ります。これらをオプティマイザーに設定していた0.1.0のメソッドは削除されました。`strategy`、`algorithm`、`surrogate`、`acquisition`、`initializer`、`termination`、`comparator`、`repair`、`violation_aggregator`、`shared`を`Optimizer(...)`に渡し、`create_runtime(seed=..., evaluator=..., record=...)`でRuntimeを作り、`runtime.result()`で結果を読みます。保存済みプリセットの書き出しには`saealib.save_preset(optimizer, path)`を使います。読み込みは`sl.load_preset(preset)`で得た引数を`Optimizer(...)`に渡し、問題ファイルには`Optimizer.from_problem_file(path, preset=...)`を使います。次の表は削除された0.1.0の各メソッドを対応付けます。
+
+| 0.1.0のメソッド | 0.2.0b1での置き換え |
+|---|---|
+| `set_algorithm()`、`set_surrogate_manager()`、`set_acquisition()`、`set_strategy()`、`set_initializer()`、`set_termination()` | コンポーネントを`Optimizer(...)`に渡します：`strategy=`、`algorithm=`、`surrogate=`、`acquisition=`、`initializer=`、`termination=` |
+| `set_surrogate(surrogate, n_neighbors=50)` | `Optimizer(..., surrogate=sl.surrogate.manager.Local(surrogate, training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)), acquisition=sl.acquisition.MeanPrediction())`。0.1.0ではこのメソッドが`LocalSurrogateManager`と`MeanPrediction`の両方を設定していました。 |
+| `set_evaluation_planner(planner)` | 戦略のコンストラクターに`evaluation_planner=planner`を渡します |
+| `set_feedback_builder(builder)` | 戦略のコンストラクターに`feedback=builder`を渡します |
+| `set_seed(seed)` | `optimizer.create_runtime(seed=seed)` |
+| `set_evaluator(evaluator)` | `optimizer.create_runtime(evaluator=evaluator)` |
+| `set_history(tables)` | `optimizer.create_runtime(record=tables)` |
+| `set_async_evaluation_scheduler(scheduler)` | 補充対応の戦略と`sl.evaluator.Async`を使います。例：`Optimizer(problem, strategy=sl.strategy.SteadyState(...)).create_runtime(evaluator=sl.evaluator.Async(sl.evaluator.Serial(), max_workers=..., max_pending=...))`。補充対応の`sl.strategy.SteadyState`は、保留中のaskが1つしかないアルゴリズムや作業中の個体群の全行を更新するアルゴリズム（`PSO`など）を拒否します。拒否の文は、提案を待ってそのようなアルゴリズムを実行できる`sl.strategy.Direct()`を示します。`sl.strategy.Direct()`と`sl.evaluator.Async(...)`を組み合わせます |
+| `set_preset(preset)` | `sl.load_preset(preset)`は`Optimizer(...)`のキーワード引数（トップレベルのoptimizerプリセットでは`{"optimizer": ...}`）を返します。問題ファイルには`Optimizer.from_problem_file(path, preset=...)`を使います |
+| `save_preset()` | `saealib.save_preset(optimizer, path)` |
+| `set_instance_name(name)` | 削除。置き換えはありません |
+| `run()`、`iterate()` | `create_runtime()`で作ったRuntimeの`runtime.run()`、`runtime.iterate()`、`runtime.step()` |
+| `run_from()`、`iterate_from()` | チェックポイントの保存と再開とともに削除。新しい実行は`runtime.run()`または`runtime.iterate()`で始めます |
+| `resolve_defaults()` | 削除。`create_runtime()`が既定値を埋めて構成を準備し、`Optimizer.validate()`と`diagnose()`が結果を報告します |
+
+たとえば`optimizer.create_runtime(seed=0, evaluator=sl.evaluator.Serial(), record=["summary", "evaluation"])`が`set_seed(0)`、`set_evaluator(SerialEvaluator())`、`set_history(["summary", "evaluation"])`を置き換えます。
+
+変更前（0.1.0）:
+
+```python
+import numpy as np
+from saealib import (
+    GA,
+    IndividualBasedStrategy,
+    MeanPrediction,
+    Optimizer,
+    Problem,
+    Termination,
+    max_fe,
+)
+from saealib.operators import (
+    CrossoverBLXAlpha,
+    MutationUniform,
+    SequentialSelection,
+    TruncationSelection,
+)
+from saealib.surrogate import GaussianKernel, LocalSurrogateManager, RBFSurrogate
+
+problem = Problem(
+    lambda x: np.sum(x**2),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = (
+    Optimizer(problem, seed=0)
+    .set_algorithm(
+        GA(
+            crossover=CrossoverBLXAlpha(0.7, 0.4),
+            mutation=MutationUniform(0.3),
+            parent_selection=SequentialSelection(),
+            survivor_selection=TruncationSelection(),
+        )
+    )
+    .set_surrogate_manager(
+        LocalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
+    )
+    .set_acquisition(MeanPrediction())
+    .set_strategy(IndividualBasedStrategy(evaluation_ratio=0.1))
+    .set_termination(Termination(max_fe(500)))
+)
+state = optimizer.run()
+```
+
+変更後（0.2.0b1）:
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: np.sum(x**2),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = sl.Optimizer(
+    problem,
+    algorithm=sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
+    ),
+    surrogate=sl.surrogate.manager.Local(
+        sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    ),
+    acquisition=sl.acquisition.MeanPrediction(),
+    strategy=sl.strategy.IndividualBased(evaluation_ratio=0.1),
+    termination=sl.Termination(sl.max_fe(500)),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+    result = runtime.result()
+print(result.fe, result.x, result.f)
+```
+
+`runtime.run()`は最後の観測を返し、`runtime.iterate()`は進行する各観測を順に返し、`runtime.step()`は1ステップ進めます。コンポーネントやパラメータの変更は`runtime.request(...)`、`runtime.optimizer.pending`、または`runtime.add_controller(...)`で登録したコントローラーで行い、次のコミットポイントで反映されます。
+
+## 0.1.0のモジュールパス
+
+次の0.1.0のパスは変更または削除されました。モジュールが残ると書いた行以外は、0.2.0b1ではimportできません。4つの0.1.0の親パス`saealib.operators`、`saealib.policies`、`saealib.execution.initializer`、`saealib.execution.evaluator`はimport finderに登録されているため、保存済みプリセットが使う61個の0.1.0クラスパスを含め、これらの下のパスをimportすると現在の公開移動先を示す`ModuleNotFoundError`になります。表にあるその他の0.1.0だけのモジュールパスは登録されておらず、移動先を示さない通常の`ModuleNotFoundError`になります。表の現在のパスを使ってください。このページの後半の表は、`saealib.acquisition`、`saealib.callback`、`saealib.surrogate`、`saealib.comparators`、`saealib.strategies`、`saealib.operators`の中の0.1.0の名前も扱います。
+
+| 0.1.0のパス | 現在のパス |
+|---|---|
+| `saealib.optimizer` | `saealib.Optimizer`、`saealib.execution.optimizer` |
+| `saealib.policies` | `saealib.evaluation_planner`、`saealib.feedback` |
+| `saealib.policies.evaluation` | `saealib.evaluation_planner` |
+| `saealib.policies.feedback` | `saealib.feedback` |
+| `saealib.stages`、`saealib.pipeline` | 削除。コンポーネントの役割、戦略、コントローラー、トランジション、`Runtime`を使います |
+| `saealib.context` | `saealib.core.OptimizationState`（`Result.ctx`もあります） |
+| `saealib.defaults` | `saealib.load_preset`、`saealib.save_preset`。同梱プリセットは内部実装です |
+| `saealib.operators` | `saealib.crossover`、`saealib.mutation`、`saealib.parent_selection`、`saealib.survivor_selection`、`saealib.algorithm`、`saealib.repair` |
+| `saealib.operators.crossover`、`deap_crossover`、`pymoo_crossover` | `saealib.crossover` |
+| `saealib.operators.mutation`、`deap_mutation`、`pymoo_mutation`、`representation` | `saealib.mutation` |
+| `saealib.operators.selection` | `saealib.parent_selection`、`saealib.survivor_selection` |
+| `saealib.operators.dedup` | `saealib.algorithm` |
+| `saealib.operators.repair` | `saealib.repair` |
+| `saealib.islands` | `saealib.execution.Islands`（`saealib.Islands`もあります） |
+| `saealib.profiles`、`saealib.profiles.vector` | 削除。標準のベクトル動作は組み込みになりました |
+| `saealib.utils.indicators` | `saealib.indicators`（`saealib.hypervolume`などのルート関数もあります） |
+| `saealib.utils.weight_vectors` | `saealib.indicators`、`saealib.uniform_weight_vectors` |
+| `saealib.core.contracts`、`saealib.core.compiler`、`saealib.core.state` | 公開をやめました。`saealib.component`の役割と`saealib.core`の共有型を使います |
+| `saealib.checkpoint` | モジュールは残りますが、保存と再開には対応しません |
+
+たとえば、`from saealib.operators import CrossoverSBX, MutationPolynomial, SequentialSelection, TruncationSelection`は、`sl.crossover.SBX`、`sl.mutation.Polynomial`、`sl.parent_selection.Sequential`、`sl.survivor_selection.Truncation`に置き換えます。
+
+## 0.1.0からのその他のAPI変更
+
+- `ConstraintHandler`、`StaticToleranceHandler`、`EpsilonConstraintHandler`、`GradientRepairHandler`は削除されました。`Problem`に`handler=`、`comparator=`、`eps_cv=`、`eps_obj=`を渡すと、置き換え先を示す`ValidationError`になります。構築後に同じ属性へ代入すること（`problem.comparator = ...`、`problem.eps_cv = ...`、`problem.handler = ...`、`problem.eps_obj = ...`）も`ValidationError`で拒否されます。代わりに`comparator=`、`repair=`、`violation_aggregator=`を`Optimizer(...)`または`minimize()`/`maximize()`へ渡し、`constraint_rule`と`eps_obj`はコンパレーターに設定します。
+
+| 0.1.0 | 0.2.0b1 |
+|---|---|
+| `ConstraintHandler`、`StaticToleranceHandler` | ハンドラーは省略します。制約が各自の許容幅を持ち（`EqualityConstraint(tolerance=...)`の既定は`1e-4`、以前は`1e-6`）、コンパレーターの規則の`eps_cv`の既定は`0`、以前は`1e-6`です。追加設定は`Optimizer(repair=..., violation_aggregator=..., comparator=...)`で行います |
+| `EpsilonConstraintHandler(schedule)` | コンパレーターの`constraint_rule`に`sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)`を設定し、`runtime.add_controller()`で`sl.controller.EpsilonSchedule`を登録します。`linear_epsilon_schedule`と`exponential_epsilon_schedule`は残ります。以前の`|h|`と`g`の2乗の集約には、等式の許容幅を保ったまま生の`g`を読む`sl.problem.ViolationAggregator`を使います |
+| `GradientRepairHandler()` | `Optimizer(repair=sl.repair.Gradient(...))` |
+| `Problem(comparator=..., eps_cv=..., eps_obj=...)` | `Optimizer(comparator=...)`、`minimize(comparator=...)`、または`maximize(comparator=...)`。そのコンパレーターに`constraint_rule`と`eps_obj`を設定します |
+
+- ステージ、パイプライン、グラフ拡張のAPI（`Stage`、`Pipeline`、`Branch`、`Loop`、`Repeat`、`Condition`、`stage_component`、各ステージクラス）は削除されました。`sl.component.Component`を継承し、役割のメソッドを実装します：`Algorithm.ask()`/`tell()`、`OptimizationStrategy.propose()`/`apply_results()`、`Initializer.initial_candidates()`、`Surrogate.fit()`/`predict()`、`AcquisitionFunction.prepare()`/`evaluate()`、`FeedbackBuilder.build()`、`EvaluationPlanner.plan()`、`Repair.repair()`。実行中の変更には`sl.transition`の型と`Runtime`へのリクエストを使います。0.1.0の古い`initialize(self, provider, problem)`フックだけを定義した独自の初期化器は動作しません。そのフックだけを定義している場合、`initialize()`と置き換え先`initial_candidates(population, archive, *, limit) -> Population`を示す`NotImplementedError`になります。`initial_candidates()`を実装してください。
+- `IslandModel`は`sl.execution.Islands`（`sl.Islands`もあります）に改名されました。`ThreadPoolEvaluator`は削除されました。`sl.evaluator.Async(sl.evaluator.Serial())`か`sl.evaluator.Joblib`を使います。その他の評価器の名前は、後半の表のとおり`saealib.evaluator`に移ります。
+- 評価器は生の`f`と`g`を返します。`EvaluationResult`は`cv`を持たなくなり、実行が`violation_aggregator`で`cv`を導出します。`Problem.evaluate()`は生の目的値を返し、`Problem.evaluate_constraints()`は生の`g`を返します。
+- 方向は`Problem.direction`だけです。コンパレーター、獲得関数、`default_comparator`はコンストラクターで`direction`を受け取らなくなりました。実行外の直接呼び出しでは、`sort_population()`、`rank_population()`、`compare_population()`、`prepare()`、`evaluate()`に`direction=`を渡します。`weights`は目的の重要度で、非負です。`weights=[-2.0, 1.0]`は`weights=[2.0, 1.0]`に置き換え、方向は`Problem`に設定します。
+- `sl.mutation.Uniform`、`sl.mutation.Gaussian`、`sl.mutation.Polynomial`、`sl.mutation.IntegerUniform`、`sl.mutation.Categorical`では、`prob`はキーワード専用で、`prob_var`は変数ごとの確率です。`MutationUniform(0.3)`は`sl.mutation.Uniform(prob=0.3)`に置き換え、各変数を選んだ確率で変更する場合は`prob_var=`を使います。`sl.mutation.Swap`と`sl.mutation.Sequence`は`prob`を位置指定で受け取り、`prob_var`キーワードを持ちません。
+- `History(channels=)`、`History.channel()`、履歴メソッドの`channel=`は、`History(tables=)`、`History.table()`、`table=`になります。`history_channels=`と保存される実験のキーは`record`です。`Result.history_series(channel=)`と`plot_history(channel=)`は`table=`を取ります。
+- 予測の`channels`は`quantities`、`PredictionChannel`は`PredictedQuantity`、`SurrogatePrediction.select_channel()`は`select_quantity()`です。戦略の引数`feedback_builder=`と位置`strategy.feedback_builder`は、`feedback=`と`strategy.feedback`です。
+- 独自の学習セットは`target_kind`（`"objective"`、`"score"`、`"constraint"`）を宣言します。独自の獲得関数は`accepts`と`requires_uncertainty`を宣言し、`quantities`は読む予測量の名前を指定します（既定は`("objective",)`）。`predict()`を定義する独自のサロゲートマネージャーは`predicts`と`provides_uncertainty`を宣言します。独自のコンパレーターは`accepts_extra_values = True`で追加の制約値列を受け付けます。
+- サロゲート、近傍学習セット、獲得関数は既定で境界によってスケールされた変数を読み、`sl.surrogate.SklearnGPR`と`sl.acquisition.ParEGO`はスケールされた目的値を読みます。問題の単位を保つには`with_transform(x=None, f=None)`または`minimize(transform={"x": None, "f": None})`を使います。
+- 乱数ストリームはコンポーネントの位置から作られます。同じシードの既定の結果も0.1.0とは変わります。[エラーにならずに変わること](#changes-without-error)を参照してください。乱数を使う独自のフィードバックは、`strategy.feedback_builder`から`strategy.feedback`への移動により、同じシードでも異なる値を返すことがあります。コンポーネントの`seed`、コントローラーの`self.rng`、ラップしたpymooエンジンのseedはそれぞれ別のストリームに影響します。
+- 0.2.0b1の新しい動作には、名前付きアーカイブ（`main`、`pareto`、`evaluations`、手法のアーカイブ）、コンポーネント間の共有値（`Optimizer(shared=...)`、`self.shared`）、読み取り専用のコンポーネントの`self.progress`カウンター、制約を考慮した獲得関数の参照、計算制約、`Result.feasible`、`Result.best()`/`front()`、失敗した役割呼び出しとステップのロールバックがあります。全体の一覧は`CHANGELOG.md`を参照してください。
+
+
+(changes-without-error)=
+## エラーにならずに変わること
+
+次の変更は、エラーも警告も出さずに有効になります。値は同じコードと同じシードに対するものです。
+
+| 変わること | 0.1.0 | 0.2.0b1 | 備考と再現方法 |
+|---|---|---|---|
+| 同じシードでのREADMEクイックスタートの結果 | `0.0049` | `0.0029` | 球関数で`dim=5`、`lb=[-5.0]*5`、`ub=[5.0]*5`、`max_fe=500`、`seed=0`のとき、`result.f`は0.1.0で`[0.00492286]`、0.2.0b1で`[0.00288361]`です。再現性はバージョン内のもので、同じバージョン同士で結果を比べます。 |
+| `EqualityConstraint`の許容幅 | `1e-6` | `1e-4` | `sl.EqualityConstraint(lambda x: x[0] - 0.5).tolerance`は`0.0001`で、`violation_from_value(5e-5)`は`4.9e-5`から`0.0`に変わります。`sl.PymooProblem(..., eq_tolerance=...)`も同じ既定です。0.1.0の動作を保つには`tolerance=1e-6`または`eq_tolerance=1e-6`を渡します。 |
+| 制約違反の許容幅`eps_cv` | `Problem.eps_cv = 1e-6` | `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)` | 値はコンパレーターの`constraint_rule`に移りました：`sl.comparator.constraint_rule.FeasibilityFirst().eps_cv == 0.0`。0.1.0の動作を保つには`sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-6)`を渡します。 |
+| 整数だけの問題で関数に渡る配列 | `float64` | `int64` | すべての変数が`IntegerVariable`のとき、目的関数と制約関数は整数配列を受け取ります。`x[0] = x[0] + 0.5`は切り捨てられ、下の例は`x=[1., 0., 1.]`、`f=[2.]`を返します。同じ点を切り捨てずに評価すると`f=[3.25]`です。小数の計算が必要なら`x`を浮動小数にコピーするか、連続変数を使います。 |
+| 制約付き問題の既定のサロゲート | 目的値だけを学習 | 目的値と制約値を学習 | 既定の`Optimizer`/`minimize`の管理部品は`targets=['f', 'g']`に解決されます。目的値だけを学習する明示的な`sl.surrogate.manager.Local(...)`はその設定どおりに動きますが、準備が`constraints_not_learned`を報告します。結果と計算時間が変わります。 |
+| `EpsilonConstraintHandler`の集約の置き換え | 等式は`\|h\|`、不等式は`max(0, g - threshold)**2`を合計 | 制約ごとの違反量（`max(0, \|h\| - tolerance)`と`max(0, g - threshold)`）の合計 | 生の値`h=0.2`、`g=0.2`では、以前の集約は`0.24`、新しい既定の合計は許容幅`1e-4`で`0.3999`です。同じスケジュールは`comparator.constraint_rule.eps_cv`を書き換え、緩め方が変わります。以前の集約には生の`g`を読む`sl.problem.ViolationAggregator`を使います。例は[制約と違反の集約](concepts/problem_and_ranking/constraints.md)にあります。 |
+| 明示した`length_scale`の単位 | 問題の変数の単位 | 変数の範囲を1にした単位 | `Gaussian(length_scale=2.0)`は新しいスケール単位で`f=[0.00051952]`になります。問題の単位（または`transform={"x": None, "f": None}`）では`f=[0.01039741]`です。幅10の変数では、スケール後の`length_scale=0.2`が以前の`2.0`に当たります。保存済みの0.1.0の値は変換されず新しい単位で読まれます。 |
+| `f_target`と`stalled` | アーカイブの全行を見る | 実行可能な行だけを見る | 目的値の低い領域が実行不可能な制約付き問題では、`f_target(0.5) \| max_fe(100)`は0.1.0で実行不可能な行により`fe=10`で止まり、0.2.0b1では`fe=100`まで続きます。`stalled`は実行可能な行が現れるまでfalseを返し履歴を記録しません。どちらも`max_fe(...)`などの上限と組み合わせます。 |
+| `RepeatedEvaluation(3)`の初期候補 | 1回ずつ評価 | 3回ずつ評価 | 初期候補4個と`max_fe(4)`では、`sl.evaluation_planner.Repeated(1)`は`fe=4`、`Repeated(3)`は`fe=12`を使います。0.1.0はどちらも`fe=4`でした。ハード上限が複製回数より小さい場合は拒否されます。 |
+| 実行の外で`MeanPrediction().score()`を呼ぶ | `[1., 2., 3.]` | `[-1., -2., -3.]` | 方向のないコンポーネントの直接の`score()`はすべての目的を最小化として扱います：`SurrogatePrediction.objective(np.array([[1.], [2.], [3.]]))`のスコアは`[-1., -2., -3.]`です。実行内では問題の方向が使われ、直接呼び出しでは`evaluate(..., direction=...)`を使います。 |
+
+2、4、7、10行目を再現します：
+
+```python
+import numpy as np
+import saealib as sl
+
+print(sl.EqualityConstraint(lambda x: x[0] - 0.5).tolerance)  # 0.0001
+
+
+def g(x):
+    x = x.copy()
+    x[0] = x[0] + 0.5
+    return float(np.sum(x**2))
+
+
+problem = sl.Problem(
+    g,
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    variables=[sl.IntegerVariable(0, 10)] * 3,
+)
+result = sl.minimize(problem, max_fe=40, seed=0)
+print(result.x, result.f)  # [1. 0. 1.] [2.]
+
+
+def run(length_scale, **options):
+    problem = sl.Problem(
+        lambda x: np.sum(x**2),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * 3,
+        ub=[5.0] * 3,
+    )
+    return sl.minimize(
+        problem,
+        max_fe=60,
+        seed=0,
+        surrogate=sl.surrogate.RBF(
+            kernel=sl.surrogate.rbf_kernel.Gaussian(length_scale=length_scale)
+        ),
+        **options,
+    ).f
+
+
+print(run(2.0))  # [0.00051952]
+print(run(2.0, transform={"x": None, "f": None}))  # [0.01039741]
+print(run(0.2))  # [0.01039741]
+
+prediction = sl.SurrogatePrediction.objective(np.array([[1.0], [2.0], [3.0]]))
+print(sl.acquisition.MeanPrediction().score(prediction))  # [-1. -2. -3.]
+```
+
+8、9行目を再現します：
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[sl.InequalityConstraint(lambda x: 1.0 - x[0])],
+)
+optimizer = sl.Optimizer(
+    problem,
+    initializer=sl.initializer.LHS(8, 4),
+    termination=sl.f_target(0.5) | sl.max_fe(100),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.result().fe)  # 100
+
+for k in (1, 3):
+    problem = sl.Problem(
+        lambda x: float(np.sum(x**2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    optimizer = sl.Optimizer(
+        problem,
+        strategy=sl.strategy.Direct(
+            evaluation_planner=sl.evaluation_planner.Repeated(k)
+        ),
+        initializer=sl.initializer.LHS(4, 2),
+        termination=sl.max_fe(4),
+    )
+    with optimizer.create_runtime(seed=0) as runtime:
+        runtime.run()
+        print(k, runtime.result().fe)  # 1 4、続いて 3 12
+```
+
+## エラーになる変更
+
+- 目的関数または制約関数が`NaN`を返すと、評価が`ValueError`で失敗し、設定されていれば`on_failure`と`retry_limit`に従います。0.1.0の`DirectStrategy`は最後まで進み、`nan`を返すことがありました。`NaN`の制約値は満たされたことにならなくなりました。無限大は有効なままです。
+
+### 拒否される`Optimizer`と`Comparator`の代入
+
+削除された`Optimizer`の属性`algorithm`、`evaluation_planner`、`feedback_builder`、`acquisition`、`surrogate_manager`、`evaluator`、`history_channels`、`async_evaluation_scheduler`、`cbmanager`、`instance_name`、`surrogate`へ代入すると、置き換え先を示す`ConfigurationError`（`unknown_declared_value`）になります。`Comparator`の`eps_cv`への代入も`ConfigurationError`（`unknown_declared_value`）になります。値を移す場所は次の表のとおりです。
+
+| 拒否される代入 | 正しい設定場所 |
+|---|---|
+| `optimizer.algorithm = ...` | `Optimizer(problem, algorithm=...)`、または戦略の`algorithm=` |
+| `optimizer.evaluation_planner = ...` | `Optimizer(problem, strategy=...(... evaluation_planner=...))`、または戦略のコンストラクターの`evaluation_planner=` |
+| `optimizer.feedback_builder = ...` | `Optimizer(problem, strategy=...(... feedback=...))`、または戦略のコンストラクターの`feedback=` |
+| `optimizer.acquisition = ...` | `Optimizer(problem, acquisition=...)`、またはその子を持つ戦略の`acquisition=` |
+| `optimizer.surrogate_manager = ...` | `Optimizer(problem, surrogate=...)`、またはその子を持つ戦略の`surrogate_manager=` |
+| `optimizer.evaluator = ...` | `optimizer.create_runtime(evaluator=...)`、または`minimize(..., evaluator=...)`/`maximize(..., evaluator=...)` |
+| `optimizer.history_channels = ...` | `optimizer.create_runtime(record=...)`、または`minimize(..., record=...)`/`maximize(..., record=...)` |
+| `optimizer.async_evaluation_scheduler = ...` | 補充対応の戦略と`optimizer.create_runtime(evaluator=sl.evaluator.Async(...))`（`sl.strategy.SteadyState`など）。補充対応の戦略が拒否するアルゴリズムには`sl.strategy.Direct()`を使います |
+| `optimizer.cbmanager = ...` | `runtime.callbacks`と`runtime.callbacks.register(...)` |
+| `optimizer.instance_name = ...` | 削除。実行にインスタンス名はなく、置き換えはありません |
+| `optimizer.surrogate = ...` | `Optimizer(problem, surrogate=...)` |
+| `comparator.eps_cv = ...` | `Optimizer(problem, comparator=sl.comparator.SingleObjective(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)))`、または`sl.controller.EpsilonSchedule` / 実行中の`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))` |
+
+`Optimizer`への`strategy`、`comparator`、`termination`、`initializer`の代入は引き続き許可され、新しいRuntimeを作るときに反映されます。実行中は、オプティマイザーや束縛済みコンポーネントへの直接代入が拒否されます。変更するには、`runtime.optimizer.pending`、`runtime.request(...)`、またはコントローラーを使います。特に、実行中のアルゴリズムは`runtime.request(sl.ReplaceComponent("strategy.algorithm", ...))`で置き換え、緩和は`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))`で変更します。`Problem`では、`problem.comparator`、`problem.eps_cv`、`problem.eps_obj`、`problem.handler`への代入が上記のとおり`ValidationError`になります。
+
+たとえば、次のように構築時とRuntime作成時に渡します：
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.IndividualBased(
+        evaluation_ratio=0.2,
+        algorithm=sl.algorithm.PSO(),
+        acquisition=sl.acquisition.MeanPrediction(),
+        evaluation_planner=sl.evaluation_planner.EvaluateAll(),
+        feedback=sl.feedback.TrueOnly(),
+    ),
+    surrogate=sl.surrogate.manager.Local(
+        sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    ),
+    comparator=sl.comparator.SingleObjective(
+        constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-3)
+    ),
+    initializer=sl.initializer.LHS(4, 2),
+    termination=sl.max_fe(8),
+)
+with optimizer.create_runtime(
+    seed=0, evaluator=sl.evaluator.Serial(), record=["summary"]
+) as runtime:
+    runtime.callbacks.register(sl.callback.RunStartEvent, lambda event: None)
+    runtime.run()
+```
+
+## 置き換えが必要なアクセス経路
+
+次の一般的な0.1.0の書き方はエラーになります。代わりに置き換え先の経路を使います。
+
+| 0.1.0の書き方 | 0.2.0b1のエラー | 置き換え |
+|---|---|---|
+| `optimizer.cbmanager.register(...)` | `'Optimizer' object has no attribute 'cbmanager'` | `runtime.callbacks.register(...)` |
+| `optimizer.surrogate_manager.last_accuracy` | `'Optimizer' object has no attribute 'surrogate_manager'` | `sl.strategy.IndividualBased`などその子を持つ戦略では`runtime.optimizer.strategy.surrogate_manager.last_accuracy` |
+| `rng`引数を直接使う独自の`Mutation`または`Crossover` | `'NoneType' object has no attribute 'random'` | 実行内では演算子のロールメソッドに`rng=None`が渡ります。`self.rng`、または`rng if rng is not None else self.rng`を使います |
+| `IslandModel(...).run()` | `module 'saealib' has no attribute 'IslandModel'`、`'Islands' object has no attribute 'run'` | `islands = sl.Islands([...], problem=problem)`とし、各自が予算を持つ島ごとに`problem.derive()`を使います。`with islands.create_runtime(seed=0) as runtime: runtime.run()`で実行します |
+| `problem.eps_cv`を読む | `Problem has no attribute 'eps_cv'; use comparator.constraint_rule.FeasibilityFirst(eps_cv=...) in the comparator rule of Optimizer(problem, comparator=...), or register controller.EpsilonSchedule with Runtime.add_controller()` | [制約のチュートリアル](tutorials/constraints.md)のように`result.feasible`または制約ごとの`violation_from_value()`で実行可能性を判定します。探索側の緩和は`comparator.constraint_rule.eps_cv`です |
+| コールバックやコンポーネントで`ctx.lb`、`ctx.ub`、`ctx.dim`、`ctx.rng`、`ctx.history`を読む | `'OptimizationState' object has no attribute 'lb'`（および`ub`、`dim`、`rng`、`history`） | `state.problem.lb`、`state.problem.ub`、`state.problem.dim`、コンポーネントでは`self.rng`、履歴は`result.history`を使います。コールバックの`event.ctx`は同じ`OptimizationState`の観測で、ロールメソッドは`ctx`引数を受け取らなくなりました |
+| コールバックで`event.archive.delete(...)` | `a published collection view has no attribute 'delete'` | 置き換えはありません。観測と公開されたコレクションは読み取り専用です。作業中のコレクションは公開前にコンポーネント、戦略、トランジション、`runtime.request(...)`、または`pending`で変更します |
+
+各自が`max_fe`を持つ島には`problem.derive()`で作った問題のコピーが必要です。すべての島に同じ`problem`を渡すと`ConfigurationError`になります。
+
+```python
+import numpy as np
+import saealib as sl
+
+p = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+
+
+def island(q, i):
+    return sl.Optimizer(
+        q,
+        strategy=sl.strategy.Direct(
+            n_offspring=2, algorithm=sl.algorithm.PSO()
+        ),
+        initializer=sl.initializer.LHS(4, 4, i),
+        termination=sl.max_fe(12),
+    )
+
+
+try:
+    sl.Islands([island(p, i) for i in (0, 1)], problem=p).create_runtime(seed=0)
+except sl.ConfigurationError:
+    print("same problem refused")
+
+with sl.Islands(
+    [island(p.derive(), i) for i in (0, 1)], problem=p
+).create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.result().fe)
+```
+
+(role-method-arguments)=
+## ロールメソッドの引数
+
+表のシグネチャの多くは、クラス定義時に`ConfigurationError`（`role_signature_mismatch`）で拒否されます。一方、次のものは定義時には拒否されず、実行時に失敗するか無視されます：0.1.0の古い`initialize(self, provider, problem)`フックだけを定義した初期化器は、実行が初期候補を求めるときに`initial_candidates(population, archive, *, limit)`を案内する`NotImplementedError`を送出します。`step(self, ctx, provider)`だけを実装した独自の`OptimizationStrategy`は空の`NotImplementedError`になり、組み込みの戦略の派生クラスで`build_graph(provider)`を書き換えたものは黙って無視されます。`rng`引数を直接呼ぶ`Mutation`または`Crossover`は`'NoneType' object has no attribute ...`で失敗します（上記参照）。`Surrogate.post_fit`フックは`ctx.fe`を読むものはそのまま動き、`ctx.archive`を読むものは`'Progress' object has no attribute 'archive'`になります。`ctx.fe`を読む`TerminationCondition.__call__(self, ctx)`もそのまま動きます。`ctx`はロールメソッドから削除されました。代わりに`self.problem`、`self.rng`、`self.progress`、`self.shared`、`self.archives`を使います。次の表は0.1.0の基底クラスのシグネチャと0.2.0b1のシグネチャを比べます。末尾の任意引数は、[独自コンポーネント](tutorials/custom_components.md)に書くとおり省略するか`**kwargs`で受け取れます。
+
+| ロールまたはメソッド | 0.1.0 | 0.2.0b1 |
+|---|---|---|
+| `Algorithm.ask` | `ask(self, request, state)` | `ask(self, population, archive, *, n_offspring, comparator)` |
+| `Algorithm.tell` | `tell(self, feedback, state)` | `tell(self, population, offspring, feedback, *, comparator)` |
+| `Initializer` | `initialize(self, provider, problem)` | `initial_candidates(self, population, archive, *, limit)` |
+| `ParentSelection.select` | `select(self, ctx, population, n_pair, n_parents, rng=np.random.default_rng())` | `select(self, population, n_pair, n_parents, rng=None, *, comparator)` |
+| `SurvivorSelection.select` | `select(self, ctx, pool, n_survivors)` | `select(self, pool, n_survivors, rng=None, *, first_child=None, comparator)` |
+| `TrainingSet.build` | `build(self, archive, population, ctx, candidate_x=None)` | `build(self, archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)` |
+| `FeedbackBuilder.build` | `build(self, candidates, prediction, evaluation, evaluated_indices, ctx)` | `build(self, candidates, prediction, evaluation, evaluated_indices, problem=None, *, population, comparator)` |
+| `EvaluationPlanner.plan` | `plan(self, candidates, acquisition, ctx)` | `plan(self, candidates, acquisition)` |
+| `Comparator` | `compare(self, fa, cv_a, fb, cv_b)`、`compare_population(self, population, idx_a, idx_b)`、コンストラクターは`weights`、`eps_cv`、`eps_obj`と任意の`direction`を受け取る | `order(self, group)`、`compare(self, group, idx_a, idx_b)`、`compare_population(..., *, direction=None)`、`sort_population(..., *, direction=None)`、コンストラクターは`weights`、`eps_obj`とキーワード専用の`constraint_rule`を受け取り、`direction`と`eps_cv`を持たない |
+| `OptimizationStrategy` | `step(self, ctx, provider)`、`build_pipeline(provider)`、`build_graph(provider)` | `propose(self, population, archive, *, limit, comparator=None)`、`apply_results(self, results, population, archive, *, comparator=None)` |
+| `AcquisitionFunction` | `prepare(self, archive, ctx=None)`、`evaluate(self, candidates_x, prediction, archive, ctx=None, *, prepared=...)` | `prepare(self, archive, rng=None, *, direction=None)`、`evaluate(self, candidates_x, prediction, archive, rng=None, *, prepared=..., direction=None)`、宣言属性`accepts`、`requires_uncertainty`、`quantities` |
+| `SurrogateManager` | `fit(self, archive, ctx=None)`、`predict(self, candidates_x, archive, ctx=None, *, refit=True)` | `fit(self, archive, *, population=None, comparator=None, feature_encoder=None)`、`predict(self, candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None)` |
+| `Surrogate.post_fit`フック | 3番目の引数は`OptimizationState`（`ctx`） | 3番目の引数は`self.progress`（`Progress`） |
+| `Repair.repair` | `GradientRepairHandler`などのハンドラークラス | `repair(self, x, *, constraints, lb, ub)` |
+| `TerminationCondition` | `__call__(self, ctx)` | `is_terminated(self, state)`。`condition(ctx)`はstateをそのまま渡す通常の入口として残る |
+| `Mutation` / `Crossover`の`rng`引数 | 既定は新しい`np.random.default_rng()` | 既定は`None`で、演算子に結び付けられた`self.rng`から引く |
+
+次の0.1.0の公開名は0.2.0b1で削除されました：`AsyncEvaluationScheduler`、`AskTellAlgorithm`、`Proposer`、`ProposalRequest`、`FeedbackConsumer`、`PollResult`、`RuntimeFactory`、`RuntimeRegistry`、`EvaluationPlanState`、`StatePatch`、`dump_preset`、`load_defaults`。非同期評価には補充対応の戦略と`sl.evaluator.Async`を（補充対応の戦略が拒否する`PSO`などのアルゴリズムには`sl.strategy.Direct()`を）使い、プリセットの書き出しには`saealib.save_preset(optimizer, path)`を使います。それ以外の名前には置き換えがなく、削除された基底クラスとプロトコルの名前は現在のロールメソッドが置き換えます。
+
+## 保存ファイル、検索エラー、ログ
+
+0.1.0の保存済みプリセット（`schema_version: 1`または省略）と、以前の0.2.0開発スナップショットのスキーマバージョン2および3は、`load_preset()`、`minimize()`、`maximize()`、`Optimizer.from_problem_file(..., preset=...)`が検証前に読み込み境界で一度だけ`schema_version: 4`に変換します。変換は下の表のコンポーネント名と、`saealib.operators`、`saealib.policies`、`saealib.execution.initializer`、`saealib.execution.evaluator`の下の61個すべての0.1.0クラスパス、および引数を改名した戦略のコンストラクターの移動した`feedback_builder`キーを扱います。通常の文字列、`$literal`のキーと素の文字列値、利用者のモジュールパス、`shared`の値は書かれたまま残ります。そのため、型付きの整数・カテゴリ演算子を使った0.1.0のGA実行が保存したプリセットも0.2.0b1で読み込め、`prob`などの引数の値も保たれます。学習セットに削除された`rng`引数を保存した0.1.0のプリセット（`PairwiseComparisonSet`など）は、`rng`を名指す検証エラーで失敗します。保存された引数を削除してください。修飾のない組み込み名は下に載る歴史的な短い登録名だけを変換し、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は`schema_version: 4`を書き、直すのは名前だけです。変更された引数や振る舞いは従来どおり通常のエラーになります。スキーマバージョン4の文書は書かれたまま使います。
+
+`ExperimentConfig.from_yaml()`と`read_hdf5_trial()`は、読み込み境界で以前のトップレベルの`history_channels`キーを`record`に変換し、両方を含む文書は拒否します。実験から参照するプリセットは同じプリセット変換を通ります。新しい実験設定ファイル、試行の`meta.json`、HDF5メタデータは`record`を書き、ライブラリは既存の`meta.json`を読まず変換もしません。
+
+`saealib.core.Configuration.to_spec()`と`saealib.registry.to_spec()`はスキーマバージョンを持たず、現在の公開パスまたは名前を使うspecを出力し、以前の名前を変換しません。`saealib.core.build_from_spec()`、`saealib.registry.build()`、`saealib.registry.get()`は以前の名前を変換せず、既知の以前の名前では現在の移動先を示す`ValidationError`を送出します。廃止された名前に動作するエイリアスはありません。下の生成表に載る以前の0.2.0開発スナップショットの名前では、廃止されたモジュールパスをimportしたり`importlib.util.find_spec()`で調べたりすると、新しい場所を示すか公開をやめたことを示す`ModuleNotFoundError`になり、廃止された属性やメソッドを読むと`AttributeError`になります。4つの0.1.0の親パス`saealib.operators`、`saealib.policies`、`saealib.execution.initializer`、`saealib.execution.evaluator`はimport finderで対応付けられ、現在の移動先を示す`ModuleNotFoundError`になります。前の表にあるその他の0.1.0のモジュールパスは対応付けられておらず、移動先を示さない通常の`ModuleNotFoundError`になります。組み込みコンポーネントの廃止された属性への代入や宣言は`ConfigurationError`、廃止されたコンストラクターや関数のキーワードは`TypeError`になります。移動先のない名前（以前の`saealib.space.representation`の名前など）は公開をやめたことを示します。`register()`は歴史的な短い組み込み名を拒否し、モジュール修飾された名前を示します。
+
+組み込みのログメッセージは、公開モジュール名のロガー`saealib.surrogate`（サロゲートの数値警告とデバッグメッセージ）と`saealib.callback`（世代の進捗と警告メッセージ）を使います。これらのロガーを設定してください。`saealib.surrogate.rbf`または`saealib.callback.handlers`への設定は効果がありません。
+
+## 0.2.0b1の制限
+
+- `sl.evaluation_planner.Fidelity`と`sl.evaluation_planner.FidelityPromotion`（0.1.0のルート名`saealib.FidelityEvaluation`と`saealib.FidelityPromotion`から改名）は公開されていますが、それらを含む構成は実行前に`ConfigurationError`（`fidelity_planner_unavailable`）で拒否されます。置き換えまでは独自の`sl.evaluation_planner.EvaluationPlanner`を使います。
+- 実行の保存と再開には対応していません。`CheckpointCallback`、`experiment.latest_checkpoint()`、`experiment.resume_trial()`、`ExperimentConfig`と`run_trial()`の`checkpoint_interval`オプションは`ConfigurationError`になります。削除された`OptimizationState.save()`/`load()`と`Optimizer.save_pickle()`/`load_pickle()`は存在せず、`AttributeError`になります。0.1.0のチェックポイントファイルは移行されません。`saealib --help`に表示されるのは`run`だけで、`saealib resume --run ...`を直接実行した場合は受理されたうえで、このバージョンのランタイムが保存と再開に対応していないという設定エラーで終了します。
+- 公開名とAPIは0.2.0のベータリリース間で変わる可能性があります。
+- `max_fe`はステップの合間に確認する緩い上限で、始まったステップが超えることがあります。`Problem.hard_max_fe`は決して超えない厳密な上限です。
+- 実行時の追加コスト：5変数の球関数を`max_fe=100`（実際の真の評価回数は両バージョンとも101回）で計測した5回の中央値は、CPU時間が約1.3〜1.4秒で、0.1.0の約0.8秒に対して約1.7倍でした。目的関数が軽いほど相対的な追加コストは目立ちます。時間はマシンとPython環境によって変わります。
+
+## 以前の0.2.0開発版の対応
+
+下の生成表は、以前の0.2.0開発スナップショットの公開モジュール、名前、パス、レジストリ名、シグネチャ、メンバー、保存キー、削除された定数を現在のAPIに対応付けます。これらの変更で短縮または移動した0.1.0の名前も含みます。旧形式の例はこのページにだけ置いています。
+
+以前の0.2.0開発スナップショットは`minimize()`と`maximize()`で`fidelity=`を受け付け、15個の文字列定数をルートから公開していました（下の生成表に載る定数です）。どちらも0.1.0にはありませんでした。0.1.0の高レベル関数は`fidelity=`を受け取らず、それらの定数も公開していませんでした。0.2.0b1では`minimize(..., fidelity=...)`と`maximize(..., fidelity=...)`は削除を示す`ValidationError`になり、それらの定数名は公開されません。表に載る文字列リテラルを使ってください。
 
 変更前:
 
@@ -1125,7 +1592,7 @@ algorithm = sl.algorithm.GA(
 | プリセット | `schema_version: 1, 2, or 3 (or omitted)` | `schema_version: 4` | 保存済みプリセットは読み込み後に検証前に一度だけ変換され、保存時は常にバージョン4を書きます。 |
 | プリセット | `feedback_builder key in a saved preset` | `feedback key in a saved preset` | 同じ読み込み境界でコンポーネント名、feedback_builderキー、古いスキーマバージョンを変換します。直すのは名前だけで、変更された引数は従来どおり通常のエラーになります。乱数ストリームはコンポーネント木の中の位置から作られるため、位置がstrategy.feedback_builderからstrategy.feedbackに変わったことで、乱数を使う独自のフィードバックは同じシードでも異なる値を返すことがあります。 |
 | レジストリ | `unqualified built-in registry name` | `module-qualified built-in registry name` | 組み込み名は初回参照時に公開モジュールへ遅延解決されます。独自登録はクラス名またはregister(name=...)の明示名を保ちます。 |
-| 実験設定 | `history_channels key in experiment YAML, trial meta.json, and HDF5 attributes` | `record key` | 古い実験ファイルは読み込み境界で変換され、新しいファイルはrecordを保存します。ExperimentConfigはrecord属性を持ちます。 |
+| 実験設定 | `history_channels key in experiment YAML, trial meta.json, and HDF5 attributes` | `record key` | `ExperimentConfig.from_yaml()`と`read_hdf5_trial()`は読み込み境界で以前のトップレベルの`history_channels`キーを`record`に変換し、両方を含む文書は拒否します。新しい実験YAML、試行の`meta.json`、HDF5メタデータは`record`を書き、既存の`meta.json`は読み込みも変換も行いません。ExperimentConfigはrecord属性を持ちます。 |
 | 呼び出し | `strategy keyword feedback_builder=... and position strategy.feedback_builder` | `feedback=... and position strategy.feedback` | 戦略のコンストラクタ、プリセット、診断、位置はfeedbackを使います。 |
 | メソッド | `History(channels=...), History.channel(), and channel= on History records methods` | `History(tables=...), History.table(), and table= on History records methods` | records、append、append_block、blocks、getの引数はテーブル名です。 |
 | メソッド | `SurrogatePrediction(channels=...), SurrogatePrediction.channels, and select_channel()` | `SurrogatePrediction(quantities=...), SurrogatePrediction.quantities, and select_quantity()` | PredictionChannelはPredictedQuantityに改名され、獲得関数の宣言は予測量名にquantitiesを使います。 |

@@ -47,6 +47,7 @@ all = ["saealib[parallel,sklearn,xgboost,lightgbm,torch,pymoo,deap,viz,tqdm,rich
 Homepage = "https://github.com/saealib/saealib"
 Repository = "https://github.com/saealib/saealib"
 Documentation = "https://saealib.github.io/saealib/"
+"Dev Documentation" = "https://saealib.github.io/saealib/dev/"
 "Bug Tracker" = "https://github.com/saealib/saealib/issues"
 
 [project.scripts]

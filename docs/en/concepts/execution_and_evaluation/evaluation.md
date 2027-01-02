@@ -39,7 +39,7 @@ With `"loky"`, a worker process that dies fails every row of its request, becaus
 In configurations using multiple `sl.evaluator.Joblib`s at once, such as an island model, CPU cores can end up over-reserved.
 Choose each evaluator's `n_jobs` so that their sum fits the available cores. A surrounding `joblib.parallel_backend` does not change the number of workers, because the evaluator passes its own `n_jobs`.
 
-For asynchronous evaluation, pass an `sl.evaluator.Async` wrapping a batch evaluator to `Optimizer.create_runtime(evaluator=...)` together with a refilling strategy such as `sl.strategy.SteadyState`.
+For asynchronous evaluation, pass an `sl.evaluator.Async` wrapping a batch evaluator to `Optimizer.create_runtime(evaluator=...)` together with a refilling strategy such as `sl.strategy.SteadyState`. A refilling strategy refuses an algorithm that has a single pending ask or updates every row of the working population, such as `PSO`; use `sl.strategy.Direct()` with `sl.evaluator.Async` for such an algorithm.
 Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
 Because results are applied as they arrive, a different completion order can change population updates and later proposals even with the same seed. For runs that must be reproducible, use serial evaluation and a deterministic objective; [Runtime](../../framework/runtime.md) gives the full conditions.
 The evaluator exposes `submit`, `collect`, `acknowledge`, `cancel`, `detach`, and `evaluation_limits` for custom asynchronous integrations.

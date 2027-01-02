@@ -213,8 +213,11 @@ A branch or solve copy keeps the configured aggregator and repair parts, and a {
 `sl.repair.Repair` is a component role with one method:
 
 ```python
+import numpy as np
 import saealib as sl
-class Repair(Component):
+
+
+class Repair(sl.component.Component):
     def repair(self, x, *, constraints, lb, ub) -> np.ndarray: ...
 ```
 

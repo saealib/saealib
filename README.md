@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo-dark.svg">
-  <img alt="saealib" src="docs/_static/logo-light.svg" height="60">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/saealib/saealib/main/docs/_static/logo-dark.svg">
+  <img alt="saealib" src="https://raw.githubusercontent.com/saealib/saealib/main/docs/_static/logo-light.svg" height="60">
 </picture>
 
 ![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
@@ -10,7 +10,7 @@
 [![codecov](https://codecov.io/gh/saealib/saealib/branch/main/graph/badge.svg)](https://codecov.io/gh/saealib/saealib)
 ![pypi-saealib-v](https://img.shields.io/pypi/v/saealib)
 ![pypi-python-v](https://img.shields.io/pypi/pyversions/saealib)
-[![Apache-2.0](https://custom-icon-badges.herokuapp.com/badge/license-Apache%202.0-8BB80A.svg?logo=law&logoColor=white)](LICENSE)
+[![Apache-2.0](https://custom-icon-badges.herokuapp.com/badge/license-Apache%202.0-8BB80A.svg?logo=law&logoColor=white)](https://github.com/saealib/saealib/blob/main/LICENSE)
 [![Downloads](https://static.pepy.tech/badge/saealib)](https://pepy.tech/project/saealib)
 
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -48,7 +48,7 @@ optimization coverage. `saealib` complements them by focusing on modular surroga
 the surrogate/strategy layer.
 
 ## Documents
-See the [official documentation](https://saealib.github.io/saealib/index.html) for the architecture,
+See the [official documentation](https://saealib.github.io/saealib/dev/) for the architecture,
 component reference, tutorials, and API.
 
 ## Key Features
@@ -72,16 +72,37 @@ component reference, tutorials, and API.
 ## Installation
 
 ### Requirements
-- Python 3.11–3.15
+- Python 3.11 or later (tested through 3.15)
+
+### Beta release
+
+The current beta is `0.2.0b1` and is published as a pre-release. In a fresh environment, pin this beta first; an exact version installs without `--pre`:
 
 ```bash
-pip install saealib
-# or
-uv add saealib
+pip install "saealib==0.2.0b1"
+# or with uv
+uv add "saealib==0.2.0b1"
 ```
 
-saealib is still pre-1.0, so the public API may change between minor versions. The command
-above installs the latest stable release; pre-releases need `pip install --pre saealib`.
+`pip install --pre saealib` installs the latest pre-release when the version is not pinned, but `--pre` also allows pre-releases of dependencies: at the time of writing it selected `scipy 2.0.0rc1` instead of the stable `scipy 1.18.1`.
+
+If 0.1.0 is already installed, upgrade it; an unpinned `pip install --pre saealib` can leave
+0.1.0 in place because it already satisfies the requirement:
+
+```bash
+pip install --upgrade "saealib==0.2.0b1"
+# or follow the latest eligible pre-release (this also allows dependency pre-releases)
+pip install --upgrade --pre saealib
+```
+
+`saealib` is still pre-1.0. Public names and APIs may change across beta releases. The
+Fidelity planners (`sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`)
+are refused before a run, and saving or resuming a run is not supported. `max_fe` is a soft
+limit that a started step can exceed, while `Problem.hard_max_fe` is a strict limit that is
+never exceeded. See the [migration guide](https://saealib.github.io/saealib/dev/migration.html) for changes from 0.1.0.
+
+On a fresh install, `pip install saealib` without `--pre` installs the latest stable release
+(0.1.0), not this beta.
 
 ### Optional extras
 
@@ -100,15 +121,26 @@ above installs the latest stable release; pre-releases need `pip install --pre s
 | `hdf5` | HDF5 trial-result storage and loading via h5py |
 | `all` | All optional dependencies listed above |
 
+On Python 3.15, the `hdf5` extra omits `h5py` because no h5py wheel for Python 3.15 is available yet.
+
 ```bash
-pip install "saealib[sklearn,parallel]"
+pip install "saealib[sklearn,parallel]==0.2.0b1"
 # or install everything
-pip install "saealib[all]"
+pip install "saealib[all]==0.2.0b1"
 ```
+
+Some examples need optional packages. The algorithm examples that use
+`sl.surrogate.SklearnGPR` (EGO, GP-UCB, and MaxUnc) require the `sklearn` extra
+(`pip install "saealib[sklearn]==0.2.0b1"`). The example scripts under `examples/` that import
+`opfunu` (`sample_custom_evaluator.py`, `sample_initial_evaluation_callbacks.py`,
+`sample_saga_rbf_gb.py`, `sample_saga_rbf_ib.py`, `sample_saga_rbf_novelty_ensemble.py`,
+and `sample_saga_rbf_ps.py`) require `opfunu>=1.2.0`. `opfunu` is a development-only
+dependency in `pyproject.toml`, and no extra, including `all`, installs it; install it
+separately in that environment.
 
 ### Install from source
 
-For contributing or a development setup, see [CONTRIBUTING.md](CONTRIBUTING.md).
+For contributing or a development setup, see [CONTRIBUTING.md](https://github.com/saealib/saealib/blob/main/CONTRIBUTING.md).
 
 ## Quick Start
 
@@ -141,13 +173,13 @@ your own component instances (`Algorithm`, `Surrogate`/`SurrogateManager`, `Opti
 
 For per-step inspection, custom components, or research-style control loops, build an `Optimizer`
 directly and drive `optimizer.create_runtime(seed=...)` with `runtime.iterate()` or `runtime.run()`.
-See [the documentation](https://saealib.github.io/saealib/index.html) for the low-level API and full component
+See [the documentation](https://saealib.github.io/saealib/dev/) for the low-level API and full component
 reference.
 
 ## Contributing
 
-Contributions are welcome! Please refer to [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute to this project.
+Contributions are welcome! Please refer to [CONTRIBUTING.md](https://github.com/saealib/saealib/blob/main/CONTRIBUTING.md) for guidelines on how to contribute to this project.
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](https://github.com/saealib/saealib/blob/main/LICENSE)

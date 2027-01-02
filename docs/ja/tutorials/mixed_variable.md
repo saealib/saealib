@@ -98,7 +98,7 @@ ga = sl.algorithm.GA(
     categorical_mutation=sl.mutation.Categorical(prob_var=0.3),
 )
 
-result = minimize(problem, algorithm=ga, max_fe=500, seed=0)
+result = sl.minimize(problem, algorithm=ga, max_fe=500, seed=0)
 ```
 
 各演算子の詳細は[sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。

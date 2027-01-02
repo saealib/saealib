@@ -462,11 +462,13 @@ def minimize(
         See :func:`saealib.load_preset`. Passing a preset key
         together with an explicit argument for the same part is an error.
     max_fe : int or None
-        Loose limit on true function evaluations, as the soft termination
+        Soft limit on true function evaluations, as the termination
         ``max_fe(max_fe)`` checked between steps. A step that has begun is
         finished and can exceed the limit, and all initial candidates are
-        evaluated even when there are more than ``max_fe``. Cannot be combined
-        with ``termination`` or a preset ``termination``.
+        evaluated even when there are more than ``max_fe``. This is not a hard
+        budget: set ``Problem.hard_max_fe`` for a strict limit that is never
+        exceeded. Cannot be combined with ``termination`` or a preset
+        ``termination``.
     pop_size : int or None
         Population size. Uses an :class:`LHS` sized for the
         population and authoritative archive when given.
@@ -613,11 +615,13 @@ def maximize(
         See :func:`saealib.load_preset`. Passing a preset key
         together with an explicit argument for the same part is an error.
     max_fe : int or None
-        Loose limit on true function evaluations, as the soft termination
+        Soft limit on true function evaluations, as the termination
         ``max_fe(max_fe)`` checked between steps. A step that has begun is
         finished and can exceed the limit, and all initial candidates are
-        evaluated even when there are more than ``max_fe``. Cannot be combined
-        with ``termination`` or a preset ``termination``.
+        evaluated even when there are more than ``max_fe``. This is not a hard
+        budget: set ``Problem.hard_max_fe`` for a strict limit that is never
+        exceeded. Cannot be combined with ``termination`` or a preset
+        ``termination``.
     pop_size : int or None
         Population size. Uses an :class:`LHS` sized for the
         population and authoritative archive when given.

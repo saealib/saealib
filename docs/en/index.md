@@ -21,6 +21,32 @@ It combines a model that approximates the objective from past evaluations with d
 :outline:
 ```
 
+## Beta release
+
+This `0.2.0b1` beta is installed as a pre-release. In a fresh environment, pin this beta first; an exact version installs without `--pre`:
+
+```bash
+pip install "saealib==0.2.0b1"
+```
+
+`pip install --pre saealib` installs the latest pre-release, but `--pre` also allows pre-releases of dependencies such as `scipy 2.0.0rc1`.
+
+If 0.1.0 is already installed, upgrade it with:
+
+```bash
+pip install --upgrade "saealib==0.2.0b1"
+# or follow the latest eligible pre-release (this also allows dependency pre-releases)
+pip install --upgrade --pre saealib
+```
+
+The Fidelity planners (`sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`)
+are refused before a run, and saving or resuming a run is not supported; `saealib --help`
+lists only `run`, while `saealib resume --run ...` is still accepted and refused with the
+same message. Public names and APIs
+may change across beta releases. `max_fe` is a soft limit that a started step can exceed, while
+`Problem.hard_max_fe` is a strict limit that is never exceeded. See the [migration guide](migration.md)
+for changes from 0.1.0.
+
 ## Documentation
 
 ::::{grid} 1 2 2 3

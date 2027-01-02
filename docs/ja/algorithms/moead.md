@@ -58,7 +58,7 @@ flowchart TD
 |---|---|---|
 | 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`neighbours`。自分自身を優先した二乗ユークリッド距離と安定順序で$B(i)$を作る（浮動小数点の丸めにより、距離が完全に等しい場合の判定が変わることがあります） | 準備: 重み表と近傍 |
 | 初期化 | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)`（重み1行につき初期行1行） | 準備: 初期個体群とideal point |
-| 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`がすべてのsubproblemについて子を作り、`tell()`がideal point、subproblem対応、置換を更新する） | 生成・評価・更新 |
+| 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`が選ばれたsubproblemごとに子を作り — `batch_size=None`なら全subproblem、整数なら無作為順のスイープから`batch_size`個ずつ — `tell()`がideal point、subproblem対応、置換を更新する） | 生成・評価・更新 |
 | Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)`または`sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | 生成: 子のvariation |
 | 分解 | `sl.decomposition.Tchebycheff()`（既定）、`sl.decomposition.WeightedSum()`、`sl.decomposition.PBI(theta=5.0)` | 更新: ideal pointと置換 |
 | 評価戦略 | `sl.strategy.Direct(algorithm=algorithm)`。`sl.strategy.IndividualBased`や`sl.strategy.PreSelection`のようなサロゲート戦略も部分評価フィードバックを`tell()`へ渡せる | 生成と評価 |
@@ -224,7 +224,7 @@ def save_custom_decomposition(path):
 
 ## 原法との差分
 
-- **実行構造**：saealibは初期化と評価を実行側のステップモデルへ畳み込みます。`MOEAD.ask()`が全subproblemの子を1世代分まとめて作り、`MOEAD.tell()`が評価後のバッチフィードバックを消費します。初期解は適応度順ではなく、作成順（行IDの昇順）でsubproblemに割り当てられます。論文では子を1つ作るたびに更新するため、新しい解がすぐ親になれます。saealibでは次の世代まで親にならず、収束が遅くなることがあります。アルゴリズムはsubproblemから解IDへの対応を保持するため、複数のsubproblemが1つの個体群行を共有でき、個体群は各解を1回だけ持ちます。
+- **実行構造**：saealibは初期化と評価を実行側のステップモデルへ畳み込みます。既定（`batch_size=None`）では`MOEAD.ask()`が全subproblemの子を1世代分まとめて作り、`MOEAD.tell()`が評価後のバッチフィードバックを消費するため、新しい解は次の世代まで親になれません。`batch_size`に`[1, n_weights]`の整数を指定すると、全subproblemを無作為な順に1周するスイープを`ask()`ごとに最大`batch_size`個ずつ進め（スイープ末尾のバッチが残りを持ちます）、更新された現行解が次のバッチから親になれます。`batch_size=1`が論文の1subproblemずつの更新にあたります。初期解は適応度順ではなく、作成順（行IDの昇順）でsubproblemに割り当てられます。アルゴリズムはsubproblemから解IDへの対応を保持するため、複数のsubproblemが1つの個体群行を共有でき、個体群は各解を1回だけ持ちます。
 - **参照点と実行可能性**：原論文は参照点を問題固有の方法で初期化し、Step 2.3で新しい解からだけ更新します。saealibは置換前に親子を合わせたプールの有限な実行可能行からideal pointを更新し、単調に保ちます。制約付き問題では実行不可能行を除外します。実行可能性優先の置換は制約向けのsaealib拡張です。
 - **修復と改善**：原論文のStep 2.2は問題固有の修復・改善ヒューリスティックを適用します。saealibは問題固有の修復を`Optimizer(repair=...)`に任せ、ask出口で切り詰めと丸めを行い、`DifferentialVariation`に省略可能なmutation部品を用意します。`GeneticVariation`は交叉の子0を採用してから突然変異を適用します。
 - **外部集団**：原論文はStep 2.5で外部集団`EP`を維持します。`MOEAD`は`EP`を持たず、実行側のアーカイブと`result.pareto_archive`が累積非劣解履歴を提供します。
@@ -234,7 +234,7 @@ def save_custom_decomposition(path):
 
 ## パラメータと変種
 
-`weights`は形状`(n_weights, n_obj)`で、`n_weights >= 2`、`n_obj >= 2`、有限な非負要素、正の行ノルムを持ちます。`weights.shape[1]`は問題の目的数と一致しなければなりません。`neighbours`は`[1, n_weights]`の整数（既定`20`）なので、重みが20未満のときは明示的に小さい値を渡します。`mating_nearby`は`(0, 1]`（既定`1.0`）です。`max_replaced`は`None`（無制限、既定）または正の整数で、MOEA/D-DEレシピは`2`を使います。
+`weights`は形状`(n_weights, n_obj)`で、`n_weights >= 2`、`n_obj >= 2`、有限な非負要素、正の行ノルムを持ちます。`weights.shape[1]`は問題の目的数と一致しなければなりません。`neighbours`は`[1, n_weights]`の整数（既定`20`）なので、重みが20未満のときは明示的に小さい値を渡します。`mating_nearby`は`(0, 1]`（既定`1.0`）です。`max_replaced`は`None`（無制限、既定）または正の整数で、MOEA/D-DEレシピは`2`を使います。`batch_size`は`None`（1回の`ask()`で全subproblem、既定）または`[1, n_weights]`の整数で、全subproblemを無作為順に1周するスイープを進め、実行中に`SetParameter`で変更できます。小さいバッチにすると新しい解が早く親になれる一方、トレードオフがあります。`max_gen`の1世代が短くなり、サロゲート戦略はより頻繁に学習をやり直し、また`batch_size`は1ステップで並列に評価できる解の上限にもなります。
 
 `GeneticVariation(crossover, mutation)`は2つの子が`crossover`ロールと`mutation`ロールを持つことを検査し、二親交叉（`n_parents == 2`）を要求します。subproblemごとに`crossover.prob`と比較する一様ゲートを1つ引き、ゲートされた行だけをバッチで交叉して子0を採用し、ゲートされなかった行は交叉演算子を呼ばずに親0を複製します。その後に全子へ突然変異を適用します。`DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)`はプールから異なる2親`a`、`b`を引き、`x_subproblem + F * (x_a - x_b)`を作り、強制座標`j_rand`付きの二項交叉を適用し、範囲で切り詰めてから必要なら`mutation`を適用します。`F`と`CR`は検証される実行中パラメータです（`F >= 0`の有限値、`CR`は`[0, 1]`）。
 

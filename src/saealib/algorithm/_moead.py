@@ -108,6 +108,27 @@ def _checked_neighbours(value: Any, n_weights: int) -> int:
     return count
 
 
+def _checked_batch_size(value: Any, n_weights: int) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValidationError(
+            f"batch_size must be a positive integer between 1 and the number of "
+            f"weights ({n_weights}), got {value!r}"
+        )
+    count = int(value)
+    if count < 1:
+        raise ValidationError(
+            f"batch_size must be a positive integer between 1 and the number of "
+            f"weights ({n_weights}), got {value!r}"
+        )
+    if count > n_weights:
+        raise ValidationError(
+            f"batch_size={count} must not exceed the number of weights ({n_weights})"
+        )
+    return count
+
+
 def _checked_max_replaced(value: Any) -> int | None:
     if value is None:
         return None
@@ -180,13 +201,20 @@ class MOEAD(Algorithm):
     max_replaced : int or None, optional
         Maximum number of subproblems one child may replace.  ``None`` (default)
         is unlimited, as in the original MOEA/D; MOEA/D-DE commonly uses 2.
+    batch_size : int or None, optional
+        Number of subproblems varied per ``ask()`` call.  ``None`` (default)
+        varies all ``n_weights`` subproblems in index order each generation.
+        An integer in ``[1, n_weights]`` advances through a random permutation
+        sweep of all subproblems (drawn from ``self.rng`` at the start of each
+        sweep), with the final batch of a sweep holding any remainder; ``1``
+        gives the one-subproblem-at-a-time update of the paper.
 
     Notes
     -----
-    ``decomposition``, ``mating_nearby`` and ``max_replaced`` are runtime
-    parameters validated on both construction and ``SetParameter``; changing
-    the decomposition keeps the neighbourhood and ideal point.  The algorithm
-    has a single pending
+    ``decomposition``, ``mating_nearby``, ``max_replaced`` and ``batch_size``
+    are runtime parameters validated on both construction and ``SetParameter``;
+    changing them keeps the neighbourhood, ideal point, subproblem map, and
+    current sweep position.  The algorithm has a single pending
     ask (``_allows_concurrent_asks = False``) and requires a complete feedback
     batch (``_requires_complete_batch = True``), so ``SteadyState`` and
     ``completion="partial_allowed"`` are refused.  When a subproblem's
@@ -221,6 +249,11 @@ class MOEAD(Algorithm):
             '"max_replaced", value); the neighbourhood, ideal point, and '
             "subproblem map are retained"
         ),
+        "batch_size": (
+            'change batch_size with SetParameter("strategy.algorithm", '
+            '"batch_size", value); the neighbourhood, ideal point, subproblem '
+            "map, and sweep position are retained"
+        ),
     }
 
     def __init__(
@@ -232,6 +265,7 @@ class MOEAD(Algorithm):
         neighbours: int = 20,
         mating_nearby: float = 1.0,
         max_replaced: int | None = None,
+        batch_size: int | None = None,
     ) -> None:
         super().__init__()
         stored_weights = _checked_weights(weights)
@@ -246,6 +280,7 @@ class MOEAD(Algorithm):
         checked_neighbours = _checked_neighbours(neighbours, n_weights)
         checked_mating = _checked_mating_nearby(mating_nearby)
         checked_replaced = _checked_max_replaced(max_replaced)
+        checked_batch_size = _checked_batch_size(batch_size, n_weights)
 
         self.weights = stored_weights
         self.variation = checked_variation
@@ -253,6 +288,7 @@ class MOEAD(Algorithm):
         self.neighbours = checked_neighbours
         self.mating_nearby = checked_mating
         self.max_replaced = checked_replaced
+        self.batch_size = checked_batch_size
 
         self._neighbourhood = self._build_neighbourhood(
             stored_weights, checked_neighbours
@@ -260,6 +296,8 @@ class MOEAD(Algorithm):
         self._subproblem_ids: np.ndarray | None = None
         self._ideal: np.ndarray | None = None
         self._mating_local: dict[int, bool] = {}
+        self._sweep_order: np.ndarray | None = None
+        self._sweep_cursor: int = 0
 
     def __getstate__(self) -> dict[str, Any]:
         """Return the instance state with the runtime arrays."""
@@ -291,8 +329,11 @@ class MOEAD(Algorithm):
         return np.asarray(order[:, :neighbours], dtype=np.int64)
 
     def _fixed_candidate_count(self) -> int:
-        """Return the fixed number of children MOEA/D proposes per generation."""
-        return int(self.weights.shape[0])
+        """Return the configured number of children MOEA/D proposes per ask."""
+        n_weights = int(self.weights.shape[0])
+        if self.batch_size is None:
+            return n_weights
+        return int(self.batch_size)
 
     @updates("decomposition")
     def _change_decomposition(self, decomposition: Decomposition) -> None:
@@ -305,6 +346,10 @@ class MOEAD(Algorithm):
     @updates("max_replaced")
     def _change_max_replaced(self, max_replaced: int | None) -> None:
         self.max_replaced = _checked_max_replaced(max_replaced)
+
+    @updates("batch_size")
+    def _change_batch_size(self, batch_size: int | None) -> None:
+        self.batch_size = _checked_batch_size(batch_size, int(self.weights.shape[0]))
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the subproblem column attached to every candidate row.
@@ -425,6 +470,10 @@ class MOEAD(Algorithm):
                 _checked_neighbours(self.neighbours, int(weights.shape[0]))
             except ValidationError as error:
                 diagnostics.append(_error_diagnostic(str(error)))
+            try:
+                _checked_batch_size(self.batch_size, int(weights.shape[0]))
+            except ValidationError as error:
+                diagnostics.append(_error_diagnostic(str(error)))
         try:
             _checked_mating_nearby(self.mating_nearby)
         except ValidationError as error:
@@ -523,12 +572,13 @@ class MOEAD(Algorithm):
         n_offspring: int | None,
         comparator: Comparator,
     ) -> Population:
-        """Return one candidate per subproblem.
+        """Return one candidate per selected subproblem.
 
-        MOEA/D always varies every one of the ``n_weights`` subproblems and
-        returns one child per weight row, like the fixed subproblem count of
-        the weight table.  ``n_offspring`` is accepted for the algorithm
-        protocol and ignored because ``weights`` fixes the batch size.
+        When ``batch_size`` is ``None``, MOEA/D varies all ``n_weights``
+        subproblems in index order.  When ``batch_size`` is an integer, each
+        call varies the next ``batch_size`` subproblems of a random sweep
+        (with the final batch of a sweep holding any remainder).
+        ``n_offspring`` is accepted for the algorithm protocol and ignored.
 
         Parameters
         ----------
@@ -545,14 +595,37 @@ class MOEAD(Algorithm):
         Returns
         -------
         Population
-            One candidate row per subproblem carrying its ``subproblem`` index.
+            One candidate row per selected subproblem carrying its
+            ``subproblem`` index.
         """
         del archive, comparator, n_offspring
         n_weights = int(self.weights.shape[0])
         mating_nearby = _checked_mating_nearby(self.mating_nearby)
+        batch_size = _checked_batch_size(self.batch_size, n_weights)
         mapping = self._mapping_for(population)
-        selected = np.arange(n_weights, dtype=np.int64)
-        local = np.asarray(self.rng.random(n_weights) < mating_nearby, dtype=bool)
+        if batch_size is None:
+            selected = np.arange(n_weights, dtype=np.int64)
+            next_sweep_order: np.ndarray | None = None
+            next_sweep_cursor = 0
+        else:
+            if self._sweep_order is None or self._sweep_cursor >= n_weights:
+                sweep_order = np.asarray(
+                    self.rng.permutation(n_weights), dtype=np.int64
+                )
+                cursor = 0
+            else:
+                sweep_order = np.asarray(self._sweep_order, dtype=np.int64)
+                cursor = int(self._sweep_cursor)
+            selected = sweep_order[cursor : cursor + batch_size].copy()
+            next_cursor = cursor + len(selected)
+            if next_cursor >= n_weights:
+                next_sweep_order = None
+                next_sweep_cursor = 0
+            else:
+                next_sweep_order = sweep_order
+                next_sweep_cursor = next_cursor
+        batch_len = len(selected)
+        local = np.asarray(self.rng.random(batch_len) < mating_nearby, dtype=bool)
         all_indices = np.arange(n_weights, dtype=np.int64)
         pools: list[np.ndarray] = []
         for index, subproblem in enumerate(selected.tolist()):
@@ -593,12 +666,12 @@ class MOEAD(Algorithm):
             dtype=float,
         )
         dimension = int(parent_x.shape[1])
-        if children.shape != (n_weights, dimension):
+        if children.shape != (batch_len, dimension):
             raise ValidationError(
                 f"{_component_name(self.variation)}.make() returned shape "
-                f"{children.shape}; expected {(n_weights, dimension)}"
+                f"{children.shape}; expected {(batch_len, dimension)}"
             )
-        candidates = population.empty_like(capacity=n_weights)
+        candidates = population.empty_like(capacity=batch_len)
         if "subproblem" not in candidates.schema:
             candidates.add_columns([_SUBPROBLEM_ATTRIBUTE])
         candidates.extend(
@@ -609,6 +682,8 @@ class MOEAD(Algorithm):
             int(subproblem): bool(flag)
             for subproblem, flag in zip(selected.tolist(), local.tolist(), strict=True)
         }
+        self._sweep_order = next_sweep_order
+        self._sweep_cursor = next_sweep_cursor
         return candidates
 
     def _updated_ideal(

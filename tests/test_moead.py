@@ -48,7 +48,13 @@ from saealib.mutation import Mutation, Polynomial, Uniform
 from saealib.parent_selection import ParentSelection
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
-from saealib.strategy import Direct, IndividualBased, PreSelection, SteadyState
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+    SteadyState,
+)
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian
@@ -2027,3 +2033,373 @@ def test_moead_public_exports_and_registry_entries() -> None:
     ):
         assert get(name) is expected
     assert Variation.__module__ == "saealib.algorithm.moead"
+
+
+def test_moead_batch_size_sweep_covers_every_subproblem_and_varies_order(
+    checked_runtime: Any,
+) -> None:
+    problem = sl.benchmarks.zdt1(n_var=3)
+    weights = _weights(7)
+    variation = _RecordingSubproblems()
+    algorithm = MOEAD(weights, variation, neighbours=3, batch_size=3)
+    strategy = Direct(1, algorithm=algorithm)
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=LHS(7, 7),
+        termination=max_gen(6),
+        strategy=strategy,
+    )
+    with checked_runtime(optimizer, seed=21) as runtime:
+        runtime.run()
+        placed = runtime.optimizer.strategy.algorithm
+        seen = placed.variation.seen
+        assert [len(batch) for batch in seen] == [3, 3, 1, 3, 3, 1]
+        sweep1 = [item for batch in seen[:3] for item in batch]
+        sweep2 = [item for batch in seen[3:] for item in batch]
+        assert sorted(sweep1) == list(range(7))
+        assert sorted(sweep2) == list(range(7))
+        assert sweep1 != list(range(7))
+        assert sweep1 != sweep2
+        assert set(placed._mating_local) == set(seen[-1])
+        assert placed._fixed_candidate_count() == 3
+
+
+def test_moead_batch_size_second_batch_uses_parent_from_first_batch(
+    checked_runtime: Any,
+) -> None:
+    observed_parents: list[np.ndarray] = []
+    target_point = np.asarray([0.0, 0.0, 0.0], dtype=float)
+
+    class _ImprovingBatchVariation(Variation):
+        def make(self, x, subproblems, pools, bounds, rng=None):
+            del pools, bounds, rng
+            observed_parents.append(np.asarray(x, dtype=float).copy())
+            return np.tile(target_point, (len(subproblems), 1))
+
+    def sphere_multi(x: Any) -> np.ndarray:
+        val = float(np.sum(np.asarray(x, dtype=float) ** 2))
+        return np.asarray([val, val], dtype=float)
+
+    problem = Problem(
+        sphere_multi,
+        dim=3,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0.0, 0.0, 0.0],
+        ub=[1.0, 1.0, 1.0],
+    )
+    algorithm = MOEAD(
+        _weights(4),
+        _ImprovingBatchVariation(),
+        neighbours=4,
+        batch_size=2,
+    )
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=FixedRows(
+            [[0.5, 0.5, 0.5], [0.6, 0.6, 0.6], [0.7, 0.7, 0.7], [0.8, 0.8, 0.8]]
+        ),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=31) as runtime:
+        runtime.run()
+    assert len(observed_parents) == 2
+    assert not np.any(np.all(np.isclose(observed_parents[0], target_point), axis=1))
+    assert np.any(np.all(np.isclose(observed_parents[1], target_point), axis=1))
+
+
+def test_moead_batch_size_retry_mid_sweep_proposes_same_subproblems(
+    checked_runtime: Any,
+) -> None:
+    calls = 0
+    fail_once = {"armed": False, "failed": False}
+
+    def flaky_zdt1(x: Any) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        if fail_once["armed"] and not fail_once["failed"]:
+            fail_once["failed"] = True
+            raise RuntimeError("transient evaluation error")
+        arr = np.asarray(x, dtype=float)
+        f1 = float(arr[0])
+        g = 1.0 + 9.0 * float(np.mean(arr[1:]))
+        f2 = g * (1.0 - np.sqrt(max(f1 / g, 0.0)))
+        return np.asarray([f1, f2], dtype=float)
+
+    problem = Problem(
+        flaky_zdt1,
+        dim=3,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0.0, 0.0, 0.0],
+        ub=[1.0, 1.0, 1.0],
+    )
+    variation = _RecordingSubproblems()
+    algorithm = MOEAD(_weights(5), variation, neighbours=3, batch_size=2)
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=LHS(5, 5),
+        termination=max_gen(3),
+    )
+    with checked_runtime(optimizer, seed=41) as runtime:
+        runtime.step()
+        runtime.step()
+        placed = runtime.optimizer.strategy.algorithm
+        assert placed._sweep_cursor == 2
+        assert placed._sweep_order is not None
+        expected_next = placed._sweep_order[2:4].tolist()
+        fail_once["armed"] = True
+        with pytest.raises(RuntimeError, match="transient evaluation error"):
+            runtime.step()
+        assert fail_once["failed"]
+        assert runtime.optimizer.strategy.algorithm._sweep_cursor == 2
+        runtime.step()
+        runtime.step()
+        seen = runtime.optimizer.strategy.algorithm.variation.seen
+        assert seen[1] == expected_next
+        sweep = [item for batch in seen for item in batch]
+        assert sorted(sweep) == list(range(5))
+
+
+def test_moead_batch_size_set_parameter_continues_sweep_and_replace_starts_new(
+    checked_runtime: Any,
+) -> None:
+    problem = sl.benchmarks.zdt1(n_var=3)
+    weights = _weights(6)
+    variation = _RecordingSubproblems()
+    algorithm = MOEAD(weights, variation, neighbours=3, batch_size=2)
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=LHS(6, 6),
+        termination=max_gen(3),
+    )
+    with checked_runtime(optimizer, seed=51) as runtime:
+        runtime.step()
+        runtime.step()
+        placed = runtime.optimizer.strategy.algorithm
+        assert placed._sweep_cursor == 2
+        assert placed._sweep_order is not None
+        order_before = placed._sweep_order.copy()
+        runtime.request(SetParameter("strategy.algorithm", "batch_size", 3))
+        runtime.step()
+        assert placed.batch_size == 3
+        assert placed._sweep_cursor == 5
+        assert placed.variation.seen[-1] == order_before[2:5].tolist()
+        runtime.step()
+        assert placed.variation.seen[-1] == order_before[5:6].tolist()
+        sweep = [item for batch in placed.variation.seen for item in batch]
+        assert sweep == order_before.tolist()
+
+    # ReplaceComponent during a sweep starts a fresh sweep on a full population.
+    def worsening_obj(x: Any) -> np.ndarray:
+        val = float(np.sum(np.asarray(x, dtype=float) ** 2))
+        return np.asarray([val, val], dtype=float)
+
+    no_compact_problem = Problem(
+        worsening_obj,
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+    )
+
+    class _WorseVariation(Variation):
+        def __init__(self) -> None:
+            self.seen: list[list[int]] = []
+
+        def make(self, x, subproblems, pools, bounds, rng=None):
+            del x, pools, bounds, rng
+            self.seen.append(np.asarray(subproblems, dtype=np.int64).tolist())
+            return np.ones((len(subproblems), 2), dtype=float)
+
+    initial_rows = [[0.1, 0.1], [0.2, 0.2], [0.3, 0.3], [0.4, 0.4], [0.5, 0.5]]
+    alg1 = MOEAD(_weights(5), _WorseVariation(), neighbours=3, batch_size=2)
+    opt2 = _optimizer(
+        no_compact_problem,
+        alg1,
+        initializer=FixedRows(initial_rows),
+        termination=max_gen(4),
+    )
+    with checked_runtime(opt2, seed=52) as runtime:
+        runtime.step()
+        runtime.step()
+        assert runtime.optimizer.strategy.algorithm._sweep_cursor == 2
+        replacement = MOEAD(_weights(5), _WorseVariation(), neighbours=3, batch_size=2)
+        runtime.request(ReplaceComponent("strategy.algorithm", replacement))
+        runtime.step()
+        placed2 = runtime.optimizer.strategy.algorithm
+        assert placed2._sweep_cursor == 2
+        runtime.step()
+        runtime.step()
+        new_sweep = [item for batch in placed2.variation.seen for item in batch]
+        assert sorted(new_sweep) == list(range(5))
+
+
+def test_moead_batch_size_copy_pickle_and_spec_mid_sweep() -> None:
+    problem = sl.benchmarks.zdt1(n_var=3)
+    weights = _weights(5)
+    algorithm = MOEAD(weights, _variation(), neighbours=3, batch_size=2)
+    population = _moead_population(
+        np.linspace(0.1, 0.9, 15).reshape(5, 3),
+        np.ones((5, 2)),
+        np.arange(10, 15),
+    )
+    archive = population.empty_like(capacity=5)
+    with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(61)):
+        first = algorithm.ask(population, archive, n_offspring=None, comparator=None)
+        assert len(first) == 2
+        assert algorithm._sweep_cursor == 2
+        assert algorithm._sweep_order is not None
+        expected_next = algorithm._sweep_order[2:4].copy()
+
+        copied = copy.deepcopy(algorithm)
+        restored = pickle.loads(pickle.dumps(algorithm))
+        assert copied._sweep_cursor == 2
+        assert restored._sweep_cursor == 2
+        np.testing.assert_array_equal(copied._sweep_order, algorithm._sweep_order)
+        np.testing.assert_array_equal(restored._sweep_order, algorithm._sweep_order)
+
+        with sl.standalone(copied, problem=problem, rng=np.random.default_rng(62)):
+            c_next = copied.ask(population, archive, n_offspring=None, comparator=None)
+        with sl.standalone(restored, problem=problem, rng=np.random.default_rng(62)):
+            r_next = restored.ask(
+                population, archive, n_offspring=None, comparator=None
+            )
+        np.testing.assert_array_equal(c_next.get_array("subproblem"), expected_next)
+        np.testing.assert_array_equal(r_next.get_array("subproblem"), expected_next)
+
+    rebuilt = build(to_spec(algorithm))
+    assert isinstance(rebuilt, MOEAD)
+    assert rebuilt.batch_size == 2
+
+
+@pytest.mark.parametrize("bad_batch_size", [0, -1, True, False, 1.5, 2.0, 5])
+def test_moead_rejects_invalid_batch_size(
+    bad_batch_size: Any, checked_runtime: Any
+) -> None:
+    weights = _weights(4)
+    with pytest.raises(ValidationError, match="batch_size"):
+        MOEAD(weights, _variation(), neighbours=2, batch_size=bad_batch_size)
+
+    problem = sl.benchmarks.zdt1(n_var=3)
+    algorithm = MOEAD(weights, _variation(), neighbours=2, batch_size=2)
+    optimizer = _optimizer(
+        problem,
+        algorithm,
+        initializer=LHS(4, 4),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=71, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(
+            SetParameter("strategy.algorithm", "batch_size", bad_batch_size)
+        )
+        with pytest.raises(ReplacementRejectedError, match="batch_size"):
+            runtime.step()
+        assert runtime.optimizer.strategy.algorithm.batch_size == 2
+
+
+def test_moead_batch_size_ib_ratio_refusal_and_shorter_last_batch(
+    checked_runtime: Any,
+) -> None:
+    from saealib.acquisition import WinRate
+    from saealib.surrogate import SklearnRFCClassification
+    from saealib.surrogate.manager import Pairwise
+
+    class _FullTellMOEAD(MOEAD):
+        allow_partial_tell = False
+
+    problem = sl.benchmarks.zdt1(n_var=3)
+    weights = _weights(5)
+    bad_alg = _FullTellMOEAD(weights, _variation(), neighbours=3, batch_size=3)
+    bad_strategy = IndividualBased(
+        0.5,
+        algorithm=bad_alg,
+        surrogate_manager=Pairwise(SklearnRFCClassification(n_estimators=1)),
+        acquisition=WinRate(),
+        feedback=TrueOnly(),
+    )
+    assert bad_strategy._leaves_candidates_unevaluated() is True
+    bad_opt = _optimizer(
+        problem,
+        bad_alg,
+        initializer=LHS(5, 5),
+        termination=max_gen(3),
+        strategy=bad_strategy,
+    )
+    with (
+        pytest.raises(ConfigurationError, match="Evaluate every"),
+        checked_runtime(bad_opt, seed=81) as runtime,
+    ):
+        runtime.run()
+
+    good_alg = _FullTellMOEAD(weights, _variation(), neighbours=3, batch_size=3)
+    good_strategy = IndividualBased(
+        1.0,
+        algorithm=good_alg,
+        surrogate_manager=Pairwise(SklearnRFCClassification(n_estimators=1)),
+        acquisition=WinRate(),
+        feedback=TrueOnly(),
+    )
+    assert good_strategy._leaves_candidates_unevaluated() is False
+    good_opt = _optimizer(
+        problem,
+        good_alg,
+        initializer=LHS(5, 5),
+        termination=max_gen(4),
+        strategy=good_strategy,
+    )
+    with checked_runtime(good_opt, seed=82) as runtime:
+        runtime.run()
+        assert runtime.optimizer.observation.fe == 5 + 3 + 2 + 3 + 2
+
+
+def test_moead_batch_size_generation_based_and_hard_max_fe(
+    checked_runtime: Any,
+) -> None:
+    problem = sl.benchmarks.zdt1(n_var=3)
+    weights = _weights(5)
+    gb_alg = MOEAD(weights, _variation(), neighbours=3, batch_size=2)
+    gb_opt = _optimizer(
+        problem,
+        gb_alg,
+        initializer=LHS(5, 5),
+        termination=max_fe(13),
+        strategy=GenerationBased(
+            gen_ctrl=2,
+            algorithm=gb_alg,
+            surrogate_manager=Global(RBF(kernel=Gaussian())),
+        ),
+    )
+    with checked_runtime(gb_opt, seed=91) as runtime:
+        runtime.run()
+        assert runtime.optimizer.observation.fe >= 13
+
+    def two_obj(x: Any) -> np.ndarray:
+        arr = np.asarray(x, dtype=float)
+        return np.asarray([float(arr[0]), float(1.0 - arr[0])], dtype=float)
+
+    cut_problem = Problem(
+        two_obj,
+        dim=3,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0.0, 0.0, 0.0],
+        ub=[1.0, 1.0, 1.0],
+        hard_max_fe=10,
+    )
+    cut_alg = MOEAD(weights, _variation(), neighbours=3, batch_size=3)
+    cut_opt = _optimizer(
+        cut_problem,
+        cut_alg,
+        initializer=LHS(5, 5),
+        termination=max_fe(20),
+    )
+    with checked_runtime(cut_opt, seed=92) as runtime:
+        runtime.run()
+        assert runtime.optimizer.observation.fe == 10

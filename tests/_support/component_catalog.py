@@ -655,6 +655,7 @@ def build_algorithm(name: str, problem: Problem) -> Any:
             neighbours=1,
             mating_nearby=0.9,
             max_replaced=2,
+            batch_size=1,
         )
     if name == "deap_strategy":
         return DeapGenerateUpdate(_deap_strategy(problem.dim), allow_partial_tell=True)

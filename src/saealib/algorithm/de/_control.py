@@ -52,7 +52,7 @@ def _checked_target_indices(population: Population, parent_indices: Any) -> np.n
             "entry per child"
         )
     targets = indices.astype(np.intp, copy=False)
-    if len(targets) and (targets.min() < 0 or targets.max() >= len(population)):
+    if len(targets) and (np.min(targets) < 0 or np.max(targets) >= len(population)):
         raise ValidationError(f"parent_indices must lie in [0, {len(population)})")
     return targets
 
@@ -513,7 +513,7 @@ class SHADEControl(Control):
             raise ValidationError(
                 "the random generator returned an unexpected number of memory slots"
             )
-        if len(slots) and (slots.min() < 0 or slots.max() >= self.memory_size):
+        if len(slots) and (np.min(slots) < 0 or np.max(slots) >= self.memory_size):
             raise ValidationError(
                 "the random generator returned an invalid memory slot"
             )

@@ -39,7 +39,7 @@ def _checked_variant_indices(value: Any, count: int, n_variants: int) -> np.ndar
             "variant_indices must hold one value per offspring row; got "
             f"{len(indices)} for {count} offspring"
         )
-    if len(indices) and (indices.min() < 0 or indices.max() >= n_variants):
+    if len(indices) and (np.min(indices) < 0 or np.max(indices) >= n_variants):
         raise ValidationError(f"variant_indices must lie in [0, {n_variants})")
     return indices
 
@@ -171,7 +171,7 @@ def _checked_learn_shapes(
             f"{len(parent_array)} for {count} offspring"
         )
     if len(parent_array) and (
-        parent_array.min() < 0 or parent_array.max() >= len(population)
+        np.min(parent_array) < 0 or np.max(parent_array) >= len(population)
     ):
         raise ValidationError(f"parent_indices must lie in [0, {len(population)})")
     if n_variants is None:
@@ -349,7 +349,7 @@ class SaDEAllocation(Allocation):
             raise ValidationError(
                 "the random generator returned an unexpected number of variants"
             )
-        if len(choices) and (choices.min() < 0 or choices.max() >= variants):
+        if len(choices) and (np.min(choices) < 0 or np.max(choices) >= variants):
             raise ValidationError("the random generator returned an invalid variant")
         keys = np.asarray(rng.random(count), dtype=float)
         if (

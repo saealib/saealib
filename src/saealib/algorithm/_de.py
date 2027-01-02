@@ -133,7 +133,7 @@ def _checked_survivor_indices(
             f"for {target_size} asked"
         )
     if len(indices):
-        if indices.min() < 0 or indices.max() >= pool_size:
+        if np.min(indices) < 0 or np.max(indices) >= pool_size:
             raise ValidationError(
                 f"{_component_name(selector)}.select() returned survivor indices "
                 f"outside [0, {pool_size})"
@@ -869,7 +869,7 @@ class DE(Algorithm):
                     "offspring CR values must be finite and in [0, 1]"
                 )
         if count:
-            if targets.min() < 0 or targets.max() >= len(population):
+            if np.min(targets) < 0 or np.max(targets) >= len(population):
                 raise ValidationError(
                     f"offspring target indices must lie in [0, {len(population)})"
                 )

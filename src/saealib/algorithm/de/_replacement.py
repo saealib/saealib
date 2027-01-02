@@ -43,7 +43,7 @@ def _checked_parent_indices(
             f"{len(indices)} for {len(offspring)} offspring"
         )
     if len(indices):
-        if indices.min() < 0 or indices.max() >= len(population):
+        if np.min(indices) < 0 or np.max(indices) >= len(population):
             raise ValidationError(f"parent_indices must lie in [0, {len(population)})")
         if len(np.unique(indices)) != len(indices):
             raise ValidationError("parent_indices must not name a target twice")

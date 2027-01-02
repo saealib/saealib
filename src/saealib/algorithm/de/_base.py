@@ -46,7 +46,7 @@ def _distinct_indices(
     targets = np.asarray(target_indices, dtype=np.intp)
     if targets.ndim != 1:
         raise ValidationError("target_indices must be one-dimensional")
-    if len(targets) and (targets.min() < 0 or targets.max() >= size):
+    if len(targets) and (np.min(targets) < 0 or np.max(targets) >= size):
         raise ValidationError(f"target_indices must lie in [0, {size})")
     if count == 0:
         return np.empty((len(targets), 0), dtype=np.intp)
@@ -159,7 +159,7 @@ def _current_to_pbest_indices(
                 "the random generator returned an unexpected number of parent indices"
             )
         if len(r1_draws) and (
-            r1_draws.min() < 0 or r1_draws.max() >= len(population_rows)
+            np.min(r1_draws) < 0 or np.max(r1_draws) >= len(population_rows)
         ):
             raise ValidationError(
                 "the random generator returned an invalid parent index"
@@ -178,7 +178,9 @@ def _current_to_pbest_indices(
             raise ValidationError(
                 "the random generator returned an unexpected number of donor indices"
             )
-        if len(r2_draws) and (r2_draws.min() < 0 or r2_draws.max() >= len(union_rows)):
+        if len(r2_draws) and (
+            np.min(r2_draws) < 0 or np.max(r2_draws) >= len(union_rows)
+        ):
             raise ValidationError(
                 "the random generator returned an invalid donor index"
             )
@@ -455,7 +457,7 @@ class CurrentToRandBase(Base):
         if targets.ndim != 1:
             raise ValidationError("target_indices must be one-dimensional")
         size = _checked_population_size(len(values))
-        if len(targets) and (targets.min() < 0 or targets.max() >= size):
+        if len(targets) and (np.min(targets) < 0 or np.max(targets) >= size):
             raise ValidationError(f"target_indices must lie in [0, {size})")
         scale = _checked_scale(F, len(targets))
         mixing = np.asarray(rng.random(len(targets)), dtype=float)
@@ -591,7 +593,7 @@ class CurrentToPBestBase(Base):
         if targets.ndim != 1:
             raise ValidationError("target_indices must be one-dimensional")
         size = _checked_population_size(len(values))
-        if len(targets) and (targets.min() < 0 or targets.max() >= size):
+        if len(targets) and (np.min(targets) < 0 or np.max(targets) >= size):
             raise ValidationError(f"target_indices must lie in [0, {size})")
         scale = _checked_scale(F, len(targets))
         order = _ranking_array(ranking, size)

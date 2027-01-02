@@ -35,6 +35,7 @@ class ScriptedIslands(Islands):
     def __init__(self, optimizers: Any = (), script: Any = None, **options: Any):
         super().__init__(optimizers, **options)
         self.script = script
+        self.migrated_row_ids: dict[int, set[int]] = {}
 
     def initialize(self, population, archive, pareto_archive, *, limit):
         proposal = super().initialize(population, archive, pareto_archive, limit=limit)
@@ -45,6 +46,45 @@ class ScriptedIslands(Islands):
         proposal = super().propose(population, archive, pareto_archive, limit=limit)
         self.script.reach("parent")
         return proposal
+
+    def _migrate_ready(self) -> None:
+        best = []
+        for island in self.islands:
+            rows = island.observation.population
+            f = rows.get_array("f")[: len(rows), 0]
+            best.append(rows.get_array("id")[np.argmin(f)] if len(rows) else None)
+        known = len(self.migration_events)
+        before = [
+            set(
+                island.observation.archive.get_array("id")[
+                    : len(island.observation.archive)
+                ]
+            )
+            for island in self.islands
+        ]
+        super()._migrate_ready()
+        for source, target in self.migration_events[known:]:
+            held = self.islands[target].observation.archive
+            if best[source] not in held.get_array("id")[: len(held)]:
+                raise AssertionError("a migrated row did not reach its target")
+        for index, island in enumerate(self.islands):
+            after = set(
+                island.observation.archive.get_array("id")[
+                    : len(island.observation.archive)
+                ]
+            )
+            moved = after - before[index]
+            if moved:
+                evaluated_elsewhere = set().union(
+                    *(rows for other, rows in enumerate(before) if other != index)
+                )
+                if not moved <= evaluated_elsewhere:
+                    raise AssertionError(
+                        "a migrated row was not evaluated by another island"
+                    )
+                self.migrated_row_ids.setdefault(index, set()).update(
+                    int(candidate_id) for candidate_id in moved
+                )
 
 
 class InnerRunStrategy(AppendingStrategy):
@@ -88,6 +128,8 @@ class Node:
     done: bool = False
     kept: int = 0
     inner: Node | None = None
+    migration_owner: Any = None
+    migration_index: int | None = None
 
 
 class NestedRun:
@@ -161,13 +203,27 @@ class NestedRun:
         live: Any = self.runtime.optimizer
         if shape == "islands":
             held = list(live.islands)
+            migration = [(live, index) for index in range(len(held))]
         elif shape == "nested islands":
             held = [live.islands[0], *live.islands[1].islands]
+            migration = [(live, 0)] + [
+                (live.islands[1], index)
+                for index in range(len(live.islands[1].islands))
+            ]
         else:
             held = [live]
+            migration = [(None, None)]
         self.nodes = [
-            Node(optimizer, int(kind == "other"), kind == "derived")
-            for optimizer, kind in zip(held, problems, strict=False)
+            Node(
+                optimizer,
+                int(kind == "other"),
+                kind == "derived",
+                migration_owner=owner,
+                migration_index=index,
+            )
+            for optimizer, kind, (owner, index) in zip(
+                held, problems, migration, strict=False
+            )
         ]
         if shape in ("solve", "branch"):
             self.nodes[0] = Node(live, 0)
@@ -350,10 +406,12 @@ class NestedRun:
             same("child step", state.step, max(node.step, 0))
             same("child finished", state.finish_reason is not None, node.done)
             rows = 3 + 2 * node.step if node.step >= 0 else 0
-            assert len(state.archive) >= rows
             if self.failed:
+                assert len(state.archive) >= rows
                 assert state.fe <= self.charged[node.group]
             else:
+                received = self._migrated_rows(node)
+                same("child archive rows", len(state.archive), rows + received)
                 same("child fe", state.fe, node.fe)
             if node.step >= 0:
                 check_publication(state, self.recorders[node.group])
@@ -378,8 +436,28 @@ class NestedRun:
             state = self.script.outcomes.pop()
             same("inner step", state.step, GENERATIONS)
             same("inner finished", state.finish_reason is not None, True)
-            assert len(state.archive) >= 3 + 2 * GENERATIONS
+            same("inner archive rows", len(state.archive), 3 + 2 * GENERATIONS)
             check_publication(state, self.recorders[group])
+
+    def _migrated_rows(self, node: Node) -> int:
+        if node.migration_owner is None or node.migration_index is None:
+            return 0
+        received_ids = node.migration_owner.migrated_row_ids.get(
+            node.migration_index, set()
+        )
+        archive_ids = {
+            int(candidate_id)
+            for candidate_id in node.optimizer.observation.archive.get_array("id")[
+                : len(node.optimizer.observation.archive)
+            ]
+        }
+        if not received_ids <= archive_ids:
+            raise AssertionError(
+                "a row received from another island is absent from the archive"
+            )
+        if not self.options["migrating"]:
+            same("unmigrated child archive IDs", sorted(received_ids), [])
+        return len(received_ids)
 
     def finish(self) -> None:
         """Retry to a success, then compare with a run that never failed."""

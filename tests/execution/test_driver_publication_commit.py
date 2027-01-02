@@ -461,6 +461,45 @@ def test_a_suspended_settled_retry_closes_when_the_evaluator_refuses() -> None:
         runtime.close()
 
 
+def test_a_released_retry_is_cancelled_at_the_evaluator() -> None:
+    class CancellingEvaluator(FailsFailureAck):
+        def cancel(self, handle: Any) -> bool:
+            return ScriptedEvaluator.cancel(self, handle)
+
+    evaluator = CancellingEvaluator()
+    evaluator.script[1] = [
+        ("partial", 1),
+        ("silent", 0),
+        ("silent", 0),
+        ("fail", 0),
+    ]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        for _ in range(12):
+            try:
+                runtime.step()
+            except RuntimeError as raised:
+                if raised is error:
+                    break
+        assert runtime.ledger._records[0].state.name == "SETTLED_OPEN"
+        node.fail_apply_on.clear()
+        assert evaluator.cancelled == []
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        assert evaluator.cancelled == [1]
+        assert runtime.ledger.outstanding() == 0
+    finally:
+        runtime.close()
+
+
 def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("complete", 0)]
@@ -708,6 +747,44 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         assert runtime.ledger._published_mark >= before
         if position == "finish":
             assert runtime.optimization.finished is True
+    finally:
+        runtime.close()
+
+
+def test_a_sigint_while_a_closing_run_cancels_its_plan_finishes_it() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("complete", 0)]
+    evaluator.script[2] = [
+        ("partial", 1),
+        ("silent", 0),
+        ("silent", 0),
+        ("fail", 0),
+    ]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    runtime = scripted_runtime(
+        node, evaluator, retry_limit=1, failed_trial_results="budget"
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        node.fail_apply_on[len(node.applied) + 1] = error
+        node.fail_apply_on[len(node.applied) + 2] = error
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[2] = 2
+        fail_step(runtime, error)
+        record = runtime.optimization.plans[0].ticket.requests[0]
+        node.pending.n = 0
+        node.pending.plan_factory = _empty_plan
+        node.fail_apply_on.clear()
+        _signal_inside(runtime, "cancel")
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert runtime.fatal is False
+        assert runtime.optimization.finished is True
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.step_index == 2
+        assert record.ticket.state is _TicketState.CANCELLED
     finally:
         runtime.close()
 

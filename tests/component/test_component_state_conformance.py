@@ -719,7 +719,10 @@ def _run_state_operation(
                     pytest.raises(RuntimeError, match="the mutation failed once"),
                 ):
                     runtime.step()
-                assert current.held_state() != before_failure.held_state()
+                expected_after_failure = tuple(
+                    coefficient + 1.0 for coefficient in before_failure.held_state()
+                )
+                assert current.held_state() == expected_after_failure
             else:
                 with pytest.raises(RuntimeError, match="the mutation failed once"):
                     runtime.step()
@@ -731,6 +734,10 @@ def _run_state_operation(
             expected_state = _expected_held_state_after(
                 before_failure, calls_after_failure
             )
+            if way.name == "external-model":
+                assert expected_state == tuple(
+                    coefficient + 2.0 for coefficient in before_failure.held_state()
+                )
             trace = MUTATION_TRACE.copy()
             assert trace[-1][4] == expected_state
             assert trace[-1][4] != state_before_operation

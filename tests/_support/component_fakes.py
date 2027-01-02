@@ -353,3 +353,66 @@ class WrappedComponentStrategy(ScriptedStrategy):
         self.mutation.mutate_batch(WRAPPER_CANDIDATES, WRAPPER_BOUNDS)
         self.model.fit(WRAPPER_TRAIN_X, WRAPPER_TRAIN_Y)
         return super()._propose(population, limit)
+
+
+class TunableRegression(RegressionSurrogate):
+    """A regression model with a positive runtime scale and recorded fits."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = float(scale)
+        self.fitted_scale: float | None = None
+        self.fit_count = 0
+        self.width = 1
+
+    @updates("scale")
+    def _change_scale(self, scale: float) -> None:
+        value = float(scale)
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValidationError("scale must be positive and finite")
+        self.scale = value
+
+    def fit(self, train_x, train_y) -> None:
+        del train_x
+        values = np.asarray(train_y, dtype=float)
+        self.width = 1 if values.ndim == 1 else values.shape[1]
+        self.fitted_scale = self.scale
+        self.fit_count += 1
+
+    def predict(self, test_x) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        value = self.scale if self.fitted_scale is None else self.fitted_scale
+        return SurrogatePrediction.objective(
+            value=np.full((len(rows), self.width), value), x=rows
+        )
+
+
+class TunableComparison(ComparisonSurrogate):
+    """A comparison model with a positive runtime scale and recorded fits."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = float(scale)
+        self.fitted_scale: float | None = None
+        self.fit_count = 0
+
+    @updates("scale")
+    def _change_scale(self, scale: float) -> None:
+        value = float(scale)
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValidationError("scale must be positive and finite")
+        self.scale = value
+
+    def fit(self, train_x, train_y) -> None:
+        del train_x, train_y
+        self.fitted_scale = self.scale
+        self.fit_count += 1
+
+    def predict_proba(self, test_x) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        value = self.scale if self.fitted_scale is None else self.fitted_scale
+        return SurrogatePrediction.objective(
+            value=np.full((len(rows), 1), 0.5 + 0.05 * value), x=rows
+        )

@@ -112,6 +112,8 @@ class RunModel:
         self.budget, self.guesses, self.generations = budget, guesses, generations
         self.on_rejection, self.on_failure = on_rejection, on_failure
         self.step, self.fe, self.version, self.calls = -1, 0, 0, 0
+        self.shared_count = 0
+        self.elite: list[tuple[float, ...]] = []
         self.component: Any = None
         # The part each source holds in the run, by the source handed in.
         self.parts: dict[int, tuple[Any, Any]] = {}
@@ -342,6 +344,9 @@ class RunModel:
         self.archive += [x for x in true if x in self.bank]
         self.unused += [x for x in self.bank if x not in true]
         self.bank, self.skipped, self.retrying = [], [], False
+        if not first:
+            self.shared_count += 1
+            self.elite = [tuple(map(float, x)) for x in rows]
         self.journal.append((self.committed, rows))
         self.committed = []
 

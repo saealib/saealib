@@ -20,6 +20,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.initializer import Initializer, Random
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.repair import Repair
 from saealib.strategy import OptimizationStrategy
 
 
@@ -373,3 +374,11 @@ class PropertyCheckingInitializer(Random):
     @property
     def hidden(self) -> None:
         return None
+
+
+class HalvingRepair(Repair):
+    """Halve every coordinate of a candidate."""
+
+    def repair(self, x, *, constraints, lb, ub):
+        del constraints, lb, ub
+        return 0.5 * np.asarray(x, dtype=float)

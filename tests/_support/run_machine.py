@@ -58,6 +58,11 @@ class RunMachine(RuleBasedStateMachine):
         if not self.model.short:
             self.model.request(Change(kind, scale))
 
+    @rule()
+    def check_published(self) -> None:
+        """Check shared values and named archives at an arbitrary publication."""
+        self.model.check()
+
     @precondition(lambda self: self._open() and self.model.step >= 0)
     @rule(which=st.sampled_from(("running", "running", "former", "new")))
     def request_part(self, which: str) -> None:

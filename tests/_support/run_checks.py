@@ -71,7 +71,11 @@ class CheckedRun(RunModel):
         problem = scripted_problem(self.script, hard_max_fe=budget, **options)
         self.problem, self.recorder = recorded_problem(problem)
         self.optimizer: Any = scripted_optimizer(
-            self.script, self.problem, generations=generations, guesses=guesses
+            self.script,
+            self.problem,
+            generations=generations,
+            guesses=guesses,
+            live=True,
         )
         self.original = self.optimizer.strategy.source
         self.runtime: Any = self.optimizer.create_runtime(
@@ -301,6 +305,16 @@ class CheckedRun(RunModel):
         part = self.part_of(self.component)
         _, copied = self.part_copies.setdefault(id(part), (part, placed.part))
         assert placed.part is copied, "a part in use was copied again"
+        if not self.closed:
+            same(
+                "shared value",
+                self.runtime.optimizer.strategy.shared["counter"],
+                self.shared_count,
+            )
+        elite = state.archives.get("elite")
+        assert elite is not None, "the method archive is missing from the observation"
+        found_elite = [tuple(map(float, row)) for row in elite.get_array("x")]
+        same("elite archive", found_elite, self.elite)
         check_publication(state, self.recorder)
         for entry in self.runtime.histories:
             gens = np.asarray(entry.history.table("summary")["gen"]).tolist()

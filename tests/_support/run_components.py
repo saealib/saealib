@@ -167,6 +167,24 @@ class AppendingStrategy(OptimizationStrategy):
         return next_population
 
 
+class LiveAppendingStrategy(AppendingStrategy):
+    """Write a shared value and a named archive while a run advances."""
+
+    reads = ("shared.counter", "archives.elite")
+    writes = ("shared.counter", "archives.elite")
+
+    def propose(self, population, archive, *, limit, comparator=None):
+        before = self.shared["counter"]
+        self.shared["counter"] = before + 1
+        return super().propose(population, archive, limit=limit, comparator=comparator)
+
+    def apply_results(self, results, population, archive, *, comparator=None):
+        self.archives["elite"] = results.candidates
+        return super().apply_results(
+            results, population, archive, comparator=comparator
+        )
+
+
 class ScriptedInitializer(LHS):
     """Draw three rows for step 0 and keep the best two."""
 
@@ -249,13 +267,20 @@ def scripted_optimizer(
     generations: int = 4,
     guesses: int = 0,
     strategy: Any = None,
+    live: bool = False,
 ) -> Optimizer:
     """Return an optimizer built from the scripted components."""
     if strategy is None:
-        strategy = AppendingStrategy(script, guesses=guesses)
+        strategy = (
+            LiveAppendingStrategy(script, guesses=guesses)
+            if live
+            else AppendingStrategy(script, guesses=guesses)
+        )
+    options = {"shared": {"counter": 0}} if live else {}
     return Optimizer(
         problem,
         strategy=strategy,
         initializer=ScriptedInitializer(script),
         termination=max_gen(generations),
+        **options,
     )

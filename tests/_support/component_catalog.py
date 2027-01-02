@@ -30,6 +30,8 @@ from saealib.acquisition import (
     MaxUncertainty,
     MeanPrediction,
     ParEGO,
+    ProbabilityOfFeasibility,
+    ProductOfFeasibility,
     WinRate,
 )
 from saealib.algorithm import (
@@ -87,6 +89,7 @@ from saealib.parent_selection import (
     Tournament,
 )
 from saealib.problem import Problem
+from saealib.repair import BoundReflect, BoundReinit
 from saealib.strategy import (
     Direct,
     GenerationBased,
@@ -111,6 +114,7 @@ from saealib.surrogate.training_set import (
     KNNObjective,
 )
 from saealib.survivor_selection import Truncation
+from saealib.transform import BoundsScaling, RangeScaling
 
 CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "acquisition": (
@@ -120,6 +124,8 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "MaxUncertainty",
         "MeanPrediction",
         "ParEGO",
+        "ProbabilityOfFeasibility",
+        "ProductOfFeasibility",
         "SMSEGO",
         "WinRate",
     ),
@@ -156,6 +162,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "Predicted",
         "TrueOnly",
     ),
+    "fit_scope": ("PerCandidate", "Shared"),
     "initialization": (
         "Genome",
         "LHS",
@@ -176,7 +183,9 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "Sequential",
         "Tournament",
     ),
+    "prediction_target": ("F", "G"),
     "repair": ("BoundReflect", "BoundReinit", "Gradient"),
+    "row_selector": ("AllRows", "Nearest", "PopulationRows"),
     "strategy": (
         "Direct",
         "GenerationBased",
@@ -196,6 +205,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "ArchiveObjective",
         "ConstraintObjective",
         "FeasibilityClassification",
+        "KNNConstraintObjective",
         "KNNObjective",
         "LevelBased",
         "PairwiseComparison",
@@ -211,13 +221,15 @@ EXCLUDED_COMPONENTS: dict[str, str] = {
     "Composite": "composite acquisitions and managers need named quantities",
     "EpsilonDominance": "not among the six factor comparators",
     "EvaluationPlanner": "abstract role base",
+    "FitScope": "abstract role base",
     "Fidelity": "fidelity evaluation is not a factor planner",
     "FidelityPromotion": "fidelity planners are refused in this beta",
     "GenomeGA": "genome algorithm is outside dense factor problems",
     "Hypervolume": "not among the six factor comparators",
     "Initializer": "abstract role base",
+    "PredictionTarget": "abstract role base",
+    "RowSelector": "abstract role base",
     "InverseDensity": "archive-density acquisition not in factors",
-    "KNNConstraintObjective": "constraint factor uses ConstraintObjective",
     "MaximinDistance": "maximin acquisition is not a factor value",
     "NoFeedback": "no-prediction feedback is not a factor value",
     "Novelty": "novelty acquisition is not a factor value",
@@ -227,8 +239,6 @@ EXCLUDED_COMPONENTS: dict[str, str] = {
     "Post": "post-crossover or post-mutation wrapper is not a factor value",
     "PostFitComparison": "post-fit wrapper is not a factor value",
     "PostFitSurrogate": "post-fit wrapper is not a factor value",
-    "ProbabilityOfFeasibility": "feasibility acquisition is not a factor value",
-    "ProductOfFeasibility": "feasibility acquisition is not a factor value",
     "RNSGA2": "not among the six factor comparators",
     "Repeated": "repeated plan is not a factor planner",
     "SPEA2": "not among the six factor comparators",
@@ -472,7 +482,17 @@ ALGORITHM_NAMES = (
 )
 STRATEGY_NAMES = ("direct", "steady", "ib", "gb", "ps")
 SURROGATE_NAMES = ("none", "global_rbf", "local_rbf", "gpr", "rfr", "pairwise")
-ACQUISITION_NAMES = ("mean", "ei", "lcb", "maxunc", "ehvi", "smsego", "parego")
+ACQUISITION_NAMES = (
+    "mean",
+    "ei",
+    "lcb",
+    "maxunc",
+    "ehvi",
+    "smsego",
+    "parego",
+    "pof",
+    "product_pof",
+)
 TRAINING_SET_NAMES = ("default", "archive", "knn", "constraint")
 PLANNER_NAMES = ("all", "ratio", "topk")
 FEEDBACK_NAMES = ("true", "predicted", "mixed", "fallback")
@@ -480,7 +500,15 @@ COMPARATOR_NAMES = ("single", "weighted", "pareto", "nsga2", "nsga3", "decomposi
 INITIALIZER_NAMES = ("random", "lhs", "sobol", "genome")
 EVALUATION_PATH_NAMES = ("row", "batch", "joblib", "async")
 CONTEXT_NAMES = ("root", "islands", "solve", "branch")
-CHANGE_NAMES = ("none", "set_parameter", "replace_algorithm", "replace_deap")
+CHANGE_NAMES = (
+    "none",
+    "set_parameter",
+    "replace_algorithm",
+    "replace_deap",
+    "set_population_size",
+)
+REPAIR_NAMES = ("none", "reflect", "ordered")
+TRANSFORM_NAMES = ("default", "explicit")
 
 
 @dataclass(frozen=True)
@@ -501,6 +529,8 @@ class CaseConfig:
     seed: int = 3
     failing_rows: str | None = None
     classification_labels: bool = False
+    repair: str = "none"
+    transform: str = "default"
 
     def as_dict(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in self.__dataclass_fields__}
@@ -520,6 +550,8 @@ FACTOR_FIELDS = (
     "evaluation_path",
     "context",
     "change",
+    "repair",
+    "transform",
 )
 FACTOR_VALUES: dict[str, tuple[str, ...]] = {
     "problem": PROBLEM_PROFILES,
@@ -535,6 +567,8 @@ FACTOR_VALUES: dict[str, tuple[str, ...]] = {
     "evaluation_path": EVALUATION_PATH_NAMES,
     "context": CONTEXT_NAMES,
     "change": CHANGE_NAMES,
+    "repair": REPAIR_NAMES,
+    "transform": TRANSFORM_NAMES,
 }
 
 
@@ -710,6 +744,8 @@ def build_acquisition(name: str) -> Any:
         "smsego": SMSEGO,
         "parego": ParEGO,
         "win_rate": WinRate,
+        "pof": ProbabilityOfFeasibility,
+        "product_pof": ProductOfFeasibility,
     }[name]()
 
 
@@ -793,11 +829,27 @@ def build_evaluator(config: CaseConfig) -> Any:
     return Async(Serial(), max_workers=1)
 
 
+def build_repair(name: str) -> Any:
+    if name == "none":
+        return None
+    if name == "reflect":
+        return BoundReflect()
+    return [BoundReflect(), BoundReinit()]
+
+
+def configure_optimizer(optimizer: Any, config: CaseConfig) -> Any:
+    if config.transform == "explicit":
+        optimizer.with_transform(x=[BoundsScaling()], f=[RangeScaling()])
+    return optimizer
+
+
 def build_change_command(config: CaseConfig, problem: Problem) -> Any:
     from saealib.execution.commit import ReplaceComponent, SetParameter
 
     if config.change == "set_parameter":
         return SetParameter("termination", "value", 2)
+    if config.change == "set_population_size":
+        return SetParameter("strategy.algorithm", "population_size", 3)
     if config.change == "replace_algorithm":
         replacement = build_algorithm(
             "ga_sbx_poly" if config.algorithm != "ga_sbx_poly" else "ga_blx_uniform",

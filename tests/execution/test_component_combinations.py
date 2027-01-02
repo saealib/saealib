@@ -35,10 +35,13 @@ from _support.component_catalog import (
     build_comparator,
     build_evaluator,
     build_initializer,
+    build_repair,
     build_strategy,
+    configure_optimizer,
     make_problem,
     public_uncovered_components,
 )
+from _support.component_fixtures import FixedInitializer, HalvingRepair
 from _support.known_defects import (
     matching_defects,
 )
@@ -51,18 +54,45 @@ from _support.values import (
 )
 from _support.values_recording import Published
 
-from saealib import Islands, Optimizer, Problem, max_steps
-from saealib.algorithm import DeapGenerateUpdate
+from saealib import (
+    Islands,
+    Optimizer,
+    Problem,
+    SetParameter,
+    max_steps,
+)
+from saealib.acquisition import (
+    ProbabilityOfFeasibility,
+    ProductOfFeasibility,
+)
+from saealib.algorithm import GA, DeapGenerateUpdate, DuplicateElimination
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
     GenerationStartEvent,
 )
+from saealib.core import RoleCallEvent
+from saealib.crossover import BLXAlpha
 from saealib.execution.step_status import StepStatus
+from saealib.initializer import Initializer
+from saealib.mutation import Mutation, Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy, Proposal
-from saealib.surrogate import Surrogate
+from saealib.repair import BoundReflect
+from saealib.strategy import (
+    Direct,
+    IndividualBased,
+    OptimizationStrategy,
+    Proposal,
+)
+from saealib.surrogate import SklearnGPR, Surrogate, SurrogatePrediction
 from saealib.surrogate.base import ComparisonSurrogate
+from saealib.surrogate.manager import Global, Local
+from saealib.surrogate.training_set import (
+    KNNConstraintObjective,
+)
+from saealib.survivor_selection import Truncation
+from saealib.transform import BoundsScaling, Log, StandardScaling
 
 DISCRETE = {"single_min_integer", "single_max_categorical"}
 UNCERTAINTY_ACQUISITIONS = {"ei", "lcb", "maxunc", "ehvi", "smsego", "parego"}
@@ -224,6 +254,22 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         "generation rule: this suite commits runtime changes only at the root",
     ),
     (
+        lambda c: c.get("change") == "set_population_size"
+        and c.get("algorithm") is not None
+        and not str(c["algorithm"]).startswith("ga_"),
+        "algorithm.md: population_size is a runtime parameter of GA only",
+    ),
+    (
+        lambda c: c.get("acquisition") in {"pof", "product_pof"}
+        and (
+            c.get("surrogate") not in {None, "gpr"}
+            or c.get("training_set") not in {None, "constraint"}
+            or (c.get("problem") is not None and not _constrained(c["problem"]))
+        ),
+        "constraints.md: feasibility probability needs GPR uncertainty and "
+        "constraint predictions",
+    ),
+    (
         lambda c: c.get("change") == "replace_deap"
         and c.get("problem") is not None
         and (
@@ -327,6 +373,10 @@ def _case_cost(config: dict[str, Any]) -> int:
         cost += 1
     if config["strategy"] in {"ib", "ps", "gb"}:
         cost += 1
+    if config.get("repair", "none") != "none":
+        cost += 1
+    if config.get("transform", "default") != "default":
+        cost += 1
     return cost
 
 
@@ -385,7 +435,7 @@ def _case_text(case: CaseConfig) -> str:
 
 
 def _termination(case: CaseConfig) -> Any:
-    return max_steps(1)
+    return max_steps(2 if case.change == "set_population_size" else 1)
 
 
 def _make_initializer(case: CaseConfig) -> Any:
@@ -440,13 +490,15 @@ def _strategy_for(case: CaseConfig, problem: Problem) -> Any:
 
 
 def _optimizer(case: CaseConfig, problem: Problem, initializer: Any = None) -> Any:
-    return Optimizer(
+    optimizer = Optimizer(
         problem,
         strategy=_strategy_for(case, problem),
         initializer=_make_initializer(case) if initializer is None else initializer,
         termination=_termination(case),
         comparator=build_comparator(case.comparator, problem),
+        repair=build_repair(case.repair),
     )
+    return configure_optimizer(optimizer, case)
 
 
 def _prediction_count(observation: Any) -> int:
@@ -476,6 +528,24 @@ def _verify_change(
             raise AssertionError(
                 f"set_parameter did not extend the run to step 2 for "
                 f"{_case_text(case)}: step={runtime.optimizer.observation.step}"
+            )
+        return
+    if case.change == "set_population_size":
+        algorithm = runtime.optimizer.strategy.algorithm
+        if getattr(algorithm, "population_size", None) != 3:
+            raise AssertionError(
+                f"set_population_size was not committed for {_case_text(case)}"
+            )
+        if int(runtime.optimizer.observation.step) < 2:
+            raise AssertionError(
+                f"set_population_size did not leave another step for "
+                f"{_case_text(case)}: step={runtime.optimizer.observation.step}"
+            )
+        observation = runtime.optimizer.observation
+        if len(observation.population) != 3:
+            raise AssertionError(
+                f"set_population_size published {len(observation.population)} rows, "
+                f"expected 3 for {_case_text(case)}"
             )
         return
     if not new_events:
@@ -543,11 +613,34 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
             while status is not StepStatus.FINISHED:
                 status = runtime.step()
             _verify_change(
-                runtime, case, command, events, before_events, version_before
+                runtime,
+                case,
+                command,
+                events,
+                before_events,
+                version_before,
             )
+        _assert_ga_survivor_count(runtime.optimizer.observation, case)
         predictions = _prediction_count(runtime.optimizer.observation)
     if case.surrogate != "none" and predictions <= 0:
         raise AssertionError(f"surrogate predict was not called for {_case_text(case)}")
+
+
+def _assert_ga_survivor_count(observation: Any, case: CaseConfig) -> None:
+    for position in observation.tree:
+        component = observation.tree[position]
+        if isinstance(component, GA):
+            count = len(observation.population)
+            expected = component.population_size or next(
+                observation.tree[place].n_init_population
+                for place in observation.tree
+                if isinstance(observation.tree[place], Initializer)
+            )
+            if count != expected:
+                raise AssertionError(
+                    f"GA published {count} survivors, expected {expected} for "
+                    f"{_case_text(case)}"
+                )
 
 
 def _empty_initializer() -> Any:
@@ -692,6 +785,7 @@ def _run_multi(case: CaseConfig) -> None:
             runtime.run()
             for island in runtime.optimizer.islands:
                 snapshots.capture(island.observation)
+                _assert_ga_survivor_count(island.observation, case)
                 _check_observation(
                     runtime,
                     island.observation,
@@ -739,6 +833,7 @@ def _run_multi(case: CaseConfig) -> None:
             raise AssertionError(f"child optimization did not run: {_case_text(case)}")
         for observation in observations:
             snapshots.capture(observation)
+            _assert_ga_survivor_count(observation, case)
             _check_observation(runtime, observation, recorder, snapshots)
             if case.surrogate != "none" and _prediction_count(observation) <= 0:
                 raise AssertionError(
@@ -826,3 +921,393 @@ def _three_way_cases() -> list[CaseConfig]:
 def test_three_way_component_combinations(checked_runtime: Any, part: int) -> None:
     for case in _three_way_cases()[part::_DEEP_PARTS]:
         _checked_case(case, checked_runtime)
+
+
+def _feature_case(**changes: Any) -> CaseConfig:
+    values: dict[str, Any] = {
+        "problem": "single_min_2d",
+        "algorithm": "ga_blx_uniform",
+        "strategy": "ib",
+        "surrogate": "global_rbf",
+        "acquisition": "mean",
+        "training_set": "default",
+        "planner": "all",
+        "feedback": "true",
+        "comparator": "single",
+        "initializer": "lhs",
+        "evaluation_path": "row",
+        "context": "root",
+        "change": "none",
+        "seed": 1,
+    }
+    values.update(changes)
+    return CaseConfig(**values)
+
+
+FEATURE_CASES = (
+    _feature_case(repair="reflect"),
+    _feature_case(repair="ordered"),
+    _feature_case(repair="ordered", problem="single_min_constrained", strategy="ps"),
+    _feature_case(
+        transform="explicit",
+        surrogate="gpr",
+        acquisition="ei",
+        problem="multi_mixed_constrained",
+        comparator="nsga2",
+        strategy="ib",
+    ),
+    _feature_case(
+        transform="explicit",
+        surrogate="global_rbf",
+        planner="ratio",
+        strategy="ps",
+    ),
+    _feature_case(
+        change="set_population_size",
+        algorithm="ga_blx_uniform",
+        strategy="direct",
+        surrogate="none",
+    ),
+    _feature_case(
+        change="set_population_size",
+        algorithm="ga_sbx_poly",
+        strategy="gb",
+        surrogate="gpr",
+        acquisition="ei",
+        problem="single_min_constrained",
+    ),
+    _feature_case(
+        acquisition="pof",
+        surrogate="gpr",
+        training_set="constraint",
+        problem="single_min_constrained",
+        strategy="ps",
+    ),
+    _feature_case(
+        acquisition="product_pof",
+        surrogate="gpr",
+        training_set="constraint",
+        problem="multi_mixed_constrained",
+        comparator="nsga2",
+        strategy="ib",
+    ),
+)
+
+
+@pytest.mark.parametrize("case", FEATURE_CASES, ids=lambda case: _case_text(case))
+def test_feature_component_configuration(
+    case: CaseConfig, checked_runtime: Any
+) -> None:
+    _checked_case(case, checked_runtime)
+
+
+@pytest.mark.parametrize(
+    ("parts", "expected"),
+    [
+        ([BoundReflect(), HalvingRepair()], [0.5, -0.5]),
+        ([HalvingRepair(), BoundReflect()], [1.5, -1.5]),
+    ],
+    ids=("reflect_then_halve", "halve_then_reflect"),
+)
+def test_repair_parts_apply_in_order_before_evaluation(
+    checked_runtime: Any, parts: list[Any], expected: list[float]
+) -> None:
+    case = _feature_case(strategy="direct", surrogate="none")
+    raw, _ = make_problem(case.problem, "row")
+    wrapped, recorder = recorded_problem(raw)
+    strategy, _, _, _ = build_strategy(
+        case, wrapped, build_algorithm(case.algorithm, wrapped)
+    )
+    optimizer = Optimizer(
+        wrapped,
+        strategy=strategy,
+        initializer=FixedInitializer([[3.0, -3.0]]),
+        termination=max_steps(1),
+        comparator=build_comparator(case.comparator, wrapped),
+        repair=parts,
+    )
+    with checked_runtime(
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
+    ) as runtime:
+        runtime.run()
+    assert recorder.objective_calls
+    np.testing.assert_allclose(recorder.objective_calls[0].x, expected)
+
+
+def test_runtime_population_size_sets_published_population_and_offspring(
+    checked_runtime: Any,
+) -> None:
+    offspring_counts: list[int] = []
+
+    class RecordingGA(GA):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            offspring = super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+            offspring_counts.append(len(offspring))
+            return offspring
+
+    algorithm = RecordingGA(
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
+        population_size=6,
+    )
+    optimizer = Optimizer(
+        Problem(
+            lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+        ),
+        strategy=Direct(algorithm=algorithm),
+        initializer=FixedInitializer(
+            [
+                [-4.0, -3.0],
+                [-3.0, -2.0],
+                [-2.0, -1.0],
+                [1.0, 2.0],
+                [2.0, 3.0],
+                [3.0, 4.0],
+            ]
+        ),
+        termination=max_steps(3),
+    )
+    with checked_runtime(optimizer, seed=24) as runtime:
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 3))
+        runtime.step()
+        assert offspring_counts[-1] == 3
+        assert len(runtime.optimizer.observation.population) == 3
+
+
+def test_duplicate_elimination_compares_repaired_candidates_with_the_population(
+    checked_runtime: Any,
+) -> None:
+    evaluated: list[np.ndarray] = []
+    mutation_calls: list[int] = []
+
+    def collapsing_mutation(calls: list[int]) -> Mutation:
+        class CollapsingMutation(Mutation):
+            def __init__(self) -> None:
+                self.prob = 1.0
+                self.prob_var = 1.0
+
+            def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+                del mutate_range, rng
+                calls.append(1)
+                if len(calls) == 1:
+                    rows = np.tile(
+                        [[1.5, 0.7], [-0.5, 0.7]],
+                        ((len(candidates_batch) + 1) // 2, 1),
+                    )
+                else:
+                    rows = np.column_stack(
+                        [
+                            np.linspace(0.1, 0.4, len(candidates_batch)),
+                            np.linspace(0.2, 0.5, len(candidates_batch)),
+                        ]
+                    )
+                return rows[: len(candidates_batch)]
+
+        return CollapsingMutation()
+
+    def objective(x: Any) -> float:
+        row = np.asarray(x, dtype=float)
+        evaluated.append(row.copy())
+        return float(np.sum(row**2))
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(
+            n_offspring=4,
+            algorithm=GA(
+                BLXAlpha(prob=0.0, alpha=0.4),
+                collapsing_mutation(mutation_calls),
+                Tournament(2),
+                Truncation(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitializer([[0.5, 0.7], [0.2, 0.1], [0.3, 0.2], [0.4, 0.3]]),
+        termination=max_steps(2),
+        repair=BoundReflect(),
+    )
+    with checked_runtime(optimizer, seed=71) as runtime:
+        runtime.step()
+        parents = runtime.optimizer.observation.population.get_array("x").copy()
+        evaluated.clear()
+        runtime.step()
+    assert len(mutation_calls) >= 2
+    for row in evaluated:
+        assert not np.isclose(parents, row, atol=1e-16, rtol=0.0).all(axis=1).any()
+
+
+def test_explicit_log_and_objective_scaling_keep_problem_units(
+    checked_runtime: Any,
+) -> None:
+    def objective(x: Any) -> float:
+        values = np.asarray(x, dtype=float)
+        return float(np.log10(values[0]) ** 2 + values[1] ** 2)
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[1e-3, 0.0],
+        ub=[10.0, 2.0],
+    )
+    wrapped, recorder = recorded_problem(problem)
+    read: list[np.ndarray] = []
+
+    class TargetMean(Surrogate):
+        """Predict the mean of the targets it was given."""
+
+        provides_uncertainty = False
+
+        def fit(self, train_x, train_y) -> None:
+            read.append(np.array(train_x))
+            self.mean = np.mean(train_y, axis=0)
+
+        def predict(self, test_x) -> SurrogatePrediction:
+            return SurrogatePrediction.objective(
+                value=np.tile(self.mean, (len(test_x), 1)), x=test_x
+            )
+
+    predicted: list[np.ndarray] = []
+
+    def keep(event: Any) -> None:
+        if (event.role, event.method, event.phase) == (
+            "surrogate_manager",
+            "predict",
+            "after",
+        ):
+            predicted.append(event.output.value[0])
+
+    strategy = IndividualBased(0.5, surrogate_manager=Global(TargetMean()))
+    optimizer = Optimizer(
+        wrapped,
+        strategy=strategy,
+        initializer=build_initializer("lhs", 4),
+        termination=max_steps(2),
+    )
+    optimizer.with_transform(
+        x=[Log(columns=[0]), BoundsScaling()],
+        f=[StandardScaling()],
+    )
+    with checked_runtime(
+        optimizer, seed=2, recorder=recorder, record=("summary", "front")
+    ) as runtime:
+        runtime.callbacks.register(RoleCallEvent, keep)
+        runtime.run()
+        result = runtime.result()
+    assert read
+    assert len(result.archive)
+    assert all(call.x[0] >= 1e-3 for call in recorder.objective_calls)
+    archive_f = result.archive.get_array("f")[: len(result.archive)]
+    assert np.all(np.isfinite(archive_f))
+    archive_x = result.archive.get_array("x")[: len(result.archive)]
+    for x, value in zip(read, predicted, strict=True):
+        scaled = (np.log10(archive_x[: len(x), 0]) + 3.0) / 4.0
+        np.testing.assert_allclose(x[:, 0], scaled)
+        np.testing.assert_allclose(value, np.mean(archive_f[: len(x)], axis=0))
+
+
+def test_default_manager_learns_constraints_through_shared_run(
+    checked_runtime: Any,
+) -> None:
+    raw, _ = make_problem("single_min_constrained", "row")
+    wrapped, recorder = recorded_problem(raw)
+    optimizer = Optimizer(
+        wrapped,
+        strategy=IndividualBased(0.5),
+        initializer=build_initializer("lhs", 4),
+        termination=max_steps(2),
+    )
+    learned: list[np.ndarray] = []
+
+    def keep(event: Any) -> None:
+        if (event.role, event.method, event.phase) == (
+            "surrogate_manager",
+            "predict",
+            "after",
+        ):
+            learned.append(event.output.quantities["constraint"].value)
+
+    with checked_runtime(
+        optimizer, seed=2, recorder=recorder, record=("summary", "front")
+    ) as runtime:
+        runtime.callbacks.register(RoleCallEvent, keep)
+        runtime.run()
+        manager = runtime.optimizer.strategy.surrogate_manager
+    assert learned and all(np.isfinite(values).all() for values in learned)
+    assert isinstance(manager, Local)
+    assert manager.targets == ["f", "g"]
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("probability", "product"),
+)
+def test_local_constraint_surrogate_runs_with_feasibility_acquisition(
+    checked_runtime: Any, acquisition: Any
+) -> None:
+    raw, _ = make_problem("single_min_constrained", "row")
+    wrapped, recorder = recorded_problem(raw)
+    manager = Local(
+        SklearnGPR(normalize_y=True, optimizer=None),
+        KNNConstraintObjective(2),
+    )
+    optimizer = Optimizer(
+        wrapped,
+        strategy=IndividualBased(
+            0.4, surrogate_manager=manager, acquisition=acquisition
+        ),
+        initializer=build_initializer("lhs", 4),
+        termination=max_steps(2),
+    )
+    with checked_runtime(
+        optimizer, seed=3, recorder=recorder, record=("summary", "front")
+    ) as runtime:
+        runtime.run()
+
+
+def test_migrating_islands_keep_published_invariants(checked_runtime: Any) -> None:
+    base, _ = make_problem("single_min_2d", "row")
+    case = _feature_case(strategy="direct", surrogate="none", planner="all")
+    islands = []
+    for _ in range(2):
+        problem = base.derive()
+        strategy, _, _, _ = build_strategy(
+            case, problem, build_algorithm(case.algorithm, problem)
+        )
+        islands.append(
+            Optimizer(
+                problem,
+                strategy=strategy,
+                initializer=build_initializer("random", 3),
+                termination=max_steps(2),
+                comparator=build_comparator(case.comparator, problem),
+            )
+        )
+    root = Islands(islands, problem=base, migration_interval=1, migration_size=1)
+    with checked_runtime(root, seed=5) as runtime:
+        runtime.run()
+        assert runtime.optimizer.migration_events

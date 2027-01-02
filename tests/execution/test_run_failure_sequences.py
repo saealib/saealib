@@ -44,6 +44,7 @@ class RunFailureMachine(RunMachine):
         controlled=st.booleans(),
         on_rejection=st.sampled_from(("stop", "continue")),
         refusing=st.booleans(),
+        live=st.sampled_from((True, True, False)),
     )
     def create(
         self,
@@ -55,6 +56,7 @@ class RunFailureMachine(RunMachine):
         controlled,
         on_rejection,
         refusing,
+        live,
     ):
         if refusing:
             steps, budget, controlled = max(steps, 1), None, False
@@ -64,6 +66,7 @@ class RunFailureMachine(RunMachine):
             guesses=guesses,
             budget=budget,
             on_rejection=on_rejection,
+            live=live,
         )
         if controlled:
             rule = Rule("controller", yields=[Change("set", 0.4)])
@@ -166,6 +169,25 @@ class RunFailureMachine(RunMachine):
 @pytest.mark.stateful
 def test_a_failed_operation_keeps_the_published_state_and_can_be_retried() -> None:
     run_machine(RunFailureMachine)
+
+
+@pytest.mark.parametrize("place", ("propose", "apply"))
+def test_a_component_changed_before_an_operation_failure_is_restored(place) -> None:
+    script = Script()
+    strategy = ResistingStrategy(script, [])
+    optimizer = scripted_optimizer(script, scripted_problem(script), strategy=strategy)
+    runtime = optimizer.create_runtime(seed=1)
+    try:
+        runtime.step()
+        published = runtime.optimizer.observation
+        script.failures[place].append(InjectedError(place))
+        with pytest.raises(InjectedError, match=place):
+            runtime.step()
+        assert runtime.optimizer.observation is published
+        held: Any = runtime.optimizer.strategy
+        assert held.level == 0
+    finally:
+        runtime.close()
 
 
 def test_a_retried_run_maps_identity_and_keeps_recovered_rows() -> None:
@@ -294,6 +316,8 @@ def test_an_interrupted_rollback_stops_the_run_and_keeps_the_published_state() -
         with pytest.raises(TrialRollbackError) as caught:
             runtime.step()
         assert caught.value.__cause__ is interrupts[0]
+        assert isinstance(caught.value.trial_error, InjectedError)
+        assert str(caught.value.trial_error) == "apply"
         assert runtime.optimizer.observation is published
     runtime.close()
     with pytest.raises(ConfigurationError) as closed:

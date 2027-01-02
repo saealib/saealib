@@ -17,7 +17,7 @@ from _support.values_recording import (
     pending_evaluations,
     refuse_process_evaluator,
 )
-from saealib import ConfigurationError
+from saealib import ConfigurationError, ValidationError
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
@@ -74,6 +74,29 @@ def assert_published(state):
         assert len(np.unique(ids)) == len(rows)
         np.testing.assert_array_equal(ids, rows.get_array("id"))
         assert not ids.flags.writeable
+    archives = state.archives
+    assert archives["main"] is state.archive
+    assert archives["pareto"] is state.pareto_archive
+    for name, view in archives.items():
+        ids = np.asarray(view.get_array("id"))
+        assert ids.shape == (len(view),), name
+        assert ids.min(initial=0) >= 0, name
+        for column in view.schema:
+            try:
+                values = view.get_array(column)
+            except ValidationError as error:
+                assert np.dtype(view.schema[column].dtype).hasobject, (name, column)
+                assert (
+                    "object column values in a published collection must be copyable"
+                    in str(error)
+                )
+                continue
+            if isinstance(values, np.ndarray):
+                assert not values.flags.writeable, (name, column)
+        if name == "evaluations":
+            failed = np.asarray(view.get_array("failed"))
+            assert failed.shape == (len(view),), name
+            assert failed.dtype == bool, name
     if getattr(state.archive, "duplicate_policy", None) != "replace":
         assert_pareto_rows_in_archive(state.archive, state.pareto_archive)
 

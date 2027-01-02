@@ -62,6 +62,7 @@ from saealib.surrogate.metric import (
     SpearmanCorrelation,
 )
 from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.rows import Nearest
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     ConstraintObjective,
@@ -1380,6 +1381,15 @@ _SURROGATE_CHANGE_CASES = [
         MutableRegression,
         MeanPrediction,
         lambda model: Single(model, targets=["f"]),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "single_candidate",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Single(
+            model, targets=["f"], rows=Nearest(3), fit_scope="candidate"
+        ),
         "strategy.surrogate_manager.surrogate",
     ),
     (

@@ -38,7 +38,8 @@ from saealib.algorithm.base import Algorithm
 from saealib.crossover import SBX
 from saealib.evaluation_planner import EvaluationPlan, Fidelity, FidelityPromotion
 from saealib.evaluator import Serial
-from saealib.exceptions import ValidationError
+from saealib.exceptions import EvaluationProtocolError, ValidationError
+from saealib.execution._archive_rows import rows_for
 from saealib.execution.step_status import StepStatus
 from saealib.initializer import (
     Genome,
@@ -69,6 +70,19 @@ def _sphere_problem(*, hard_max_fe: int | None = None) -> Problem:
         ub=[1.0, 1.0],
         hard_max_fe=hard_max_fe,
     )
+
+
+def test_unknown_candidate_id_is_refused_instead_of_using_the_first_row() -> None:
+    class Owner:
+        def get_array(self, name: str) -> np.ndarray:
+            assert name == "id"
+            return np.array([17, 23], dtype=np.int64)
+
+    with pytest.raises(
+        EvaluationProtocolError,
+        match="evaluated candidate is not in the owner",
+    ):
+        rows_for(Owner(), np.array([999], dtype=np.int64))
 
 
 def _alternating_optimizer(

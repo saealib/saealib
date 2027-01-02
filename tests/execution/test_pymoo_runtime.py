@@ -19,7 +19,7 @@ from _support.collection_helpers import (
     collection_ids,
     objective_source_codes,
 )
-from _support.component_fixtures import FixedRows
+from _support.component_fixtures import FixedInitializer, FixedRows
 from _support.driven_runtimes import strategy_runtime_context
 from _support.evaluation_plans import SplitPlanner
 from _support.narrowing import random_state_tuple, root_strategy
@@ -43,6 +43,7 @@ from _support.strategy_builders import (
 from pymoo.algorithms.moo.gde3 import GDE3
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
+from pymoo.core.population import Population as PymooPopulation
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 
@@ -168,12 +169,15 @@ def _multiobjective_problem() -> Problem:
     )
 
 
-class _FixedSeedGA(PymooGA):
-    def setup(
-        self, problem: Any, verbose: bool = False, progress: bool = False, **kwargs: Any
-    ) -> Any:
-        kwargs["seed"] = 777
-        return super().setup(problem, verbose=verbose, **kwargs)
+class _FixedCandidatesGA(PymooGA):
+    """Return fixed infill candidates regardless of pymoo's draws."""
+
+    def __init__(self, candidates: Any, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.candidates = np.asarray(candidates, dtype=float)
+
+    def _infill(self) -> Any:
+        return PymooPopulation.new(X=self.candidates)
 
 
 class _RecordingPymooGA(PymooGA):
@@ -856,7 +860,11 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
 
 def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
     problem = optional_constraint_sphere_problem()
-    engine = _FixedSeedGA(pop_size=4)
+    # Fixed rows keep the survivor mix independent of pymoo's mating draws:
+    # the origin is the best initial row and the fixed infills sit close to it.
+    initial = np.array([[0.0, 0.0], [5.0, 0.0], [0.0, 5.0], [5.0, 5.0]])
+    candidates = np.array([[0.1, 0.1], [-0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]])
+    engine = _FixedCandidatesGA(candidates, pop_size=4)
     component = _pymoo(problem, engine)
     with strategy_runtime_context(
         problem,
@@ -867,7 +875,7 @@ def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
             n_select=2,
             feedback=Mixed(),
         ),
-        initializer=DrivenRandom(4, 4),
+        initializer=FixedInitializer(initial),
         termination=max_gen(1),
         seed=11,
     ) as run:

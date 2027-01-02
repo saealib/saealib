@@ -13,7 +13,7 @@ page_type: concept
 ## 既定
 
 - 変数は、上下限が0と1になるように割られます。すべてのサロゲート、最近傍の学習データ集合、獲得関数が対象です。
-- 目的は、`sl.acquisition.ParEGO`では範囲で、`sl.surrogate.SklearnGPR`では平均0と標準偏差1になるように割られます。ほかの部品は目的をそのまま読みます。
+- 目的は、`sl.acquisition.ParEGO`では範囲で、`sl.surrogate.SklearnGPR`と`sl.surrogate.Kriging`では平均0と標準偏差1になるように割られます。ほかの部品は目的をそのまま読みます。
 - `feature_encoder`で符号化した行と、上下限のない変数はそのままです。
 
 部品に渡す長さや距離は、変換後の単位で数えます。

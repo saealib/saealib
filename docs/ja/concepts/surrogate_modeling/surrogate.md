@@ -71,6 +71,86 @@ page_type: concept
 
 6種類のカーネルと3種類の`solver`はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。`sl.surrogate.rbf_kernel.Gaussian`や`sl.surrogate.rbf_kernel.Matern`に`polynomial_degree=None`を渡すこともサポートしており、`"auto"`が追加する定数項を落とせます。
 
+**`sl.surrogate.Kriging(length_scale=None, nugget=1e-10, *, joint_covariance=False)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
+平均0のMatérn 5/2 ARDカーネルを使い、目的値には既定で`default_transform={"f": StandardScaling()}`を適用します（`SklearnGPR`と同じです）。
+既定の`length_scale=None`では、`fit()`のたびに変数ごとの長さスケールを、学習データの列ごとの範囲（定数列は`1.0`）を掛けた`[1e-2, 1e2]`の範囲で、決定的な複数開始点のL-BFGS-Bにより対数長さスケール空間で周辺尤度を最大化して学習します。探索範囲と開始点を列の範囲に合わせるため、`x`の元の単位のまま再スケーリングせずに学習できます。信号分散は目的ごとの閉形式プロファイル`(y^T A^{-1} y) / n`（`A = R + nugget * I`）なので、学習後の共分散は`sigma_f^2 * (R + nugget * I)`になります。最適化に失敗したときや全目的が定数のときは、有限で正の長さスケールを保って`RuntimeWarning`を1回出します。学習を避けるには`length_scale`を明示してください。マネージャー経由で学習するときは`sl.surrogate.manager.Global`か`sl.surrogate.manager.Single`を推奨します。既定の`Local`マネージャーは候補ごとに1回学習します。変数1つあたり10行未満では長さスケールの学習が不安定になることがあり、予測標準偏差が過小に出ることがあります。ノイズのある目的では`nugget`を上げてください。観測ノイズは学習しません。
+`length_scale`にスカラーまたは系列を渡すとハイパーパラメータは固定されます。スカラーは全特徴量に同じ値を使い、系列は特徴量ごとの長さスケールとして扱い、信号分散は1で、`nugget`は訓練共分散の対角成分に加えます。
+`length_scales`は直近のfitで使った特徴量ごとの長さスケールの防御的なコピーを返します。複数目的の学習fitでは特徴量ごとの長さスケールを目的間で共有し、信号分散は目的ごとに学習します。`length_scale`や`nugget`を変えるとfit済みの状態は無効になります。
+`length_scale`の単位は呼び出し方で変わります。マネージャー経由では変数が上下限で`[0, 1]`に割られるため、`1.0`は上下限の幅全体を表します。直接`fit(x, y)`を呼ぶと、`x`の元の単位で数えます。マネージャーで元の単位を使うには`with_transform(x=None)`を指定します。
+入力が不正なとき、`nugget=0`で重複する行があるとき、`joint_covariance=True`で出力列が複数あるとき、または訓練共分散が正定値でないとき、`fit`は`ValidationError`を送出します。
+`predict`は目的ごとに独立した過程の`value`と`std`を形状`(n_test, n_obj)`で返し、密な逆行列を作らず三角行列の系を解きます。非常に小さい正の`length_scale`ではNaNを返さず相関がゼロになる極限として扱います。
+既定の`joint_covariance=False`では`covariance`は`None`です。これにより、1回のfitで目的と制約をまとめて学習する既定のマネージャーでも利用できます。
+`joint_covariance=True`では、テスト点間の事後`covariance`も形状`(n_test, n_test)`で返します。この設定は単目的回帰だけに使えます。準備時には複数目的の問題で評価前に拒否され、`fit`は複数の出力列を拒否します。単目的では`StandardScaling`の逆換算により元の目的値の単位で共分散を返します。
+目的と制約の両方にまたがる共分散はマネージャーに拒否されるため、`joint_covariance=True`のモデルでは目的と制約に別々のマネージャーを使うか、`targets=["f"]`のように対象を1種類に限定してください。
+`sl.acquisition.BatchExpectedImprovement`を`Kriging`と使うときは、候補間の相関を得るために`joint_covariance=True`が必要です。既定の`covariance=None`では候補を独立とみなします。
+
+**`sl.surrogate.Quadratic()`**：通常の最小二乗法（`numpy.linalg.lstsq`）で学習する、追加の依存なしの二次多項式応答曲面です（NumPy/SciPyのみ）{cite}`sacks1989dace`。
+基底は定数項、各線形項、各二乗項、各ペアの交差項で、`d`特徴量あたり`1 + d + d(d + 1) / 2`個の係数を持ち、順序は`[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`です。
+データ数が係数より少ない場合やランク落ちの訓練集合では、失敗せずに最小ノルムの最小二乗解を返します。
+`predict`は`value`を形状`(n_test, n_obj)`で返し、`std=None`です。モデルは`provides_uncertainty = False`を宣言します。
+
+### `Kriging`と`SklearnGPR`の使い分け
+
+scikit-learnを依存に入れられないとき、単目的の候補間共分散を`BatchExpectedImprovement`に渡したいとき、または長さスケールを明示的に固定したいときは`sl.surrogate.Kriging`を選びます。scikit-learnの他のカーネルや最適化の再開始、より幅広いハイパーパラメータの指定が必要なときは`sl.surrogate.SklearnGPR`を選びます。固定カーネルで数百行を扱う場合も、`SklearnGPR(kernel=..., optimizer=None)`のほうが速いです。`SklearnGPR()`は学習可能なカーネルを渡さない限り既定の固定カーネルを使うため、長さスケールを学習しません。一方`Kriging()`は既定でARD長さスケールを学習します。どちらのモデルも既定で目的値を標準化します。
+
+
+```python
+import numpy as np
+import saealib as sl
+
+train_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+train_y = np.array([0.0, 1.0, 1.0, 2.0])
+test_x = np.array([[0.5, 0.5]])
+
+kriging = sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)
+kriging.fit(train_x, train_y)
+prediction = kriging.predict(test_x)
+assert prediction.value.shape == (1, 1)
+assert prediction.std is not None
+assert prediction.quantities["objective"].covariance is None
+
+joint_kriging = sl.surrogate.Kriging(
+    length_scale=1.0, nugget=1e-10, joint_covariance=True
+)
+joint_kriging.fit(train_x, train_y)
+joint_prediction = joint_kriging.predict(test_x)
+assert joint_prediction.quantities["objective"].covariance.shape == (1, 1)
+
+quadratic = sl.surrogate.Quadratic()
+quadratic.fit(train_x, train_y)
+quadratic_prediction = quadratic.predict(test_x)
+assert quadratic_prediction.value.shape == (1, 1)
+assert quadratic_prediction.std is None
+```
+
+どちらのモデルも、対象を指定したマネージャー経由でサロゲート支援の戦略に渡せます。
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0, -5.0],
+    ub=[5.0, 5.0],
+)
+manager = sl.surrogate.manager.Single(
+    sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10),
+    targets=["f"],
+    rows=sl.surrogate.rows.AllRows(),
+    fit_scope="shared",
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.IndividualBased(0.5, surrogate_manager=manager),
+    initializer=sl.initializer.LHS(8, 8),
+    termination=sl.max_fe(16),
+)
+```
+
 **`sl.surrogate.PerObjective(surrogates)`**：`sl.surrogate.RegressionSurrogate`のサブクラスで、目的ごとに異なるサロゲートを割り当てる合成クラス。
 `fit`時に`train_y`の列数と`len(surrogates)`が一致しないと`ValueError`になります。
 `check_fit(data)`はまずその列数を確認し、次に各子モデルへ対応する1列と`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。
@@ -82,7 +162,7 @@ scikit-learn互換API経由の回帰サロゲートには`Sklearn`という接�
 
 | クラス | モデル |
 |---|---|
-| `sl.surrogate.SklearnGPR` | ガウス過程{cite}`sacks1989dace,rasmussen2006gpml`。`provides_uncertainty=True`の唯一の実装 |
+| `sl.surrogate.SklearnGPR` | ガウス過程{cite}`sacks1989dace,rasmussen2006gpml`。`provides_uncertainty=True`を提供 |
 | `sl.surrogate.SklearnRFR` | ランダムフォレスト回帰 |
 | `sl.surrogate.SklearnSVM` | SVM |
 | `sl.surrogate.SklearnNN` | MLP |
@@ -92,6 +172,7 @@ scikit-learn互換API経由の回帰サロゲートには`Sklearn`という接�
 
 `sl.surrogate.SklearnGPR`は`return_std=True`でGPカーネルから標準偏差を計算し、`provides_uncertainty=True`を返します。
 `kernel`を省略した場合は固定カーネル`ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")`を使い、学習に使う解が少ないときに、全ての予測が同じ値になるのを防ぎます。学習するには自由な境界を持つ`kernel`を渡し、scikit-learn自身の既定を使うには`kernel=None`を渡します。
+`sl.surrogate.Kriging`も事後標準偏差により`provides_uncertainty=True`を提供します。
 
 実行可能性予測向けの分類サロゲートには次のクラスがあります。
 
@@ -167,8 +248,8 @@ class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
 
 | クラス | `provides_uncertainty` |
 |---|---|
-| `sl.surrogate.SklearnGPR` | `True` |
-| `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
+| `sl.surrogate.SklearnGPR` / `sl.surrogate.Kriging` | `True` |
+| `sl.surrogate.RBF` / `sl.surrogate.Quadratic` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
 | `sl.surrogate.PerObjective` | 構成する全サロゲートが`True`の場合のみ`True` |
 
 `Optimizer.validate()`は{term}`予測量 <predicted quantity>`ごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
@@ -188,6 +269,8 @@ class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
 - {py:class}`sl.surrogate.ComparisonSurrogate`
 - {py:class}`saealib.SurrogatePrediction`
 - {py:class}`saealib.surrogate.RBF`
+- {py:class}`saealib.surrogate.Kriging`
+- {py:class}`saealib.surrogate.Quadratic`
 - {py:class}`sl.surrogate.rbf_kernel.RBFKernel`
 - {py:class}`saealib.surrogate.rbf_kernel.Gaussian`
 - {py:class}`saealib.surrogate.rbf_kernel.ThinPlateSpline`

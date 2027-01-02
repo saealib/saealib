@@ -40,12 +40,16 @@ from saealib.mutation import (
 from saealib.parent_selection import (
     LinearRank,
     ParentSelection,
+    Random,
+    Roulette,
     Sequential,
     Tournament,
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import to_spec
+from saealib.surrogate import Kriging, Quadratic
 from saealib.survivor_selection import (
+    RVEA,
     SurvivorSelection,
     Truncation,
 )
@@ -224,6 +228,12 @@ def test_an_operator_copy_pickles_and_serializes() -> None:
     operators = [
         SBX(prob=0.9, eta=20.0),
         Uniform(prob=0.8, prob_var=0.3),
+        Roulette(),
+        Random(),
+        Kriging(length_scale=1.0, nugget=1e-10),
+        Kriging(length_scale=(1.0, 2.0), nugget=0.0),
+        Quadratic(),
+        RVEA(reference_points=[[0.0, 1.0], [1.0, 0.0]], alpha=2.0),
         Truncation(randomize_ties=True),
         DuplicateElimination(),
         _sl_crossover.Pymoo(pymoo_crossover.SBX(prob=0.9, eta=20)),
@@ -309,6 +319,8 @@ def _select(selection, pool, **arguments):
     [
         pytest.param(lambda: Tournament(2), id="tournament"),
         pytest.param(LinearRank, id="linear-rank"),
+        pytest.param(Random, id="random"),
+        pytest.param(Roulette, id="roulette"),
         pytest.param(lambda: Truncation(randomize_ties=True), id="truncation"),
     ],
 )

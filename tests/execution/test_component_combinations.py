@@ -6,7 +6,12 @@ Short factor ids in case ids:
   ps=PreSelection.
 - algorithm: ga_*=GA with the named operators, pso=PSO,
   pymoo_engine=Pymoo, deap_strategy=DeapGenerateUpdate.
+- algorithm: ga_sbx_poly, ga_roulette_poly, ga_random_poly, ga_rvea_poly,
+  ga_blx_uniform, ga_uniform_gaussian, ga_onepoint_uniform,
+  ga_twopoint_poly, ga_discrete, ga_deap_ops, ga_pymoo_ops.
 - surrogate: global_rbf/local_rbf are Global/Local with RBF,
+  gpr is SklearnGPR, kriging is fixed-length-scale Kriging,
+  kriging_learned is learned Kriging, quadratic is Quadratic,
   rfr is SklearnRFR, pairwise is Pairwise.
 - planner: all=EvaluateAll, ratio=Ratio, topk=TopK;
   feedback: true/predicted/mixed/fallback.
@@ -89,6 +94,25 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
+        lambda c: c.get("algorithm") == "ga_roulette_poly"
+        and c.get("problem") is not None
+        and (_n_obj(c["problem"]) != 1 or _constrained(c["problem"])),
+        (
+            "parent_selection.md: Roulette supports single-objective feasible "
+            "populations only; ValidationError on multi-objective or infeasible rows"
+        ),
+    ),
+    (
+        lambda c: c.get("algorithm") == "ga_rvea_poly"
+        and c.get("problem") is not None
+        and _n_obj(c["problem"]) < 2,
+        (
+            "survivor_selection.md: RVEA reference directions need at least "
+            "two objectives; ValidationError on dimension mismatch or "
+            "duplicate directions"
+        ),
+    ),
+    (
         lambda c: c.get("algorithm") == "deap_strategy"
         and c.get("problem") is not None
         and (
@@ -133,9 +157,9 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     ),
     (
         lambda c: c.get("acquisition") in UNCERTAINTY_ACQUISITIONS
-        and c.get("surrogate") not in {None, "gpr"},
+        and c.get("surrogate") not in {None, "gpr", "kriging", "kriging_learned"},
         (
-            "acquisition_functions.md: only SklearnGPR provides "
+            "acquisition_functions.md: SklearnGPR and Kriging provide "
             "uncertainty; preparation diagnostic surrogate_uncertainty_mismatch"
         ),
     ),
@@ -308,9 +332,13 @@ def _pair_universe() -> set[tuple[str, ...]]:
 
 
 def _case_cost(config: dict[str, Any]) -> int:
-    cost = {"gpr": 5, "rfr": 2, "global_rbf": 1, "local_rbf": 1}.get(
-        config["surrogate"], 0
-    )
+    cost = {
+        "gpr": 5,
+        "kriging_learned": 5,
+        "rfr": 2,
+        "global_rbf": 1,
+        "local_rbf": 1,
+    }.get(config["surrogate"], 0)
     if config["acquisition"] in {
         "ei",
         "lcb",
@@ -514,7 +542,7 @@ def _verify_change(
 
 
 def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
-    raw, _ = make_problem(case.problem, case.evaluation_path)
+    raw, _ = make_problem(case.problem, case.evaluation_path, algorithm=case.algorithm)
     wrapped, recorder = recorded_problem(raw)
     optimizer = _optimizer(case, wrapped)
     evaluator = build_evaluator(case)
@@ -665,7 +693,9 @@ def _run_multi(case: CaseConfig) -> None:
     if case.context == "islands":
         islands, recorders, problems = [], [], []
         for _ in range(2):
-            raw, _ = make_problem(case.problem, case.evaluation_path)
+            raw, _ = make_problem(
+                case.problem, case.evaluation_path, algorithm=case.algorithm
+            )
             wrapped, recorder = recorded_problem(raw)
             islands.append(_optimizer(case, wrapped))
             recorders.append(recorder)
@@ -708,7 +738,7 @@ def _run_multi(case: CaseConfig) -> None:
         finally:
             runtime.close()
         return
-    raw, _ = make_problem(case.problem, case.evaluation_path)
+    raw, _ = make_problem(case.problem, case.evaluation_path, algorithm=case.algorithm)
     wrapped, recorder = recorded_problem(raw)
     inner = _optimizer(case, wrapped.derive())
     outer = Optimizer(

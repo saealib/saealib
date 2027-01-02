@@ -19,10 +19,99 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 | クラス | パラメータ | 特徴 |
 |---|---|---|
 | `sl.survivor_selection.Truncation` | `randomize_ties=False` | 打ち切り選択：`comparator.rank_population(pool)`でランク付けし、上位`n_survivors`個体を採用 |
+| `sl.survivor_selection.RVEA` | `reference_points`、`alpha=2.0` | 角度罰則距離を使う参照ベクトル誘導選択{cite}`cheng2016rvea` |
 
 `randomize_ties=True`を設定すると、打ち切り境界でタイになった個体（`compare_population`が`0`を返す場合）を、打ち切る前にシャッフルします。 既定の`False`では、`rank_population`が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは`rng`を消費するため、`randomize_ties=True`の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。
 
 `sl.survivor_selection.Truncation`は`@register()`済みで、registry名は`survivor_selection.Truncation`です。
+`sl.survivor_selection.RVEA`は`survivor_selection.RVEA`として登録されています。
+
+`sl.survivor_selection.RVEA`は比較器の方向を適用した目的関数の各行から目的ごとの最小値を引いて平行移動し、最も角度が小さい参照方向に対応付け、角度罰則距離`(1 + M * r^alpha * theta / gamma) * ||f'||`で候補を順位付けします。ここで`gamma`はその参照方向と他の設定済み参照方向との最小角度、`r`は`self.progress.ratio`です。
+参照ベクトルは固定で、Cheng et al.のIII-D節にある参照ベクトルの適応は含まれていません。目的に対する変換は選択の入力には効きません。
+目的の大きさが異なるときは、参照点に目的の範囲を掛けて角度と罰則を比較可能な尺度で測ります。
+空でないニッチごとの制約処理はCheng et al.のAlgorithm 5に従います。そのニッチに実行可能な候補（`cv <= 0`）が1つでもあれば、実行可能な候補のうちAPDが最小の候補を選びます。全候補が実行不能な場合だけ、制約違反`cv`が最小の候補を選びます。そのため、実行不能な解しか含まない参照ニッチでも、ほかのニッチで実行可能な解が捨てられる場合であっても、制約違反が最小の実行不能な解を1つ残します。
+`n_survivors`が空でないニッチ数と異なるときの削減と補充では、実行可能な候補をAPDの昇順で、実行不能な候補（`cv`の昇順）より先に残します。詳細はクラスの説明にあります。
+進行比率`r`は`self.progress.ratio`、すなわち評価済みFEの割合`fe / max_fe`を`[0, 1]`に切り詰めた値であり、論文の世代比率`t / t_max`ではありません。
+`RVEA`を使う束縛されたrunでは既知の`max_fe`（`sl.max_fe(...)`などの終了条件または問題のハード上限）が必要で、未知の場合は準備が`ConfigurationError`で拒否します。
+`1.0`のフォールバックは、束縛されていない直接呼び出し、または`max_fe`のない`standalone`ブロックにだけ適用されます。
+選択は決定的で`rng`と`first_child`を無視します。目的関数値は有限で参照点の次元と一致する必要があり、参照点は有限な2次元配列で座標が非負、行のノルムが正、方向が重複しない必要があります。`alpha`は構築時だけでなく後から代入するときも有限な正の数である必要があります。
+
+```python
+import numpy as np
+import saealib as sl
+
+def two_objective(x):
+    values = np.asarray(x, dtype=float)
+    return np.array([float(np.sum(values**2)), float(np.sum((values - 1.0) ** 2))])
+
+problem = sl.Problem(
+    two_objective,
+    dim=2,
+    n_obj=2,
+    direction=np.array([-1.0, -1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+reference_points = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.SBX(prob=0.9, eta=10.0),
+            mutation=sl.mutation.Polynomial(prob_var=0.5, eta=10.0),
+            parent_selection=sl.parent_selection.Random(),
+            survivor_selection=sl.survivor_selection.RVEA(
+                reference_points=reference_points
+            ),
+            population_size=4,
+        )
+    ),
+    initializer=sl.initializer.LHS(4, 4),
+    termination=sl.max_fe(16),
+)
+```
+
+目的の大きさが異なるときは、参照点に目的の範囲を掛けます。
+
+```python
+import numpy as np
+import saealib as sl
+
+base_reference_points = np.array([[1.0, 0.0], [0.5, 0.5], [0.0, 1.0]])
+scaled_reference_points = base_reference_points * np.array([1.0, 100.0])
+
+def scaled_objectives(x):
+    values = np.asarray(x, dtype=float)
+    return np.array([
+        float(np.sum(values**2)),
+        100.0 * float(np.sum((values - 1.0) ** 2)),
+    ])
+
+scaled_problem = sl.Problem(
+    scaled_objectives,
+    dim=2,
+    n_obj=2,
+    direction=np.array([-1.0, -1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+scaled_optimizer = sl.Optimizer(
+    scaled_problem,
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.SBX(prob=0.9, eta=10.0),
+            mutation=sl.mutation.Polynomial(prob_var=0.5, eta=10.0),
+            parent_selection=sl.parent_selection.Random(),
+            survivor_selection=sl.survivor_selection.RVEA(
+                reference_points=scaled_reference_points
+            ),
+            population_size=4,
+        )
+    ),
+    initializer=sl.initializer.LHS(4, 4),
+    termination=sl.max_fe(16),
+)
+```
 
 ## 独自SurvivorSelectionの実装方法
 
@@ -65,3 +154,4 @@ class ElitistSurvivorSelection(sl.survivor_selection.SurvivorSelection):
 
 - {py:class}`sl.survivor_selection.SurvivorSelection`
 - {py:class}`saealib.survivor_selection.Truncation`
+- {py:class}`saealib.survivor_selection.RVEA`

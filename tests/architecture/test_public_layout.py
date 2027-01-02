@@ -307,6 +307,7 @@ def test_single_public_path_and_removed_alias_routes():
         "Decomposition": ["comparator", "decomposition"],
         "Post": ["crossover", "mutation"],
         "Pymoo": ["algorithm", "crossover", "mutation"],
+        "Random": ["initializer", "parent_selection"],
         "Uniform": ["crossover", "mutation"],
         "WeightedSum": ["comparator", "decomposition"],
     }

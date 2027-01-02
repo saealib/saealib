@@ -83,8 +83,12 @@ from saealib.mutation import (
 )
 from saealib.parent_selection import (
     LinearRank,
+    Roulette,
     Sequential,
     Tournament,
+)
+from saealib.parent_selection import (
+    Random as RandomSelection,
 )
 from saealib.problem import Problem
 from saealib.strategy import (
@@ -96,6 +100,8 @@ from saealib.strategy import (
 )
 from saealib.surrogate import (
     RBF,
+    Kriging,
+    Quadratic,
     SklearnGPR,
     SklearnRFCClassification,
     SklearnRFR,
@@ -110,7 +116,7 @@ from saealib.surrogate.training_set import (
     ConstraintObjective,
     KNNObjective,
 )
-from saealib.survivor_selection import Truncation
+from saealib.survivor_selection import RVEA, Truncation
 
 CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "acquisition": (
@@ -173,6 +179,8 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     ),
     "parent_selection": (
         "LinearRank",
+        "Random",
+        "Roulette",
         "Sequential",
         "Tournament",
     ),
@@ -184,14 +192,14 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "PreSelection",
         "SteadyState",
     ),
-    "surrogate": ("RBF", "SklearnGPR", "SklearnRFR"),
+    "surrogate": ("Kriging", "Quadratic", "RBF", "SklearnGPR", "SklearnRFR"),
     "surrogate_manager": (
         "Global",
         "Local",
         "Pairwise",
         "Single",
     ),
-    "survivor_selection": ("Truncation",),
+    "survivor_selection": ("RVEA", "Truncation"),
     "training_set": (
         "ArchiveObjective",
         "ConstraintObjective",
@@ -454,6 +462,9 @@ PROBLEM_PROFILES = tuple(_PROBLEM_PROFILES)
 ALGORITHM_NAMES = (
     "ga_blx_uniform",
     "ga_sbx_poly",
+    "ga_roulette_poly",
+    "ga_random_poly",
+    "ga_rvea_poly",
     "ga_uniform_gaussian",
     "ga_onepoint_uniform",
     "ga_twopoint_poly",
@@ -465,7 +476,17 @@ ALGORITHM_NAMES = (
     "deap_strategy",
 )
 STRATEGY_NAMES = ("direct", "steady", "ib", "gb", "ps")
-SURROGATE_NAMES = ("none", "global_rbf", "local_rbf", "gpr", "rfr", "pairwise")
+SURROGATE_NAMES = (
+    "none",
+    "global_rbf",
+    "local_rbf",
+    "gpr",
+    "kriging",
+    "kriging_learned",
+    "quadratic",
+    "rfr",
+    "pairwise",
+)
 ACQUISITION_NAMES = ("mean", "ei", "lcb", "maxunc", "ehvi", "smsego", "parego")
 TRAINING_SET_NAMES = ("default", "archive", "knn", "constraint")
 PLANNER_NAMES = ("all", "ratio", "topk")
@@ -565,7 +586,9 @@ def _linear(axis: int, offset: float) -> Callable[[Any], Any]:
     return func
 
 
-def build_problem(name: str) -> tuple[Problem, ProblemProfile]:
+def build_problem(
+    name: str, *, hard_max_fe: int | None = None
+) -> tuple[Problem, ProblemProfile]:
     profile = _PROBLEM_PROFILES[name]
     constraints: list[Any] = []
     if profile.constraints in {"inequality", "inequality_equality"}:
@@ -583,6 +606,7 @@ def build_problem(name: str) -> tuple[Problem, ProblemProfile]:
         n_obj=profile.n_obj,
         direction=np.asarray(profile.direction, dtype=float),
         constraints=constraints or None,
+        hard_max_fe=hard_max_fe,
         **kwargs,
     ), profile
 
@@ -601,8 +625,11 @@ class BatchProblem(Problem):
         return raw_f, raw_g
 
 
-def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
-    problem, profile = build_problem(name)
+def make_problem(
+    name: str, path: str, *, algorithm: str | None = None
+) -> tuple[Problem, ProblemProfile]:
+    budget = 1000 if algorithm == "ga_rvea_poly" else None
+    problem, profile = build_problem(name, hard_max_fe=budget)
     if path == "batch":
         problem = BatchProblem(
             problem.func,
@@ -613,6 +640,7 @@ def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
             variables=problem.variables or None,
             lb=None if problem.variables else problem.lb,
             ub=None if problem.variables else problem.ub,
+            hard_max_fe=problem.hard_max_fe,
         )
     return problem, profile
 
@@ -626,6 +654,26 @@ def build_algorithm(name: str, problem: Problem) -> Any:
         return PSO()
     if name == "ga_discrete":
         return _ga_discrete()
+    if name in {"ga_roulette_poly", "ga_random_poly", "ga_rvea_poly"}:
+        if name == "ga_roulette_poly":
+            parent = Roulette()
+            survivor = Truncation()
+        elif name == "ga_random_poly":
+            parent = RandomSelection()
+            survivor = Truncation()
+        else:
+            if problem.n_obj < 2:
+                raise ValueError(
+                    "survivor_selection.RVEA needs at least two objectives"
+                )
+            parent = RandomSelection()
+            survivor = RVEA(np.eye(problem.n_obj))
+        return GA(
+            SBX(0.7, 15.0),
+            Polynomial(eta=20.0, prob_var=0.3),
+            parent,
+            survivor,
+        )
     if name in {"ga_deap_ops", "ga_pymoo_ops"}:
         return GA(
             _sl_crossover.Deap(_deap_cx())
@@ -687,6 +735,12 @@ def build_surrogate_manager(name: str, training_set: str) -> Any:
         return Local(RBF(kernel=_sl_surrogate_rbf_kernel.Gaussian()), selected)
     if name == "gpr":
         return Global(SklearnGPR(normalize_y=True, optimizer=None), selected)
+    if name == "kriging":
+        return Global(Kriging(length_scale=1.0, nugget=1e-10), selected)
+    if name == "kriging_learned":
+        return Global(Kriging(), selected)
+    if name == "quadratic":
+        return Global(Quadratic(), selected)
     if name == "rfr":
         return Global(SklearnRFR(n_estimators=1), selected)
     if name == "pairwise":

@@ -80,7 +80,7 @@ print(scores)  # [-2. -1.]
 アーカイブベースの獲得関数（`sl.acquisition.Novelty`、`sl.acquisition.InverseDensity`、`sl.acquisition.MaximinDistance`）は予測の不確実性を必要としません。
 不確実性ベースの獲得関数を使うには、組み合わせる`sl.surrogate.Surrogate`が`std`を返す（`provides_uncertainty=True`）必要があります。
 バッチ獲得関数には、候補の共分散など明示的な同時事後分布の表現も必要です。
-この契約の決定論的な実装例はサンプルを参照してください。組み込みSurrogateでは`sl.surrogate.SklearnGPR`だけがこれを満たします。詳細は[sl.surrogate.Surrogate](surrogate.md)の不確実性対応表を参照してください。
+この契約の決定論的な実装例はサンプルを参照してください。組み込みSurrogateでは`sl.surrogate.SklearnGPR`と`sl.surrogate.Kriging`がこれを満たします。`sl.acquisition.BatchExpectedImprovement`で候補間の相関を使うには、単目的の`sl.surrogate.Kriging(joint_covariance=True)`が必要です。既定の`joint_covariance=False`では`covariance`が`None`になり、候補は独立として扱われます。詳細は[sl.surrogate.Surrogate](surrogate.md)の不確実性対応表を参照してください。
 
 `sl.acquisition.MaxUncertainty`/`sl.acquisition.ProbabilityOfFeasibility`/`sl.acquisition.ProductOfFeasibility`は`direction_sensitive = False`です。
 不確実性の大きさや実行可能性確率は、目的の最大化と最小化という方向の概念を持たないためです。

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`sl.surrogate.Kriging`**: added a dependency-free Gaussian process regression surrogate (`surrogate.Kriging`) with a Matérn 5/2 ARD kernel, `default_transform={"f": StandardScaling()}`, learned per-feature length scales by profile maximum likelihood at each `fit` (fixed scalar or per-feature `length_scale` also supported), posterior mean and standard deviation, and `joint_covariance=True` for single-objective regression covariance; a multi-objective problem or fit with `joint_covariance=True` is refused.
+- **`sl.surrogate.Quadratic`**: added a dependency-free second-order polynomial response surface (`surrogate.Quadratic`) fitted by minimum-norm least squares with `provides_uncertainty=False`.
+- **`sl.survivor_selection.RVEA`**: added reference-vector-guided selection (`survivor_selection.RVEA`) with objective translation, acute-angle association, angle-penalized distance, fixed nonnegative reference vectors, Algorithm 5 constraint handling, and a documented requested-count fallback.
+- **`sl.parent_selection.Roulette`**: added single-objective feasible fitness-proportionate selection (`parent_selection.Roulette`) with direction-aware shifted weights, a uniform fallback for equal scores, and refusals of multi-objective or constrained problems before evaluation.
+- **`sl.parent_selection.Random`**: added uniform random parent selection with replacement (`parent_selection.Random`).
+
 ## [0.2.0b1] - 2027-01-02
 
 Saealib 0.2.0b1 is a breaking redesign around composable components, constructor-based `Optimizer` objects, `Runtime` commit points, and kind modules. Upgrading from 0.1.0 requires following the [migration guide](https://saealib.github.io/saealib/dev/migration.html) ([日本語](https://saealib.github.io/saealib/ja/dev/migration.html)), which maps old modules, methods, names, signatures, saved settings, and removed APIs. In a fresh environment pin this beta first with `pip install "saealib==0.2.0b1"`, and upgrade an existing 0.1.0 installation with `pip install --upgrade "saealib==0.2.0b1"`. The unpinned `pip install --pre saealib` and `pip install --upgrade --pre saealib` follow the latest eligible pre-release, but `--pre` also allows pre-releases of dependencies: at the time of writing it selected `scipy 2.0.0rc1` instead of the stable `scipy 1.18.1`.

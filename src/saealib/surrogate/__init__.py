@@ -8,8 +8,10 @@ import saealib.surrogate.rbf_kernel as rbf_kernel
 import saealib.surrogate.rows as rows
 import saealib.surrogate.switcher as switcher
 import saealib.surrogate.training_set as training_set
+from saealib.surrogate._kriging import Kriging
 from saealib.surrogate._per_objective import PerObjective
 from saealib.surrogate._prediction import PredictedQuantity, SurrogatePrediction
+from saealib.surrogate._quadratic import Quadratic
 from saealib.surrogate._rbf import RBF
 from saealib.surrogate._sklearn_surrogate import (
     SklearnClassificationSurrogate,
@@ -35,10 +37,12 @@ from saealib.surrogate.base import (
 __all__ = [
     "RBF",
     "ComparisonSurrogate",
+    "Kriging",
     "PerObjective",
     "PostFitComparison",
     "PostFitSurrogate",
     "PredictedQuantity",
+    "Quadratic",
     "RegressionSurrogate",
     "SklearnClassificationSurrogate",
     "SklearnGPR",

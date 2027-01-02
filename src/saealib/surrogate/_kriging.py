@@ -29,9 +29,15 @@ _LENGTH_SCALE_ERROR = (
 _NUGGET_ERROR = "nugget must be a finite real number >= 0"
 _JOINT_COVARIANCE_ERROR = "joint_covariance must be a bool"
 _JOINT_MULTI_OBJECTIVE_ERROR = (
-    "surrogate.Kriging with joint_covariance=True is supported for "
-    "single-objective regression only; set joint_covariance=False or fit one "
-    "objective per model"
+    "surrogate.Kriging with joint_covariance=True supports a single objective, "
+    "but the problem has {n_obj} objectives; per-objective covariances cannot be "
+    "combined across objectives. Set joint_covariance=False to fit multiple "
+    "objectives."
+)
+_JOINT_MULTI_COLUMN_ERROR = (
+    "surrogate.Kriging with joint_covariance=True supports a single target "
+    "column, but {n_columns} target columns were requested; fit the objective "
+    "and each constraint with separate managers, or set joint_covariance=False."
 )
 _LENGTH_SCALE_BOUNDS = (1e-2, 1e2)
 _LOG_LENGTH_SCALE_BOUNDS = (
@@ -289,26 +295,41 @@ class Kriging(RegressionSurrogate):
         del population_size
         n_obj = int(getattr(problem, "n_obj"))
         if self._joint_covariance and n_obj > 1:
-            raise ValidationError(
-                "surrogate.Kriging with joint_covariance=True is supported for "
-                "single-objective regression only; "
-                f"the problem has {n_obj} objectives. Set joint_covariance=False "
-                "or use one objective per model."
-            )
+            raise ValidationError(_JOINT_MULTI_OBJECTIVE_ERROR.format(n_obj=n_obj))
         value = self._length_scale
         if isinstance(value, tuple):
             dimension = int(getattr(problem, "dim"))
             if len(value) != dimension:
-                raise ValidationError(
+                warnings.warn(
                     f"surrogate.Kriging length_scale has {len(value)} entries, "
-                    f"but the problem has {dimension} variables; provide one "
-                    "length scale per variable or a scalar"
+                    f"but the problem has {dimension} variables; the encoded "
+                    "feature width is checked when fitting. Provide one length "
+                    "scale per encoded feature or a scalar.",
+                    RuntimeWarning,
+                    stacklevel=2,
                 )
         return ()
 
     def check_fit(self, data: Any) -> bool | str | None:
-        """Return whether the target columns are all real-valued."""
-        return _fit_answer(self, _regression_targets_check(data))
+        """Return whether the target columns match the configured model."""
+        targets = _regression_targets_check(data)
+        if targets is not True:
+            return _fit_answer(self, targets)
+        if self._joint_covariance and len(data.targets) > 1:
+            return _fit_answer(
+                self, _JOINT_MULTI_COLUMN_ERROR.format(n_columns=len(data.targets))
+            )
+        if isinstance(self._length_scale, tuple):
+            width = getattr(data, "n_features", None)
+            if width is not None and len(self._length_scale) != int(width):
+                return _fit_answer(
+                    self,
+                    f"surrogate.Kriging length_scale has "
+                    f"{len(self._length_scale)} entries, but the encoded feature "
+                    f"width is {width}; provide one length scale per encoded "
+                    "feature or a scalar",
+                )
+        return _fit_answer(self, True)
 
     def _check_training_rows(
         self, train_x: np.ndarray, n_columns: int
@@ -327,6 +348,8 @@ class Kriging(RegressionSurrogate):
         """Return length scales learned by profile maximum likelihood."""
         n_samples, n_features = x.shape
         varying = np.ptp(y, axis=0) > 0.0
+        col_range = np.ptp(x, axis=0)
+        col_range = np.where(col_range > 0.0, col_range, 1.0)
         if not np.any(varying):
             warnings.warn(
                 "surrogate.Kriging length_scale optimization has no interior "
@@ -336,12 +359,13 @@ class Kriging(RegressionSurrogate):
                 RuntimeWarning,
                 stacklevel=2,
             )
-            return np.full(n_features, _LENGTH_SCALE_BOUNDS[1], dtype=float)
+            return np.full(n_features, _LENGTH_SCALE_BOUNDS[1], dtype=float) * col_range
         targets = y[:, varying]
         n_objectives = targets.shape[1]
         difference = x[:, None, :] - x[None, :, :]
         squared = difference * difference
         sqdiff = np.moveaxis(squared, 2, 0).reshape(n_features, -1)
+        sqdiff = sqdiff / np.square(col_range)[:, None]
         diag = np.diag_indices(n_samples)
         identity = np.eye(n_samples, dtype=float)
         sqrt_five = np.sqrt(5.0)
@@ -444,7 +468,8 @@ class Kriging(RegressionSurrogate):
         else:
             source = best_scales
         scales = np.exp(np.clip(source, *_LOG_LENGTH_SCALE_BOUNDS))
-        return np.clip(scales, *_LENGTH_SCALE_BOUNDS)
+        scales = np.clip(scales, *_LENGTH_SCALE_BOUNDS)
+        return scales * col_range
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """Fit one Gaussian process per objective.
@@ -467,7 +492,9 @@ class Kriging(RegressionSurrogate):
             x = np.array(_validated_train_x(train_x), dtype=np.float64, copy=True)
             y = _validated_train_y(train_y, x.shape[0])
             if self._joint_covariance and y.shape[1] > 1:
-                raise ValidationError(_JOINT_MULTI_OBJECTIVE_ERROR)
+                raise ValidationError(
+                    _JOINT_MULTI_COLUMN_ERROR.format(n_columns=y.shape[1])
+                )
             if self._nugget == 0.0 and len(np.unique(x, axis=0)) != len(x):
                 raise ValidationError(
                     "training inputs must not contain duplicate rows when nugget "

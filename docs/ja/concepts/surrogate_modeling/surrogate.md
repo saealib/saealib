@@ -73,7 +73,7 @@ page_type: concept
 
 **`sl.surrogate.Kriging(length_scale=None, nugget=1e-10, *, joint_covariance=False)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
 平均0のMatérn 5/2 ARDカーネルを使い、目的値には既定で`default_transform={"f": StandardScaling()}`を適用します（`SklearnGPR`と同じです）。
-既定の`length_scale=None`では、`fit()`のたびに変数ごとの長さスケールを、スケール変換後の入力空間の`[1e-2, 1e2]`の範囲で、決定的な複数開始点のL-BFGS-Bにより対数長さスケール空間で周辺尤度を最大化して学習します。信号分散は目的ごとの閉形式プロファイル`(y^T A^{-1} y) / n`（`A = R + nugget * I`）なので、学習後の共分散は`sigma_f^2 * (R + nugget * I)`になります。最適化に失敗したときや全目的が定数のときは、有限で正の長さスケールを保って`RuntimeWarning`を1回出します。学習を避けるには`length_scale`を明示してください。
+既定の`length_scale=None`では、`fit()`のたびに変数ごとの長さスケールを、学習データの列ごとの範囲（定数列は`1.0`）を掛けた`[1e-2, 1e2]`の範囲で、決定的な複数開始点のL-BFGS-Bにより対数長さスケール空間で周辺尤度を最大化して学習します。探索範囲と開始点を列の範囲に合わせるため、`x`の元の単位のまま再スケーリングせずに学習できます。信号分散は目的ごとの閉形式プロファイル`(y^T A^{-1} y) / n`（`A = R + nugget * I`）なので、学習後の共分散は`sigma_f^2 * (R + nugget * I)`になります。最適化に失敗したときや全目的が定数のときは、有限で正の長さスケールを保って`RuntimeWarning`を1回出します。学習を避けるには`length_scale`を明示してください。マネージャー経由で学習するときは`sl.surrogate.manager.Global`か`sl.surrogate.manager.Single`を推奨します。既定の`Local`マネージャーは候補ごとに1回学習します。変数1つあたり10行未満では長さスケールの学習が不安定になることがあり、予測標準偏差が過小に出ることがあります。ノイズのある目的では`nugget`を上げてください。観測ノイズは学習しません。
 `length_scale`にスカラーまたは系列を渡すとハイパーパラメータは固定されます。スカラーは全特徴量に同じ値を使い、系列は特徴量ごとの長さスケールとして扱い、信号分散は1で、`nugget`は訓練共分散の対角成分に加えます。
 `length_scales`は直近のfitで使った特徴量ごとの長さスケールの防御的なコピーを返します。複数目的の学習fitでは特徴量ごとの長さスケールを目的間で共有し、信号分散は目的ごとに学習します。`length_scale`や`nugget`を変えるとfit済みの状態は無効になります。
 `length_scale`の単位は呼び出し方で変わります。マネージャー経由では変数が上下限で`[0, 1]`に割られるため、`1.0`は上下限の幅全体を表します。直接`fit(x, y)`を呼ぶと、`x`の元の単位で数えます。マネージャーで元の単位を使うには`with_transform(x=None)`を指定します。
@@ -91,7 +91,7 @@ page_type: concept
 
 ### `Kriging`と`SklearnGPR`の使い分け
 
-scikit-learnを依存に入れられないとき、単目的の候補間共分散を`BatchExpectedImprovement`に渡したいとき、または長さスケールを明示的に固定したいときは`sl.surrogate.Kriging`を選びます。scikit-learnの他のカーネルや最適化の再開始、より幅広いハイパーパラメータの指定が必要なときは`sl.surrogate.SklearnGPR`を選びます。固定カーネルで数百行を扱う場合も、`SklearnGPR(kernel=..., optimizer=None)`のほうが速いです。どちらのモデルも既定で長さスケールを学習し、目的値を標準化します。
+scikit-learnを依存に入れられないとき、単目的の候補間共分散を`BatchExpectedImprovement`に渡したいとき、または長さスケールを明示的に固定したいときは`sl.surrogate.Kriging`を選びます。scikit-learnの他のカーネルや最適化の再開始、より幅広いハイパーパラメータの指定が必要なときは`sl.surrogate.SklearnGPR`を選びます。固定カーネルで数百行を扱う場合も、`SklearnGPR(kernel=..., optimizer=None)`のほうが速いです。`SklearnGPR()`は学習可能なカーネルや最適化器を渡さない限り既定の固定カーネルを使うため、長さスケールを学習しません。一方`Kriging()`は既定でARD長さスケールを学習します。どちらのモデルも既定で目的値を標準化します。
 
 
 ```python

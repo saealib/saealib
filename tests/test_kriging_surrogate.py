@@ -8,6 +8,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from _support.problems import (
+    multi_objective_sphere_problem,
+    sphere_problem_bounded_by_five,
+)
+from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
 from saealib.exceptions import ValidationError
 from saealib.registry import build, get, to_spec
@@ -44,10 +49,11 @@ def _reference_gp(
         return (1.0 + scaled + (5.0 / 3.0) * distance**2) * np.exp(-scaled)
 
     covariance = kernel(train_x, train_x) + nugget * np.eye(len(train_x))
-    inverse = np.linalg.inv(covariance)
+    factor = cho_factor(covariance, lower=True, check_finite=False)
     cross = kernel(test_x, train_x)
-    mean = cross @ inverse @ train_y
-    posterior = kernel(test_x, test_x) - cross @ inverse @ cross.T
+    mean = cross @ cho_solve(factor, train_y, check_finite=False)
+    solved = solve_triangular(factor[0], cross.T, lower=True, check_finite=False)
+    posterior = kernel(test_x, test_x) - solved.T @ solved
     posterior = 0.5 * (posterior + posterior.T)
     return mean, np.sqrt(np.maximum(0.0, np.diag(posterior))), posterior
 
@@ -143,9 +149,24 @@ def test_kriging_refuses_joint_covariance_for_multiple_objectives() -> None:
     rng = np.random.default_rng(4)
     train_y = rng.normal(size=(len(TRAIN_X), 2))
     model = Kriging(length_scale=0.9, nugget=0.02, joint_covariance=True)
-    with pytest.raises(ValidationError, match="single-objective regression only"):
+    with pytest.raises(ValidationError, match="single target column") as error:
         model.fit(TRAIN_X, train_y)
+    message = str(error.value)
+    assert "separate managers" in message and "joint_covariance=False" in message
+    assert "single-objective regression only" not in message
     assert model.length_scales is None
+
+
+def test_kriging_check_fit_refuses_joint_covariance_for_multiple_target_columns() -> (
+    None
+):
+    model = Kriging(length_scale=0.9, nugget=0.02, joint_covariance=True)
+    assert model.check_fit(_data(_target("f[0]"))) is True
+    reason = model.check_fit(_data(_target("f[0]"), _target("g[0]")))
+    assert isinstance(reason, str)
+    assert "single target column" in reason
+    assert "separate managers" in reason and "joint_covariance=False" in reason
+    assert "single-objective regression only" not in reason
 
 
 def test_kriging_broadcasts_scalar_length_scale_and_tracks_hyperparameters() -> None:
@@ -244,6 +265,38 @@ def test_kriging_refuses_per_feature_length_scale_width_mismatch() -> None:
         model.fit(TRAIN_X, TRAIN_Y)
     assert model.length_scales is None
     assert isinstance(model._check_training_rows(TRAIN_X, 1), str)
+
+
+def test_kriging_check_problem_refuses_joint_covariance_for_multiple_objectives() -> (
+    None
+):
+    model = Kriging(length_scale=1.0, joint_covariance=True)
+    with pytest.raises(ValidationError, match="single objective") as error:
+        model.check_problem(multi_objective_sphere_problem(2), None)
+    message = str(error.value)
+    assert "PerObjective" not in message
+    assert "single-objective regression only" not in message
+    assert "joint_covariance=False" in message
+
+
+def test_kriging_check_problem_warns_on_length_scale_width_mismatch() -> None:
+    model = Kriging(length_scale=(1.0, 2.0, 3.0))
+    with pytest.warns(RuntimeWarning, match="length_scale"):
+        assert model.check_problem(sphere_problem_bounded_by_five(), None) == ()
+
+
+def test_kriging_check_fit_uses_encoded_feature_width() -> None:
+    model = Kriging(length_scale=(1.0, 2.0, 3.0), nugget=0.01)
+    assert model.check_fit(Data(n_features=3, targets=(_target("f[0]"),))) is True
+    reason = model.check_fit(_data(_target("f[0]")))
+    assert isinstance(reason, str)
+    assert "length_scale" in reason and "encoded feature width is 2" in reason
+    train_x = np.array(
+        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    )
+    model.fit(train_x, np.array([0.2, 1.1, -0.4, 2.0]))
+    np.testing.assert_allclose(model.length_scales, [1.0, 2.0, 3.0])
+    assert model.predict(np.array([[0.25, 0.5, 0.25]])).value.shape == (1, 1)
 
 
 def test_kriging_rejects_singular_covariance_when_nugget_is_zero() -> None:
@@ -393,6 +446,91 @@ def test_kriging_learns_length_scales_by_default() -> None:
         rtol=1e-4,
         atol=1e-7,
     )
+
+
+def test_kriging_learned_joint_covariance_scales_with_signal_variance() -> None:
+    rng = np.random.default_rng(14)
+    train_x = rng.random((18, 2))
+    train_y = np.sin(3.0 * train_x[:, 0]) + 0.5 * train_x[:, 1]
+    test_x = rng.random((4, 2))
+    model = Kriging(nugget=1e-6, joint_covariance=True)
+    model.fit(train_x, train_y)
+    prediction = model.predict(test_x)
+    scaled = Kriging(nugget=1e-6, joint_covariance=True)
+    scaled.fit(train_x, 1000.0 * train_y)
+    scaled_prediction = scaled.predict(test_x)
+    covariance = prediction.quantities["objective"].covariance
+    scaled_covariance = scaled_prediction.quantities["objective"].covariance
+    assert covariance is not None and scaled_covariance is not None
+    np.testing.assert_allclose(
+        scaled.length_scales, model.length_scales, rtol=1e-5, atol=1e-8
+    )
+    np.testing.assert_allclose(
+        scaled_covariance, 1e6 * covariance, rtol=1e-5, atol=1e-8
+    )
+    learned = model.length_scales
+    assert learned is not None
+    correlation_covariance = _reference_covariance(train_x, learned, 1e-6)
+    factor = cho_factor(correlation_covariance, lower=True, check_finite=False)
+    alpha = cho_solve(factor, train_y, check_finite=False)
+    signal_variance = float(train_y @ alpha) / len(train_y)
+    _, _, expected_correlation_covariance = _reference_gp(
+        train_x, train_y[:, None], test_x, learned, 1e-6
+    )
+    np.testing.assert_allclose(
+        covariance,
+        signal_variance * expected_correlation_covariance,
+        rtol=1e-8,
+        atol=1e-10,
+    )
+
+
+def test_kriging_learned_length_scales_use_all_target_columns() -> None:
+    rng = np.random.default_rng(15)
+    train_x = rng.random((24, 2))
+    train_y = np.column_stack(
+        [
+            np.sin(4.0 * train_x[:, 0]),
+            np.sin(4.0 * train_x[:, 1]),
+        ]
+    )
+    model = Kriging(nugget=1e-6)
+    model.fit(train_x, train_y)
+    learned = model.length_scales
+    assert learned is not None and learned.shape == (2,)
+    assert learned[1] < 10.0
+    test_x = rng.random((8, 2))
+    expected = np.column_stack(
+        [
+            np.sin(4.0 * test_x[:, 0]),
+            np.sin(4.0 * test_x[:, 1]),
+        ]
+    )
+    prediction = model.predict(test_x)
+    assert np.all(np.max(np.abs(prediction.value - expected), axis=0) < 0.05)
+
+
+def test_kriging_learns_accurate_predictions_in_raw_large_input_units() -> None:
+    rng = np.random.default_rng(16)
+    ranges = np.array([1000.0, 100000.0])
+    train_x = rng.random((36, 2)) * ranges
+
+    def values(points: np.ndarray) -> np.ndarray:
+        return np.sin(2.0 * np.pi * points[:, 0] / ranges[0]) + 0.5 * np.cos(
+            2.0 * np.pi * points[:, 1] / ranges[1]
+        )
+
+    train_y = values(train_x)
+    test_x = rng.random((8, 2)) * ranges
+    model = Kriging(nugget=1e-8)
+    model.fit(train_x, train_y)
+    learned = model.length_scales
+    assert learned is not None
+    assert np.all((learned >= 1e-2 * ranges) & (learned <= 1e2 * ranges))
+    prediction = model.predict(test_x)
+    rmse = float(np.sqrt(np.mean((prediction.value[:, 0] - values(test_x)) ** 2)))
+    baseline = float(np.sqrt(np.mean((float(np.mean(train_y)) - values(test_x)) ** 2)))
+    assert rmse < 0.1 * baseline
 
 
 def _reference_covariance(

@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.problems import multi_objective_sphere_problem
 
 from saealib import (
     ConfigurationError,
@@ -345,14 +346,7 @@ def test_rvea_deepcopy_and_pickle_keep_reference_points_read_only() -> None:
 
 
 def test_rvea_bound_run_requires_known_max_fe() -> None:
-    problem = Problem(
-        func=lambda x: np.asarray(x, dtype=float) ** 2,
-        dim=2,
-        n_obj=2,
-        direction=np.array([-1.0, -1.0]),
-        lb=[-2.0, -2.0],
-        ub=[2.0, 2.0],
-    )
+    problem = multi_objective_sphere_problem(2)
     algorithm = GA(
         crossover=SBX(prob=0.9, eta=10.0),
         mutation=Polynomial(prob_var=0.5, eta=10.0),
@@ -371,18 +365,7 @@ def test_rvea_bound_run_requires_known_max_fe() -> None:
 
 
 def test_ga_with_rvea_runs_through_checked_runtime(checked_runtime) -> None:
-    def bi_objective(x):
-        values = np.asarray(x, dtype=float)
-        return np.array([float(np.sum(values**2)), float(np.sum((values - 1.0) ** 2))])
-
-    problem = Problem(
-        func=bi_objective,
-        dim=2,
-        n_obj=2,
-        direction=np.array([-1.0, -1.0]),
-        lb=[-2.0, -2.0],
-        ub=[2.0, 2.0],
-    )
+    problem = multi_objective_sphere_problem(2)
     algorithm = GA(
         crossover=SBX(prob=0.9, eta=10.0),
         mutation=Polynomial(prob_var=0.5, eta=10.0),

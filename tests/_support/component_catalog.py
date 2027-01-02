@@ -482,6 +482,7 @@ SURROGATE_NAMES = (
     "local_rbf",
     "gpr",
     "kriging",
+    "kriging_learned",
     "quadratic",
     "rfr",
     "pairwise",
@@ -585,7 +586,9 @@ def _linear(axis: int, offset: float) -> Callable[[Any], Any]:
     return func
 
 
-def build_problem(name: str) -> tuple[Problem, ProblemProfile]:
+def build_problem(
+    name: str, *, hard_max_fe: int | None = None
+) -> tuple[Problem, ProblemProfile]:
     profile = _PROBLEM_PROFILES[name]
     constraints: list[Any] = []
     if profile.constraints in {"inequality", "inequality_equality"}:
@@ -603,7 +606,7 @@ def build_problem(name: str) -> tuple[Problem, ProblemProfile]:
         n_obj=profile.n_obj,
         direction=np.asarray(profile.direction, dtype=float),
         constraints=constraints or None,
-        hard_max_fe=1000 if profile.n_obj > 1 else None,
+        hard_max_fe=hard_max_fe,
         **kwargs,
     ), profile
 
@@ -622,8 +625,11 @@ class BatchProblem(Problem):
         return raw_f, raw_g
 
 
-def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
-    problem, profile = build_problem(name)
+def make_problem(
+    name: str, path: str, *, algorithm: str | None = None
+) -> tuple[Problem, ProblemProfile]:
+    budget = 1000 if algorithm == "ga_rvea_poly" else None
+    problem, profile = build_problem(name, hard_max_fe=budget)
     if path == "batch":
         problem = BatchProblem(
             problem.func,
@@ -731,6 +737,8 @@ def build_surrogate_manager(name: str, training_set: str) -> Any:
         return Global(SklearnGPR(normalize_y=True, optimizer=None), selected)
     if name == "kriging":
         return Global(Kriging(length_scale=1.0, nugget=1e-10), selected)
+    if name == "kriging_learned":
+        return Global(Kriging(), selected)
     if name == "quadratic":
         return Global(Quadratic(), selected)
     if name == "rfr":

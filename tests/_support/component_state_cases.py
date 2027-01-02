@@ -481,7 +481,7 @@ class StateWay:
     initial_shift: float
     expected_shift: float
     setting_changes_constructor: bool
-    documented_false: tuple[str, ...] = ()
+    undocumented: tuple[str, ...] = ()
 
 
 STATE_WAYS: tuple[StateWay, ...] = (
@@ -632,7 +632,7 @@ def undocumented_state_cells() -> tuple[tuple[str, str], ...]:
     return tuple(
         (way.name, operation)
         for way in STATE_WAYS
-        for operation in way.documented_false
+        for operation in way.undocumented
     )
 
 

@@ -13,6 +13,7 @@ from _support.component_fakes import archive_from_rows
 from _support.component_fixtures import FixedInitializer
 from _support.surrogate_integration import MixedEncoder
 from _support.transform_probes import ProbeSurrogate
+from _support.warnings import assert_runtime_warnings, constraint_fallback_warnings
 
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
@@ -1133,10 +1134,14 @@ def test_model_that_cannot_fit_constraints_falls_back_and_warns(
     assert _error_codes(optimizer, problem, "check_fit_refused") == []
     FIT_COLUMNS.clear()
     with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
+    assert_runtime_warnings(
+        caught,
+        *constraint_fallback_warnings("RecordingModel", "handles one target column"),
+    )
     assert FIT_COLUMNS
     assert set(FIT_COLUMNS) == {1}
 
@@ -1650,10 +1655,14 @@ def test_fallback_with_computed_constraint_exposes_no_partial_prediction(
     )
     assert len(_warning_codes(optimizer, problem, "constraint_learning_fallback")) == 1
     with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         result = runtime.run()
+    assert_runtime_warnings(
+        caught,
+        *constraint_fallback_warnings("RecordingModel", "handles one target column"),
+    )
     assert len(computed_calls) == result.fe
 
     strategy = IndividualBased(
@@ -1712,10 +1721,14 @@ def test_fallback_does_not_rank_with_fabricated_constraint_values(
         termination=max_fe(3),
     )
     with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         result = runtime.run()
+    assert_runtime_warnings(
+        caught,
+        *constraint_fallback_warnings("RecordingModel", "handles one target column"),
+    )
     archive_x = np.asarray(result.archive.x)
     assert any(np.allclose(row, infeasible) for row in archive_x)
     assert not any(np.allclose(row, feasible_computed) for row in archive_x)

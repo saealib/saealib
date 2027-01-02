@@ -22,6 +22,7 @@ from _support.runtime_control import settle_runtime, step_in_background_thread
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
+from _support.warnings import assert_runtime_warnings
 
 import saealib.execution._step_execution as driver_module
 from saealib.callback import (
@@ -632,8 +633,14 @@ def test_a_partial_then_failed_request_keeps_the_confirmed_rows() -> None:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         rows = [[2.0, 3.0], [0.5, -1.0]]
         runtime.request(unevaluated_rows_request(*rows))
-        with pytest.warns(RuntimeWarning, match="did not complete"):
+        with pytest.warns(RuntimeWarning) as caught:
             runtime._commit_point()
+        assert_runtime_warnings(
+            caught,
+            "an evaluation failed and was skipped: EvaluationError: Stopped: "
+            "the backend stopped the rows",
+            "1 of 2 rows of a row request did not complete and are dropped",
+        )
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         _archive_has(runtime, rows[0])
         assert rows[1] not in x_row_values(runtime.optimization.published.archive)
@@ -648,8 +655,14 @@ def test_a_partial_then_cancelled_request_keeps_the_confirmed_rows() -> None:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         rows = [[2.0, 3.0], [0.5, -1.0]]
         runtime.request(unevaluated_rows_request(*rows))
-        with pytest.warns(RuntimeWarning, match="did not complete"):
+        with pytest.warns(RuntimeWarning) as caught:
             runtime._commit_point()
+        assert_runtime_warnings(
+            caught,
+            "an evaluation failed and was skipped: EvaluationError: Stopped: "
+            "the backend stopped the rows",
+            "1 of 2 rows of a row request did not complete and are dropped",
+        )
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         _archive_has(runtime, rows[0])
         assert rows[1] not in x_row_values(runtime.optimization.published.archive)
@@ -669,8 +682,14 @@ def test_a_failed_later_submission_drops_its_rows_and_keeps_the_others() -> None
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         runtime.request(unevaluated_rows_request(*rows))
-        with pytest.warns(RuntimeWarning, match="3 of 6 rows"):
+        with pytest.warns(RuntimeWarning) as caught:
             runtime._commit_point()
+        assert_runtime_warnings(
+            caught,
+            "an evaluation failed and was skipped: ValueError: the backend "
+            "refused the rows",
+            "3 of 6 rows of a row request did not complete and are dropped",
+        )
         assert runtime.ledger.holds == ()
         assert not runtime.fatal
         assert settle_runtime(runtime) is StepStatus.ADVANCED
@@ -689,8 +708,14 @@ def test_rows_that_all_fail_remove_the_request() -> None:
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         runtime.request(unevaluated_rows_request([2.0, 3.0], [0.5, -1.0]))
-        with pytest.warns(RuntimeWarning, match="2 of 2 rows"):
+        with pytest.warns(RuntimeWarning) as caught:
             runtime._commit_point()
+        assert_runtime_warnings(
+            caught,
+            "an evaluation failed and was skipped: ValueError: the backend "
+            "refused the rows",
+            "2 of 2 rows of a row request did not complete and are dropped",
+        )
         assert runtime._rows == []
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         rows = [[2.0, 3.0], [0.5, -1.0]]

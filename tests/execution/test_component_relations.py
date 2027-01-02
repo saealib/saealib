@@ -19,6 +19,7 @@ from _support.component_catalog import (
 )
 from _support.invariants import assert_same_publication
 from _support.values import recorded_problem
+from _support.warnings import assert_runtime_warnings
 
 from saealib import (
     InequalityConstraint,
@@ -471,7 +472,7 @@ def test_failing_rows_leave_same_surviving_rows_across_paths(
         )
         if failing == "constraint":
             raw = _with_failing_constraint(raw, path)
-        with pytest.warns(RuntimeWarning, match="evaluation failed and was skipped"):
+        with pytest.warns(RuntimeWarning) as caught:
             run = _run(
                 checked_runtime,
                 case,
@@ -479,6 +480,18 @@ def test_failing_rows_leave_same_surviving_rows_across_paths(
                 evaluator=_evaluator(path, on_failure="skip"),
                 initializer=_RowsInitializer(x),
             )
+        expected = [
+            f"an evaluation failed and was skipped: ValueError: NaN in {failing} 0 "
+            "of candidate 1"
+        ]
+        if strategy == "ib" and failing == "constraint":
+            expected.append(
+                "strategy.surrogate_manager: constraints_not_learned: "
+                "surrogate.manager.Global does not learn the problem's constraints; "
+                "an explicit manager is used as configured. The default manager "
+                "learns the objective and all constraints."
+            )
+        assert_runtime_warnings(caught, *expected)
         keys = _rows(run.observations[-1])
         reference = keys if reference is None else reference
         assert keys == reference

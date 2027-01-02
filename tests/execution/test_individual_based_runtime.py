@@ -1031,7 +1031,7 @@ def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
         "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
     acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
-    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+    with pytest.warns(RuntimeWarning) as caught:
         proposal, bound = _proposal_with_fixed_quantities(
             checked_runtime, problem, _five_rows(), quantities, acquisition
         )
@@ -1064,7 +1064,7 @@ def test_two_objective_quantities_warn_and_keep_raw_scores(
         },
         combine_fn=lambda scores: scores[0],
     )
-    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+    with pytest.warns(RuntimeWarning) as caught:
         proposal, _ = _proposal_with_fixed_quantities(
             checked_runtime,
             problem,

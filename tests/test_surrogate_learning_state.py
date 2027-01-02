@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import copy
+import gc
+import pickle
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
@@ -9,14 +12,20 @@ import numpy as np
 import pytest
 from _support.component_fakes import archive_from_rows
 from _support.learning_fixtures import (
+    BestChildModel,
+    BoundMethodModel,
     ChildPrivateSlotStateModel,
     ChildSlotStateModel,
     CovarianceJointPredictionModel,
     EmptySlotStateModel,
     InPlaceStateModel,
     JointPredictionModel,
+    NestedChildModel,
+    PartialRuleModel,
     PrivateSlotStateModel,
     SamplesJointPredictionModel,
+    SharedListModel,
+    ShrinkingChildrenModel,
     SlotStateModel,
     SplitJointModel,
     ToggleFailModel,
@@ -28,8 +37,11 @@ from _support.problems import (
     multi_objective_sphere_problem,
     optional_constraint_sphere_problem,
 )
+from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
-from saealib import ValidationError, standalone
+from saealib import Optimizer, ValidationError, max_fe, standalone
+from saealib.initializer import LHS
+from saealib.strategy import IndividualBased
 from saealib.surrogate import (
     PerObjective,
     PostFitSurrogate,
@@ -164,6 +176,159 @@ def test_prediction_failure_restores_the_state_it_found() -> None:
             manager.predict(X[:1], archive_a, refit=False)
         assert model.fail is False
         np.testing.assert_allclose(model._state, [3.0, 6.0, 0.0])
+
+
+def test_fitted_manager_pickle_and_deepcopy_keep_learned_prediction() -> None:
+    model = InPlaceStateModel()
+    archive = archive_with_columns(X, Y_A)
+    problem = state_problem()
+    manager = Single(model, targets=["f"], rows=AllRows())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(6)):
+        manager.fit(archive)
+        expected = np.array(
+            manager.predict(X[:1], archive, refit=False).value, copy=True
+        )
+    loaded = pickle.loads(pickle.dumps(manager))
+    with standalone(loaded, problem=problem, rng=np.random.default_rng(7)):
+        np.testing.assert_allclose(
+            loaded.predict(X[:1], archive, refit=False).value, expected
+        )
+    shallow = copy.copy(manager)
+    with standalone(shallow, problem=problem, rng=np.random.default_rng(9)):
+        np.testing.assert_allclose(
+            shallow.predict(X[:1], archive, refit=False).value, expected
+        )
+    copied = copy.deepcopy(manager)
+    del manager, model
+    gc.collect()
+    with standalone(copied, problem=problem, rng=np.random.default_rng(8)):
+        np.testing.assert_allclose(
+            copied.predict(X[:1], archive, refit=False).value, expected
+        )
+
+
+def test_best_child_per_fit_with_different_usable_rows_predicts_each_column() -> None:
+    x = np.random.default_rng(0).uniform(-1.0, 1.0, (8, 2))
+    f = np.c_[x.sum(1), (x**2).sum(1)]
+    f[0, 1] = np.nan
+    archive = archive_with_columns(x, f)
+    manager = Single(BestChildModel(), targets=["f"], rows=AllRows())
+    with standalone(
+        manager,
+        problem=multi_objective_sphere_problem(2),
+        rng=np.random.default_rng(0),
+    ):
+        prediction = manager.predict(np.array([[0.5, 0.5]]), archive)
+    np.testing.assert_allclose(prediction.value, [[1.0, 0.5]])
+
+
+def test_model_with_fewer_children_on_last_fit_predicts_all_columns() -> None:
+    f = np.array([[1.0, np.nan], [2.0, 4.0], [3.0, 9.0]])
+    archive = archive_with_columns(X, f)
+    manager = Single(ShrinkingChildrenModel(), targets=["f"], rows=AllRows())
+    with standalone(
+        manager,
+        problem=multi_objective_sphere_problem(2),
+        rng=np.random.default_rng(1),
+    ):
+        prediction = manager.predict(X[:1], archive)
+    np.testing.assert_allclose(prediction.value, [[2.0, 6.5]])
+
+
+def test_refit_false_recovers_after_a_fitted_child_list_shrinks() -> None:
+    archive = archive_with_columns(X, Y_A)
+    model = ShrinkingChildrenModel()
+    manager = Single(model, targets=["f"], rows=AllRows())
+    with standalone(manager, problem=state_problem(), rng=np.random.default_rng(18)):
+        manager.fit(archive)
+        assert len(model.children) == 2
+        model.children.pop()
+        prediction = manager.predict(X[:1], archive, refit=False)
+    assert model.fits == 2
+    assert len(model.children) == 1
+    np.testing.assert_allclose(prediction.value, [[2.0]])
+
+
+def test_accuracy_refit_is_included_in_the_recorded_fitted_children() -> None:
+    x = np.random.default_rng(0).uniform(-1.0, 1.0, (8, 2))
+    f = np.c_[x.sum(1), (x**2).sum(1)]
+    f[0, 1] = np.nan
+    archive = archive_with_columns(x, f)
+    model = BestChildModel()
+    manager = Single(
+        model,
+        targets=["f"],
+        rows=AllRows(),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.8),
+    )
+    with standalone(
+        manager,
+        problem=multi_objective_sphere_problem(2),
+        rng=np.random.default_rng(19),
+    ):
+        manager.fit(archive)
+        fit_calls = model.fit_calls
+        manager.predict(np.array([[0.5, 0.5]]), archive, refit=False)
+    assert fit_calls == 3
+    assert model.fit_calls == fit_calls
+
+
+def test_fitted_learned_state_does_not_add_a_diagnostic() -> None:
+    archive = archive_with_columns(X, Y_A)
+    manager = Single(InPlaceStateModel(), targets=["f"], rows=AllRows())
+    optimizer = Optimizer(
+        state_problem(),
+        strategy=IndividualBased(0.2, surrogate_manager=manager),
+        initializer=LHS(6, 6),
+        termination=max_fe(12),
+    )
+    before = tuple(map(str, optimizer.diagnose()))
+    with standalone(manager, problem=state_problem(), rng=np.random.default_rng(20)):
+        manager.fit(archive)
+    after = tuple(map(str, optimizer.diagnose()))
+    assert after == before
+
+
+@pytest.mark.parametrize(
+    "model_class",
+    [BoundMethodModel, PartialRuleModel, NestedChildModel, SharedListModel],
+    ids=["bound_method", "partial", "child_in_wrapper", "shared_list"],
+)
+def test_learned_state_keeps_rules_and_shared_containers(model_class: Any) -> None:
+    archive = archive_with_columns(X, Y_A)
+    manager = Single(model_class(), targets=["f"], rows=AllRows())
+    with standalone(manager, problem=state_problem(), rng=np.random.default_rng(2)):
+        manager.fit(archive)
+        prediction = manager.predict(X[:1], archive, refit=False)
+    np.testing.assert_allclose(prediction.value, [[2.0]])
+
+
+@pytest.mark.parametrize("kind", ["surrogate", "post_fit_child", "per_objective_child"])
+def test_refit_false_fits_again_after_surrogate_or_child_change(kind: str) -> None:
+    archive = archive_with_columns(X, Y_A)
+    problem = state_problem()
+    if kind == "surrogate":
+        model: Any = InPlaceStateModel()
+        manager = Single(model, targets=["f"], rows=AllRows())
+        with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
+            manager.fit(archive)
+        manager.surrogate = InPlaceStateModel(offset=5.0)
+    elif kind == "post_fit_child":
+        inner = InPlaceStateModel()
+        model = PostFitSurrogate(inner)
+        manager = Single(model, targets=["f"], rows=AllRows())
+        with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
+            manager.fit(archive)
+        model.inner = InPlaceStateModel(offset=5.0)
+    else:
+        model = PerObjective([InPlaceStateModel()])
+        manager = Single(model, targets=["f"], rows=AllRows())
+        with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
+            manager.fit(archive)
+        model.surrogates[0] = InPlaceStateModel(offset=5.0)
+    with standalone(manager, problem=problem, rng=np.random.default_rng(4)):
+        prediction = manager.predict(X[:1], archive, refit=False)
+    np.testing.assert_allclose(prediction.value, [[7.0]])
 
 
 def test_learned_places_columns_without_rescaling_and_checks_shape() -> None:

@@ -13,6 +13,7 @@ import numpy as np
 from saealib._component_names import _component_name
 from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
+from saealib.component.position import Attribute, Position
 from saealib.component.tree import build_tree
 from saealib.exceptions import ValidationError
 from saealib.surrogate.base import Surrogate
@@ -154,6 +155,17 @@ class _PredictionShapeError(ValidationError):
         return (type(self), (self.model_name, self.got, self.expected))
 
 
+def _component_at(model: Any, position: str) -> Any:
+    """Return what ``model`` holds at ``position`` without walking its tree."""
+    current = model
+    for segment in Position.parse(position).parts:
+        if isinstance(segment, Attribute):
+            current = vars(current)[segment.name]
+        else:
+            current = current[segment.value]
+    return current
+
+
 class _Learned:
     """Predict columns from ``x`` while restoring the fitted state per part.
 
@@ -161,10 +173,27 @@ class _Learned:
     the model as it is and is not put back.
     """
 
+    __slots__ = ("model", "n", "parts", "places")
+
     def __init__(self, model: Surrogate, parts: Iterable[Any], n: int) -> None:
         self.model = model
         self.parts = tuple(parts)
         self.n = n
+        self.places: tuple[tuple[str, Component], ...] = ()
+
+    def remember(self, model: Surrogate) -> None:
+        """Record the components ``model`` holds now that it has been fitted."""
+        tree = build_tree(model)
+        self.places = tuple((str(position), tree[position]) for position in tree)
+
+    def still_fits(self, model: Surrogate) -> bool:
+        """Return whether the recorded components are still at their positions."""
+        try:
+            return all(
+                _component_at(model, place) is held for place, held in self.places
+            )
+        except (AttributeError, KeyError, IndexError, TypeError):
+            return False
 
     def __call__(self, candidates_x: Any) -> Any:
         """Return predicted values, standard deviations, and joints per fit."""

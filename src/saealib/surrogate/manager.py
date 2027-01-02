@@ -89,6 +89,10 @@ class _Column(NamedTuple):
     constraint: int | None
 
 
+class _FitColumn(NamedTuple):
+    quantity_name: str
+
+
 class _TargetInfo(NamedTuple):
     name: str
     levels: Any = None
@@ -767,7 +771,9 @@ def _learn_with(
         if keep:
             if manager.accuracy_evaluator is not None:
                 manager.last_accuracy = SurrogateAccuracy()
-            return _Learned(manager.surrogate, [], 0)
+            learned = _Learned(manager.surrogate, [], 0)
+            learned.remember(manager.surrogate)
+            return learned
         if query is None:
             raise ValidationError("candidate learning needs rows to predict")
         return np.empty((len(query), 0), dtype=float), None, {}
@@ -857,6 +863,7 @@ def _learn_with(
                     manager.last_accuracy = manager.accuracy_evaluator.evaluate(
                         manager.surrogate, x[pick], targets
                     )
+        learned.remember(manager.surrogate)
         return learned
     return value, std, joints
 
@@ -874,7 +881,9 @@ def _fit_targeted(manager: Any, archive, population, comparator, feature_encoder
     table, plans = _apply_row_constraint_fallback(manager, table, [None])
     manager._names, manager._kinds = table.names, table.kinds
     manager._fit_specs = table.specs
-    manager._fit_columns = table.columns
+    manager._fit_columns = tuple(
+        _FitColumn(column.quantity_name) for column in table.columns
+    )
     manager._fit_constraint_indices = table.constraint_indices
     manager._learned = _learn_with(
         manager,
@@ -951,7 +960,8 @@ def _predict_targeted(
 ):
     q = np.asarray(xs, dtype=float)
     if manager.fit_scope.one_fit:
-        if refit or getattr(manager, "_learned", None) is None:
+        learned = getattr(manager, "_learned", None)
+        if refit or learned is None or not learned.still_fits(manager.surrogate):
             _fit_targeted(manager, archive, population, comparator, encoder)
         specs = manager._fit_specs
         names = manager._names

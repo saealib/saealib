@@ -20,7 +20,7 @@ page_type: concept
 戦略が一連の予測呼び出しの前に呼びます。
 
 **`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None) -> SurrogatePrediction`**：候補を予測します。
-`refit=True`（既定値）では予測前にサロゲートを再学習し、`refit=False`ではアーカイブが変わっていないときに直近の学習済みモデルを再利用します。
+`refit=True`（既定値）では予測前にサロゲートを再学習し、`refit=False`ではアーカイブが変わっていないときに直近の学習済みモデルを再利用します。ただし、共有学習を行う`Single`と`targets`付きの`Global`では、直近のfit後にサロゲートまたは子を交換すると再学習します。
 
 **`last_accuracy: SurrogateAccuracy | None`**：直近のfitまたはpredictが計算した精度指標です。詳細は[サロゲート精度評価と動的切り替え](surrogate_switching.md)で扱います。
 クラス属性`reports_surrogate_accuracy`は、マネージャーがこの値を公開するかを宣言します。
@@ -45,7 +45,14 @@ page_type: concept
 `sl.surrogate.manager.Global(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None)`は、`training_set`省略時に`sl.surrogate.training_set.ArchiveObjective()`が使われます。`targets`を指定すると`sl.surrogate.rows.AllRows()`と共有学習を使い、`training_set`とは同時に指定できません。
 
 `sl.surrogate.manager.Local(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None, n_neighbors=None)`は、`training_set`と`targets`をどちらも省略すると`sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)`を使います。`n_neighbors`の既定は50です。
-`targets`を指定すると`sl.surrogate.rows.Nearest(n_neighbors)`と候補ごとの学習を使い、`training_set`とは同時に指定できません。`training_set`と`n_neighbors`の同時指定も拒否されます。候補間で同じ`surrogate`を使い回して再フィットするため、このマネージャーはスレッドセーフではありません。
+`targets`を指定すると`sl.surrogate.rows.Nearest(n_neighbors)`と候補ごとの学習を使い、`training_set`とは同時に指定できません。`training_set`と`n_neighbors`の同時指定も拒否されます。候補間で同じ`surrogate`を使い回して再フィットするため、このマネージャーはスレッドセーフではありません。`n_neighbors`はそれを使う子に保存されます。`strategy.surrogate_manager.training_set`の`n_neighbors`を変更するか、`targets`の場合は`strategy.surrogate_manager.rows`の`k`を変更してください。
+
+```python
+# training_set の場合
+runtime.request(sl.SetParameter("strategy.surrogate_manager.training_set", "n_neighbors", 6))
+# targets の場合
+runtime.request(sl.SetParameter("strategy.surrogate_manager.rows", "k", 6))
+```
 
 `sl.surrogate.manager.Composite(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数予測量の`SurrogatePrediction`を返します。`sl.acquisition.Composite`を使うと予測量ごとにacquisitionを評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。`rank_weighted_combine`は同点のスコアに同じ順位を与えるため、同点の候補を並べ替えても合成点数は変わりません。
 

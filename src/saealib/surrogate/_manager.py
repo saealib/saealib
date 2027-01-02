@@ -137,6 +137,12 @@ def rank_weighted_combine(
 
 
 _MANAGER_OWNER = "a surrogate manager"
+_LOCAL_NEIGHBORS_ADVICE = (
+    "n_neighbors is stored on the child that uses it: change "
+    "strategy.surrogate_manager.training_set (n_neighbors), or with targets "
+    "strategy.surrogate_manager.rows (k)."
+)
+
 
 _DEFAULT_MANAGER_MARKER = "_default_surrogate_manager"
 _DEFAULT_OWNER_MARKER = "_default_owner_marker"
@@ -1079,6 +1085,10 @@ class Local(_SingleSurrogateManagerComponent):
     ``n_neighbors`` (default 50) sets the default ``KNNObjective`` or the
     ``Nearest`` with ``targets``; it cannot be given with ``training_set``.
     """
+
+    _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
+        "n_neighbors": _LOCAL_NEIGHBORS_ADVICE
+    }
 
     def __init__(
         self,

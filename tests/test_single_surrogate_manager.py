@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -572,6 +572,81 @@ def test_local_accuracy_fit_excludes_computed_constraint_columns() -> None:
         pytest.raises(ValidationError, match="computed"),
     ):
         refused.fit(computed_archive)
+
+
+def test_custom_single_manager_can_read_computed_constraint_predictions(
+    checked_runtime: Any,
+) -> None:
+    class Margin(Single):
+        predicts = cast(
+            Any,
+            {"objective": "objective", "constraint": "constraint"},
+        )
+        provides_uncertainty = False
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            prediction = super().predict(candidates_x, archive, **options)
+            prediction.quantities["constraint"].value[:] += 0.1
+            return prediction
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]), computed=True)],
+    )
+    archive = _archive(
+        ARCHIVE_X,
+        ARCHIVE_F,
+        np.array([[0.1], [0.2], [0.3], [0.4]]),
+    )
+    manager = Margin(_model(), targets=["f", "g"], rows=AllRows())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(31)):
+        prediction = manager.predict(np.array([[0.25, 0.5]]), archive)
+    assert "constraint" in prediction.quantities
+    assert prediction.quantities["constraint"].value.shape == (1, 1)
+
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBased(0.5),
+        surrogate=Margin(_model(), targets=["f", "g"], rows=AllRows()),
+        initializer=LHS(8, 8),
+        termination=max_fe(16),
+    )
+    with checked_runtime(optimizer, seed=31) as runtime:
+        runtime.run()
+        assert runtime.result().fe >= 16
+
+
+def test_learned_and_computed_constraints_keep_a_constraint_prediction() -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0])),
+            InequalityConstraint(lambda x: float(x[1]), computed=True),
+        ],
+    )
+    archive = _archive(
+        ARCHIVE_X,
+        ARCHIVE_F,
+        np.column_stack((ARCHIVE_X[:, 0], ARCHIVE_X[:, 1])),
+    )
+    manager = Single(_model(), targets=["f", "g"], rows=AllRows())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(32)):
+        prediction = manager.predict(np.array([[0.25, 0.5]]), archive)
+    constraint = prediction.quantities["constraint"]
+    assert constraint.kind == "constraint"
+    assert constraint.value.shape == (1, 2)
+    assert np.isfinite(constraint.value[0, 0])
+    np.testing.assert_allclose(constraint.value[0, 1], 0.5)
 
 
 def test_shared_g_manager_with_only_computed_constraints_reports_empty_accuracy(

@@ -20,7 +20,7 @@ On a constrained problem, the default manager learns the objective and all const
 A strategy calls it before a series of prediction calls.
 
 **`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None) -> SurrogatePrediction`**: Predicts candidates.
-With `refit=True` (the default), the surrogate is retrained before prediction; `refit=False` reuses the latest fitted model when the archive has not changed.
+With `refit=True` (the default), the surrogate is retrained before prediction; `refit=False` reuses the latest fitted model when the archive has not changed, except that `Single` and `Global` with `targets` fit again if their surrogate or a child was exchanged after the last fit.
 
 **`last_accuracy: SurrogateAccuracy | None`**: The accuracy computed by the most recent fit or prediction. Covered in detail in [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md).
 `reports_surrogate_accuracy` is the class attribute that declares whether the manager exposes this value.
@@ -44,8 +44,14 @@ Inspect diagnostics with `optimizer.diagnose()`. `Optimizer.validate()` returns 
 
 `sl.surrogate.manager.Global(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None)` uses `sl.surrogate.training_set.ArchiveObjective()` when `training_set` is omitted. With `targets`, it uses `sl.surrogate.rows.AllRows()` and shared learning instead, and cannot be given with `training_set`.
 
-`sl.surrogate.manager.Local(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None, n_neighbors=None)` uses `sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)` when both `training_set` and `targets` are omitted, with `n_neighbors` defaulting to 50. With `targets`, it uses `sl.surrogate.rows.Nearest(n_neighbors)` and candidate learning, and cannot be combined with `training_set`. Passing `training_set` and `n_neighbors` together is refused.
-Because it reuses and refits the same `surrogate` instance across candidates, it isn't thread-safe.
+`sl.surrogate.manager.Local(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None, n_neighbors=None)` uses `sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)` when both `training_set` and `targets` are omitted, with `n_neighbors` defaulting to 50. With `targets`, it uses `sl.surrogate.rows.Nearest(n_neighbors)` and candidate learning, and cannot be combined with `training_set`. Passing `training_set` and `n_neighbors` together is refused. Because it reuses and refits the same `surrogate` instance across candidates, it isn't thread-safe. `n_neighbors` is stored on the child that uses it: change `strategy.surrogate_manager.training_set` (`n_neighbors`), or with `targets` `strategy.surrogate_manager.rows` (`k`).
+
+```python
+# with training_set
+runtime.request(sl.SetParameter("strategy.surrogate_manager.training_set", "n_neighbors", 6))
+# with targets
+runtime.request(sl.SetParameter("strategy.surrogate_manager.rows", "k", 6))
+```
 
 `sl.surrogate.manager.Composite(managers)` calls each named manager's `predict()` and returns a multi-quantity `SurrogatePrediction`.
 Use `sl.acquisition.Composite` to evaluate one acquisition per quantity and combine the resulting score arrays with `product_combine` or `rank_weighted_combine(weights=None)`. `rank_weighted_combine` gives tied scores the same rank, so reordering candidates with equal scores does not change the combined score.

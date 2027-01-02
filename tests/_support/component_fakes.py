@@ -14,7 +14,9 @@ from saealib.acquisition import MeanPrediction
 from saealib.acquisition.base import Composite
 from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
+from saealib.component.parameters import updates
 from saealib.crossover import BLXAlpha
+from saealib.exceptions import ValidationError
 from saealib.mutation import Uniform
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate import (
@@ -109,6 +111,64 @@ class ConstantRegression(RegressionSurrogate):
         rows = np.atleast_2d(np.asarray(test_x, dtype=float))
         return SurrogatePrediction.objective(
             value=np.tile(self.value, (len(rows), 1)), x=rows
+        )
+
+
+class MutableRegression(RegressionSurrogate):
+    """A regression model with a positive runtime scale and recorded fits."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = float(scale)
+        self.fitted_scale: float | None = None
+        self.fit_rows: list[int] = StickyList()
+
+    @updates("scale")
+    def _change_scale(self, scale: float) -> None:
+        value = float(scale)
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValidationError("scale must be positive and finite")
+        self.scale = value
+
+    def fit(self, train_x, train_y) -> None:
+        del train_y
+        self.fitted_scale = self.scale
+        self.fit_rows.append(len(train_x))
+
+    def predict(self, test_x) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        value = self.scale if self.fitted_scale is None else self.fitted_scale
+        return SurrogatePrediction.objective(
+            value=np.full((len(rows), 1), value), x=rows
+        )
+
+
+class MutableComparison(ComparisonSurrogate):
+    """A comparison model with a positive runtime scale and recorded fits."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = float(scale)
+        self.fitted_scale: float | None = None
+
+    @updates("scale")
+    def _change_scale(self, scale: float) -> None:
+        value = float(scale)
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValidationError("scale must be positive and finite")
+        self.scale = value
+
+    def fit(self, train_x, train_y) -> None:
+        del train_x, train_y
+        self.fitted_scale = self.scale
+
+    def predict_proba(self, test_x) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        value = self.scale if self.fitted_scale is None else self.fitted_scale
+        return SurrogatePrediction.objective(
+            value=np.full((len(rows), 1), 0.5 + 0.05 * value), x=rows
         )
 
 

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import copy
 from collections import OrderedDict
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
 from _support.collection_helpers import FOUR_POINT_GENOMES, FOUR_POINT_VALUES
 from _support.component_fakes import (
+    MutableComparison,
+    MutableRegression,
     RecordingComparison,
     archive_from_rows,
     archive_table,
@@ -18,6 +20,8 @@ from _support.driven_runtimes import probe_context
 from _support.problems import sphere_problem_bounded_by_five
 from _support.sticky import StickyList
 
+from saealib import Optimizer, ReplaceComponent, max_fe
+from saealib.acquisition import MeanPrediction, WinRate
 from saealib.comparator import SingleObjective
 from saealib.component import Component, register_role
 from saealib.component.roles import roles_of
@@ -31,12 +35,14 @@ from saealib.execution.commit import SetParameter
 from saealib.execution.step_status import (
     StepStatus,
 )
+from saealib.initializer import LHS
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, PermutationBatch
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.space import PermutationSpace
 from saealib.space._vector import _VectorFeatureEncoder
+from saealib.strategy import IndividualBased
 from saealib.surrogate import RBF, PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.accuracy_evaluator import (
     KFold,
@@ -48,6 +54,7 @@ from saealib.surrogate.manager import (
     Global,
     Local,
     Pairwise,
+    Single,
     SurrogateManager,
 )
 from saealib.surrogate.metric import (
@@ -1337,3 +1344,237 @@ def test_manager_refusals_construction_and_custom_subclasses() -> None:
         ).last_accuracy
         is None
     )
+
+
+_SURROGATE_CHANGE_CASES = [
+    (
+        "global",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Global(model),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "global_targets",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Global(model, targets=["f"]),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "local",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Local(model),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "local_targets",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Local(model, targets=["f"], n_neighbors=4),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "single",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Single(model, targets=["f"]),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "pairwise",
+        MutableComparison,
+        WinRate,
+        lambda model: Pairwise(model),
+        "strategy.surrogate_manager.surrogate",
+    ),
+    (
+        "composite",
+        MutableRegression,
+        MeanPrediction,
+        lambda model: Composite({"objective": Global(model)}),
+        'strategy.surrogate_manager.managers["objective"].surrogate',
+    ),
+]
+
+
+def _change_optimizer(manager: Any, acquisition: Any) -> Optimizer:
+    return Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=IndividualBased(
+            0.2, surrogate_manager=manager, acquisition=acquisition()
+        ),
+        initializer=LHS(6, 6),
+        termination=max_fe(60),
+    )
+
+
+def _live_surrogate(runtime: Any, kind: str) -> Any:
+    manager = runtime.optimizer.strategy.surrogate_manager
+    if kind == "composite":
+        return manager.managers["objective"].surrogate
+    return manager.surrogate
+
+
+def _step_until_fitted(runtime: Any, kind: str) -> Any:
+    for _ in range(12):
+        assert runtime.step() is StepStatus.ADVANCED
+        live = _live_surrogate(runtime, kind)
+        if live.fitted_scale is not None:
+            return live
+    raise AssertionError("the surrogate was not fitted")
+
+
+@pytest.mark.parametrize("change", ["set_parameter", "replace"])
+@pytest.mark.parametrize("timing", ["before_first_fit", "after_steps"])
+@pytest.mark.parametrize(
+    ("kind", "model_type", "acquisition", "build_manager", "path"),
+    _SURROGATE_CHANGE_CASES,
+    ids=[case[0] for case in _SURROGATE_CHANGE_CASES],
+)
+def test_manager_surrogate_changes_are_used_by_the_next_fit(
+    checked_runtime: Any,
+    kind: str,
+    model_type: type,
+    acquisition: type,
+    build_manager: Any,
+    path: str,
+    timing: str,
+    change: str,
+) -> None:
+    model = model_type(scale=1.0)
+    optimizer = _change_optimizer(build_manager(model), acquisition)
+    with checked_runtime(optimizer, seed=0) as runtime:
+        if timing == "after_steps":
+            live = _step_until_fitted(runtime, kind)
+            assert live.fitted_scale == 1.0
+        if change == "set_parameter":
+            runtime.request(SetParameter(path, "scale", 2.5))
+        else:
+            runtime.request(ReplaceComponent(path, model_type(scale=2.5)))
+        if timing == "before_first_fit":
+            live = _step_until_fitted(runtime, kind)
+        else:
+            assert runtime.step() is StepStatus.ADVANCED
+            live = _live_surrogate(runtime, kind)
+        assert live.scale == 2.5
+        assert live.fitted_scale == 2.5
+
+
+@pytest.mark.parametrize(
+    ("kind", "model_type", "acquisition", "build_manager", "path"),
+    _SURROGATE_CHANGE_CASES,
+    ids=[case[0] for case in _SURROGATE_CHANGE_CASES],
+)
+def test_refused_surrogate_change_leaves_the_run_going(
+    checked_runtime: Any,
+    kind: str,
+    model_type: type,
+    acquisition: type,
+    build_manager: Any,
+    path: str,
+) -> None:
+    model = model_type(scale=1.0)
+    optimizer = _change_optimizer(build_manager(model), acquisition)
+    with checked_runtime(optimizer, seed=0) as runtime:
+        live = _step_until_fitted(runtime, kind)
+        runtime.request(SetParameter(path, "scale", -1.0))
+        with pytest.warns(RuntimeWarning, match="refused a change"):
+            assert runtime.step() is StepStatus.ADVANCED
+        live = _live_surrogate(runtime, kind)
+        assert live.scale == 1.0
+        assert live.fitted_scale == 1.0
+        assert runtime.step() is StepStatus.ADVANCED
+
+
+def _neighbor_change_optimizer(manager: Any) -> Optimizer:
+    return Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=IndividualBased(
+            0.2, surrogate_manager=manager, acquisition=MeanPrediction()
+        ),
+        initializer=LHS(10, 10),
+        termination=max_fe(60),
+    )
+
+
+@pytest.mark.parametrize(
+    ("build_manager", "apply_request", "warns"),
+    [
+        (
+            lambda model: Local(model, n_neighbors=5),
+            lambda runtime: runtime.request(
+                SetParameter(
+                    "strategy.surrogate_manager.training_set", "n_neighbors", 8
+                )
+            ),
+            True,
+        ),
+        (
+            lambda model: Local(model, n_neighbors=5),
+            lambda runtime: runtime.request(
+                ReplaceComponent(
+                    "strategy.surrogate_manager.training_set", KNNObjective(8)
+                )
+            ),
+            False,
+        ),
+        (
+            lambda model: Local(model, targets=["f"], n_neighbors=5),
+            lambda runtime: runtime.request(
+                SetParameter("strategy.surrogate_manager.rows", "k", 8)
+            ),
+            True,
+        ),
+    ],
+    ids=["child_parameter", "replace_training_set", "rows_parameter"],
+)
+def test_local_neighbor_count_changes_on_child_apply_to_the_next_fit(
+    checked_runtime: Any,
+    build_manager: Any,
+    apply_request: Any,
+    warns: bool,
+) -> None:
+    model = MutableRegression()
+    optimizer = _neighbor_change_optimizer(build_manager(model))
+    with checked_runtime(optimizer, seed=0) as runtime:
+        live_model = _step_until_fitted(runtime, "local")
+        assert live_model.fit_rows[-1] == 5
+        if warns:
+            with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
+                apply_request(runtime)
+        else:
+            apply_request(runtime)
+        assert runtime.step() is StepStatus.ADVANCED
+        live_model = _live_surrogate(runtime, "local")
+        assert live_model.fit_rows[-1] == 8
+
+
+@pytest.mark.parametrize("targeted", [False, True], ids=["training_set", "targets"])
+def test_local_n_neighbors_set_parameter_is_refused_with_child_positions(
+    checked_runtime: Any, targeted: bool
+) -> None:
+    model = MutableRegression()
+    manager = (
+        Local(model, targets=["f"], n_neighbors=5)
+        if targeted
+        else Local(model, n_neighbors=5)
+    )
+    optimizer = _neighbor_change_optimizer(manager)
+    with checked_runtime(optimizer, seed=0) as runtime:
+        _step_until_fitted(runtime, "local")
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.request(
+                SetParameter("strategy.surrogate_manager", "n_neighbors", 8)
+            )
+        message = str(refused.value)
+        assert refused.value.code == "parameter_change_refused"
+        assert "strategy.surrogate_manager.training_set (n_neighbors)" in message
+        assert "strategy.surrogate_manager.rows (k)" in message
+        live_manager = runtime.optimizer.strategy.surrogate_manager
+        if targeted:
+            assert live_manager.rows.k == 5
+        else:
+            assert live_manager.training_set.n_neighbors == 5
+        assert runtime.step() is StepStatus.ADVANCED

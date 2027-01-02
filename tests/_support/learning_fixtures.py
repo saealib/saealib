@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from typing import Any, ClassVar
 
 import numpy as np
@@ -501,6 +502,197 @@ class OverridingPredictModel(IndependentRecordingModel):
 
     def predict(self, test_x: Any) -> SurrogatePrediction:
         return super().predict(test_x)
+
+
+class LinearChild(RegressionSurrogate):
+    """Child model fit with a linear basis of the input features."""
+
+    default_transform: ClassVar = {"x": None}
+    power = 1
+
+    def __init__(self) -> None:
+        self.coef: np.ndarray | None = None
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        rows = np.asarray(train_x, dtype=float)
+        values = np.asarray(train_y, dtype=float).reshape(len(rows), -1)
+        self.coef = np.linalg.lstsq(rows**self.power, values, rcond=None)[0]
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        assert self.coef is not None
+        return SurrogatePrediction.objective(value=rows**self.power @ self.coef)
+
+
+class SquareChild(LinearChild):
+    """Child model fit with a squared basis of the input features."""
+
+    power = 2
+
+
+class BestChildModel(RegressionSurrogate):
+    """Choose a new child model type for every fit."""
+
+    independent_outputs = True
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.child: LinearChild | None = None
+        self.fit_calls = 0
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        self.fit_calls += 1
+        rows = np.asarray(train_x, dtype=float)
+        values = np.asarray(train_y, dtype=float).reshape(len(rows), -1)
+        children = [LinearChild(), SquareChild()]
+        for child in children:
+            child.fit(rows, values)
+        self.child = min(
+            children,
+            key=lambda child: float(np.sum((child.predict(rows).value - values) ** 2)),
+        )
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        assert self.child is not None
+        return self.child.predict(test_x)
+
+
+class FixedValueChild(RegressionSurrogate):
+    """Child model that predicts one stored value."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self, value: float = 0.0) -> None:
+        self.value = float(value)
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x
+        self.value = float(np.mean(np.asarray(train_y, dtype=float)))
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        return SurrogatePrediction.objective(value=np.full((len(rows), 1), self.value))
+
+
+class ShrinkingChildrenModel(RegressionSurrogate):
+    """Hold two children after the first fit and one after later fits."""
+
+    independent_outputs = True
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.fits = 0
+        self.children: list[FixedValueChild] = []
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x
+        values = np.asarray(train_y, dtype=float).reshape(-1, 1)
+        self.fits += 1
+        count = 2 if self.fits == 1 else 1
+        self.children = [FixedValueChild(float(np.mean(values))) for _ in range(count)]
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        assert self.children
+        return SurrogatePrediction.objective(
+            value=np.full((len(rows), 1), self.children[0].value)
+        )
+
+
+class BoundMethodModel(RegressionSurrogate):
+    """Keep its predict helper as a bound method attribute."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.mean: np.ndarray | None = None
+        self.rule: Any = None
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x
+        self.mean = np.mean(np.asarray(train_y, dtype=float), axis=0)
+        self.rule = self._constant
+
+    def _constant(self, rows: np.ndarray) -> np.ndarray:
+        assert self.mean is not None
+        return np.tile(self.mean, (len(rows), 1))
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        return SurrogatePrediction.objective(value=self.rule(rows))
+
+
+class PartialRuleModel(RegressionSurrogate):
+    """Keep its predict helper as a partial of a bound method."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.mean: np.ndarray | None = None
+        self.rule: Any = None
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x
+        self.mean = np.mean(np.asarray(train_y, dtype=float), axis=0)
+        self.rule = functools.partial(self._shifted, 0.0)
+
+    def _shifted(self, offset: float, rows: np.ndarray) -> np.ndarray:
+        assert self.mean is not None
+        return np.tile(self.mean + offset, (len(rows), 1))
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        return SurrogatePrediction.objective(value=self.rule(rows))
+
+
+class _ChildHolder:
+    """Plain wrapper object holding a child component."""
+
+    def __init__(self, child: FixedValueChild) -> None:
+        self.child = child
+
+
+class NestedChildModel(RegressionSurrogate):
+    """Hold a child component inside a plain wrapper object."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.child: FixedValueChild | None = None
+        self.holder: _ChildHolder | None = None
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x
+        value = float(np.mean(np.asarray(train_y, dtype=float)))
+        self.child = FixedValueChild(value)
+        self.holder = _ChildHolder(self.child)
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        assert self.holder is not None
+        return SurrogatePrediction.objective(
+            value=np.full((len(rows), 1), self.holder.child.value)
+        )
+
+
+class SharedListModel(RegressionSurrogate):
+    """Keep the same list in two attributes and depend on their identity."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.values: list[float] = []
+        self.alias: list[float] = []
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x
+        self.values = [float(np.mean(np.asarray(train_y, dtype=float)))]
+        self.alias = self.values
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        value = self.values[0] if self.values is self.alias else -1.0
+        return SurrogatePrediction.objective(value=np.full((len(rows), 1), value))
 
 
 def archive_with_columns(x: Any, f: Any) -> Archive:

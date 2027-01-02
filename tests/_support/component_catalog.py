@@ -33,11 +33,14 @@ from saealib.acquisition import (
     WinRate,
 )
 from saealib.algorithm import (
+    CMAES,
+    ES,
     GA,
     PSO,
     DeapGenerateUpdate,
     DuplicateElimination,
 )
+from saealib.algorithm.es import DiagonalCovariance
 from saealib.comparator import (
     NSGA2,
     NSGA3,
@@ -123,7 +126,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "SMSEGO",
         "WinRate",
     ),
-    "algorithm": ("DeapGenerateUpdate", "GA", "PSO", "Pymoo"),
+    "algorithm": ("CMAES", "DeapGenerateUpdate", "ES", "GA", "PSO", "Pymoo"),
     "comparator": (
         "Decomposition",
         "NSGA2",
@@ -191,7 +194,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "Pairwise",
         "Single",
     ),
-    "survivor_selection": ("Truncation",),
+    "survivor_selection": ("OffspringTruncation", "Truncation"),
     "training_set": (
         "ArchiveObjective",
         "ConstraintObjective",
@@ -460,6 +463,10 @@ ALGORITHM_NAMES = (
     "ga_discrete",
     "ga_deap_ops",
     "ga_pymoo_ops",
+    "es",
+    "es_plus",
+    "cmaes",
+    "cmaes_diag",
     "pso",
     "pymoo_engine",
     "deap_strategy",
@@ -618,6 +625,14 @@ def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
 
 
 def build_algorithm(name: str, problem: Problem) -> Any:
+    if name == "es":
+        return ES(2, 4)
+    if name == "es_plus":
+        return ES(2, 4, survivor_selection=Truncation())
+    if name == "cmaes":
+        return CMAES(lam=4)
+    if name == "cmaes_diag":
+        return CMAES(lam=4, covariance=DiagonalCovariance())
     if name == "deap_strategy":
         return DeapGenerateUpdate(_deap_strategy(problem.dim), allow_partial_tell=True)
     if name == "pymoo_engine":

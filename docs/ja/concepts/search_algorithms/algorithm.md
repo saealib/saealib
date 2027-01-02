@@ -26,6 +26,8 @@ page_type: concept
 |---|---|
 | `sl.algorithm.GA` | 交叉と変異による遺伝的アルゴリズム |
 | `sl.algorithm.PSO` | 速度と{term}`位置 <position>`の更新による粒子群最適化 |
+| `sl.algorithm.ES` | 組み換え・刻み幅・共分散・生存選択の部品から組み立てる進化戦略 |
+| `sl.algorithm.CMAES` | 重み付き組み換え・累積刻み幅適応・共分散適応を既定にした`sl.algorithm.ES`のCMA-ES特化 |
 | `sl.algorithm.GenomeGA` | `SearchSpace`の{term}`Genome <genome>`を直接扱う遺伝的アルゴリズム |
 | `sl.algorithm.Pymoo` | pymooアルゴリズムのアダプター |
 | `saealib.algorithm.DeapGenerateUpdate` | DEAPのgenerate/update戦略のアダプター |
@@ -104,6 +106,13 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`{term}`テーブル <history table>`には入ることがあります。多くの戦略の既定である`sl.feedback.TrueOnly`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback=sl.feedback.Mixed()`を渡します。`gen_ctrl > 0`の`sl.strategy.GenerationBased`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
 
 別のアルゴリズムが`sl.algorithm.PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
+
+### ESとCMA-ES
+
+`sl.algorithm.ES`は親行を順位付けし、`rho`個の親の組を作って座標と刻み幅を組み替え、ガウス乱数で子を生成し、設定した生存選択で`mu`個の生存個体を選びます。
+既定は`sl.survivor_selection.OffspringTruncation`によるカンマ選択、中間組み換え、自己適応です。プラス選択には`sl.survivor_selection.Truncation`を渡し、CMA方式の適応には刻み幅部品や共分散部品を差し替えます。
+`sl.algorithm.CMAES`は重み付き組み換え、累積刻み幅適応、カンマ選択、全共分散を既定にした薄い特化で、`sl.algorithm.es.DiagonalCovariance`を渡すとsep-CMA-ESになります。
+7つの変種、既定値、原法との差分は[ESの系統](../../algorithms/es.md)のページで説明します。
 
 ### 外部ライブラリアダプタ
 
@@ -202,6 +211,8 @@ print(result.fe, result.x.shape)
 - {py:class}`sl.algorithm.Algorithm`
 - {py:class}`sl.algorithm.GA`
 - {py:class}`sl.algorithm.PSO`
+- {py:class}`sl.algorithm.ES`
+- {py:class}`sl.algorithm.CMAES`
 - {py:class}`sl.algorithm.GenomeGA`
 - {py:class}`saealib.algorithm.Pymoo`
 - {py:class}`sl.algorithm.DuplicateElimination`

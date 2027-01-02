@@ -298,6 +298,8 @@ def _registered_component(name: str, target: type) -> object:
             parent_selection=Sequential(),
             survivor_selection=Truncation(),
         )
+    if name == "algorithm.ES":
+        return target(mu=2, lam=4)
     if name == "crossover.BLXAlpha":
         return target(prob=0.5, alpha=0.5)
     if name == "evaluation_planner.Ratio":

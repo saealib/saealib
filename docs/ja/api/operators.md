@@ -57,6 +57,7 @@ related_layers: [layer3]
    saealib.parent_selection.LinearRank
    saealib.survivor_selection.SurvivorSelection
    saealib.survivor_selection.Truncation
+   saealib.survivor_selection.OffspringTruncation
 ```
 
 ## 修復

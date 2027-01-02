@@ -4,8 +4,9 @@ Short factor ids in case ids:
 - strategy: direct=Direct, steady=SteadyState,
   ib=IndividualBased, gb=GenerationBased,
   ps=PreSelection.
-- algorithm: ga_*=GA with the named operators, pso=PSO,
-  pymoo_engine=Pymoo, deap_strategy=DeapGenerateUpdate.
+- algorithm: ga_*=GA with the named operators, es/es_plus=ES,
+  cmaes/cmaes_diag=CMAES, pso=PSO, pymoo_engine=Pymoo,
+  deap_strategy=DeapGenerateUpdate.
 - surrogate: global_rbf/local_rbf are Global/Local with RBF,
   rfr is SklearnRFR, pairwise is Pairwise.
 - planner: all=EvaluateAll, ratio=Ratio, topk=TopK;
@@ -65,6 +66,7 @@ from saealib.surrogate import Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
 
 DISCRETE = {"single_min_integer", "single_max_categorical"}
+ES_ALGORITHMS = {"es", "es_plus", "cmaes", "cmaes_diag"}
 UNCERTAINTY_ACQUISITIONS = {"ei", "lcb", "maxunc", "ehvi", "smsego", "parego"}
 MULTI_OBJECTIVE_ACQUISITIONS = {"ehvi", "smsego", "parego"}
 
@@ -124,8 +126,33 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
+        lambda c: c.get("algorithm") in ES_ALGORITHMS
+        and c.get("problem") is not None
+        and (_n_obj(c["problem"]) != 1 or c["problem"] == "single_max_categorical"),
+        (
+            "es.md: ES and CMA-ES optimise a single objective and refuse "
+            "categorical variables; integer variables are allowed; "
+            "ConfigurationError component_protocol_mismatch"
+        ),
+    ),
+    (
+        lambda c: c.get("algorithm") in ES_ALGORITHMS
+        and c.get("planner") == "topk"
+        and (
+            c.get("feedback") == "true"
+            or (c.get("feedback") == "mixed" and c.get("training_set") == "constraint")
+        ),
+        (
+            "es.md: ES and CMA-ES tell() needs at least min(mu, lam) offspring "
+            "rows, while TopK(1) with TrueOnly, or Mixed without objective "
+            "predictions from ConstraintObjective, delivers one row for mu=2; "
+            "ValidationError"
+        ),
+    ),
+    (
         lambda c: c.get("strategy") == "steady"
-        and c.get("algorithm") in {"pso", "pymoo_engine", "deap_strategy"},
+        and c.get("algorithm")
+        in {"pso", "pymoo_engine", "deap_strategy", *ES_ALGORITHMS},
         (
             "algorithm.md: one pending ask/row-updating algorithms cannot refill; "
             "ConfigurationError from SteadyState"

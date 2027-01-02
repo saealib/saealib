@@ -41,6 +41,13 @@ Gaussian Process回帰の予測不確実性のみを基準にする、探索専�
 RBF補間によるサロゲートモデルと、既存評価点からの距離制約による逐次モデルベース最適化。
 :::
 
+:::{grid-item-card} ES
+:link: es
+:link-type: doc
+
+(1+1)、カンマ・プラス選択、複数親の組み換え、CSA、sep-CMA-ES、CMA-ESを差し替え可能な部品から組み立てる進化戦略の系統。
+:::
+
 :::{grid-item-card} NSGA-II
 :link: nsga2
 :link-type: doc
@@ -79,6 +86,7 @@ ego
 gp_ucb
 maxunc
 rbf_cors
+es
 nsga2
 spea2
 nsga3

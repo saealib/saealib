@@ -41,6 +41,13 @@ Exploration-only sequential model-based optimization based solely on the predict
 Sequential model-based optimization combining an RBF-interpolation surrogate model with a distance constraint from existing evaluated points.
 :::
 
+:::{grid-item-card} ES
+:link: es
+:link-type: doc
+
+Evolution-strategy family assembling (1+1), comma and plus selection, multi-parent recombination, CSA, sep-CMA-ES, and CMA-ES from swappable parts.
+:::
+
 :::{grid-item-card} NSGA-II
 :link: nsga2
 :link-type: doc
@@ -79,6 +86,7 @@ ego
 gp_ucb
 maxunc
 rbf_cors
+es
 nsga2
 spea2
 nsga3

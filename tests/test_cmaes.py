@@ -34,6 +34,7 @@ from saealib.algorithm.es import (
     DiagonalCovariance,
     FullCovariance,
     IntermediateRecombination,
+    SelfAdaptationStepSize,
     WeightedRecombination,
 )
 from saealib.comparator import SingleObjective
@@ -476,6 +477,27 @@ class TestCovarianceComponents:
         with pytest.raises(ValidationError, match="shift"):
             covariance.learn(valid_steps, [1.0], np.array([math.nan, 0.0]))
 
+    def test_diagonal_covariance_started_state_survives_ask(self):
+        problem = _sphere_problem(2)
+        covariance = DiagonalCovariance()
+        covariance.start(2, 2.0)
+        assert covariance.is_started
+        covariance._variances = np.array([4.0, 9.0])
+        algorithm = CMAES(lam=4, covariance=covariance, initial_step=1.0)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        np.testing.assert_allclose(covariance.root(), np.diag([2.0, 3.0]))
+
 
 class TestCMAESFidelityRegressions:
     def test_covariance_constants_match_hansen_eq58_with_quarter_term(self):
@@ -695,6 +717,72 @@ class TestCMAESConstruction:
         assert isinstance(algorithm.covariance, DiagonalCovariance)
         assert algorithm.mu == 3
         assert algorithm.rho == 3
+
+    def test_cmaes_requires_covariance_after_assignment_or_validation(self):
+        algorithm = CMAES(lam=8, covariance=None)
+        assert isinstance(algorithm.covariance, FullCovariance)
+        with pytest.raises(ValidationError, match=r"sl\.algorithm\.ES"):
+            algorithm.covariance = None
+        object.__setattr__(algorithm, "covariance", None)
+        with pytest.raises(ValidationError, match="covariance"):
+            algorithm._validate_for_dimension(2)
+
+    def test_explicit_lam_preserves_step_size_component(self):
+        algorithm = CMAES(lam=8, step_size=SelfAdaptationStepSize(per_variable=True))
+        assert type(algorithm.step_size) is SelfAdaptationStepSize
+        assert algorithm.step_size.per_variable is True
+        rebuilt = build(to_spec(algorithm))
+        assert type(rebuilt.step_size) is SelfAdaptationStepSize
+        assert rebuilt.step_size.per_variable is True
+
+    def test_explicit_rho_below_mu_is_refused_with_covariance(self):
+        with pytest.raises(ConfigurationError, match="rho == mu"):
+            CMAES(
+                lam=9,
+                mu=4,
+                rho=3,
+                step_size=SelfAdaptationStepSize(),
+            )
+
+    def test_deferred_lam_preserves_component_arguments(self):
+        algorithm = CMAES(
+            survivor_selection=Truncation(),
+            recombination=IntermediateRecombination(),
+            step_size=SelfAdaptationStepSize(per_variable=True),
+            covariance=DiagonalCovariance(),
+        )
+        assert type(algorithm.survivor_selection) is Truncation
+        assert type(algorithm.recombination) is IntermediateRecombination
+        assert type(algorithm.step_size) is SelfAdaptationStepSize
+        assert algorithm.step_size.per_variable is True
+        assert type(algorithm.covariance) is DiagonalCovariance
+        rebuilt = build(to_spec(algorithm))
+        assert type(rebuilt.survivor_selection) is Truncation
+        assert type(rebuilt.recombination) is IntermediateRecombination
+        assert type(rebuilt.step_size) is SelfAdaptationStepSize
+        assert rebuilt.step_size.per_variable is True
+        assert type(rebuilt.covariance) is DiagonalCovariance
+
+    def test_cmaes_unresolved_and_invalid_combination_guards(self):
+        algorithm = CMAES(lam=8)
+        object.__setattr__(algorithm, "mu", None)
+        with pytest.raises(ValidationError, match="lam set without matching"):
+            algorithm._resolved_validation_sizes(2)
+        object.__setattr__(algorithm, "mu", 4)
+        object.__setattr__(algorithm, "lam", None)
+        with standalone(algorithm, problem=_sphere_problem(2)):
+            weights = algorithm._rank_weights(2)
+        assert float(weights.sum()) == pytest.approx(1.0)
+        broken = CMAES(lam=8)
+        object.__setattr__(broken, "mu", None)
+        with pytest.raises(ValidationError, match="sizes are not resolved"):
+            broken._change_sizes(4, 8)
+        combiner = CMAES(lam=4)
+        rng = np.random.default_rng(0)
+        with pytest.raises(ValidationError, match="non-empty finite"):
+            combiner._combine_row(np.empty((0, 2)), 2, rng)
+        with pytest.raises(ValidationError, match="returned shape"):
+            combiner._combine_row(np.ones((2, 2)), 3, rng)
 
 
 class TestCMAESRuntime:
@@ -1301,6 +1389,125 @@ class TestCMAESRuntime:
         assert evaluated
         assert all(row[1] == round(row[1]) for row in evaluated)
         assert result.x[1] == round(result.x[1])
+
+    def test_cmaes_parent_and_survivor_advice_do_not_promise_lam_changes_mu(self):
+        problem = _sphere_problem(2)
+        algorithm = CMAES(lam=40, mu=8)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+            steps=[[0.3, 0.3], [0.3, 0.3]],
+        )
+        with (
+            standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError) as raised,
+        ):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        message = str(raised.value)
+        assert "increase the initial population to at least 8" in message
+        assert "pass smaller lam, mu, or rho before the run" in message
+        assert "lower lam so that mu and rho" not in message
+        with (
+            standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError) as raised,
+        ):
+            algorithm.tell(population, population, None, comparator=SingleObjective())
+        message = str(raised.value)
+        assert "pass smaller lam or mu before the run" in message
+        assert "lower lam so that mu = floor(lam / 2)" not in message
+
+    def test_cmaes_mu_change_refusal_explains_rho_equal_mu(self, checked_runtime):
+        problem = _sphere_problem(4)
+        for algorithm, steps in ((CMAES(lam=8), 1), (CMAES(), 0)):
+            optimizer = Optimizer(
+                problem,
+                strategy=Direct(algorithm=algorithm),
+                initializer=LHS(8, 8),
+                termination=max_gen(8),
+            )
+            with checked_runtime(optimizer, seed=9, on_rejection="stop") as runtime:
+                for _ in range(steps):
+                    runtime.step()
+                runtime.request(SetParameter("strategy.algorithm", "mu", 3))
+                with pytest.raises(ReplacementRejectedError) as raised:
+                    runtime.step()
+                message = str(raised.value)
+            assert "while rho == mu" in message
+            assert "set lam and mu before the run" in message
+            assert "change lam instead" not in message
+            assert "lower lam before the run" not in message
+
+    def test_live_covariance_none_replacement_is_rejected_atomically(
+        self, checked_runtime
+    ):
+        problem = _sphere_problem(4)
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(lam=6)),
+            initializer=LHS(8, 8),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=10, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            old_covariance = runtime.optimizer.strategy.algorithm.covariance
+            runtime.request(ReplaceComponent("strategy.algorithm.covariance", None))
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            placed = runtime.optimizer.strategy.algorithm
+            assert placed.covariance is old_covariance
+            status = runtime.step()
+            assert status.name == "ADVANCED"
+
+    def test_replacing_algorithm_starts_step_size_from_initial_step_or_rows(
+        self, checked_runtime
+    ):
+        class RecordingCSAStepSize(CSAStepSize):
+            def __init__(self) -> None:
+                super().__init__()
+                self.started_from: float | None = None
+
+            def start(self, dim, mu_eff, initial_step):
+                self.started_from = float(initial_step)
+                super().start(dim, mu_eff, initial_step)
+
+        problem = _sphere_problem(4)
+
+        def run(initial_step):
+            optimizer = Optimizer(
+                problem,
+                strategy=Direct(algorithm=CMAES(lam=6)),
+                initializer=LHS(8, 8),
+                termination=max_gen(8),
+            )
+            with checked_runtime(optimizer, seed=4, on_rejection="stop") as runtime:
+                for _ in range(3):
+                    runtime.step()
+                old_sigma = float(runtime.optimizer.strategy.algorithm.step_size.sigma)
+                runtime.request(
+                    ReplaceComponent(
+                        "strategy.algorithm",
+                        CMAES(
+                            lam=6,
+                            step_size=RecordingCSAStepSize(),
+                            initial_step=initial_step,
+                        ),
+                    )
+                )
+                runtime.step()
+                placed = runtime.optimizer.strategy.algorithm
+                return old_sigma, placed.step_size.started_from
+
+        old_sigma, explicit_start = run(2.0)
+        assert explicit_start == pytest.approx(2.0)
+        assert abs(old_sigma - 2.0) > 1e-6
+        old_sigma, current_start = run(None)
+        assert current_start == pytest.approx(old_sigma)
 
 
 class TestCMAESConfigurationAndExports:

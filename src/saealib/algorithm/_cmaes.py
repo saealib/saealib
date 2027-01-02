@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _positive_int
+from saealib._component_names import _component_name
 from saealib.algorithm._es import ES
 from saealib.algorithm.es import (
     Covariance,
@@ -86,11 +87,14 @@ class CMAES(ES):
     :class:`~saealib.survivor_selection.OffspringTruncation` (comma selection).
     Combinations in which comma selection or cumulative step-size adaptation
     cannot apply are refused at construction, and fewer than ``mu`` offspring
-    rows raises an explanatory error in ``tell()``. Because ``rho == mu``,
-    ``mu`` cannot change during a run; ``lam`` can change while it stays at
-    least ``2 * mu`` so that every passive rank weight remains strictly
-    positive. Categorical problems are refused; integer variables are rounded
-    at the ask exit.
+    rows raises an explanatory error in ``tell()``. ``CMAES`` requires a
+    covariance component: ``covariance=None`` selects
+    :class:`~saealib.algorithm.es.FullCovariance` at construction, and
+    replacing or assigning the covariance with ``None`` is refused. While
+    ``rho == mu``, ``mu`` cannot change during a run; ``lam`` can change while
+    it stays at least ``2 * mu`` so that every passive rank weight remains
+    strictly positive. Categorical problems are refused; integer variables are
+    rounded at the ask exit.
 
     When ``lam`` is ``None``, the resolved ``lam``, ``mu``, and ``rho`` are set
     on the running copy at the first generation; the template keeps ``None``
@@ -191,6 +195,25 @@ class CMAES(ES):
             initial_step=initial_step,
         )
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == "covariance" and value is None:
+            raise ValidationError(
+                f"{_component_name(self)} requires a covariance component; use "
+                "sl.algorithm.ES for isotropic sampling without covariance"
+            )
+        super().__setattr__(name, value)
+
+    def _validate_sizes(
+        self, mu: int, lam: int, rho: int, error_type: type[Exception]
+    ) -> None:
+        """Refuse a missing covariance before checking the inherited rules."""
+        if self.covariance is None:
+            raise error_type(
+                f"{_component_name(self)} requires a covariance component; use "
+                "sl.algorithm.ES for isotropic sampling without covariance"
+            )
+        super()._validate_sizes(mu, lam, rho, error_type)
+
     def _resolve_sizes(self, dim: int) -> None:
         """Resolve deferred ``lam``, ``mu``, and ``rho`` from the dimension."""
         if self.lam is not None:
@@ -237,13 +260,13 @@ class CMAES(ES):
 
     def _lower_parent_advice(self) -> str:
         """Return how a caller can reduce the required parent count."""
-        return "lower lam so that mu and rho (floor(lam / 2)) decrease"
+        return "pass smaller lam, mu, or rho before the run"
 
     def _lower_survivor_advice(self) -> str:
         """Return how a caller can reduce the required survivor count."""
         return (
-            "lower lam so that mu = floor(lam / 2) is at most the number of "
-            "offspring rows"
+            "pass smaller lam or mu before the run so that mu is at most the "
+            "number of offspring rows, or increase the number of offspring rows"
         )
 
     def _validate_weight_policy(
@@ -315,8 +338,7 @@ class CMAES(ES):
             if new_mu != base_mu:
                 raise ValidationError(
                     f"algorithm.CMAES with rho=mu={base_mu} cannot change mu "
-                    "during a run; mu and rho follow floor(lam / 2), so change "
-                    "lam instead or keep mu unchanged"
+                    "during a run while rho == mu; set lam and mu before the run"
                 )
             self._validate_sizes(new_mu, new_lam, base_mu, ValidationError)
             self._validate_weight_policy(new_mu, new_lam, ValidationError)
@@ -334,8 +356,7 @@ class CMAES(ES):
         if current_rho == current_mu and new_mu != current_mu:
             raise ValidationError(
                 f"algorithm.CMAES with rho=mu={self.mu} cannot change mu during "
-                "a run; keep mu unchanged, or lower lam before the run so that "
-                "mu = floor(lam / 2) is smaller"
+                "a run while rho == mu; set lam and mu before the run"
             )
         self._validate_sizes(new_mu, new_lam, current_rho, ValidationError)
         self._validate_weight_policy(new_mu, new_lam, ValidationError)

@@ -12,7 +12,9 @@ steps.
 from __future__ import annotations
 
 import math
+import types
 from abc import abstractmethod
+from functools import wraps
 from typing import Any, ClassVar
 
 import numpy as np
@@ -366,6 +368,26 @@ class DominantRecombination(Recombination):
         return array[choices, np.arange(dim, dtype=np.intp)]
 
 
+def _started_step_size_start(method: Any) -> Any:
+    @wraps(method)
+    def start(self: Any, dim: int, mu_eff: float, initial_step: float) -> Any:
+        result = method(self, dim, mu_eff, initial_step)
+        object.__setattr__(self, "_es_started", True)
+        return result
+
+    return start
+
+
+def _started_covariance_start(method: Any) -> Any:
+    @wraps(method)
+    def start(self: Any, dim: int, mu_eff: float) -> Any:
+        result = method(self, dim, mu_eff)
+        object.__setattr__(self, "_es_started", True)
+        return result
+
+    return start
+
+
 class StepSize(Component):
     """Base class for ES step-size proposal and adaptation.
 
@@ -379,6 +401,12 @@ class StepSize(Component):
 
     uses_parent_steps: ClassVar[bool] = True
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        declared = cls.__dict__.get("start")
+        if type(declared) is types.FunctionType:
+            cls.start = _started_step_size_start(declared)
+
     @property
     def is_started(self) -> bool:
         """Return whether the component holds initialized adaptation state.
@@ -386,8 +414,7 @@ class StepSize(Component):
         Returns
         -------
         bool
-            ``True`` once the component has been started. Components with no
-            internal adaptation state may always report ``True``.
+            ``True`` once the component has been started.
         """
         return bool(getattr(self, "_es_started", False))
 
@@ -571,11 +598,6 @@ class SelfAdaptationStepSize(StepSize):
             raise ValidationError(f"per_variable must be a bool, got {per_variable!r}")
         self.per_variable = bool(per_variable)
         self._dim = 0
-
-    @property
-    def is_started(self) -> bool:
-        """Return ``True``; self-adaptation keeps its step sizes in rows."""
-        return True
 
     def start(self, dim: int, mu_eff: float, initial_step: float) -> None:
         """Record the dimension and validate the initial step size.
@@ -1089,6 +1111,12 @@ class Covariance(Component):
     inverse ``inverse`` of the sampling covariance and learns from selected
     normalized steps. The identity transform is used when ``ES(covariance=None)``.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        declared = cls.__dict__.get("start")
+        if type(declared) is types.FunctionType:
+            cls.start = _started_covariance_start(declared)
 
     @property
     def is_started(self) -> bool:

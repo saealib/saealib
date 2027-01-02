@@ -31,10 +31,12 @@ from saealib.algorithm.es import (
     Covariance,
     CSAStepSize,
     DominantRecombination,
+    FullCovariance,
     IntermediateRecombination,
     OneFifthStepSize,
     Recombination,
     SelfAdaptationStepSize,
+    StepSize,
     WeightedRecombination,
 )
 from saealib.comparator import NSGA2, SingleObjective
@@ -48,7 +50,12 @@ from saealib.registry import build, get, to_spec
 from saealib.strategy import Direct, GenerationBased, IndividualBased, PreSelection
 from saealib.surrogate import RegressionSurrogate, SurrogatePrediction
 from saealib.surrogate.manager import Global
-from saealib.survivor_selection import OffspringTruncation, Truncation
+from saealib.survivor_selection import (
+    OffspringTruncation,
+    SurvivorSelection,
+    Truncation,
+)
+from saealib.transition import Transition
 
 
 def _sphere_problem(dim: int = 2, *, maximize: bool = False) -> Problem:
@@ -287,6 +294,10 @@ class TestESConstruction:
         with pytest.raises(ConfigurationError, match="categorical"):
             optimizer.create_runtime(seed=1)
 
+    def test_covariance_with_rho_below_mu_is_refused(self):
+        with pytest.raises(ConfigurationError, match="rho == mu"):
+            ES(2, 4, rho=1, covariance=FullCovariance())
+
 
 class TestRecombinationComponents:
     def test_intermediate_recombination_is_centroid(self):
@@ -489,6 +500,72 @@ class TestStepSizeComponents:
         step.start(2, 1.0, 1.0)
         step.learn(step=np.array([5.0, 0.0]))
         assert step.h_sigma() == 0.0
+
+    def test_start_marks_custom_step_size_and_self_adaptation_subclass(self):
+        class RecordingStepSize(StepSize):
+            uses_parent_steps = False
+
+            def __init__(self) -> None:
+                self.starts = 0
+                self.s = 0.0
+
+            def start(self, dim, mu_eff, initial_step):
+                del dim, mu_eff
+                self.starts += 1
+                self.s = float(initial_step)
+
+            def propose(self, parent_steps, n_offspring, dim, rng=None):
+                del parent_steps, rng
+                return np.full((n_offspring, dim), self.s)
+
+            def learn(self, step=None, success=None, mu_eff=None):
+                del step, success, mu_eff
+
+            def current_step_size(self):
+                return self.s
+
+        class RecordingAdaptation(SelfAdaptationStepSize):
+            def __init__(self) -> None:
+                super().__init__()
+                self.calls = 0
+
+            def start(self, dim, mu_eff, initial_step):
+                self.calls += 1
+                super().start(dim, mu_eff, initial_step)
+
+        problem = _sphere_problem(2)
+        step = RecordingStepSize()
+        algorithm = ES(2, 4, rho=1, step_size=step, initial_step=0.7)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+            steps=[[0.3, 0.3], [0.5, 0.5]],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        assert step.is_started
+        assert step.starts == 1
+        assert step.s == pytest.approx(0.7)
+
+        adaptation = RecordingAdaptation()
+        algorithm = ES(2, 4, rho=1, step_size=adaptation, initial_step=1.0)
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        assert adaptation.is_started
+        assert adaptation.calls == 1
 
 
 class TestESAskTell:
@@ -893,6 +970,371 @@ class TestESAskTell:
                 n_offspring=None,
                 comparator=SingleObjective(),
             )
+
+    def test_start_step_uses_mean_of_parent_row_step_sizes(self):
+        problem = _sphere_problem(2)
+        algorithm = ES(2, 4, rho=2, step_size=CSAStepSize())
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+            steps=[[0.2, 0.2], [0.8, 0.8]],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        assert algorithm.step_size.sigma == pytest.approx(0.5)
+
+    def test_ask_refuses_too_few_parent_rows_for_rho(self):
+        problem = _sphere_problem(2)
+        algorithm = ES(3, 9, rho=3)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+        )
+        with (
+            standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match="lower rho or mu"),
+        ):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+
+    def test_ask_uses_initial_step_without_step_size_column_and_refuses_bad_shape(
+        self,
+    ):
+        problem = _sphere_problem(2)
+        attributes = [
+            PopulationAttribute("x", np.float64, (2,)),
+            PopulationAttribute("f", np.float64, (1,)),
+            PopulationAttribute("g", np.float64, (0,)),
+            PopulationAttribute("cv", np.float64, ()),
+            PopulationAttribute("id", np.int64, (), -1),
+        ]
+        population = Population(attributes, init_capacity=2)
+        population._extend_internal(
+            {
+                "x": np.zeros((2, 2)),
+                "f": np.zeros((2, 1)),
+                "g": np.zeros((2, 0)),
+                "cv": np.zeros(2),
+                "id": np.array([1, 2], dtype=np.int64),
+            },
+            preserve_ids=True,
+        )
+        algorithm = ES(
+            1,
+            1,
+            survivor_selection=Truncation(),
+            step_size=OneFifthStepSize(),
+            initial_step=0.75,
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            candidates = algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        np.testing.assert_allclose(
+            candidates.get_array("step_size"), np.full((1, 2), 0.75)
+        )
+
+        wrong = Population(
+            [
+                *attributes,
+                PopulationAttribute("step_size", np.float64, (3,), np.nan),
+            ],
+            init_capacity=2,
+        )
+        wrong._extend_internal(
+            {
+                "x": np.zeros((2, 2)),
+                "f": np.zeros((2, 1)),
+                "g": np.zeros((2, 0)),
+                "cv": np.zeros(2),
+                "id": np.array([1, 2], dtype=np.int64),
+                "step_size": np.ones((2, 3)),
+            },
+            preserve_ids=True,
+        )
+        algorithm = ES(2, 4, initial_step=1.0)
+        with (
+            standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match="population column 'step_size'"),
+        ):
+            algorithm.ask(wrong, None, n_offspring=None, comparator=SingleObjective())
+
+    def test_ask_refuses_nan_recombination_and_wrong_covariance_transform(self):
+        class NanRecombination(Recombination):
+            def combine(self, parents, rng=None):
+                del rng
+                return np.full(np.asarray(parents).shape[1], np.nan)
+
+        class WrongCovariance(Covariance):
+            def start(self, dim, mu_eff):
+                del dim, mu_eff
+
+            def root(self):
+                return np.eye(3)
+
+            def inverse(self):
+                return np.eye(2)
+
+            def learn(self, steps, weights, shift, *, mu_eff=None, h_sigma=1.0):
+                del steps, weights, shift, mu_eff, h_sigma
+
+        problem = _sphere_problem(2)
+        population = _population(
+            problem,
+            ES(2, 4, rho=2),
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        bad_recombination = ES(
+            2, 4, rho=2, recombination=NanRecombination(), initial_step=1.0
+        )
+        with (
+            standalone(
+                bad_recombination, problem=problem, rng=np.random.default_rng(0)
+            ),
+            pytest.raises(ValidationError, match="non-finite"),
+        ):
+            bad_recombination.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        bad_covariance = ES(
+            2,
+            4,
+            rho=2,
+            covariance=WrongCovariance(),
+            initial_step=1.0,
+        )
+        with (
+            standalone(bad_covariance, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match="expected a finite"),
+        ):
+            bad_covariance.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+
+    def test_ask_refuses_invalid_step_size_component_outputs(self):
+        class BadStepSize(StepSize):
+            uses_parent_steps = True
+
+            def __init__(self, mode: str) -> None:
+                self.mode = mode
+
+            def start(self, dim, mu_eff, initial_step):
+                del dim, mu_eff, initial_step
+
+            def parent_steps(self, parent_steps):
+                array = np.asarray(parent_steps, dtype=float)
+                if self.mode == "parent_shape":
+                    return array[:, 0]
+                if self.mode == "no_columns":
+                    return array[:, :0]
+                return array
+
+            def propose(self, parent_steps, n_offspring, dim, rng=None):
+                del parent_steps, rng
+                if self.mode == "propose_shape":
+                    return np.ones((n_offspring, dim + 1))
+                if self.mode == "propose_zero":
+                    return np.zeros((n_offspring, dim))
+                return np.ones((n_offspring, dim))
+
+            def learn(self, step=None, success=None, mu_eff=None):
+                del step, success, mu_eff
+
+        problem = _sphere_problem(2)
+        for mode, message in (
+            ("parent_shape", r"parent_steps\(\) returned shape"),
+            ("no_columns", "no step-size columns"),
+            ("propose_shape", r"propose\(\) returned shape"),
+            ("propose_zero", "non-finite or non-positive"),
+        ):
+            algorithm = ES(2, 4, rho=2, step_size=BadStepSize(mode), initial_step=1.0)
+            population = _population(
+                problem,
+                algorithm,
+                [[0.0, 0.0], [1.0, 1.0]],
+                [[0.0], [1.0]],
+                [1, 2],
+                steps=[[1.0, 1.0], [1.0, 1.0]],
+            )
+            with (
+                standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+                pytest.raises(ValidationError, match=message),
+            ):
+                algorithm.ask(
+                    population, None, n_offspring=None, comparator=SingleObjective()
+                )
+
+    def test_ask_returns_empty_candidates_for_empty_population(self):
+        problem = _sphere_problem(2)
+        algorithm = ES(2, 4)
+        population = _population(
+            problem,
+            algorithm,
+            np.empty((0, 2)),
+            np.empty((0, 1)),
+            [],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            candidates = algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        assert len(candidates) == 0
+        assert candidates.get_array("step_size").shape == (0, 2)
+
+    def test_tell_from_empty_parent_population_and_short_plus_pool(self):
+        problem = _sphere_problem(2)
+        algorithm = ES(
+            1,
+            1,
+            survivor_selection=Truncation(),
+            step_size=OneFifthStepSize(),
+            initial_step=1.0,
+        )
+        empty = _population(problem, algorithm, np.empty((0, 2)), np.empty((0, 1)), [])
+        offspring = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0]],
+            [[0.0]],
+            [10],
+            steps=[[1.0, 1.0]],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            next_population = algorithm.tell(
+                empty, offspring, None, comparator=SingleObjective()
+            )
+        assert next_population.get_array("id").tolist() == [10]
+
+        short = ES(4, 2, survivor_selection=Truncation(), initial_step=1.0)
+        short_empty = _population(
+            problem, short, np.empty((0, 2)), np.empty((0, 1)), []
+        )
+        short_offspring = _population(
+            problem,
+            short,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [10, 11],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        with (
+            standalone(short, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match="selection pool"),
+        ):
+            short.tell(short_empty, short_offspring, None, comparator=SingleObjective())
+
+    def test_tell_refuses_invalid_survivor_indices(self):
+        class BadSelection(SurvivorSelection):
+            def __init__(self, result) -> None:
+                self.result = result
+
+            def select(
+                self,
+                pool,
+                n_survivors,
+                rng=None,
+                *,
+                first_child=None,
+                comparator,
+            ):
+                del pool, n_survivors, rng, first_child, comparator
+                return np.asarray(self.result, dtype=np.int64)
+
+        problem = _sphere_problem(2)
+        for result, message in (
+            ([0], "row indices"),
+            ([0, 99], "out-of-range"),
+        ):
+            algorithm = ES(
+                2,
+                4,
+                survivor_selection=BadSelection(result),
+                initial_step=1.0,
+            )
+            population = _population(
+                problem,
+                algorithm,
+                [[0.0, 0.0], [1.0, 1.0]],
+                [[0.0], [1.0]],
+                [1, 2],
+                steps=[[1.0, 1.0], [1.0, 1.0]],
+            )
+            offspring = _population(
+                problem,
+                algorithm,
+                [[2.0, 2.0], [3.0, 3.0]],
+                [[2.0], [3.0]],
+                [10, 11],
+                steps=[[1.0, 1.0], [1.0, 1.0]],
+            )
+            with (
+                standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+                pytest.raises(ValidationError, match=message),
+            ):
+                algorithm.tell(
+                    population, offspring, None, comparator=SingleObjective()
+                )
+
+    def test_covariance_stall_coefficient_validates_h_sigma(self):
+        class BadStep(SelfAdaptationStepSize):
+            def __init__(self, value) -> None:
+                super().__init__()
+                self.value = value
+
+            def h_sigma(self):
+                return self.value
+
+        problem = _sphere_problem(2)
+        for value in ("bad", 2.0):
+            algorithm = ES(2, 4, step_size=BadStep(value), initial_step=1.0)
+            with (
+                standalone(algorithm, problem=problem),
+                pytest.raises(ValidationError, match="h_sigma"),
+            ):
+                algorithm._covariance_stall_coefficient()
+
+    def test_weight_shape_and_missing_covariance_matrix_are_refused(self):
+        class WrongWeightShape(Recombination):
+            def combine(self, parents, rng=None):
+                del rng
+                return np.mean(np.asarray(parents), axis=0)
+
+            def weights_for(self, count):
+                del count
+                return [1.0, 2.0, 3.0]
+
+        problem = _sphere_problem(2)
+        algorithm = ES(2, 4, rho=2, recombination=WrongWeightShape(), initial_step=1.0)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        with (
+            standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match=r"weights_for\(\) must return 2"),
+        ):
+            algorithm.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        plain = ES(2, 4)
+        with pytest.raises(ConfigurationError, match="no covariance"):
+            plain._covariance_matrix(np.eye(2), 2, "root")
 
 
 class TestOffspringTruncation:
@@ -1357,6 +1799,196 @@ class TestESRuntime:
             result = runtime.result()
         assert result.fe > 0
         assert len(result.population) == 4
+
+    def test_transition_started_custom_parts_are_not_restarted(self, checked_runtime):
+        class CustomStepSize(StepSize):
+            uses_parent_steps = False
+
+            def __init__(self) -> None:
+                self.starts: list[float] = []
+                self.s = 0.0
+
+            def start(self, dim, mu_eff, initial_step):
+                del dim, mu_eff
+                self.starts.append(float(initial_step))
+                self.s = float(initial_step)
+
+            def propose(self, parent_steps, n_offspring, dim, rng=None):
+                del parent_steps, rng
+                return np.full((n_offspring, dim), self.s)
+
+            def learn(self, step=None, success=None, mu_eff=None):
+                del step, success, mu_eff
+
+            def current_step_size(self):
+                return self.s
+
+        class CustomCovariance(Covariance):
+            def __init__(self) -> None:
+                self.starts: list[int] = []
+                self.C = np.eye(2)
+
+            def start(self, dim, mu_eff):
+                del mu_eff
+                self.starts.append(int(dim))
+                self.C = np.eye(dim)
+
+            def root(self):
+                return self.C.copy()
+
+            def inverse(self):
+                return np.linalg.inv(self.C)
+
+            def learn(self, steps, weights, shift, *, mu_eff=None, h_sigma=1.0):
+                del steps, weights, shift, mu_eff, h_sigma
+
+        problem = _sphere_problem(4)
+
+        def carry_step(transition):
+            transition.incoming.start(4, 4.0, 0.25)
+            transition.incoming.s = 0.125
+
+        def carry_covariance(transition):
+            transition.incoming.start(4, 4.0)
+            transition.incoming.C = 7.0 * np.eye(4)
+
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(
+                algorithm=ES(
+                    4, 10, rho=4, step_size=CSAStepSize(), covariance=FullCovariance()
+                )
+            ),
+            initializer=LHS(8, 8),
+            termination=max_gen(6),
+        )
+        with checked_runtime(optimizer, seed=2, on_rejection="stop") as runtime:
+            for _ in range(2):
+                runtime.step()
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.step_size",
+                    CustomStepSize(),
+                    transition=Transition.from_function(carry_step),
+                )
+            )
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.covariance",
+                    CustomCovariance(),
+                    transition=Transition.from_function(carry_covariance),
+                )
+            )
+            for _ in range(2):
+                runtime.step()
+            placed = runtime.optimizer.strategy.algorithm
+        assert placed.step_size.starts == [0.25]
+        assert placed.step_size.s == pytest.approx(0.125)
+        assert placed.covariance.starts == [4]
+        np.testing.assert_allclose(placed.covariance.C, 7.0 * np.eye(4))
+
+    def test_replacing_algorithm_uses_explicit_initial_step_or_current_rows(
+        self, checked_runtime
+    ):
+        class RecordingStepSize(StepSize):
+            uses_parent_steps = False
+
+            def __init__(self) -> None:
+                self.started_from: float | None = None
+                self.s = 0.0
+
+            def start(self, dim, mu_eff, initial_step):
+                del dim, mu_eff
+                self.started_from = float(initial_step)
+                self.s = float(initial_step)
+
+            def propose(self, parent_steps, n_offspring, dim, rng=None):
+                del parent_steps, rng
+                return np.full((n_offspring, dim), self.s)
+
+            def learn(self, step=None, success=None, mu_eff=None):
+                del step, success, mu_eff
+
+            def current_step_size(self):
+                return self.s
+
+        problem = _sphere_problem(4)
+
+        def run(replacement_initial_step):
+            optimizer = Optimizer(
+                problem,
+                strategy=Direct(algorithm=ES(2, 4, rho=2, step_size=CSAStepSize())),
+                initializer=LHS(8, 8),
+                termination=max_gen(8),
+            )
+            with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
+                for _ in range(3):
+                    runtime.step()
+                old_sigma = float(runtime.optimizer.strategy.algorithm.step_size.sigma)
+                runtime.request(
+                    ReplaceComponent(
+                        "strategy.algorithm",
+                        ES(
+                            2,
+                            4,
+                            rho=2,
+                            step_size=RecordingStepSize(),
+                            initial_step=replacement_initial_step,
+                        ),
+                    )
+                )
+                runtime.step()
+                placed = runtime.optimizer.strategy.algorithm
+                return old_sigma, placed.step_size.started_from
+
+        old_sigma, explicit_start = run(2.0)
+        assert explicit_start == pytest.approx(2.0)
+        assert abs(old_sigma - 2.0) > 1e-6
+        old_sigma, current_start = run(None)
+        assert current_start == pytest.approx(old_sigma)
+
+    def test_live_covariance_with_rho_below_mu_is_rejected_atomically(
+        self, checked_runtime
+    ):
+        problem = _sphere_problem(4)
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=ES(2, 4, rho=1)),
+            initializer=LHS(4, 4),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=3, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            placed = runtime.optimizer.strategy.algorithm
+            assert placed.covariance is None
+            runtime.request(
+                ReplaceComponent("strategy.algorithm.covariance", FullCovariance())
+            )
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert runtime.optimizer.strategy.algorithm.covariance is None
+            status = runtime.step()
+            assert status.name == "ADVANCED"
+
+    def test_multi_objective_refusal_advises_ga_with_nsga2(self):
+        problem = _two_objective_problem()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=ES(2, 4)),
+            initializer=LHS(4, 4),
+            termination=max_gen(2),
+        )
+        resolutions = [
+            resolution
+            for diagnostic in optimizer.diagnose()
+            for resolution in diagnostic.resolutions
+        ]
+        assert any(
+            "algorithm.GA" in text and "comparator.NSGA2()" in text
+            for text in resolutions
+        )
+        assert not any("algorithm.NSGA2" in text for text in resolutions)
 
 
 class TestESConfigurationAndExports:

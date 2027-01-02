@@ -231,6 +231,7 @@ class ES(Algorithm):
             )
         )
         self.initial_step = _initial_step_value(initial_step)
+        self._es_algorithm_started = False
         self._validate_combination()
 
     def _validate_sizes(
@@ -254,6 +255,12 @@ class ES(Algorithm):
             raise error_type(
                 f"{owner} with CSAStepSize follows one common centre and "
                 f"needs rho == mu, but rho={rho} and mu={mu}"
+            )
+        if self.covariance is not None and rho != mu:
+            raise error_type(
+                f"{owner} with a covariance component needs rho == mu so that "
+                f"the selected rows and parent families match, but rho={rho} "
+                f"and mu={mu}; set rho=mu or use covariance=None"
             )
         if isinstance(self.step_size, CSAStepSize) and isinstance(
             self.recombination, DominantRecombination
@@ -389,7 +396,8 @@ class ES(Algorithm):
                     path=ContractPath(components=("algorithm",)),
                     resolutions=(
                         "Use a single-objective problem for ES or CMA-ES, or "
-                        "use a multi-objective algorithm such as NSGA2.",
+                        "use algorithm.GA with comparator.NSGA2() for a "
+                        "multi-objective problem.",
                     ),
                 ),
             )
@@ -462,14 +470,10 @@ class ES(Algorithm):
         if not self.step_size.is_started:
             start_step = initial_step if current_step is None else current_step
             self.step_size.start(dim, mu_eff, start_step)
-            if not self.step_size.is_started:
-                object.__setattr__(self.step_size, "_es_started", True)
         if self.covariance is None:
             return
         if not self.covariance.is_started:
             self.covariance.start(dim, mu_eff)
-            if not self.covariance.is_started:
-                object.__setattr__(self.covariance, "_es_started", True)
 
     def _weights_for_count(self, count: int) -> np.ndarray:
         """Return recombination weights for ``count`` parent rows."""
@@ -645,12 +649,16 @@ class ES(Algorithm):
                 "step-size columns"
             )
         mu_eff = self._mu_eff()
+        start_from_rows = self._es_algorithm_started or self.initial_step is None
         self._ensure_adaptation(
             dim,
             mu_eff,
             initial_step,
-            self._current_step_value(parent_steps, initial_step),
+            self._current_step_value(parent_steps, initial_step)
+            if start_from_rows
+            else None,
         )
+        self._es_algorithm_started = True
         count = self.lam
         families = _families(parent_count, count, self.rho, self.rng)
         base_x = np.empty((count, dim), dtype=float)
@@ -883,12 +891,16 @@ class ES(Algorithm):
             )
         initial_step = self._resolved_initial_step(problem)
         mu_eff = self._mu_eff()
+        start_from_rows = self._es_algorithm_started or self.initial_step is None
         self._ensure_adaptation(
             int(problem.dim),
             mu_eff,
             initial_step,
-            self._current_step_value(selected_steps_raw, initial_step),
+            self._current_step_value(selected_steps_raw, initial_step)
+            if start_from_rows
+            else None,
         )
+        self._es_algorithm_started = True
         old_global = self.step_size.current_step_size()
         success = self._success_rate(comparator, pool, first_child)
         need_shift = (

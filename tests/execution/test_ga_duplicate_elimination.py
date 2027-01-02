@@ -11,17 +11,19 @@ from saealib import (
     Optimizer,
     Problem,
     max_gen,
+    standalone,
 )
 from saealib.algorithm import (
     GA,
     DuplicateElimination,
 )
+from saealib.comparator import SingleObjective
 from saealib.crossover import BLXAlpha
 from saealib.evaluation_planner import EvaluateAll
 from saealib.initializer import Initializer
 from saealib.mutation import Mutation, Polynomial
 from saealib.parent_selection import Tournament
-from saealib.population import PopulationAttribute
+from saealib.population import Population, PopulationAttribute
 from saealib.repair import Repair
 from saealib.strategy import Direct
 from saealib.survivor_selection import Truncation
@@ -56,6 +58,49 @@ def _batch_mutation(
             return np.full((len(candidates_batch), 2), value)
 
     return BatchMutation()
+
+
+def test_ga_ask_uses_its_population_size_when_no_count_is_requested() -> None:
+    problem = _problem()
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,), default=0.0),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+    ]
+    population = Population(attrs, init_capacity=6, space=problem.space)
+    rows = np.asarray(
+        [[-0.8, -0.5], [-0.5, -0.2], [-0.2, 0.1], [0.1, 0.4], [0.4, 0.7], [0.7, 0.9]],
+        dtype=float,
+    )
+    population.extend(
+        {
+            "x": rows,
+            "f": np.sum(rows**2, axis=1, keepdims=True),
+            "g": np.empty((len(rows), 0)),
+            "cv": np.zeros(len(rows)),
+        }
+    )
+    algorithm = GA(
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
+        population_size=3,
+    )
+    comparator = SingleObjective()
+    with (
+        standalone(algorithm, problem=problem, rng=np.random.default_rng(7)),
+        standalone(comparator, problem=problem),
+    ):
+        offspring = algorithm.ask(
+            population,
+            population,
+            n_offspring=None,
+            comparator=comparator,
+        )
+    assert len(offspring) == 3
 
 
 class FixedInitial(Initializer):

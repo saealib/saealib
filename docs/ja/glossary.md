@@ -75,6 +75,18 @@ predicted quantity
 history table
     実行データの種類ごとに記録した行を保持する、履歴コンテナ内の名前付きの表です。`summary`、`front`、`evaluation`などの名前があります。`record=`が履歴テーブルを選び、`sl.execution.History.table()`が1つの表を読みます。
 
+length scale
+    カーネル共分散モデルにおける入力特徴量ごとの正の距離スケールです。`sl.surrogate.Kriging(length_scale=...)`は全特徴量共通の値または特徴量ごとの系列を受け取り、`length_scales`属性がfit後に解決された値を返します。
+
+nugget
+    ガウス過程の訓練共分散の対角成分に加える観測ノイズの項です。`sl.surrogate.Kriging(nugget=...)`は有限な非負の値を使い、nuggetが0で訓練共分散が特異になるときは拒否します。
+
+reference vector
+    参照ベクトル誘導選択で目的空間を分割する正の方向ベクトルです。`sl.survivor_selection.RVEA(reference_points=...)`は移動した目的ベクトルを最も小さい鋭角の参照方向に対応付けます。
+
+angle-penalized distance
+    参照ベクトル誘導選択で収束距離と角度の多様性をまとめた指標で、`(1 + penalty) * ||f'||`として計算し、対応する参照ベクトルとの角度に応じて罰則が増えます。`sl.survivor_selection.RVEA`は空でないニッチごとに角度罰則距離が最小の候補を1つ選びます。
+
 prediction channel
     {term}`predicted quantity`に改名されました。
 

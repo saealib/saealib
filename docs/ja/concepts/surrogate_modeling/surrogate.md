@@ -71,6 +71,67 @@ page_type: concept
 
 6種類のカーネルと3種類の`solver`はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。`sl.surrogate.rbf_kernel.Gaussian`や`sl.surrogate.rbf_kernel.Matern`に`polynomial_degree=None`を渡すこともサポートしており、`"auto"`が追加する定数項を落とせます。
 
+**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
+平均0、信号分散1、出力の正規化なし、固定ハイパーパラメータのMatérn 5/2 ARDカーネルを使います。`length_scale`がスカラーなら全特徴量に同じ値を使い、系列なら特徴量ごとの長さスケールとして扱い、`nugget`は訓練共分散の対角成分に加えます。
+`length_scales`は直近のfitで解決された特徴量ごとの長さスケールを返し、`length_scale`や`nugget`を変えるとfit済みの状態は無効になります。
+入力が不正なときや`nugget=0`で訓練共分散が正定値でないとき、`fit`は`ValidationError`を送出します。
+`predict`は目的ごとに独立した過程の`value`と`std`を形状`(n_test, n_obj)`で返し、`covariance`は単目的なら形状`(n_test, n_test)`、複数目的なら形状`(n_test, n_test, n_obj)`で返します。
+
+**`sl.surrogate.Quadratic()`**：通常の最小二乗法（`numpy.linalg.lstsq`）で学習する、追加の依存なしの二次多項式応答曲面です（NumPy/SciPyのみ）{cite}`sacks1989dace`。
+基底は定数項、各線形項、各二乗項、各ペアの交差項で、`d`特徴量あたり`1 + d + d(d + 1) / 2`個の係数を持ち、順序は`[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`です。
+データ数が係数より少ない場合やランク落ちの訓練集合では、失敗せずに最小ノルムの最小二乗解を返します。
+`predict`は`value`を形状`(n_test, n_obj)`で返し、`std=None`です。モデルは`provides_uncertainty = False`を宣言します。
+
+```python
+import numpy as np
+import saealib as sl
+
+train_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+train_y = np.array([0.0, 1.0, 1.0, 2.0])
+test_x = np.array([[0.5, 0.5]])
+
+kriging = sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)
+kriging.fit(train_x, train_y)
+prediction = kriging.predict(test_x)
+assert prediction.value.shape == (1, 1)
+assert prediction.std is not None
+assert prediction.quantities["objective"].covariance.shape == (1, 1)
+
+quadratic = sl.surrogate.Quadratic()
+quadratic.fit(train_x, train_y)
+quadratic_prediction = quadratic.predict(test_x)
+assert quadratic_prediction.value.shape == (1, 1)
+assert quadratic_prediction.std is None
+```
+
+どちらのモデルも、対象を指定したマネージャー経由でサロゲート支援の戦略に渡せます。
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0, -5.0],
+    ub=[5.0, 5.0],
+)
+manager = sl.surrogate.manager.Single(
+    sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10),
+    targets=["f"],
+    rows=sl.surrogate.rows.AllRows(),
+    fit_scope="shared",
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.IndividualBased(0.5, surrogate_manager=manager),
+    initializer=sl.initializer.LHS(8, 8),
+    termination=sl.max_fe(16),
+)
+```
+
 **`sl.surrogate.PerObjective(surrogates)`**：`sl.surrogate.RegressionSurrogate`のサブクラスで、目的ごとに異なるサロゲートを割り当てる合成クラス。
 `fit`時に`train_y`の列数と`len(surrogates)`が一致しないと`ValueError`になります。
 `check_fit(data)`はまずその列数を確認し、次に各子モデルへ対応する1列と`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。
@@ -167,8 +228,8 @@ class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
 
 | クラス | `provides_uncertainty` |
 |---|---|
-| `sl.surrogate.SklearnGPR` | `True` |
-| `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
+| `sl.surrogate.SklearnGPR` / `sl.surrogate.Kriging` | `True` |
+| `sl.surrogate.RBF` / `sl.surrogate.Quadratic` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
 | `sl.surrogate.PerObjective` | 構成する全サロゲートが`True`の場合のみ`True` |
 
 `Optimizer.validate()`は{term}`予測量 <predicted quantity>`ごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
@@ -188,6 +249,8 @@ class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
 - {py:class}`sl.surrogate.ComparisonSurrogate`
 - {py:class}`saealib.SurrogatePrediction`
 - {py:class}`saealib.surrogate.RBF`
+- {py:class}`saealib.surrogate.Kriging`
+- {py:class}`saealib.surrogate.Quadratic`
 - {py:class}`sl.surrogate.rbf_kernel.RBFKernel`
 - {py:class}`saealib.surrogate.rbf_kernel.Gaussian`
 - {py:class}`saealib.surrogate.rbf_kernel.ThinPlateSpline`

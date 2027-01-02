@@ -23,12 +23,54 @@ Whether it's a $(\mu+\lambda)$ scheme (selecting from a pool of parents and offs
 | Class | Parameters | Characteristics |
 |---|---|---|
 | `sl.survivor_selection.Truncation` | `randomize_ties=False` | Truncation selection: ranks via `comparator.rank_population(pool)` and takes the top `n_survivors` |
+| `sl.survivor_selection.RVEA` | `reference_points`, `alpha=2.0` | Reference-vector-guided selection using angle-penalized distance {cite}`cheng2016rvea` |
 
 Setting `randomize_ties=True` shuffles individuals tied at the truncation boundary (where `compare_population` returns `0`) before truncating.
 With the default `False`, it's a deterministic truncation that uses the order returned by `rank_population` as-is.
 Because this tie-breaking consumes `rng`, note that using `randomize_ties=True` also affects the random state at checkpoint resumption.
 
 `sl.survivor_selection.Truncation` is `@register()`ed, under the registry name `survivor_selection.Truncation`.
+`sl.survivor_selection.RVEA` is registered as `survivor_selection.RVEA`.
+
+`sl.survivor_selection.RVEA` translates each objective row by the per-objective minimum after applying the comparator's direction, associates it with the reference direction of smallest acute angle, and ranks candidates by the angle-penalized distance `(1 + M * (t / t_max)^alpha * theta / gamma) * ||f'||`, where `gamma` is the smallest angle between that reference direction and any other configured reference direction.
+It selects one candidate with minimum distance per non-empty niche; when `n_survivors` differs from the number of non-empty niches, it keeps the best niches or fills the requested count by increasing distance, as documented on the class.
+The progress ratio `t / t_max` comes from `self.progress.ratio` when the component is bound and defaults to `1.0` when called unbound.
+Selection is deterministic and ignores `rng` and `first_child`; objective values must be finite and match the reference-point dimension, reference points must be finite 2-D arrays with positive row norms and distinct directions, and constraint violations are not used.
+
+```python
+import numpy as np
+import saealib as sl
+
+def two_objective(x):
+    values = np.asarray(x, dtype=float)
+    return np.array([float(np.sum(values**2)), float(np.sum((values - 1.0) ** 2))])
+
+problem = sl.Problem(
+    two_objective,
+    dim=2,
+    n_obj=2,
+    direction=np.array([-1.0, -1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+reference_points = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.SBX(prob=0.9, eta=10.0),
+            mutation=sl.mutation.Polynomial(prob_var=0.5, eta=10.0),
+            parent_selection=sl.parent_selection.Random(),
+            survivor_selection=sl.survivor_selection.RVEA(
+                reference_points=reference_points
+            ),
+            population_size=4,
+        )
+    ),
+    initializer=sl.initializer.LHS(4, 4),
+    termination=sl.max_fe(16),
+)
+```
 
 ## Implementing a custom SurvivorSelection
 
@@ -73,3 +115,4 @@ Schemes that don't assume a ranking at all, such as tournament-style survivor se
 
 - {py:class}`sl.survivor_selection.SurvivorSelection`
 - {py:class}`saealib.survivor_selection.Truncation`
+- {py:class}`saealib.survivor_selection.RVEA`

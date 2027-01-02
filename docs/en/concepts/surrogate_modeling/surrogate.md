@@ -71,6 +71,67 @@ Each kernel declares two independent degrees. `min_polynomial_degree` is the low
 
 All six kernels and all three `solver` values are supported: each is covered by tests and usable as shipped. Passing `polynomial_degree=None` to `sl.surrogate.rbf_kernel.Gaussian` or `sl.surrogate.rbf_kernel.Matern` is likewise supported, and drops the constant term that `"auto"` would have added.
 
+**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)`**: A dependency-free Gaussian process / Kriging regression surrogate (NumPy/SciPy only) {cite}`sacks1989dace,rasmussen2006gpml`.
+It uses a Matérn 5/2 ARD kernel with zero prior mean, unit signal variance, no output normalization, and fixed hyperparameters: a scalar `length_scale` is broadcast to every feature, a sequence gives one length scale per feature, and `nugget` is added to the training covariance diagonal.
+`length_scales` exposes the resolved per-feature length scales after a fit, and changing `length_scale` or `nugget` invalidates the fitted state.
+`fit` raises `ValidationError` when the inputs are invalid or the training covariance is not positive definite with `nugget=0`.
+`predict` returns `value` and `std` of shape `(n_test, n_obj)` for independent per-objective processes and `covariance` of shape `(n_test, n_test)` for one objective or `(n_test, n_test, n_obj)` for several objectives.
+
+**`sl.surrogate.Quadratic()`**: A dependency-free second-order polynomial response surface fitted by ordinary least squares (`numpy.linalg.lstsq`) (NumPy/SciPy only) {cite}`sacks1989dace`.
+Its basis is the constant, every linear term, every squared term, and every pairwise cross term, `1 + d + d(d + 1) / 2` coefficients in `d` features, ordered `[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`.
+Underdetermined and rank-deficient training sets return the minimum-norm least-squares solution instead of failing.
+`predict` returns `value` of shape `(n_test, n_obj)` and `std=None`, and the model declares `provides_uncertainty = False`.
+
+```python
+import numpy as np
+import saealib as sl
+
+train_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+train_y = np.array([0.0, 1.0, 1.0, 2.0])
+test_x = np.array([[0.5, 0.5]])
+
+kriging = sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)
+kriging.fit(train_x, train_y)
+prediction = kriging.predict(test_x)
+assert prediction.value.shape == (1, 1)
+assert prediction.std is not None
+assert prediction.quantities["objective"].covariance.shape == (1, 1)
+
+quadratic = sl.surrogate.Quadratic()
+quadratic.fit(train_x, train_y)
+quadratic_prediction = quadratic.predict(test_x)
+assert quadratic_prediction.value.shape == (1, 1)
+assert quadratic_prediction.std is None
+```
+
+Both models can be passed through a targeted manager to a surrogate-assisted strategy.
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0, -5.0],
+    ub=[5.0, 5.0],
+)
+manager = sl.surrogate.manager.Single(
+    sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10),
+    targets=["f"],
+    rows=sl.surrogate.rows.AllRows(),
+    fit_scope="shared",
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.IndividualBased(0.5, surrogate_manager=manager),
+    initializer=sl.initializer.LHS(8, 8),
+    termination=sl.max_fe(16),
+)
+```
+
 **`sl.surrogate.PerObjective(surrogates)`**: A `sl.surrogate.RegressionSurrogate` subclass, a composite class that assigns a different surrogate per objective.
 Raises `ValueError` at `fit` time if `train_y`'s column count doesn't match `len(surrogates)`.
 `check_fit(data)` checks that column count, then asks each child about its single corresponding column and `n_features`. It returns the first refusal, or `None` when no child refuses and any child returns `None`.
@@ -167,8 +228,8 @@ To use an uncertainty-based [sl.acquisition.AcquisitionFunction](acquisition_fun
 
 | Class | `provides_uncertainty` |
 |---|---|
-| `sl.surrogate.SklearnGPR` | `True` |
-| `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
+| `sl.surrogate.SklearnGPR` / `sl.surrogate.Kriging` | `True` |
+| `sl.surrogate.RBF` / `sl.surrogate.Quadratic` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
 | `sl.surrogate.PerObjective` | `True` only if every constituent surrogate is `True` |
 
 `Optimizer.validate()` checks uncertainty support per {term}`prediction quantity <predicted quantity>`. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
@@ -188,6 +249,8 @@ To use an uncertainty-based [sl.acquisition.AcquisitionFunction](acquisition_fun
 - {py:class}`sl.surrogate.ComparisonSurrogate`
 - {py:class}`saealib.SurrogatePrediction`
 - {py:class}`saealib.surrogate.RBF`
+- {py:class}`saealib.surrogate.Kriging`
+- {py:class}`saealib.surrogate.Quadratic`
 - {py:class}`sl.surrogate.rbf_kernel.RBFKernel`
 - {py:class}`saealib.surrogate.rbf_kernel.Gaussian`
 - {py:class}`saealib.surrogate.rbf_kernel.ThinPlateSpline`

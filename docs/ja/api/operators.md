@@ -55,8 +55,11 @@ related_layers: [layer3]
    saealib.parent_selection.Tournament
    saealib.parent_selection.Sequential
    saealib.parent_selection.LinearRank
+   saealib.parent_selection.Roulette
+   saealib.parent_selection.Random
    saealib.survivor_selection.SurvivorSelection
    saealib.survivor_selection.Truncation
+   saealib.survivor_selection.RVEA
 ```
 
 ## 修復

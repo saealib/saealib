@@ -75,6 +75,18 @@ predicted quantity
 history table
     One named table in a history container that stores recorded rows for a kind of execution data, such as `summary`, `front`, or `evaluation`. `record=` selects history tables, and `sl.execution.History.table()` reads one of them.
 
+length scale
+    The positive distance scale of one input feature in a kernel covariance model. `sl.surrogate.Kriging(length_scale=...)` accepts one scale for every feature or one scale per feature, and its `length_scales` attribute exposes the resolved values after a fit.
+
+nugget
+    The observation-noise term added to the diagonal of the training covariance of a Gaussian process. `sl.surrogate.Kriging(nugget=...)` uses a finite nonnegative value and refuses a singular training covariance when the nugget is zero.
+
+reference vector
+    A positive direction vector that partitions objective space in reference-vector-guided selection. `sl.survivor_selection.RVEA(reference_points=...)` associates each translated objective vector with the reference direction of smallest acute angle.
+
+angle-penalized distance
+    The scalar that combines convergence distance and angular diversity in reference-vector-guided selection, `(1 + penalty) * ||f'||`, where the penalty grows with the angle to the associated reference vector. `sl.survivor_selection.RVEA` selects one candidate with minimum angle-penalized distance per non-empty niche.
+
 prediction channel
     Renamed to {term}`predicted quantity`.
 

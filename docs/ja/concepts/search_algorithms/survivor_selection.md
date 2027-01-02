@@ -19,10 +19,52 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 | クラス | パラメータ | 特徴 |
 |---|---|---|
 | `sl.survivor_selection.Truncation` | `randomize_ties=False` | 打ち切り選択：`comparator.rank_population(pool)`でランク付けし、上位`n_survivors`個体を採用 |
+| `sl.survivor_selection.RVEA` | `reference_points`、`alpha=2.0` | 角度罰則距離を使う参照ベクトル誘導選択{cite}`cheng2016rvea` |
 
 `randomize_ties=True`を設定すると、打ち切り境界でタイになった個体（`compare_population`が`0`を返す場合）を、打ち切る前にシャッフルします。 既定の`False`では、`rank_population`が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは`rng`を消費するため、`randomize_ties=True`の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。
 
 `sl.survivor_selection.Truncation`は`@register()`済みで、registry名は`survivor_selection.Truncation`です。
+`sl.survivor_selection.RVEA`は`survivor_selection.RVEA`として登録されています。
+
+`sl.survivor_selection.RVEA`は比較器の方向を適用した目的関数の各行から目的ごとの最小値を引いて中央を移動し、最も角度が小さい参照方向に対応付け、角度罰則距離`(1 + M * (t / t_max)^alpha * theta / gamma) * ||f'||`で候補を順位付けします。ここで`gamma`はその参照方向と他の設定済み参照方向との最小角度です。
+空でないニッチごとに距離最小の候補を1つ選び、`n_survivors`が空でないニッチ数と異なるときは、クラスの説明にあるとおり上位のニッチを残すか、距離の昇順で要求数まで埋めます。
+進行比率`t / t_max`は、コンポーネントが束縛されているときは`self.progress.ratio`から読み、束縛されずに呼んだときは`1.0`を既定値とします。
+選択は決定的で`rng`と`first_child`を無視します。目的関数値は有限で参照点の次元と一致する必要があり、参照点は有限な2次元配列で行のノルムが正かつ方向が重複しない必要があります。制約違反は使いません。
+
+```python
+import numpy as np
+import saealib as sl
+
+def two_objective(x):
+    values = np.asarray(x, dtype=float)
+    return np.array([float(np.sum(values**2)), float(np.sum((values - 1.0) ** 2))])
+
+problem = sl.Problem(
+    two_objective,
+    dim=2,
+    n_obj=2,
+    direction=np.array([-1.0, -1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+reference_points = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+optimizer = sl.Optimizer(
+    problem,
+    strategy=sl.strategy.Direct(
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.SBX(prob=0.9, eta=10.0),
+            mutation=sl.mutation.Polynomial(prob_var=0.5, eta=10.0),
+            parent_selection=sl.parent_selection.Random(),
+            survivor_selection=sl.survivor_selection.RVEA(
+                reference_points=reference_points
+            ),
+            population_size=4,
+        )
+    ),
+    initializer=sl.initializer.LHS(4, 4),
+    termination=sl.max_fe(16),
+)
+```
 
 ## 独自SurvivorSelectionの実装方法
 
@@ -65,3 +107,4 @@ class ElitistSurvivorSelection(sl.survivor_selection.SurvivorSelection):
 
 - {py:class}`sl.survivor_selection.SurvivorSelection`
 - {py:class}`saealib.survivor_selection.Truncation`
+- {py:class}`saealib.survivor_selection.RVEA`

@@ -64,9 +64,18 @@ def _old_ga_document() -> dict:
 
 
 def test_old_registered_names_cover_the_current_builtin_registry() -> None:
+    new_builtin_names = {
+        "surrogate.Kriging",
+        "surrogate.Quadratic",
+        "survivor_selection.RVEA",
+        "parent_selection.Random",
+        "parent_selection.Roulette",
+    }
     pairs = _old_registered_names()
     assert len(pairs) == 62
-    assert set(pairs.values()) <= set(_registry._BUILTIN_REGISTRY)
+    assert new_builtin_names <= set(_registry._BUILTIN_REGISTRY)
+    assert set(pairs.values()) == set(_registry._BUILTIN_REGISTRY) - new_builtin_names
+    assert new_builtin_names.isdisjoint(pairs.values())
     assert len(set(pairs.values())) == len(pairs)
     assert frozenset(pairs) == _migration._OLD_REGISTERED_NAMES
 

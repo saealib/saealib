@@ -48,6 +48,17 @@ related_layers: [layer3]
    saealib.surrogate.RBF
 ```
 
+## Kriging and Quadratic Surrogates
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.surrogate.Kriging
+   saealib.surrogate.Quadratic
+```
+
 ## RBF Kernels
 
 ```{eval-rst}

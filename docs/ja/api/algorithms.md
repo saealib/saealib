@@ -45,6 +45,19 @@ related_layers: [layer3]
    saealib.algorithm.PSO
 ```
 
+## MOEA/D
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.algorithm.MOEAD
+   saealib.algorithm.moead.Variation
+   saealib.algorithm.moead.GeneticVariation
+   saealib.algorithm.moead.DifferentialVariation
+```
+
 ## pymoo / 外部ライブラリアダプター
 
 ```{eval-rst}

@@ -70,6 +70,13 @@ many-objective optimizationを主対象とし、3目的でもreference-direction
 被支配超体積を選択基準に直接組み込んだ、定常状態の多目的進化アルゴリズム。
 :::
 
+:::{grid-item-card} MOEA/D
+:link: moead
+:link-type: doc
+
+スカラーsubproblemへの分解、近傍ベースの交配、差分進化variationを組み合わせた多目的進化アルゴリズム。
+:::
+
 ::::
 
 ```{toctree}
@@ -83,4 +90,5 @@ nsga2
 spea2
 nsga3
 sms_emoa
+moead
 ```

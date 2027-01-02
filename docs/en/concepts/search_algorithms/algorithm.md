@@ -15,7 +15,7 @@ Pass an `sl.algorithm.Algorithm` to `Optimizer(problem, algorithm=algorithm)` or
 **`ask(population, archive, *, n_offspring, comparator) -> Population`**: Generates new candidates from the working population and archive.
 `n_offspring` is the count the run asks for, or `None` when the algorithm chooses its own count. The returned rows carry the schema of the parent population and no candidate IDs; the {term}`role boundary <boundary>` assigns IDs. The algorithm does not evaluate candidates or mutate the working population here.
 
-**`tell(population, offspring, feedback, *, comparator) -> Population`**: Returns the next population using `feedback`, which carries the candidate IDs and the delivered objective, constraint, and {term}`violation values <violation values>`. It leaves the given `population`, `offspring`, and arrays unchanged and refuses returning `None`. Repeated seats belong in the method's state, not as duplicate population rows.
+**`tell(population, offspring, feedback, *, comparator) -> Population`**: Returns the next population using `feedback`, which carries the candidate IDs and the delivered objective, constraint, and {term}`violation values <violation values>`. It leaves the given `population`, `offspring`, and arrays unchanged and refuses returning `None`. Repeated subproblem assignments belong in the method's state, not as duplicate population rows.
 
 The decision about which candidates receive expensive true evaluations belongs outside `sl.algorithm.Algorithm`: the `sl.evaluation_planner.EvaluationPlanner` builds an `EvaluationPlan`, the evaluator evaluates it, and the feedback builder materializes `FeedbackResult` for `tell()`.
 `ask()` and `tell()` receive the active comparator as a required keyword-only argument.
@@ -26,6 +26,7 @@ The decision about which candidates receive expensive true evaluations belongs o
 |---|---|
 | `sl.algorithm.GA` | Genetic algorithm via crossover and mutation |
 | `sl.algorithm.PSO` | Particle swarm optimization via velocity and position updates |
+| `sl.algorithm.MOEAD` | Multi-objective evolutionary algorithm based on decomposition |
 | `sl.algorithm.GenomeGA` | Genetic algorithm that handles the `SearchSpace` {term}`Genome <genome>` directly |
 | `sl.algorithm.Pymoo` | Adapter around a pymoo algorithm |
 | `saealib.algorithm.DeapGenerateUpdate` | Adapter around a DEAP generate/update strategy |
@@ -102,6 +103,16 @@ It does not help on very small search spaces: once every candidate duplicates th
 Repair is three-stage: the operators own local boundary handling, the run applies the `Optimizer(repair=...)` parts once to each candidate at the exit of the outermost `ask()` call, and the run then clips to the bounds and rounds integer and categorical variables. The ask-exit stage runs for every strategy, including a custom strategy that calls `algorithm.ask()` itself, so a planner and the objective only see repaired and projected candidates; rows already carrying `f` are skipped and an inner algorithm `ask()` called by another algorithm is not repaired a second time. Standalone `ask()` calls also receive the final projection. `sl.algorithm.GA` does not call the optimizer repair between crossover and mutation; `sl.algorithm.PSO`, `pymoo`, DEAP, and custom algorithms use the same ask-exit stage, and non-vector genomes refuse `repair=` at {term}`preparation <preparation>`. `saealib.repair_clipping(candidates, bounds)` remains a standalone utility that simply `np.clip`s a set of candidates into `(lb, ub)`; it is not wired into the optimizer internals. The crossover, mutation, parent selection, and survivor selection {term}`positions <position>` of `sl.algorithm.GA` reject a component of another role when `sl.algorithm.GA` is assembled.
 
 The `x` returned by `sl.algorithm.GA.ask()` is unrepaired; the ask exit repairs it afterwards. A `sl.algorithm.GA` subclass that computes a custom column from the rows after `super().ask()` must therefore compute the column from `self.repair_candidate(x)` and leave the returned `x` unchanged, or write the column in `tell()` after the rows are repaired. Computing the column from `self.repair_candidate(x)` matches deterministic repairs, but it cannot match a random repair such as `sl.repair.BoundReinit`, which draws a different value for the exit repair.
+
+### MOEA/D
+
+`sl.algorithm.MOEAD(weights, variation, *, decomposition=None, neighbours=20, mating_nearby=1.0, max_replaced=None)` runs one child per active subproblem and maps each subproblem to a solution ID, so several subproblems can share one population row.
+`weights` has one row per subproblem; `sl.algorithm.moead.GeneticVariation` and `sl.algorithm.moead.DifferentialVariation` make the children, and `sl.decomposition.Tchebycheff`, `WeightedSum`, or `PBI` scalarizes objectives in the minimization frame `-f * direction`.
+The ideal point and feasibility-first replacement rule are updated inside `tell()`; `max_replaced=None` is the original unlimited neighbourhood replacement and `max_replaced=2` with `mating_nearby=0.9` is the documented differential recipe.
+`MOEAD` sets `_allows_concurrent_asks = False` and `_requires_complete_batch = True`, so `sl.strategy.SteadyState` and `completion="partial_allowed"` are refused; partial evaluated feedback from `IndividualBased` or `PreSelection` is accepted.
+`on_population_change` rebuilds the subproblem-to-solution map after outside row changes such as island migration while keeping the ideal point.
+Change `decomposition` during a run with `SetParameter("strategy.algorithm", "decomposition", new_decomposition)` rather than `ReplaceComponent`; the neighbourhood, ideal point, and mapping are preserved.
+See [MOEA/D](../../algorithms/moead.md) for the full procedure, weight-vector generation, and presets of custom decompositions.
 
 ### PSO
 
@@ -211,6 +222,7 @@ The feedback a strategy builds is selected by its `feedback`; see [Feedback](../
 - {py:class}`sl.algorithm.Algorithm`
 - {py:class}`sl.algorithm.GA`
 - {py:class}`sl.algorithm.PSO`
+- {py:class}`sl.algorithm.MOEAD`
 - {py:class}`sl.algorithm.GenomeGA`
 - {py:class}`saealib.algorithm.Pymoo`
 - {py:class}`sl.algorithm.DuplicateElimination`

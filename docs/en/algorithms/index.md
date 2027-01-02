@@ -70,6 +70,13 @@ Primarily targets many-objective optimization, while exposing reference-directio
 Steady-state multi-objective evolutionary algorithm that incorporates dominated hypervolume directly into the selection criterion.
 :::
 
+:::{grid-item-card} MOEA/D
+:link: moead
+:link-type: doc
+
+Multi-objective evolutionary algorithm based on decomposition, combining scalar subproblems, neighbourhood-based mating, and differential variation.
+:::
+
 ::::
 
 ```{toctree}
@@ -83,4 +90,5 @@ nsga2
 spea2
 nsga3
 sms_emoa
+moead
 ```

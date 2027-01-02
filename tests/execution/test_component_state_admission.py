@@ -17,7 +17,7 @@ from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScaledStrategy
 
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -27,7 +27,7 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 class Unsavable(NamedChildComponent):

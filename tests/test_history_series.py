@@ -22,8 +22,8 @@ from saealib.indicators import (
 from saealib.result import Result
 
 
-def _result(channels=("summary",), n_obj=1):
-    history = History(channels)
+def _result(tables=("summary",), n_obj=1):
+    history = History(tables)
     problem = SimpleNamespace(n_obj=n_obj, direction=np.full(n_obj, -1.0))
     ctx = SimpleNamespace(problem=problem)
     return Result(np.array([0.0]), np.array([0.0]), 0, 0, ctx, history), history  # ty: ignore[invalid-argument-type]
@@ -119,19 +119,17 @@ def test_removed_diversity_name_is_unknown():
     assert "diversity" not in candidates
 
 
-def test_front_channel_error_is_actionable():
+def test_front_table_error_is_actionable():
     result, _ = _result()
-    with pytest.raises(
-        ValidationError, match=r"front.*history_channels.*create_runtime"
-    ):
+    with pytest.raises(ValidationError, match=r"front.*record.*create_runtime"):
         result.history_series("spacing")
 
 
-def test_population_channel_error_is_actionable():
+def test_population_table_error_is_actionable():
     result, _ = _result()
     with pytest.raises(
         ValidationError,
-        match=r"mean_normalized_pairwise_distance.*population.*history_channels.*create_runtime",
+        match=r"mean_normalized_pairwise_distance.*population.*record.*create_runtime",
     ):
         result.history_series("mean_normalized_pairwise_distance")
 
@@ -141,24 +139,24 @@ def test_callable_uses_records():
     history.append_block(
         "front", {"f": np.array([[1.0], [2.0]])}, gen=2, fe=8, decision_count=3
     )
-    series = result.history_series(lambda record: record["f"].mean(), channel="front")
+    series = result.history_series(lambda record: record["f"].mean(), table="front")
     assert series.x.tolist() == [8.0]
     assert series.y.tolist() == [1.5]
     series = result.history_series(
-        lambda record: record["f"].mean(), channel="front", x="decision_count"
+        lambda record: record["f"].mean(), table="front", x="decision_count"
     )
     assert series.x.tolist() == [3.0]
     assert series.x_name == "Decisions"
 
 
-def test_callable_requires_channel_and_converts_invalid_returns():
+def test_callable_requires_table_and_converts_invalid_returns():
     result, history = _result(("front",))
     history.append_block("front", {"f": np.array([[1.0]])}, gen=2, fe=8)
 
-    with pytest.raises(ValidationError, match="requires channel"):
+    with pytest.raises(ValidationError, match="requires table"):
         result.history_series(lambda record: record["f"].mean())
     with pytest.raises(ValidationError, match="scalar number"):
-        result.history_series(lambda record: "not a number", channel="front")
+        result.history_series(lambda record: "not a number", table="front")
 
 
 def test_invalid_x_and_missing_history_raise():
@@ -178,11 +176,11 @@ def test_invalid_x_and_missing_history_raise():
         result.ctx,
         history=None,
     )
-    with pytest.raises(ValidationError, match=r"history_channels.*create_runtime"):
+    with pytest.raises(ValidationError, match=r"record.*create_runtime"):
         no_history.history_series("min_cv")
 
 
-def test_front_channel_supports_decision_count_axis():
+def test_front_table_supports_decision_count_axis():
     result, history = _result(("front",))
     history.append_block(
         "front", {"f": np.array([[1.0], [2.0]])}, gen=1, fe=2, decision_count=5

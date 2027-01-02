@@ -30,7 +30,7 @@ from _support.strategy_nodes import RefillingStrategy as RefillNode
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     ConfigurationCommittedEvent,
     Event,
@@ -49,31 +49,26 @@ from saealib.component import (
     register_role,
 )
 from saealib.component.parameters import runtime_parameters
-from saealib.evaluators import (
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
+from saealib.evaluator import (
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
 )
 from saealib.exceptions import ConfigurationError, EvaluationFatalError
-from saealib.execution._driver import _Runtime
-from saealib.execution._events import (
+from saealib.execution._event_delivery import (
     CollectionView,
     borrow_array,
     register_role_event,
     unregister_role_event,
 )
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
-)
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import _CloseRequestedError
-from saealib.execution.driving import (
-    Proposal,
-    StepStatus,
-)
 from saealib.execution.observation import _ReadOnlyCollection
+from saealib.execution.step_status import StepStatus
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import InequalityConstraint, Problem
+from saealib.strategy import Proposal
 
 # --------------------------------------------------------------- probe role
 

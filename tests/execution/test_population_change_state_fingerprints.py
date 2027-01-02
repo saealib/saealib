@@ -14,12 +14,12 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
 
 from saealib import (
-    GA,
-    DirectStrategy,
     Optimizer,
-    RandomInitializer,
     max_gen,
 )
+from saealib.algorithm import GA
+from saealib.initializer import Random
+from saealib.strategy import Direct
 
 
 class _Box:
@@ -180,8 +180,8 @@ def test_population_change_warning_fingerprints_nested_running_values(
 
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=StatefulGA()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=StatefulGA()),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
 

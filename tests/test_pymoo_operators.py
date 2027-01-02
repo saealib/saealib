@@ -1,4 +1,4 @@
-"""Tests for PymooCrossover / PymooMutation against the real pymoo library."""
+"""Tests for Pymoo / Pymoo against the real pymoo library."""
 
 from __future__ import annotations
 
@@ -14,22 +14,20 @@ from _support.operator_fixtures import two_parent_rows
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib import (
-    GA,
     CategoricalVariable,
     ConfigurationError,
     ContinuousVariable,
     IntegerVariable,
-    TournamentSelection,
-    TruncationSelection,
     minimize,
 )
-from saealib.crossover import PymooCrossover
-from saealib.mutation import PymooMutation
+from saealib.algorithm import GA, DuplicateElimination
+from saealib.parent_selection import Tournament
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.selection import SurvivorSelection
-from saealib.selection.dedup import DuplicateElimination
+from saealib.survivor_selection import SurvivorSelection, Truncation
 
 DIM = 6
 
@@ -58,7 +56,7 @@ class _CountedPM(PM):
         return super()._do(*args, **kwargs)
 
 
-class _BatchHookCrossover(PymooCrossover):
+class _BatchHookCrossover(_sl_crossover.Pymoo):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.post_batch_calls = 0
@@ -68,7 +66,7 @@ class _BatchHookCrossover(PymooCrossover):
         return offspring_batch
 
 
-class _BatchHookMutation(PymooMutation):
+class _BatchHookMutation(_sl_mutation.Pymoo):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.post_batch_calls = 0
@@ -79,13 +77,13 @@ class _BatchHookMutation(PymooMutation):
 
 
 # ---------------------------------------------------------------------------
-# PymooCrossover
+# Pymoo
 # ---------------------------------------------------------------------------
 
 
 class TestPymooCrossover:
     def test_output_shape(self):
-        op = PymooCrossover(SBX(eta=15))
+        op = _sl_crossover.Pymoo(SBX(eta=15))
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         lb = np.full(DIM, -1.0)
@@ -95,26 +93,26 @@ class TestPymooCrossover:
 
     def test_mirrors_pymoo_n_parents_n_children(self):
         pymoo_op = SBX()
-        op = PymooCrossover(pymoo_op)
+        op = _sl_crossover.Pymoo(pymoo_op)
         assert op.n_parents == pymoo_op.n_parents
         assert op.n_children == pymoo_op.n_offsprings
 
     def test_explicit_n_parents_n_children_override(self):
-        op = PymooCrossover(SBX(), n_parents=3, n_children=1)
+        op = _sl_crossover.Pymoo(SBX(), n_parents=3, n_children=1)
         assert op.n_parents == 3
         assert op.n_children == 1
 
     def test_prob_mirrors_pymoo_operator(self):
         pymoo_op = SBX(prob=0.75)
-        op = PymooCrossover(pymoo_op)
+        op = _sl_crossover.Pymoo(pymoo_op)
         assert op.prob == pytest.approx(pymoo_op.prob.value)
 
     def test_prob_override(self):
-        op = PymooCrossover(SBX(), prob=0.42)
+        op = _sl_crossover.Pymoo(SBX(), prob=0.42)
         assert op.prob == pytest.approx(0.42)
 
     def test_respects_bounds(self):
-        op = PymooCrossover(SBX(eta=5))
+        op = _sl_crossover.Pymoo(SBX(eta=5))
         rng = np.random.default_rng(1)
         lb = np.full(DIM, -1.0)
         ub = np.full(DIM, 1.0)
@@ -124,7 +122,7 @@ class TestPymooCrossover:
             assert np.all(c >= lb) and np.all(c <= ub)
 
     def test_offspring_differ_from_parents_over_repeated_calls(self):
-        op = PymooCrossover(SBX(eta=5))
+        op = _sl_crossover.Pymoo(SBX(eta=5))
         rng = np.random.default_rng(2)
         p = two_parent_rows(rng)
         lb = np.full(DIM, -1.0)
@@ -139,9 +137,9 @@ class TestPymooCrossover:
     def test_unbounded_call_raises(self):
         """pymoo operators such as SBX unconditionally read problem.xl/xu, so
         calling without bounds fails inside pymoo itself. saealib's own GA
-        always supplies bounds (ga.py's _route_crossover); this documents the
+        always supplies bounds (_ga.py's _route_crossover); this documents the
         requirement for direct callers instead of adding a defensive guard."""
-        op = PymooCrossover(SBX(eta=5))
+        op = _sl_crossover.Pymoo(SBX(eta=5))
         rng = np.random.default_rng(3)
         p = two_parent_rows(rng)
         with pytest.raises(TypeError):
@@ -150,7 +148,7 @@ class TestPymooCrossover:
     def test_crossover_batch_calls_do_once(self):
         n_pair = 5
         counted = _CountedSBX(eta=15)
-        op = PymooCrossover(counted)
+        op = _sl_crossover.Pymoo(counted)
         rng = np.random.default_rng(5)
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
         lb = np.full(DIM, -1.0)
@@ -166,7 +164,7 @@ class TestPymooCrossover:
         assert counted.n_do_calls == n_pair
 
     def test_crossover_batch_matches_single_crossover_at_n_pair_one(self):
-        op = PymooCrossover(SBX(eta=15))
+        op = _sl_crossover.Pymoo(SBX(eta=15))
         lb = np.full(DIM, -1.0)
         ub = np.full(DIM, 1.0)
         p = np.random.default_rng(6).uniform(-1.0, 1.0, size=(2, DIM))
@@ -183,7 +181,7 @@ class TestPymooCrossover:
         np.testing.assert_allclose(batch_result, single_result)
 
     def test_crossover_batch_output_shape(self):
-        op = PymooCrossover(SBX(eta=15))
+        op = _sl_crossover.Pymoo(SBX(eta=15))
         rng = np.random.default_rng(8)
         n_pair = 3
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -195,7 +193,7 @@ class TestPymooCrossover:
     def test_subdimensional_call_rebuilds_shim_problem(self):
         """A smaller dim slice (e.g. GA's per-type variable routing) works and
         does not reuse the wrong cached pymoo Problem shim."""
-        op = PymooCrossover(SBX(eta=5))
+        op = _sl_crossover.Pymoo(SBX(eta=5))
         rng = np.random.default_rng(3)
         p_full = rng.uniform(-1.0, 1.0, size=(2, DIM))
         lb_full = np.full(DIM, -1.0)
@@ -207,13 +205,13 @@ class TestPymooCrossover:
 
 
 # ---------------------------------------------------------------------------
-# PymooMutation
+# Pymoo
 # ---------------------------------------------------------------------------
 
 
 class TestPymooMutation:
     def test_output_shape(self):
-        op = PymooMutation(PM(eta=20))
+        op = _sl_mutation.Pymoo(PM(eta=20))
         rng = np.random.default_rng(0)
         p = rng.uniform(-1.0, 1.0, size=DIM)
         lb = np.full(DIM, -1.0)
@@ -222,7 +220,7 @@ class TestPymooMutation:
         assert m.shape == (DIM,)
 
     def test_prob_zero_returns_unchanged(self):
-        op = PymooMutation(PM(eta=20), prob=0.0)
+        op = _sl_mutation.Pymoo(PM(eta=20), prob=0.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(-1.0, 1.0, size=DIM)
         lb = np.full(DIM, -1.0)
@@ -231,7 +229,7 @@ class TestPymooMutation:
         np.testing.assert_array_equal(m, p)
 
     def test_prob_one_changes_over_repeated_calls(self):
-        op = PymooMutation(PM(eta=5), prob=1.0)
+        op = _sl_mutation.Pymoo(PM(eta=5), prob=1.0)
         rng = np.random.default_rng(1)
         p = rng.uniform(-1.0, 1.0, size=DIM)
         lb = np.full(DIM, -1.0)
@@ -247,11 +245,11 @@ class TestPymooMutation:
         """Regression guard: prob_var must stay None so GA's mixed-variable
         routing falls back to its own default instead of a foreign, possibly
         non-float pymoo.core.variable.Real value."""
-        op = PymooMutation(PM(eta=20, prob_var=0.3))
+        op = _sl_mutation.Pymoo(PM(eta=20, prob_var=0.3))
         assert op.prob_var is None
 
     def test_respects_bounds(self):
-        op = PymooMutation(PM(eta=5), prob=1.0)
+        op = _sl_mutation.Pymoo(PM(eta=5), prob=1.0)
         rng = np.random.default_rng(4)
         lb = np.full(DIM, -1.0)
         ub = np.full(DIM, 1.0)
@@ -263,7 +261,7 @@ class TestPymooMutation:
     def test_mutate_batch_calls_do_once(self):
         n = 6
         counted = _CountedPM(eta=20, prob_var=1.0)
-        op = PymooMutation(counted, prob=1.0)
+        op = _sl_mutation.Pymoo(counted, prob=1.0)
         rng = np.random.default_rng(9)
         candidates_batch = rng.uniform(-1.0, 1.0, size=(n, DIM))
         lb = np.full(DIM, -1.0)
@@ -279,8 +277,8 @@ class TestPymooMutation:
         assert counted.n_do_calls == n
 
     def test_mutate_derives_single_row_batch(self):
-        op = PymooMutation(PM(eta=20, prob_var=1.0), prob=1.0)
-        assert "mutate" not in vars(PymooMutation)
+        op = _sl_mutation.Pymoo(PM(eta=20, prob_var=1.0), prob=1.0)
+        assert "mutate" not in vars(_sl_mutation.Pymoo)
 
         lb = np.full(DIM, -1.0)
         ub = np.full(DIM, 1.0)
@@ -297,7 +295,7 @@ class TestPymooMutation:
 
     def test_mutate_batch_prob_zero_returns_unchanged_without_do_call(self):
         counted = _CountedPM(eta=20)
-        op = PymooMutation(counted, prob=0.0)
+        op = _sl_mutation.Pymoo(counted, prob=0.0)
         rng = np.random.default_rng(12)
         n = 5
         candidates_batch = rng.uniform(-1.0, 1.0, size=(n, DIM))
@@ -310,7 +308,7 @@ class TestPymooMutation:
 
     def test_mutate_batch_prob_one_mutates_all_rows_with_single_do_call(self):
         counted = _CountedPM(eta=20, prob_var=1.0)
-        op = PymooMutation(counted, prob=1.0)
+        op = _sl_mutation.Pymoo(counted, prob=1.0)
         rng = np.random.default_rng(13)
         n = 5
         candidates_batch = rng.uniform(-1.0, 1.0, size=(n, DIM))
@@ -324,7 +322,7 @@ class TestPymooMutation:
     def test_mutate_batch_fractional_prob_gates_rows_exactly(self):
         seed = 14
         counted = _CountedPM(eta=20, prob_var=1.0)
-        op = PymooMutation(counted, prob=0.5)
+        op = _sl_mutation.Pymoo(counted, prob=0.5)
         n = 8
         candidates_batch = np.random.default_rng(seed + 1).uniform(
             -1.0, 1.0, size=(n, DIM)
@@ -346,7 +344,7 @@ class TestPymooMutation:
         assert counted.n_do_calls == 1
 
     def test_mutate_batch_output_shape(self):
-        op = PymooMutation(PM(eta=20), prob=1.0)
+        op = _sl_mutation.Pymoo(PM(eta=20), prob=1.0)
         rng = np.random.default_rng(15)
         n = 4
         candidates_batch = rng.uniform(-1.0, 1.0, size=(n, DIM))
@@ -370,10 +368,10 @@ class TestPymooOperatorsEndToEnd:
             lb=[-5.0] * 5,
             ub=[5.0] * 5,
             algorithm=GA(
-                crossover=PymooCrossover(SBX(eta=15)),
-                mutation=PymooMutation(PM(eta=20)),
-                parent_selection=TournamentSelection(2),
-                survivor_selection=TruncationSelection(),
+                crossover=_sl_crossover.Pymoo(SBX(eta=15)),
+                mutation=_sl_mutation.Pymoo(PM(eta=20)),
+                parent_selection=Tournament(2),
+                survivor_selection=Truncation(),
             ),
             surrogate="rbf",
             max_fe=60,
@@ -479,10 +477,10 @@ class TestGABatchDispatch:
         counted_cx = _CountedSBX(eta=15)
         counted_mut = _CountedPM(eta=20)
         ga = GA(
-            crossover=PymooCrossover(counted_cx, prob=1.0),
-            mutation=PymooMutation(counted_mut, prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(counted_cx, prob=1.0),
+            mutation=_sl_mutation.Pymoo(counted_mut, prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         ctx = _make_continuous_ctx(n_pop=10)
         offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=13)
@@ -492,10 +490,10 @@ class TestGABatchDispatch:
 
     def test_tell_dense_replacement_does_not_extract_survivors(self, monkeypatch):
         ga = GA(
-            crossover=PymooCrossover(SBX(eta=15)),
-            mutation=PymooMutation(PM(eta=20)),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(SBX(eta=15)),
+            mutation=_sl_mutation.Pymoo(PM(eta=20)),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         ctx = _make_continuous_ctx(n_pop=10)
         offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
@@ -521,9 +519,9 @@ class TestGABatchDispatch:
         def run():
             ctx = _make_continuous_ctx(n_pop=10, seed=5)
             ga = GA(
-                crossover=PymooCrossover(SBX(eta=15)),
-                mutation=PymooMutation(PM(eta=20)),
-                parent_selection=TournamentSelection(2),
+                crossover=_sl_crossover.Pymoo(SBX(eta=15)),
+                mutation=_sl_mutation.Pymoo(PM(eta=20)),
+                parent_selection=Tournament(2),
                 survivor_selection=_SampledSurvivors(),
             )
             offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
@@ -543,10 +541,10 @@ class TestGABatchDispatch:
         counted_cx = _CountedSBX(eta=15)
         counted_mut = _CountedPM(eta=20)
         ga = GA(
-            crossover=PymooCrossover(counted_cx, prob=1.0),
-            mutation=PymooMutation(counted_mut, prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(counted_cx, prob=1.0),
+            mutation=_sl_mutation.Pymoo(counted_mut, prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             variation_execution="sequential",
         )
         n_offspring = 13
@@ -564,10 +562,10 @@ class TestGABatchDispatch:
         counted_cx = _CountedSBX(eta=15)
         counted_mut = _CountedPM(eta=20)
         ga = GA(
-            crossover=PymooCrossover(counted_cx, prob=1.0),
-            mutation=PymooMutation(counted_mut, prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(counted_cx, prob=1.0),
+            mutation=_sl_mutation.Pymoo(counted_mut, prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         ga.variation_execution = "sequential"
         n_offspring = 13
@@ -585,10 +583,10 @@ class TestGABatchDispatch:
         counted_cx = _CountedSBX(eta=15)
         counted_mut = _CountedPM(eta=20)
         ga = GA(
-            crossover=PymooCrossover(counted_cx, prob=1.0),
-            mutation=PymooMutation(counted_mut, prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(counted_cx, prob=1.0),
+            mutation=_sl_mutation.Pymoo(counted_mut, prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             variation_execution={"crossover": "sequential"},
         )
         n_offspring = 13
@@ -616,10 +614,10 @@ class TestGABatchDispatch:
     ):
         with pytest.raises(ConfigurationError, match="variation_execution"):
             GA(
-                crossover=PymooCrossover(SBX(eta=15), prob=1.0),
-                mutation=PymooMutation(PM(eta=20), prob=1.0),
-                parent_selection=TournamentSelection(2),
-                survivor_selection=TruncationSelection(),
+                crossover=_sl_crossover.Pymoo(SBX(eta=15), prob=1.0),
+                mutation=_sl_mutation.Pymoo(PM(eta=20), prob=1.0),
+                parent_selection=Tournament(2),
+                survivor_selection=Truncation(),
                 variation_execution=variation_execution,
             )
 
@@ -634,10 +632,10 @@ class TestGABatchDispatch:
     )
     def test_invalid_runtime_reassignment_fails_on_ask(self, variation_execution):
         ga = GA(
-            crossover=PymooCrossover(SBX(eta=15), prob=1.0),
-            mutation=PymooMutation(PM(eta=20), prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(SBX(eta=15), prob=1.0),
+            mutation=_sl_mutation.Pymoo(PM(eta=20), prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         ga.variation_execution = variation_execution
         with pytest.raises(ConfigurationError, match="variation_execution"):
@@ -649,8 +647,8 @@ class TestGABatchDispatch:
         ga = GA(
             crossover=crossover,
             mutation=mutation,
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         algorithm_ask(
             ga,
@@ -665,10 +663,10 @@ class TestGABatchDispatch:
         counted_cx = _CountedSBX(eta=15)
         counted_mut = _CountedPM(eta=20)
         ga = GA(
-            crossover=PymooCrossover(counted_cx, prob=1.0),
-            mutation=PymooMutation(counted_mut, prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(counted_cx, prob=1.0),
+            mutation=_sl_mutation.Pymoo(counted_mut, prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             variation_execution="sequential",
         )
         ctx = _make_mixed_ctx(n_pop=8)
@@ -686,10 +684,10 @@ class TestGABatchDispatch:
         counted_cx = _CountedSBX(eta=15)
         counted_mut = _CountedPM(eta=20)
         ga = GA(
-            crossover=PymooCrossover(counted_cx, prob=1.0),
-            mutation=PymooMutation(counted_mut, prob=1.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(counted_cx, prob=1.0),
+            mutation=_sl_mutation.Pymoo(counted_mut, prob=1.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         ctx = _make_mixed_ctx(n_pop=8)
         offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
@@ -712,13 +710,13 @@ class TestGABatchDispatch:
             mut_calls[0] += 1
             return offspring
 
-        crossover = PymooCrossover(SBX(eta=15), prob=1.0).with_post(cx_hook)
-        mutation = PymooMutation(PM(eta=20), prob=1.0).with_post(mut_hook)
+        crossover = _sl_crossover.Pymoo(SBX(eta=15), prob=1.0).with_post(cx_hook)
+        mutation = _sl_mutation.Pymoo(PM(eta=20), prob=1.0).with_post(mut_hook)
         ga = GA(
             crossover=crossover,
             mutation=mutation,
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         )
         ctx = _make_continuous_ctx(n_pop=10)
         algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=13)
@@ -736,10 +734,10 @@ class TestGABatchDispatch:
         _make_offspring's retry path."""
         de = DuplicateElimination(atol=1e-10, rtol=0.0, max_retries=3)
         ga = GA(
-            crossover=PymooCrossover(SBX(eta=15), prob=0.0),
-            mutation=PymooMutation(PM(eta=20), prob=0.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(SBX(eta=15), prob=0.0),
+            mutation=_sl_mutation.Pymoo(PM(eta=20), prob=0.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             duplicate_elimination=de,
         )
         ctx = _make_continuous_ctx(n_pop=10)
@@ -753,10 +751,10 @@ class TestGABatchDispatch:
         exercising the populated-batch path inside _make_offspring's retry."""
         de = DuplicateElimination(atol=1e-10, rtol=0.0, max_retries=3)
         ga = GA(
-            crossover=PymooCrossover(SBX(eta=15), prob=1.0),
-            mutation=PymooMutation(PM(eta=20), prob=0.0),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            crossover=_sl_crossover.Pymoo(SBX(eta=15), prob=1.0),
+            mutation=_sl_mutation.Pymoo(PM(eta=20), prob=0.0),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
             duplicate_elimination=de,
         )
         ctx = _make_continuous_ctx(n_pop=10, identical=True)
@@ -767,7 +765,7 @@ class TestGABatchDispatch:
 def test_used_mutation_round_trips_with_cached_bounds():
     import pickle
 
-    mutation = PymooMutation(PM())
+    mutation = _sl_mutation.Pymoo(PM())
     values = np.array([[0.5, 0.7]])
     bounds = (np.zeros(2), np.ones(2))
     mutation.mutate_batch(values, bounds, rng=np.random.default_rng(1))
@@ -782,7 +780,7 @@ def test_pymoo_polynomial_mutation_is_finite_for_fractional_eta_out_of_bounds() 
     values = np.random.default_rng(12).uniform(-8.0, 8.0, size=(32, 4))
     lower = np.full(4, -5.0)
     upper = np.full(4, 5.0)
-    operator = PymooMutation(PM(eta=15.5, prob_var=1.0), prob=1.0)
+    operator = _sl_mutation.Pymoo(PM(eta=15.5, prob_var=1.0), prob=1.0)
     with np.errstate(all="ignore"):
         result = operator.mutate_batch(
             values, (lower, upper), rng=np.random.default_rng(3)
@@ -811,7 +809,7 @@ def test_pymoo_crossover_clips_parents_and_returns_operator_children() -> None:
     parents = np.array([[[2.0, -2.0], [-3.0, 4.0]]])
     lower = np.full(2, -1.0)
     upper = np.full(2, 1.0)
-    children = PymooCrossover(operator).crossover_batch(
+    children = _sl_crossover.Pymoo(operator).crossover_batch(
         parents, (lower, upper), rng=np.random.default_rng(0)
     )
     assert np.all(operator.seen[0] >= -1.0) and np.all(operator.seen[0] <= 1.0)
@@ -832,7 +830,7 @@ def test_pymoo_mutation_clips_selected_inputs_and_returns_operator_children() ->
     values = np.array([[2.0, -2.0]])
     lower = np.full(2, -1.0)
     upper = np.full(2, 1.0)
-    result = PymooMutation(operator, prob=1.0).mutate_batch(
+    result = _sl_mutation.Pymoo(operator, prob=1.0).mutate_batch(
         values, (lower, upper), rng=np.random.default_rng(0)
     )
     np.testing.assert_array_equal(operator.seen[0], [[1.0, -1.0]])

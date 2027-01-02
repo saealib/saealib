@@ -14,11 +14,11 @@ related_layers: [layer2, layer3]
    saealib.PymooProblem
    saealib.InequalityConstraint
    saealib.EqualityConstraint
-   saealib.ViolationAggregator
-   saealib.Repair
-   saealib.BoundReflect
-   saealib.BoundReinit
-   saealib.GradientRepair
+   saealib.problem.ViolationAggregator
+   saealib.repair.Repair
+   saealib.repair.BoundReflect
+   saealib.repair.BoundReinit
+   saealib.repair.Gradient
 ```
 
 ```{eval-rst}

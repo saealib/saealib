@@ -8,14 +8,19 @@ from _evaluator_limits import _runtime_configured
 from _support.problems import sphere_problem_bounded_by_five as _problem
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_fe
-from saealib.execution.driving import (
+from saealib import max_fe
+from saealib.core import RoleCallEvent
+from saealib.evaluator import Serial
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
+from saealib.strategy import Proposal
 
 
 def test_two_islands_on_one_problem_share_their_stop_count() -> None:
@@ -24,7 +29,7 @@ def test_two_islands_on_one_problem_share_their_stop_count() -> None:
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_fe(6),
             problem=shared,
         )
@@ -33,7 +38,7 @@ def test_two_islands_on_one_problem_share_their_stop_count() -> None:
     runtime = _runtime_configured(
         Islands(islands, migration_interval=0),
         base,
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     try:
@@ -62,7 +67,7 @@ def test_a_shared_problem_stop_condition_sees_a_siblings_charges() -> None:
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=condition(index),
             problem=shared,
         )
@@ -71,7 +76,7 @@ def test_a_shared_problem_stop_condition_sees_a_siblings_charges() -> None:
     runtime = _runtime_configured(
         Islands(islands, migration_interval=0),
         base,
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     try:
@@ -140,20 +145,20 @@ def test_a_stop_decision_is_reused_only_while_observation_and_count_are_unchange
     shared = base.derive()
     first = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=condition,
         problem=shared,
     )
     second = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_fe(100),
         problem=shared,
     )
     runtime = _runtime_configured(
         _SiblingHolder(first, second),
         base,
-        SerialEvaluator(),
+        Serial(),
         seed=2,
     )
     runtime.callbacks.register(RoleCallEvent, lambda event: None)

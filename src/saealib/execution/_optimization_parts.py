@@ -10,7 +10,7 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree
-from saealib.execution.driving import OPTIMIZATION_ROLE
+from saealib.execution.optimizer import OPTIMIZATION_ROLE
 
 
 @dataclass(frozen=True)
@@ -111,7 +111,7 @@ def _prepare_child_comparators(
         component = tree[position]
         if entering is not None and id(component) not in entering:
             continue
-        from saealib.execution._bindings import _ensure_comparator
+        from saealib.execution._composition_defaults import _ensure_comparator
 
         if not hasattr(component, "comparator"):
             continue

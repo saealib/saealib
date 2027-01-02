@@ -13,17 +13,22 @@ from _support.problems import branch_sphere_problem, shifted_maximise_sphere_pro
 from _support.runtime_control import drive_to_finish
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import Problem, RandomInitializer, SerialEvaluator, max_gen
+from saealib import (
+    Problem,
+    max_gen,
+)
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer, Random
 from saealib.population import Population
 
 
@@ -125,7 +130,7 @@ def test_take_skips_ids_already_in_archive_and_adds_child_rows_once() -> None:
     problem = branch_sphere_problem(2)
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(3),
         problem=problem,
     )
@@ -218,7 +223,7 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
             termination=max_gen(1),
         ),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=9,
     )
     box["runtime"] = runtime
@@ -392,7 +397,7 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
                 "objective_source": np.uint8(
                     OBJECTIVE_SOURCE_CODES["surrogate"]
                     if not missing
-                    else OBJECTIVE_SOURCE_CODES[TRUE]
+                    else OBJECTIVE_SOURCE_CODES["true"]
                 ),
                 "genome": self.problem.space.sample(1, self.rng).take([0]),
             }
@@ -403,7 +408,7 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
 
     return Optimizer(
         strategy=Predicted(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
 
@@ -517,14 +522,14 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
             entry["x"] = x
             entry["f"] = np.asarray([float(np.sum(x * x))])
             entry["id"] = np.int64(target["id"])
-            entry["objective_source"] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
+            entry["objective_source"] = np.uint8(OBJECTIVE_SOURCE_CODES["true"])
             entry["genome"] = self.problem.space.sample(1, self.rng).take([0])
             archive.add(entry)
             return population
 
     inner = Optimizer(
         strategy=DuplicateIdStrategy(),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     box: dict[str, Any] = {}
@@ -567,8 +572,8 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
 ) -> None:
     from _support.strategy_builders import baseline_ga
 
-    from saealib import DirectStrategy, max_fe
-    from saealib.execution.driving import Proposal
+    from saealib import max_fe
+    from saealib.strategy import Direct, Proposal
 
     calls = [0]
 
@@ -593,12 +598,12 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
             return candidates
 
     inner = Optimizer(
-        strategy=DirectStrategy(2, algorithm=baseline_ga(problem)),
+        strategy=Direct(2, algorithm=baseline_ga(problem)),
         initializer=Fixed(),
         termination=max_gen(0),
     )
 
-    class Taker(DirectStrategy):
+    class Taker(Direct):
         def __init__(self, algorithm, template):
             super().__init__(2, algorithm=algorithm)
             self.template = template

@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _class_path
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 
 
@@ -98,7 +99,7 @@ def _settings_value(value: Any, active: set[int]) -> Any:
     active.add(identifier)
     try:
         return {
-            "type": f"{value_type.__module__}.{value_type.__qualname__}",
+            "type": _class_path(value_type),
             "attributes": {
                 name: _settings_value(item, active) for name, item in attrs.items()
             },
@@ -114,7 +115,7 @@ def _partial_view(value: functools.partial, active: set[int]) -> Any:
     active.add(identifier)
     try:
         return {
-            "type": f"{type(value).__module__}.{type(value).__qualname__}",
+            "type": _class_path(type(value)),
             "func": _settings_value(value.func, active),
             "args": [_settings_value(item, active) for item in value.args],
             "keywords": {

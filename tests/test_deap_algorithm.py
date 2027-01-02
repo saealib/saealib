@@ -21,7 +21,7 @@ from _support.rng import numpy_global_state_equals  # noqa: E402
 from _support.rng import restore_global_rngs as restore_global_rngs  # noqa: E402
 from deap import cma  # noqa: E402
 
-from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
+from saealib.algorithm import DeapGenerateUpdate  # noqa: E402
 from saealib.exceptions import ConfigurationError  # noqa: E402
 from saealib.population import (  # noqa: E402
     Archive,
@@ -48,9 +48,7 @@ def _problem(dim: int = 3) -> Problem:
     )
 
 
-def _state(
-    algo: DeapGenerateUpdateAlgorithm, problem: Problem, seed: int
-) -> StandaloneState:
+def _state(algo: DeapGenerateUpdate, problem: Problem, seed: int) -> StandaloneState:
     attrs = [
         PopulationAttribute("x", float, (problem.dim,), default=np.nan),
         PopulationAttribute("f", float, (1,), default=np.nan),
@@ -78,9 +76,7 @@ def _run(
     seed: int, rounds: int = 8
 ) -> tuple[np.ndarray, list[float], np.ndarray, np.ndarray]:
     problem = _problem()
-    algo = DeapGenerateUpdateAlgorithm(
-        cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8)
-    )
+    algo = DeapGenerateUpdate(cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8))
     state = _state(algo, problem, seed)
     provider = _Provider()
     best: list[float] = []
@@ -144,7 +140,7 @@ class _BothGlobalsStrategy:
 def _both_globals_draws(run_seed: int, initial_state: int) -> tuple[Any, Any]:
     problem = _problem()
     strategy = _BothGlobalsStrategy()
-    algo = DeapGenerateUpdateAlgorithm(cast(Any, strategy))
+    algo = DeapGenerateUpdate(cast(Any, strategy))
     state = _state(algo, problem, run_seed)
     random.seed(initial_state)
     np.random.seed(initial_state)  # noqa: NPY002
@@ -188,7 +184,7 @@ def test_generate_and_update_restore_both_globals_when_the_strategy_raises(
         strategy.fail_generate = True
     else:
         strategy.fail_update = True
-    algo = DeapGenerateUpdateAlgorithm(cast(Any, strategy))
+    algo = DeapGenerateUpdate(cast(Any, strategy))
     state = _state(algo, problem, 7)
 
     def check_restored(call: Any) -> None:
@@ -216,7 +212,7 @@ def test_generate_and_update_restore_both_globals_when_the_strategy_raises(
 
 def test_partial_tell_is_rejected_by_default():
     problem = _problem()
-    algo = DeapGenerateUpdateAlgorithm(cma.Strategy([0.0] * problem.dim, 1.0))
+    algo = DeapGenerateUpdate(cma.Strategy([0.0] * problem.dim, 1.0))
     state = _state(algo, problem, 3)
     offspring = algorithm_ask(algo, state)
     offspring.update_array("f", np.array([problem.func(row) for row in offspring.x]))
@@ -226,9 +222,7 @@ def test_partial_tell_is_rejected_by_default():
 
 def test_deap_tell_preserves_objective_source_column():
     problem = _problem()
-    algo = DeapGenerateUpdateAlgorithm(
-        cma.Strategy([0.0] * problem.dim, 1.0, lambda_=8)
-    )
+    algo = DeapGenerateUpdate(cma.Strategy([0.0] * problem.dim, 1.0, lambda_=8))
     state = _state(algo, problem, 5)
     offspring = algorithm_ask(algo, state)
     offspring.update_array("f", np.array([problem.func(row) for row in offspring.x]))
@@ -253,7 +247,7 @@ def test_missing_deap_has_install_command(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(builtins, "__import__", blocked)
     with pytest.raises(ImportError, match=r"pip install.*deap"):
-        DeapGenerateUpdateAlgorithm(cast(Any, object()))
+        DeapGenerateUpdate(cast(Any, object()))
 
 
 def _constrained_problem() -> Problem:
@@ -285,9 +279,7 @@ def _multi_objective_problem() -> Problem:
     "problem", [_constrained_problem(), _multi_objective_problem()]
 )
 def test_an_unsupported_deap_problem_is_refused_by_the_declaration(problem: Problem):
-    algo = DeapGenerateUpdateAlgorithm(
-        cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8)
-    )
+    algo = DeapGenerateUpdate(cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8))
     with pytest.raises(ConfigurationError):
         algo.check_problem(problem, 8)
     assert algo._fitness_class is None
@@ -295,9 +287,7 @@ def test_an_unsupported_deap_problem_is_refused_by_the_declaration(problem: Prob
 
 def test_the_deap_fitness_type_is_created_on_the_ask_path():
     problem = _problem()
-    algo = DeapGenerateUpdateAlgorithm(
-        cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8)
-    )
+    algo = DeapGenerateUpdate(cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8))
     state = _state(algo, problem, 3)
     assert algo._fitness_class is None
     algorithm_ask(algo, state, _Provider())

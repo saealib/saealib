@@ -7,28 +7,32 @@ import pytest
 from _support.runtime_control import run_runtime_to_end
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    LocalSurrogateManager,
-    MeanPrediction,
-    MutationUniform,
-    OptimizationStrategy,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RandomInitializer,
-    RBFSurrogate,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
 )
-from saealib.evaluators import SerialEvaluator
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
+from saealib.crossover import BLXAlpha
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    OptimizationStrategy,
+    PreSelection,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _sphere_problem() -> Problem:
@@ -44,25 +48,25 @@ def _sphere_problem() -> Problem:
 
 def _ga(prob_var: float = 0.2) -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=prob_var),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=prob_var),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
-def _rbf() -> RBFSurrogate:
-    return RBFSurrogate(GaussianKernel())
+def _rbf() -> RBF:
+    return RBF(Gaussian())
 
 
-def _manager(surrogate: RBFSurrogate | None = None) -> GlobalSurrogateManager:
-    return GlobalSurrogateManager(_rbf() if surrogate is None else surrogate)
+def _manager(surrogate: RBF | None = None) -> Global:
+    return Global(_rbf() if surrogate is None else surrogate)
 
 
 def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
-    class RecordingIB(IndividualBasedStrategy):
+    class RecordingIB(IndividualBased):
         def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
@@ -90,10 +94,10 @@ def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
+    run_runtime_to_end(opt.create_runtime(evaluator=Serial(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -101,7 +105,7 @@ def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
 def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
-    class RecordingGB(GenerationBasedStrategy):
+    class RecordingGB(GenerationBased):
         def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
@@ -129,10 +133,10 @@ def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
+    run_runtime_to_end(opt.create_runtime(evaluator=Serial(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -140,7 +144,7 @@ def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
 def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
-    class RecordingPS(PreSelectionStrategy):
+    class RecordingPS(PreSelection):
         def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
@@ -169,10 +173,10 @@ def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=strategy,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
+    run_runtime_to_end(opt.create_runtime(evaluator=Serial(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
 
@@ -180,19 +184,19 @@ def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
 def test_pre_run_child_assignment_takes_effect_on_new_runtime() -> None:
     opt = Optimizer(
         problem=_sphere_problem(),
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.5,
             algorithm=_ga(prob_var=0.123),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         ),
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    first_runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=3)
+    first_runtime = opt.create_runtime(evaluator=Serial(), seed=3)
     try:
         opt.strategy.algorithm = _ga(prob_var=0.789)
-        second_runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=3)
+        second_runtime = opt.create_runtime(evaluator=Serial(), seed=3)
         try:
             assert (
                 first_runtime.optimizer.strategy.algorithm.mutation.prob_var
@@ -212,14 +216,14 @@ def test_optimizer_places_algorithm_surrogate_manager_and_acquisition() -> None:
     alg = _ga(prob_var=0.3)
     mgr = _manager()
     acq = MeanPrediction()
-    base = IndividualBasedStrategy(0.5)
+    base = IndividualBased(0.5)
     opt = Optimizer(
         problem=_sphere_problem(),
         strategy=base,
         algorithm=alg,
         surrogate=mgr,
         acquisition=acq,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     assert opt.strategy is not base
@@ -229,23 +233,23 @@ def test_optimizer_places_algorithm_surrogate_manager_and_acquisition() -> None:
     assert opt.strategy.algorithm is alg
     assert opt.strategy.surrogate_manager is mgr
     assert opt.strategy.acquisition is acq
-    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
+    run_runtime_to_end(opt.create_runtime(evaluator=Serial(), seed=5))
 
 
 def test_optimizer_wraps_bare_surrogate_in_default_manager() -> None:
     surrogate = _rbf()
     opt = Optimizer(
         problem=_sphere_problem(),
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         algorithm=_ga(),
         surrogate=surrogate,
         acquisition=MeanPrediction(),
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    assert isinstance(opt.strategy.surrogate_manager, LocalSurrogateManager)
+    assert isinstance(opt.strategy.surrogate_manager, Local)
     assert opt.strategy.surrogate_manager.surrogate is surrogate
-    run_runtime_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
+    run_runtime_to_end(opt.create_runtime(evaluator=Serial(), seed=5))
 
 
 def test_optimizer_with_omitted_strategy_builds_default_and_places_children() -> None:
@@ -257,22 +261,22 @@ def test_optimizer_with_omitted_strategy_builds_default_and_places_children() ->
         algorithm=alg,
         surrogate=surrogate,
         acquisition=acq,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
-    runtime = opt.create_runtime(evaluator=SerialEvaluator(), seed=5)
+    runtime = opt.create_runtime(evaluator=Serial(), seed=5)
     try:
         placed = runtime.optimizer.strategy
-        assert isinstance(placed, IndividualBasedStrategy)
+        assert isinstance(placed, IndividualBased)
         assert placed.algorithm.mutation.prob_var == pytest.approx(0.42)
-        assert isinstance(placed.surrogate_manager, LocalSurrogateManager)
+        assert isinstance(placed.surrogate_manager, Local)
         assert isinstance(placed.acquisition, MeanPrediction)
     finally:
         runtime.close()
 
 
 def test_optimizer_copies_strategy_before_a_surrogate_can_be_placed() -> None:
-    shared = IndividualBasedStrategy()
+    shared = IndividualBased()
     opt = Optimizer(strategy=shared, surrogate=_rbf())
 
     opt.strategy.algorithm = _ga()
@@ -280,14 +284,14 @@ def test_optimizer_copies_strategy_before_a_surrogate_can_be_placed() -> None:
 
 
 def test_optimizer_copy_rule_keeps_shared_strategy_unchanged() -> None:
-    shared = IndividualBasedStrategy(0.5)
+    shared = IndividualBased(0.5)
     opt_a = Optimizer(
         problem=_sphere_problem(),
         strategy=shared,
         algorithm=_ga(prob_var=0.15),
         surrogate=_manager(),
         acquisition=MeanPrediction(),
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     opt_b = Optimizer(
@@ -296,7 +300,7 @@ def test_optimizer_copy_rule_keeps_shared_strategy_unchanged() -> None:
         algorithm=_ga(prob_var=0.85),
         surrogate=_manager(),
         acquisition=MeanPrediction(),
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     assert shared.algorithm is None
@@ -307,13 +311,13 @@ def test_optimizer_copy_rule_keeps_shared_strategy_unchanged() -> None:
     assert opt_a.strategy is not opt_b.strategy
     assert opt_a.strategy.algorithm.mutation.prob_var == pytest.approx(0.15)
     assert opt_b.strategy.algorithm.mutation.prob_var == pytest.approx(0.85)
-    run_runtime_to_end(opt_a.create_runtime(evaluator=SerialEvaluator(), seed=9))
-    run_runtime_to_end(opt_b.create_runtime(evaluator=SerialEvaluator(), seed=9))
+    run_runtime_to_end(opt_a.create_runtime(evaluator=Serial(), seed=9))
+    run_runtime_to_end(opt_b.create_runtime(evaluator=Serial(), seed=9))
 
     plain_opt = Optimizer(
         problem=_sphere_problem(),
         strategy=shared,
-        initializer=RandomInitializer(6, 4),
+        initializer=Random(6, 4),
         termination=max_gen(2),
     )
     assert plain_opt.strategy is shared
@@ -327,34 +331,32 @@ def test_optimizer_refuses_missing_and_occupied_positions() -> None:
     with pytest.raises(ConfigurationError, match=r"BareStrategy.*algorithm"):
         Optimizer(problem, strategy=BareStrategy(), algorithm=_ga())
 
-    with pytest.raises(ConfigurationError, match=r"DirectStrategy.*surrogate"):
-        Optimizer(problem, strategy=DirectStrategy(), surrogate=_rbf())
+    with pytest.raises(ConfigurationError, match=r"Direct.*surrogate"):
+        Optimizer(problem, strategy=Direct(), surrogate=_rbf())
 
-    with pytest.raises(ConfigurationError, match=r"DirectStrategy.*acquisition"):
-        Optimizer(problem, strategy=DirectStrategy(), acquisition=MeanPrediction())
+    with pytest.raises(ConfigurationError, match=r"Direct.*acquisition"):
+        Optimizer(problem, strategy=Direct(), acquisition=MeanPrediction())
 
-    with pytest.raises(ConfigurationError, match=r"DirectStrategy.*algorithm"):
-        Optimizer(problem, strategy=DirectStrategy(algorithm=_ga()), algorithm=_ga())
+    with pytest.raises(ConfigurationError, match=r"Direct.*algorithm"):
+        Optimizer(problem, strategy=Direct(algorithm=_ga()), algorithm=_ga())
 
-    with pytest.raises(ConfigurationError, match=r"IndividualBasedStrategy.*surrogate"):
+    with pytest.raises(ConfigurationError, match=r"IndividualBased.*surrogate"):
         Optimizer(
             problem,
-            strategy=IndividualBasedStrategy(surrogate_manager=_manager()),
+            strategy=IndividualBased(surrogate_manager=_manager()),
             surrogate=_rbf(),
         )
 
-    with pytest.raises(
-        ConfigurationError, match=r"IndividualBasedStrategy.*acquisition"
-    ):
+    with pytest.raises(ConfigurationError, match=r"IndividualBased.*acquisition"):
         Optimizer(
             problem,
-            strategy=IndividualBasedStrategy(acquisition=MeanPrediction()),
+            strategy=IndividualBased(acquisition=MeanPrediction()),
             acquisition=MeanPrediction(),
         )
 
-    with pytest.raises(ConfigurationError, match=r"surrogate.*IndividualBasedStrategy"):
+    with pytest.raises(ConfigurationError, match=r"surrogate.*IndividualBased"):
         Optimizer(
             problem,
-            strategy=IndividualBasedStrategy(),
+            strategy=IndividualBased(),
             surrogate=object(),
         )

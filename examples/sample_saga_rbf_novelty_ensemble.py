@@ -2,9 +2,9 @@
 
 Demonstrates exploration-exploitation balance by combining a regression
 surrogate (RBF, exploitation) with a novelty acquisition (exploration) via
-CompositeSurrogateManager and CompositeAcquisition.
+Composite and Composite.
 
-The objective channel supplies the predicted objective values.
+The objective prediction quantity supplies the predicted objective values.
 """
 
 import logging
@@ -12,28 +12,10 @@ import logging
 import numpy as np
 from opfunu.cec_based import cec2015
 
-from saealib import (
-    GA,
-    CompositeSurrogateManager,
-    CrossoverBLXAlpha,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MutationUniform,
-    NoveltyAcquisition,
-    Optimizer,
-    Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
-    max_fe,
-)
-from saealib.acquisition import CompositeAcquisition, MeanPrediction
-from saealib.surrogate.manager import GlobalSurrogateManager, rank_weighted_combine
+import saealib as sl
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate").setLevel(logging.CRITICAL)
 
 
 def main():
@@ -50,7 +32,7 @@ def main():
     # benchmark function
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -58,36 +40,40 @@ def main():
         lb=lb,
         ub=ub,
     )
-    initializer = LHSInitializer(
+    initializer = sl.initializer.LHS(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
     )
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = Termination(max_fe(200 * dim))
-    strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
+    strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
-    surrogate_manager = CompositeSurrogateManager(
+    surrogate_manager = sl.surrogate.manager.Composite(
         managers={
-            "objective": GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel())),
-            "novelty": GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel())),
+            "objective": sl.surrogate.manager.Global(
+                sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+            ),
+            "novelty": sl.surrogate.manager.Global(
+                sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+            ),
         }
     )
-    acquisition = CompositeAcquisition(
+    acquisition = sl.acquisition.Composite(
         acquisitions={
-            "objective": MeanPrediction(),
-            "novelty": NoveltyAcquisition(k=novelty_k),
+            "objective": sl.acquisition.MeanPrediction(),
+            "novelty": sl.acquisition.Novelty(k=novelty_k),
         },
-        combine_fn=rank_weighted_combine(
+        combine_fn=sl.surrogate.manager.rank_weighted_combine(
             np.array([1.0 - novelty_weight, novelty_weight])
         ),
     )
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,

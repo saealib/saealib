@@ -6,7 +6,7 @@ from saealib.population.genome import (
     PermutationBatch,
     VariableLengthBatch,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     ColumnStore,
     PopulationAttribute,
     Individual,
@@ -14,24 +14,26 @@ from saealib.population.population import (
     bind_property,
     bind_property_array,
 )
-from saealib.population.archive import (
+from saealib.population._archive import (
     Archive,
-    ArchiveMixin,
     ParetoArchive,
-    ParetoMixin,
 )
 
 __all__ = [
     "Archive",
-    "ArchiveMixin",
     "DenseVectorBatch",
     "GenomeBatch",
     "Individual",
     "ObjectBatch",
     "ParetoArchive",
-    "ParetoMixin",
     "PermutationBatch",
     "Population",
     "PopulationAttribute",
     "VariableLengthBatch",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

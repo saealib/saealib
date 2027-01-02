@@ -10,31 +10,38 @@ from _support.component_fixtures import FixedRows
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
-    GA,
-    Algorithm,
     ContinuousVariable,
-    Crossover,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    EvaluateAll,
     IntegerVariable,
-    LHSInitializer,
-    Mutation,
-    MutationGaussian,
-    MutationUniform,
     Optimizer,
     Problem,
-    RandomInitializer,
-    Repair,
-    SequentialSelection,
-    SingleObjectiveComparator,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
     standalone,
 )
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.algorithm import (
+    GA,
+    Algorithm,
+)
+from saealib.comparator import SingleObjective
+from saealib.crossover import BLXAlpha, Crossover
+from saealib.evaluation_planner import EvaluateAll
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import (
+    LHS,
+    Random,
+)
+from saealib.mutation import (
+    Gaussian,
+    Mutation,
+    Uniform,
+)
+from saealib.parent_selection import (
+    Sequential,
+    Tournament,
+)
 from saealib.population import Population, PopulationAttribute
+from saealib.repair import Repair
+from saealib.strategy import Direct, Proposal
+from saealib.survivor_selection import Truncation
 
 
 def _continuous_problem() -> Problem:
@@ -48,10 +55,10 @@ def _ga(
     population_size: int | None = None,
 ) -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4) if crossover is None else crossover,
-        MutationUniform(prob_var=0.3) if mutation is None else mutation,
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4) if crossover is None else crossover,
+        Uniform(prob_var=0.3) if mutation is None else mutation,
+        Sequential(),
+        Truncation(),
         population_size=population_size,
     )
 
@@ -107,8 +114,8 @@ def test_repairs_run_once_per_candidate_after_variation_and_before_projection(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
-        initializer=LHSInitializer(2, 2),
+        strategy=Direct(n_offspring=2, algorithm=algorithm),
+        initializer=LHS(2, 2),
         termination=max_gen(2),
         repair=RecordingRepair(),
     )
@@ -167,12 +174,12 @@ def test_custom_algorithm_candidates_are_clipped_at_the_ask_exit(
 
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=2,
             algorithm=RawProposal(),
             evaluation_planner=RecordingPlanner(),
         ),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=5) as runtime:
@@ -220,12 +227,12 @@ def test_exit_projection_rounds_integer_variables_after_repair(checked_runtime) 
 
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=2,
             algorithm=RawProposal(),
             evaluation_planner=RecordingPlanner(),
         ),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=6) as runtime:
@@ -260,8 +267,8 @@ def test_optimizer_repair_part_sees_out_of_bounds_custom_proposal_once(
 
     optimizer = Optimizer(
         _continuous_problem(),
-        strategy=DirectStrategy(n_offspring=2, algorithm=RawProposal()),
-        initializer=LHSInitializer(2, 2),
+        strategy=Direct(n_offspring=2, algorithm=RawProposal()),
+        initializer=LHS(2, 2),
         termination=max_gen(2),
         repair=CountingRepair(),
     )
@@ -329,12 +336,12 @@ def test_nested_algorithm_ask_repairs_once_at_outermost_exit(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=2,
             algorithm=OuterAlgorithm(),
             evaluation_planner=RecordingPlanner(),
         ),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_gen(3),
         repair=HalfRepair(),
     )
@@ -401,7 +408,7 @@ def test_nested_solve_repairs_once_at_each_independent_ask(checked_runtime) -> N
         ub=[10.0, 10.0],
     )
     template = Optimizer(
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=1,
             algorithm=RawProposal(),
             evaluation_planner=RecordingPlanner(),
@@ -412,7 +419,7 @@ def test_nested_solve_repairs_once_at_each_independent_ask(checked_runtime) -> N
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=1,
             algorithm=SolvingAlgorithm(template),
             evaluation_planner=RecordingPlanner(),
@@ -485,12 +492,12 @@ def test_ask_exit_repair_skips_rows_carrying_objectives(checked_runtime) -> None
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=2,
             algorithm=StoredAndNewRows(),
             evaluation_planner=RecordingPlanner(),
         ),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_gen(3),
         repair=HalfRepair(),
     )
@@ -517,10 +524,10 @@ def test_standalone_ask_projects_and_rounds_candidates() -> None:
         ub=[1.0, 1.0],
     )
     ga = GA(
-        CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        MutationGaussian(prob=1.0, prob_var=1.0, sigma=2.0),
-        TournamentSelection(2),
-        TruncationSelection(),
+        BLXAlpha(prob=1.0, alpha=0.4),
+        Gaussian(prob=1.0, prob_var=1.0, sigma=2.0),
+        Tournament(2),
+        Truncation(),
     )
     out_of_bounds = 0
     for seed in range(10):
@@ -530,7 +537,7 @@ def test_standalone_ask_projects_and_rounds_candidates() -> None:
                 population,
                 None,
                 n_offspring=4,
-                comparator=SingleObjectiveComparator(),
+                comparator=SingleObjective(),
             )
             x = np.asarray(candidates.get_array("x"), dtype=float)
             out_of_bounds += int(np.sum(np.any((x < -1.0) | (x > 1.0), axis=1)))
@@ -561,7 +568,7 @@ def test_standalone_ask_projects_and_rounds_candidates() -> None:
             population,
             None,
             n_offspring=1,
-            comparator=SingleObjectiveComparator(),
+            comparator=SingleObjective(),
         )
     np.testing.assert_array_equal(
         np.asarray(candidates.get_array("x"), dtype=float), [[2.0, 0.2]]
@@ -638,12 +645,12 @@ def test_ga_subclass_column_from_repair_candidate_matches_exit_repaired_x(
 
     optimizer = Optimizer(
         _continuous_problem(),
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=ColumnGA(
-                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                BLXAlpha(prob=0.0, alpha=0.4),
                 ConstantMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Sequential(),
+                Truncation(),
                 population_size=2,
             ),
             evaluation_planner=RecordingPlanner(),
@@ -682,7 +689,7 @@ def test_custom_strategy_calls_see_repaired_candidates_before_planning(
             )
             return super().plan(candidates, acquisition)
 
-    class RawAskStrategy(DirectStrategy):
+    class RawAskStrategy(Direct):
         def propose(self, population, archive, *, limit, comparator=None):
             del limit
             candidates = self.algorithm.ask(
@@ -714,7 +721,7 @@ def test_custom_strategy_calls_see_repaired_candidates_before_planning(
             algorithm=_ga(population_size=2),
             evaluation_planner=RecordingPlanner(),
         ),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(3),
         repair=ClampRepair(),
     )

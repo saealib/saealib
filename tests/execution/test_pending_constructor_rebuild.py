@@ -10,26 +10,28 @@ from _support.narrowing import require
 from _support.run_copies import run_copy
 
 from saealib import (
-    GA,
-    Controller,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    MutationUniform,
     Optimizer,
     Problem,
-    RandomInitializer,
     ReplaceComponent,
-    SequentialSelection,
     SetParameter,
-    Transition,
-    TransitionContext,
-    TruncationSelection,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
+from saealib.controller import Controller
+from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
+from saealib.transition import (
+    Transition,
+    TransitionContext,
+)
 
 
 class _Sibling(Component):
@@ -40,7 +42,7 @@ class _Sibling(Component):
 
 
 @runtime_parameters("payload")
-class _PayloadMutation(MutationUniform):
+class _PayloadMutation(Uniform):
     """Mutation with a declared mutable runtime value."""
 
     def __init__(self, prob: float = 1.0, *, payload: Any = None) -> None:
@@ -49,7 +51,7 @@ class _PayloadMutation(MutationUniform):
 
 
 @runtime_parameters("tag")
-class _ScaledUniform(MutationUniform):
+class _ScaledUniform(Uniform):
     """Uniform mutation with a plain constructor argument and a derived attribute."""
 
     def __init__(
@@ -92,15 +94,15 @@ def _optimizer() -> tuple[Optimizer, _Sibling, _ScaledUniform]:
         prob=0.6, prob_var=0.25, scale=1.5, tag="initial", sibling=sibling
     )
     algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.8, alpha=0.4),
+        crossover=BLXAlpha(prob=0.8, alpha=0.4),
         mutation=mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
     optimizer = Optimizer(
         problem=_problem(),
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=RandomInitializer(4, 2),
+        strategy=Direct(algorithm=algorithm),
+        initializer=Random(4, 2),
         termination=max_gen(4),
     )
     return optimizer, sibling, mutation
@@ -534,7 +536,7 @@ def test_parent_rebuild_then_child_placement_applies_in_order(
 
 @pytest.mark.parametrize("path", ("pending", "request"))
 def test_unmappable_constructor_record_is_refused(checked_runtime, path: str) -> None:
-    class _AliasedMutation(MutationUniform):
+    class _AliasedMutation(Uniform):
         def __init__(self, child: Component, scale: float = 1.0) -> None:
             super().__init__(prob=1.0)
             self.sibling = child
@@ -629,10 +631,10 @@ def _ancestor_replacement() -> tuple[GA, _ScaledUniform]:
         sibling=_Sibling("new"),
     )
     algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.8, alpha=0.4),
+        crossover=BLXAlpha(prob=0.8, alpha=0.4),
         mutation=mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
     return algorithm, mutation
 
@@ -681,14 +683,14 @@ def test_constructor_write_after_ancestor_replacement_retaining_the_child_is_all
     with checked_runtime(optimizer, seed=45) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         mutation, sibling, _, algorithm = _current(runtime)
-        replacement = DirectStrategy(algorithm=algorithm)
+        replacement = Direct(algorithm=algorithm)
         runtime.request(ReplaceComponent("strategy", replacement))
         mutation.pending.scale = 4.0
         assert runtime.step() is StepStatus.ADVANCED
         applied_mutation, applied_sibling, applied_strategy, applied_algorithm = (
             _current(runtime)
         )
-        assert type(applied_strategy) is DirectStrategy
+        assert type(applied_strategy) is Direct
         assert applied_strategy is not replacement
         assert applied_algorithm is algorithm
         assert applied_mutation is not mutation
@@ -727,7 +729,7 @@ def test_constructor_write_after_sibling_replacement_is_allowed(
     with checked_runtime(optimizer, seed=49) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         mutation, sibling, _, algorithm = _current(runtime)
-        algorithm.pending.crossover = CrossoverBLXAlpha(prob=0.7, alpha=0.45)
+        algorithm.pending.crossover = BLXAlpha(prob=0.7, alpha=0.45)
         mutation.pending.scale = 4.0
         assert runtime.step() is StepStatus.ADVANCED
         applied_mutation, applied_sibling, _, applied_algorithm = _current(runtime)
@@ -776,7 +778,7 @@ def test_explicit_child_replacement_after_staged_ancestor_is_allowed(
 def test_constructor_write_refuses_to_drop_a_child_outside_constructor_arguments(
     checked_runtime, path: str
 ) -> None:
-    class _OffspringOnlyStrategy(DirectStrategy):
+    class _OffspringOnlyStrategy(Direct):
         def __init__(self, n_offspring: int = 2) -> None:
             super().__init__(n_offspring)
 

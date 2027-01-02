@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from _support.sticky import StickyDict, StickyList, StickySet
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -15,7 +15,7 @@ from saealib.evaluators import (
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.problem import Problem
 
@@ -41,7 +41,7 @@ class PollEvaluator(Evaluator):
         self.advantage = 100.0
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         if "promotion_of" in request.metadata:
@@ -147,7 +147,7 @@ class PollEvaluator(Evaluator):
             request.outputs,
             request.metadata,
         )
-        result = SerialEvaluator().evaluate_request(nested, problem)
+        result = Serial().evaluate_request(nested, problem)
         result.f = np.asarray(result.f, dtype=np.float64) + self.advantage * fidelity
         result.candidate_ids = np.array(ids, dtype=np.int64)
         result.__post_init__()
@@ -157,7 +157,7 @@ class PollEvaluator(Evaluator):
 UNKNOWN_CANDIDATE_ID = 10_000
 
 
-class HeldSerialEvaluator(SerialEvaluator):
+class HeldSerialEvaluator(Serial):
     """Deliver the synchronous result only after one empty poll."""
 
     def __init__(self) -> None:

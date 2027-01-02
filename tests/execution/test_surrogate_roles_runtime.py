@@ -11,13 +11,12 @@ import numpy as np
 from _support.driven_runtimes import scripted_runtime
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.problem.constraint import InequalityConstraint
-from saealib.repair import GradientRepair
-from saealib.surrogate.per_objective import PerObjectiveSurrogate
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.surrogate.sklearn_surrogate import SklearnSVCClassificationSurrogate
+from saealib.repair import Gradient
+from saealib.surrogate import RBF, SklearnSVCClassification
+from saealib.surrogate import PerObjective as _SurrogatePerObjective
+from saealib.surrogate.rbf_kernel import Gaussian
 
 X = np.array(
     [
@@ -43,8 +42,8 @@ class SurrogateAndRepair(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.model = RBFSurrogate(GaussianKernel())
-        self.repair_part = GradientRepair()
+        self.model = RBF(Gaussian())
+        self.repair_part = Gradient()
 
     def _propose(self, population, limit):
         self.model.fit(X, Y)
@@ -63,7 +62,7 @@ class Classifier(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.classifier = SklearnSVCClassificationSurrogate(random_state=7)
+        self.classifier = SklearnSVCClassification(random_state=7)
 
     def _propose(self, population, limit):
         self.classifier.fit(X, LABELS)
@@ -76,9 +75,7 @@ class PerObjective(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.model = PerObjectiveSurrogate(
-            [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-        )
+        self.model = _SurrogatePerObjective([RBF(Gaussian()), RBF(Gaussian())])
 
     def _propose(self, population, limit):
         self.model.fit(X, np.column_stack([Y, Y + 1]))

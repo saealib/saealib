@@ -1,18 +1,6 @@
 """Deterministic two-objective optimization with EHVI."""
 
-from saealib import (
-    GA,
-    CrossoverSBX,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MutationPolynomial,
-    Optimizer,
-    SequentialSelection,
-    SklearnGPRSurrogate,
-    TruncationSelection,
-    max_fe,
-)
-from saealib.acquisition import EHVIAcquisition
+import saealib as sl
 
 try:
     from examples._support import two_objective_problem
@@ -24,19 +12,21 @@ def main():
     """Run a small two-objective EHVI optimization."""
     seed = 5
     problem = two_objective_problem()
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
-        initializer=LHSInitializer(6, problem.dim, seed),
-        algorithm=GA(
-            crossover=CrossoverSBX(prob=0.9, eta=15),
-            mutation=MutationPolynomial(eta=20),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+        initializer=sl.initializer.LHS(6, problem.dim, seed),
+        algorithm=sl.algorithm.GA(
+            crossover=sl.crossover.SBX(prob=0.9, eta=15),
+            mutation=sl.mutation.Polynomial(eta=20),
+            parent_selection=sl.parent_selection.Sequential(),
+            survivor_selection=sl.survivor_selection.Truncation(),
         ),
-        surrogate=SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=seed),
-        acquisition=EHVIAcquisition(n_samples=32),
-        strategy=IndividualBasedStrategy(0.5),
-        termination=max_fe(12),
+        surrogate=sl.surrogate.SklearnGPR(
+            alpha=1e-6, optimizer=None, random_state=seed
+        ),
+        acquisition=sl.acquisition.EHVI(n_samples=32),
+        strategy=sl.strategy.IndividualBased(0.5),
+        termination=sl.max_fe(12),
     )
     with optimizer.create_runtime(seed=seed) as runtime:
         return runtime.run()

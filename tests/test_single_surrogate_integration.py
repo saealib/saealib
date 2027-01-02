@@ -1,4 +1,4 @@
-"""Integration checks for SingleSurrogateManager in the driven runtime."""
+"""Integration checks for Single in the driven runtime."""
 
 from __future__ import annotations
 
@@ -26,15 +26,8 @@ from _support.surrogate_integration import (
 )
 
 from saealib import (
-    AsyncEvaluator,
     ConfigurationError,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
-    PerObjectiveSurrogate,
-    PostFitSurrogate,
-    PreSelectionStrategy,
-    RandomInitializer,
     ReplaceComponent,
     load_preset,
     max_fe,
@@ -43,28 +36,40 @@ from saealib import (
     save_preset,
     standalone,
 )
-from saealib.execution.driving import StepStatus
-from saealib.surrogate import (
-    NearestRows,
-    PerCandidate,
-    RBFSurrogate,
-    Shared,
-    SingleSurrogateManager,
+from saealib.evaluator import Async
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import (
+    LHS,
+    Random,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.transforms import BoundsScaling, StandardScaling
+from saealib.strategy import (
+    IndividualBased,
+    PreSelection,
+)
+from saealib.surrogate import RBF, PerObjective, PostFitSurrogate
+from saealib.surrogate.fit_scope import (
+    PerCandidate,
+    Shared,
+)
+from saealib.surrogate.manager import Single
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.rows import Nearest
+from saealib.transform import (
+    BoundsScaling,
+    StandardScaling,
+)
 
 
 def _strategy(problem: Any, manager: Any, kind: str = "IB", **options: Any) -> Any:
     if kind == "IB":
-        return IndividualBasedStrategy(
+        return IndividualBased(
             0.1,
             algorithm=baseline_ga(problem),
             surrogate_manager=manager,
             **options,
         )
     if kind == "PS":
-        return PreSelectionStrategy(
+        return PreSelection(
             6,
             2,
             algorithm=baseline_ga(problem),
@@ -86,7 +91,7 @@ def _optimizer(
     return Optimizer(
         problem,
         strategy=_strategy(problem, manager, kind, **options),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(fe),
     )
 
@@ -110,7 +115,7 @@ def _retry_run(
         model.gate.fit_failures = 1
     elif failure == "predict":
         model.gate.predict_failures = 1
-    manager = SingleSurrogateManager(model, targets=["f"])
+    manager = Single(model, targets=["f"])
     optimizer = _optimizer(problem, manager, kind="IB", fe=16)
     errors: list[str] = []
     with checked_runtime(optimizer, seed=3) as runtime:
@@ -160,10 +165,10 @@ def test_branch_and_solve_run_child_single_managers(
             inner_problem,
             strategy=_strategy(
                 inner_problem,
-                SingleSurrogateManager(InPlaceRngModel(), targets=["f"]),
+                Single(InPlaceRngModel(), targets=["f"]),
                 kind="IB",
             ),
-            initializer=LHSInitializer(6, 6),
+            initializer=LHS(6, 6),
             termination=max_fe(12),
         )
 
@@ -188,7 +193,7 @@ def test_branch_and_solve_run_child_single_managers(
     root = Optimizer(
         outer_problem,
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     with checked_runtime(root, seed=3) as runtime:
@@ -202,11 +207,11 @@ def test_mixed_variables_encode_for_single_surrogate_manager(
 ) -> None:
     problem = mixed_problem()
     model = InPlaceRngModel()
-    manager = SingleSurrogateManager(model, targets=["f"])
+    manager = Single(model, targets=["f"])
     optimizer = Optimizer(
         problem,
         strategy=_strategy(problem, manager, kind="IB", feature_encoder=MixedEncoder()),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(20),
     )
     with checked_runtime(optimizer, seed=2) as runtime:
@@ -221,7 +226,7 @@ def test_mixed_variables_row_selector_distances_use_its_transform(
     checked_runtime: Any,
 ) -> None:
     problem = mixed_problem()
-    manager = SingleSurrogateManager(
+    manager = Single(
         InPlaceRngModel(),
         targets=["f"],
         rows=AuditedNearestRows(3).with_transform(x=StandardScaling()),
@@ -241,10 +246,10 @@ def test_mixed_variables_row_selector_distances_use_its_transform(
 
 def test_mixed_variables_row_selector_bounds_transform_is_refused() -> None:
     problem = mixed_problem()
-    manager = SingleSurrogateManager(
+    manager = Single(
         InPlaceRngModel(),
         targets=["f"],
-        rows=NearestRows(3).with_transform(x=BoundsScaling()),
+        rows=Nearest(3).with_transform(x=BoundsScaling()),
         fit_scope="candidate",
     )
     optimizer = _optimizer(
@@ -254,7 +259,7 @@ def test_mixed_variables_row_selector_bounds_transform_is_refused() -> None:
         item for item in optimizer.diagnose() if item.code == "transform_not_applicable"
     ]
     assert len(errors) == 1
-    assert "NearestRows" in errors[0].message
+    assert "Nearest" in errors[0].message
     assert "needs the bounds of the variables" in errors[0].message
     with (
         pytest.raises(ConfigurationError, match="needs the bounds of the variables"),
@@ -267,15 +272,15 @@ def test_save_and_load_single_manager_spec_and_preset(
     checked_runtime: Any, tmp_path: Any
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = SingleSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
+    manager = Single(
+        RBF(Gaussian()),
         targets=["f", "g"],
-        rows=NearestRows(3),
+        rows=Nearest(3),
         fit_scope=PerCandidate(),
     )
     spec = registry.to_spec(manager)
     rebuilt = registry.build(spec)
-    assert isinstance(rebuilt, SingleSurrogateManager)
+    assert isinstance(rebuilt, Single)
     assert rebuilt.targets == ["f", "g"]
     assert rebuilt.rows.k == 3
     assert isinstance(rebuilt.fit_scope, PerCandidate)
@@ -284,7 +289,7 @@ def test_save_and_load_single_manager_spec_and_preset(
     path = save_preset(optimizer, tmp_path / "single.yaml")
     loaded = Optimizer(problem, **load_preset(path))
     loaded_manager = loaded.strategy.surrogate_manager
-    assert isinstance(loaded_manager, SingleSurrogateManager)
+    assert isinstance(loaded_manager, Single)
     assert loaded_manager.targets == ["f", "g"]
     assert loaded_manager.rows.k == 3
     assert isinstance(loaded_manager.fit_scope, PerCandidate)
@@ -305,13 +310,11 @@ def test_save_and_load_single_manager_spec_and_preset(
 
 def test_runtime_replacement_of_single_manager(checked_runtime: Any) -> None:
     problem = multi_objective_sphere_problem(1)
-    initial = SingleSurrogateManager(
-        InPlaceRngModel(), targets=["f"], fit_scope=Shared()
-    )
-    replacement = SingleSurrogateManager(
+    initial = Single(InPlaceRngModel(), targets=["f"], fit_scope=Shared())
+    replacement = Single(
         InPlaceRngModel(offset=1.0),
         targets=["f"],
-        rows=NearestRows(2),
+        rows=Nearest(2),
         fit_scope="candidate",
     )
     optimizer = _optimizer(problem, initial, kind="PS", fe=20)
@@ -324,7 +327,7 @@ def test_runtime_replacement_of_single_manager(checked_runtime: Any) -> None:
         live = runtime.optimizer.strategy.surrogate_manager
         assert live is copied
         assert live.targets == ["f"]
-        assert isinstance(live.rows, NearestRows)
+        assert isinstance(live.rows, Nearest)
         assert live.rows.k == 2
         assert isinstance(live.fit_scope, PerCandidate)
         assert len(runtime.result().archive) > 8
@@ -335,10 +338,10 @@ def test_actual_parallel_requests_complete_out_of_order(
 ) -> None:
     problem = optional_constraint_sphere_problem()
     model = InPlaceRngModel()
-    manager = SingleSurrogateManager(model, targets=["f"])
+    manager = Single(model, targets=["f"])
     optimizer = _optimizer(problem, manager, kind="ASYNC", fe=24)
     inner = OutOfOrderSerialEvaluator()
-    evaluator = AsyncEvaluator(inner, max_workers=2)
+    evaluator = Async(inner, max_workers=2)
     try:
         with checked_runtime(optimizer, seed=3, evaluator=evaluator) as runtime:
             for _ in range(300):
@@ -362,8 +365,8 @@ def test_per_objective_children_run_through_single_manager(
     checked_runtime: Any,
 ) -> None:
     problem = multi_objective_sphere_problem(2)
-    model = PerObjectiveSurrogate([InPlaceRngModel(), InPlaceRngModel(offset=1.0)])
-    manager = SingleSurrogateManager(model, targets=["f"])
+    model = PerObjective([InPlaceRngModel(), InPlaceRngModel(offset=1.0)])
+    manager = Single(model, targets=["f"])
     optimizer = _optimizer(problem, manager, kind="IB", fe=20)
     with checked_runtime(optimizer, seed=6) as runtime:
         result = runtime.run()
@@ -386,7 +389,7 @@ def test_post_fit_child_runs_through_single_manager(checked_runtime: Any) -> Non
         hooks.append(len(train_y))
 
     model = PostFitSurrogate(InPlaceRngModel(), hooks=(hook,))
-    manager = SingleSurrogateManager(model, targets=["f"])
+    manager = Single(model, targets=["f"])
     optimizer = _optimizer(problem, manager, kind="PS", fe=20)
     with checked_runtime(optimizer, seed=7) as runtime:
         result = runtime.run()
@@ -406,7 +409,7 @@ def test_previous_learned_result_is_unchanged_after_refit() -> None:
         f=np.array([[10.0], [20.0], [30.0]]),
     )
     model = InPlaceRngModel()
-    manager = SingleSurrogateManager(model, targets=["f"], fit_scope=Shared())
+    manager = Single(model, targets=["f"], fit_scope=Shared())
     query = np.array([[0.0, 0.0], [1.0, 1.0]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(10)):
         manager.fit(archive_a)
@@ -427,7 +430,7 @@ def test_previous_learned_result_is_unchanged_after_refit() -> None:
 def _archive_of_run(
     checked_runtime: Any, problem: Any, model: Any, *, kind: str = "IB", seed: int = 3
 ) -> tuple[tuple[np.ndarray, ...], list[str]]:
-    manager = SingleSurrogateManager(model, targets=["f"])
+    manager = Single(model, targets=["f"])
     optimizer = _optimizer(problem, manager, kind=kind, fe=16)
     errors: list[str] = []
     with checked_runtime(optimizer, seed=seed) as runtime:
@@ -474,10 +477,10 @@ def test_failed_step_retry_with_per_objective_children(checked_runtime: Any) -> 
     problem = multi_objective_sphere_problem(2)
 
     clean_children = [InPlaceRngModel(), InPlaceRngModel(offset=1.0)]
-    clean_model = PerObjectiveSurrogate(clean_children)
+    clean_model = PerObjective(clean_children)
     clean_values, clean_errors = _archive_of_run(checked_runtime, problem, clean_model)
     failed_children = [InPlaceRngModel(), InPlaceRngModel(offset=1.0)]
-    failed_model = PerObjectiveSurrogate(failed_children)
+    failed_model = PerObjective(failed_children)
     failed_children[0].gate.predict_failures = 1
     failed_values, errors = _archive_of_run(checked_runtime, problem, failed_model)
     assert clean_errors == []

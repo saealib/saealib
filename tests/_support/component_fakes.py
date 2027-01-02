@@ -6,24 +6,27 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from _support.sticky import StickyList
 from _support.strategy_nodes import ScriptedStrategy
-from saealib import GA
-from saealib.acquisition.base import CompositeAcquisition
-from saealib.acquisition.mean import MeanPrediction
-from saealib.algorithms.base import Algorithm
-from saealib.crossover import CrossoverBLXAlpha, PostCrossover
-from saealib.mutation import MutationUniform, PostMutation
+from saealib.acquisition import MeanPrediction
+from saealib.acquisition.base import Composite
+from saealib.algorithm import GA
+from saealib.algorithm.base import Algorithm
+from saealib.crossover import BLXAlpha
+from saealib.mutation import Uniform
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate import (
-    GlobalSurrogateManager,
+    RBF,
     PostFitSurrogate,
-    RBFSurrogate,
+    PredictedQuantity,
     RegressionSurrogate,
+    SurrogatePrediction,
 )
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
 
 
 class EmptyGA(GA):
@@ -36,7 +39,7 @@ class EmptyGA(GA):
         return population
 
 
-class FaultyRBF(RBFSurrogate):
+class FaultyRBF(RBF):
     def __init__(
         self,
         *args: Any,
@@ -79,7 +82,7 @@ class FaultyRBF(RBFSurrogate):
     reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
-class FaultyGlobalManager(GlobalSurrogateManager):
+class FaultyGlobalManager(Global):
     def __init__(self, *, end_failures: Any = (), **options: Any) -> None:
         super().__init__(**options)
         self.end_failures = StickyList(end_failures)
@@ -201,8 +204,8 @@ def archive_from_rows(x, *, f=None, cv=None, g=None) -> Archive:
 ACQUISITION_CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4]])
 ACQUISITION_PREDICTION = SurrogatePrediction(
     {
-        "objective": PredictionChannel(np.array([[1.0], [2.0]])),
-        "constraint": PredictionChannel(np.array([[0.5], [0.25]])),
+        "objective": PredictedQuantity(np.array([[1.0], [2.0]])),
+        "constraint": PredictedQuantity(np.array([[0.5], [0.25]])),
     }
 )
 
@@ -237,7 +240,7 @@ class CompositeAcquisitionStrategy(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.acquisition = CompositeAcquisition(
+        self.acquisition = Composite(
             {"objective": MeanPrediction(), "constraint": MeanPrediction()},
             first_score,
         )
@@ -277,13 +280,13 @@ class WrappedComponentStrategy(ScriptedStrategy):
         fit_hook: Any,
     ) -> None:
         super().__init__()
-        self.crossover = PostCrossover(
-            CrossoverBLXAlpha(prob=1.0, alpha=0.4), (crossover_hook,)
+        self.crossover = _sl_crossover.Post(
+            BLXAlpha(prob=1.0, alpha=0.4), (crossover_hook,)
         )
-        self.mutation = PostMutation(
-            MutationUniform(prob=1.0, prob_var=1.0), (mutation_hook,)
+        self.mutation = _sl_mutation.Post(
+            Uniform(prob=1.0, prob_var=1.0), (mutation_hook,)
         )
-        self.model = PostFitSurrogate(RBFSurrogate(GaussianKernel()), (fit_hook,))
+        self.model = PostFitSurrogate(RBF(Gaussian()), (fit_hook,))
 
     def _propose(self, population, limit):
         self.crossover.crossover_batch(WRAPPER_PARENTS, WRAPPER_BOUNDS)

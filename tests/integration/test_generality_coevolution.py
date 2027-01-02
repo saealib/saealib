@@ -7,10 +7,14 @@ from contextlib import ExitStack
 import numpy as np
 import pytest
 
-from saealib import DirectStrategy, Problem, max_fe
-from saealib.algorithms.pso import PSO
-from saealib.execution.driving import Optimizer
-from saealib.initializers import LHSInitializer
+from saealib import (
+    Problem,
+    max_fe,
+)
+from saealib.algorithm import PSO
+from saealib.execution.optimizer import Optimizer
+from saealib.initializer import LHS
+from saealib.strategy import Direct
 
 DIMENSION = 4
 COORDINATE_BLOCKS = ((0, 1), (2, 3))
@@ -51,8 +55,8 @@ def _block_optimizer(
     )
     return Optimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=4, algorithm=PSO()),
-        initializer=LHSInitializer(4, 2, seed),
+        strategy=Direct(n_offspring=4, algorithm=PSO()),
+        initializer=LHS(4, 2, seed),
         termination=max_fe(EVALUATION_BUDGET),
     )
 

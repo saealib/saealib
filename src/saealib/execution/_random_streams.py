@@ -30,6 +30,7 @@ from typing import Any, Final, NamedTuple, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import (
     Attribute,
     Index,
@@ -225,7 +226,7 @@ def _branch_seed(
     key: object,
     common: object | None,
 ) -> int:
-    """Return the seed of a branch's own stream table.
+    """Return the seed of a nested optimization's own stream table.
 
     ``enclosing_entropy``, the caller position and step enter always; ``common``
     replaces only the template position and key when given.
@@ -382,7 +383,7 @@ def _normalize_seed(value: object) -> _Seed:
         return tuple(_seed_element(element) for element in value)
     raise _invalid_seed(
         "A seed must be a non-negative integer or a sequence of them, not "
-        f"{type(value).__name__}"
+        f"{_component_name(value)}"
     )
 
 
@@ -565,7 +566,7 @@ class _RandomStreams:
 
     Notes
     -----
-    A table belongs to one run and is driven from one thread; it is not
+    A table belongs to one run and is used from one thread; it is not
     thread-safe.
 
     The generators of a table do not support ``Generator.spawn``: the spawn

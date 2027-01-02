@@ -26,27 +26,33 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyDict, StickyList
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_gen
+from saealib import max_gen
 from saealib.component import Component, boundary, register_role, roles_of
-from saealib.component.position import Position
+from saealib.core import Position, RoleCallEvent
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
-from saealib.execution._driver import _Runtime
-from saealib.execution.driving import (
+from saealib.execution._step_execution import _Runtime
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
-    Progress,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import (
+    OptimizationStrategy,
+    Progress,
+    Proposal,
+)
 
 
 def test_role_call_events_reach_the_root_with_positions() -> None:
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=problem,
     )
@@ -117,7 +123,7 @@ def test_role_call_events_reach_a_solve_copy_after_the_outer_step_commits() -> N
                 getattr(strategy, "inner"),
                 key="events",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             seen["position"] = position
             seen["during"] = list(events[baseline:])
@@ -178,7 +184,7 @@ def test_role_call_event_progress_is_kept_from_the_call_until_delivery(
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=RecordingStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     events: list[RoleCallEvent] = []
@@ -214,7 +220,7 @@ def test_role_call_event_progress_of_a_solve_copy_is_the_copy_counters() -> None
 
     inner = Optimizer(
         strategy=RecordingStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     events: list[RoleCallEvent] = []
@@ -225,7 +231,7 @@ def test_role_call_event_progress_of_a_solve_copy_is_the_copy_counters() -> None
                 getattr(strategy, "inner"),
                 key="progress",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _root, _caller, _statuses = _branch_run(
@@ -262,7 +268,7 @@ def test_role_call_events_of_a_failed_solve_copy_are_not_delivered() -> None:
 
     inner = Optimizer(
         strategy=Failing(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     outer = _branch_problem(2)
@@ -276,7 +282,7 @@ def test_role_call_events_of_a_failed_solve_copy_are_not_delivered() -> None:
                 getattr(strategy, "inner"),
                 key="failed",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _root, _caller, _statuses = _branch_run(
@@ -324,7 +330,7 @@ def test_role_call_events_are_built_only_with_a_handler(
         return original(*args, **kwargs)
 
     monkeypatch.setattr(boundary, "RoleCallEvent", counting)
-    without = _Runtime(RoleOnly(), problem, SerialEvaluator(), seed=1)
+    without = _Runtime(RoleOnly(), problem, Serial(), seed=1)
     try:
         with pytest.raises(ConfigurationError, match="RoleOnly"):
             without.run()
@@ -333,7 +339,7 @@ def test_role_call_events_are_built_only_with_a_handler(
     assert built == []
 
     received: list[RoleCallEvent] = []
-    with_handler = _Runtime(RoleOnly(), problem, SerialEvaluator(), seed=1)
+    with_handler = _Runtime(RoleOnly(), problem, Serial(), seed=1)
     try:
         with_handler.callbacks.register(RoleCallEvent, received.append)
         with pytest.raises(ConfigurationError, match="RoleOnly"):
@@ -374,7 +380,7 @@ def test_a_role_call_handler_failure_delivers_the_remaining_notifications() -> N
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=problem,
     )
@@ -408,7 +414,7 @@ def test_a_failed_root_step_delivers_no_role_call_events() -> None:
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_FailOnce(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=problem,
     )
@@ -429,7 +435,7 @@ def test_a_retried_root_step_delivers_each_role_call_once() -> None:
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_FailOnce(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
         problem=problem,
     )
@@ -466,7 +472,7 @@ def test_role_call_events_follow_call_order_around_an_inner_solve() -> None:
                 getattr(strategy, "inner"),
                 key="ordered",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _root, _caller, _statuses = _branch_run(
@@ -510,7 +516,7 @@ def test_role_call_events_follow_call_order_around_an_inner_solve() -> None:
 def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     seen_child: list[tuple[str, Any]] = []
@@ -537,7 +543,7 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
 
     template = Optimizer(
         strategy=Holder(child),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     events: list[RoleCallEvent] = []
@@ -548,7 +554,7 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
                 getattr(strategy, "inner"),
                 key="nested",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _root, _caller, _statuses = _branch_run(

@@ -7,12 +7,13 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib.core import DenseNumericView
 from saealib.population import (
     DenseVectorBatch,
     Population,
     PopulationAttribute,
 )
-from saealib.space import DenseNumericView, VectorSpace
+from saealib.space import VectorSpace
 
 
 def bounded_space(

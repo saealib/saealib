@@ -8,27 +8,26 @@ import numpy as np
 import pytest
 
 from saealib import (
-    DirectStrategy,
     EqualityConstraint,
     InequalityConstraint,
-    Initializer,
-    LHSInitializer,
     Optimizer,
     Problem,
     SetParameter,
-    ViolationAggregator,
     max_fe,
     max_gen,
 )
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.component import Component, runtime_parameters
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
-from saealib.execution._derivation import aggregate_violations
+from saealib.execution._violation_values import aggregate_violations
 from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
-from saealib.execution.transition import EvaluateRequest, Transition
-from saealib.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.feedback import OBJECTIVE_SOURCE_CODES
+from saealib.initializer import LHS, Initializer
 from saealib.population import Population, PopulationAttribute
+from saealib.problem import ViolationAggregator
+from saealib.strategy import Direct
+from saealib.transition import EvaluateRows, Transition
 
 
 def _problem(*, equality: bool = False, constrained: bool = True) -> Problem:
@@ -115,16 +114,14 @@ def test_aggregator_errors_name_shape_and_non_finite_values() -> None:
 
 def test_evaluator_returns_raw_values_and_runtime_derives_cv() -> None:
     problem = _problem()
-    batch = SerialEvaluator().evaluate_batch(
-        np.array([[1.0, 1.0], [0.0, 0.0]]), problem
-    )
+    batch = Serial().evaluate_batch(np.array([[1.0, 1.0], [0.0, 0.0]]), problem)
     assert not hasattr(batch, "cv")
     np.testing.assert_allclose(batch.f.ravel(), [2.0, 0.0])
     np.testing.assert_allclose(batch.g.ravel(), [1.6, -0.4])
 
     with Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     ).create_runtime(seed=1) as runtime:
         state = runtime.run()
@@ -163,13 +160,13 @@ def test_replacing_or_retuning_aggregator_recomputes_without_evaluations() -> No
     problem = _problem()
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
         violation_aggregator=_Scaled(2.0),
     )
     control = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
         violation_aggregator=_Scaled(2.0),
     )
@@ -194,7 +191,7 @@ def test_replacing_or_retuning_aggregator_recomputes_without_evaluations() -> No
         worst_cv = runtime.result().archive.get_array("cv")
         g = runtime.result().archive.get_array("g")
         if len(g):
-            from saealib.execution._derivation import violation_amounts
+            from saealib.problem.constraint import violation_amounts
 
             expected = violation_amounts(problem.constraints, g).max(axis=1)
             rows = len(expected)
@@ -205,7 +202,7 @@ def test_bad_aggregator_replacement_rolls_back_without_evaluations() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
     )
     with root.create_runtime(seed=1, on_rejection="stop") as runtime:
@@ -223,7 +220,7 @@ def test_unconstrained_rows_keep_zero_cv() -> None:
     problem = _problem(constrained=False)
     with Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
         violation_aggregator=lambda violations, x, g: np.zeros(len(violations)),
     ).create_runtime(seed=1) as runtime:
@@ -262,7 +259,7 @@ def test_aggregator_receives_matching_x_and_raw_g_without_evaluations() -> None:
     aggregator = _RecordingScaled(2.0)
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
         violation_aggregator=aggregator,
     )
@@ -282,7 +279,7 @@ def test_replacing_aggregator_with_plain_function_at_runtime() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
 
@@ -300,7 +297,7 @@ def test_replacing_aggregator_with_plain_function_at_runtime() -> None:
         assert aggregator.function is worst
         g = runtime.result().archive.get_array("g")
         if len(g):
-            from saealib.execution._derivation import violation_amounts
+            from saealib.problem.constraint import violation_amounts
 
             expected = violation_amounts(problem.constraints, g).max(axis=1)
             np.testing.assert_allclose(
@@ -319,8 +316,8 @@ def test_each_received_row_is_aggregated_once() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(),
+        initializer=LHS(4, 4),
         termination=max_fe(12),
         violation_aggregator=count,
     )
@@ -376,10 +373,10 @@ def test_aggregator_arrays_are_read_only_and_errors_name_the_aggregator() -> Non
 
 def test_predicted_rows_keep_cv_when_an_aggregator_is_reapplied() -> None:
     from saealib import PopulationAttribute
-    from saealib.execution._derivation import rederive_collection_cv
-    from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+    from saealib.execution._violation_values import rederive_collection_cv
+    from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
+    from saealib.feedback import OBJECTIVE_SOURCE_CODES
     from saealib.population import Population
-    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
     attrs = [
         PopulationAttribute("x", np.float64, (1,)),
@@ -396,7 +393,7 @@ def test_predicted_rows_keep_cv_when_an_aggregator_is_reapplied() -> None:
             "g": np.array([[-1.0], [2.0]]),
             "cv": np.array([0.0, 99.0]),
             OBJECTIVE_SOURCE_COLUMN: np.array(
-                [OBJECTIVE_SOURCE_CODES[TRUE], OBJECTIVE_SOURCE_CODES["surrogate"]],
+                [OBJECTIVE_SOURCE_CODES["true"], OBJECTIVE_SOURCE_CODES["surrogate"]],
                 dtype=np.uint8,
             ),
         },
@@ -411,8 +408,8 @@ def test_replacing_aggregator_binds_problem_and_rng_before_recompute() -> None:
     problem = _problem()
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(),
+        initializer=LHS(4, 4),
         termination=max_gen(3),
     )
 
@@ -440,7 +437,7 @@ def test_replacing_aggregator_binds_problem_and_rng_before_recompute() -> None:
 
 
 def test_replacing_aggregator_recomputes_pso_personal_bests() -> None:
-    from saealib import PSO
+    from saealib.algorithm import PSO
 
     def weighted(first: float, second: float):
         weights = np.array([first, second])
@@ -466,8 +463,8 @@ def test_replacing_aggregator_recomputes_pso_personal_bests() -> None:
     root = Optimizer(
         problem,
         algorithm=PSO(),
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(),
+        initializer=LHS(6, 6),
         termination=max_gen(4),
         violation_aggregator=weighted(1.0, 1.0),
     )
@@ -508,8 +505,8 @@ def test_aggregator_change_rebuilds_pareto_archive_from_the_archive() -> None:
 
     with Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(8, 8),
+        strategy=Direct(),
+        initializer=LHS(8, 8),
         termination=max_gen(6),
         violation_aggregator=old,
     ).create_runtime(seed=1) as runtime:
@@ -526,7 +523,7 @@ def test_aggregator_change_rebuilds_pareto_archive_from_the_archive() -> None:
 
 def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
     from saealib import Islands
-    from saealib.execution._derivation import violation_amounts
+    from saealib.problem.constraint import violation_amounts
 
     problem = _problem()
 
@@ -537,8 +534,8 @@ def test_islands_with_different_aggregators_merge_with_default_sum() -> None:
     def island(aggregator) -> Optimizer:
         return Optimizer(
             problem,
-            strategy=DirectStrategy(),
-            initializer=LHSInitializer(4, 4),
+            strategy=Direct(),
+            initializer=LHS(4, 4),
             termination=max_gen(2),
             violation_aggregator=aggregator,
         )
@@ -560,15 +557,15 @@ def test_islands_merge_warns_for_separate_equal_aggregators_and_not_for_none() -
     import warnings
 
     from saealib import Islands
-    from saealib.execution._derivation import violation_amounts
+    from saealib.problem.constraint import violation_amounts
 
     problem = _problem()
 
     def island(aggregator) -> Optimizer:
         return Optimizer(
             problem,
-            strategy=DirectStrategy(),
-            initializer=LHSInitializer(4, 4),
+            strategy=Direct(),
+            initializer=LHS(4, 4),
             termination=max_gen(2),
             violation_aggregator=aggregator,
         )
@@ -605,13 +602,16 @@ def test_islands_merge_warns_for_separate_equal_aggregators_and_not_for_none() -
 
 
 def test_replacement_parts_must_carry_their_role() -> None:
-    from saealib import BoundReflect, BoundReinit
+    from saealib.repair import (
+        BoundReflect,
+        BoundReinit,
+    )
 
     problem = _problem()
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
     with root.create_runtime(seed=1, on_rejection="stop") as runtime:
@@ -648,7 +648,7 @@ class _Asker(Transition):
 
         def body():
             try:
-                yield EvaluateRequest(np.empty(0, dtype=np.int64))
+                yield EvaluateRows(np.empty(0, dtype=np.int64))
             finally:
                 self.closed.append("closed")
 
@@ -682,8 +682,8 @@ def _constrained_runtime(aggregator=None, *, comparator=None, on_rejection="stop
     )
     return Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(6, 6),
+        strategy=Direct(),
+        initializer=LHS(6, 6),
         termination=max_gen(3),
         comparator=comparator,
         violation_aggregator=aggregator,
@@ -717,9 +717,9 @@ def test_aggregator_change_with_a_transition_request_is_refused_before_evaluatio
 def test_a_rejected_aggregator_change_undoes_every_parameter_write(
     on_rejection: str,
 ) -> None:
-    comparator = SingleObjectiveComparator(
+    comparator = SingleObjective(
         constraint_rule=__import__(
-            "saealib.comparators", fromlist=["FeasibilityFirst"]
+            "saealib.comparator.constraint_rule", fromlist=["FeasibilityFirst"]
         ).FeasibilityFirst(eps_cv=0.0),
     )
     old = _Scaled(1.0)
@@ -774,15 +774,13 @@ def test_a_transition_failure_after_parameter_writes_stops_the_run(
 ) -> None:
     with _constrained_runtime(
         _Scaled(1.0),
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
         on_rejection=on_rejection,
     ) as runtime:
         runtime.step()
         runtime.request(SetParameter("violation_aggregator", "scale", 5.0))
         transition = _Raising()
-        runtime.request(
-            ReplaceComponent("comparator", SingleObjectiveComparator(), transition)
-        )
+        runtime.request(ReplaceComponent("comparator", SingleObjective(), transition))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
@@ -804,9 +802,9 @@ def test_temporary_binding_covers_aggregator_child_components() -> None:
 
 
 def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
-    from saealib.algorithms import PSO
-    from saealib.execution._derivation import rederive_collection_cv
-    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+    from saealib.algorithm import PSO
+    from saealib.execution._violation_values import rederive_collection_cv
+    from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 
     attrs = [
         PopulationAttribute("x", np.float64, (1,)),
@@ -833,17 +831,17 @@ def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
             "pbest_cv": np.array([99.0, 88.0, 77.0]),
             "pbest_source": np.array(
                 [
-                    OBJECTIVE_SOURCE_CODES[TRUE],
-                    OBJECTIVE_SOURCE_CODES[SURROGATE],
+                    OBJECTIVE_SOURCE_CODES["true"],
+                    OBJECTIVE_SOURCE_CODES["surrogate"],
                     255,
                 ],
                 dtype=np.uint8,
             ),
             OBJECTIVE_SOURCE_COLUMN: np.array(
                 [
-                    OBJECTIVE_SOURCE_CODES[TRUE],
-                    OBJECTIVE_SOURCE_CODES[SURROGATE],
-                    OBJECTIVE_SOURCE_CODES[TRUE],
+                    OBJECTIVE_SOURCE_CODES["true"],
+                    OBJECTIVE_SOURCE_CODES["surrogate"],
+                    OBJECTIVE_SOURCE_CODES["true"],
                 ],
                 dtype=np.uint8,
             ),
@@ -909,7 +907,7 @@ def test_initial_rows_with_stored_values_get_the_aggregate_of_the_run() -> None:
 
     root = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=PartlyStored(),
         termination=max_fe(2),
         violation_aggregator=_double_sum,
@@ -923,7 +921,7 @@ def test_initial_rows_with_stored_values_get_the_aggregate_of_the_run() -> None:
 
 
 def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
-    class SolveThenTake(DirectStrategy):
+    class SolveThenTake(Direct):
         def __init__(self, inner: Optimizer) -> None:
             super().__init__()
             self.inner = inner
@@ -947,14 +945,14 @@ def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
         )
 
     inner = Optimizer(
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(8, 8),
+        strategy=Direct(),
+        initializer=LHS(8, 8),
         termination=max_gen(1),
     )
     root = Optimizer(
         _problem(),
         strategy=SolveThenTake(inner),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_gen(1),
         violation_aggregator=_double_sum,
     )

@@ -30,9 +30,13 @@ presets. A class opts out of this generic serialization by exposing a
 ``_registry_spec`` attribute (a spec, or ``None`` if it cannot be serialized)
 which ``to_spec()`` uses directly instead.
 
-Custom components are registered the same way as builtins, which lets them be
-referenced by a short name from preset YAML files just like ``GA`` or
-``RBFSurrogate``:
+Built-in components use their public module-qualified names, such as
+``algorithm.GA``, ``crossover.BLXAlpha`` or ``surrogate.manager.Local``.  The
+module of a built-in name is imported on first lookup, so every built-in name
+resolves in a fresh process without importing optional dependencies.
+
+Custom components keep the default class name as their registry name, which
+lets them be referenced from preset YAML files:
 
 >>> from saealib import register
 >>> from saealib.surrogate.base import Surrogate
@@ -56,19 +60,95 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
+from saealib._component_names import _class_path, _component_name, _object_path
+from saealib._migration import _old_registered_guidance, _old_registered_replacement
 from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.transforms import (
+from saealib.transform import (
     BoundsScaling,
-    LogTransform,
+    Log,
     RangeScaling,
     StandardScaling,
 )
 
 _REGISTRY: dict[str, Any] = {}
+
+_BUILTIN_REGISTRY: dict[str, str] = {
+    "acquisition.BatchExpectedImprovement": "saealib.acquisition",
+    "acquisition.CORSDistance": "saealib.acquisition",
+    "acquisition.MeanPrediction": "saealib.acquisition",
+    "acquisition.WinRate": "saealib.acquisition",
+    "algorithm.GA": "saealib.algorithm",
+    "algorithm.PSO": "saealib.algorithm",
+    "crossover.BLXAlpha": "saealib.crossover",
+    "crossover.Order": "saealib.crossover",
+    "evaluation_planner.EvaluateAll": "saealib.evaluation_planner",
+    "evaluation_planner.Fidelity": "saealib.evaluation_planner",
+    "evaluation_planner.FidelityPromotion": "saealib.evaluation_planner",
+    "evaluation_planner.Ratio": "saealib.evaluation_planner",
+    "evaluation_planner.Repeated": "saealib.evaluation_planner",
+    "evaluation_planner.TopK": "saealib.evaluation_planner",
+    "execution.Islands": "saealib.execution",
+    "execution.optimizer.Optimizer": "saealib.execution.optimizer",
+    "feedback.ComparatorWorstFallback": "saealib.feedback",
+    "feedback.Mixed": "saealib.feedback",
+    "feedback.NoFeedback": "saealib.feedback",
+    "feedback.Predicted": "saealib.feedback",
+    "feedback.TrueOnly": "saealib.feedback",
+    "mutation.Sequence": "saealib.mutation",
+    "mutation.Swap": "saealib.mutation",
+    "mutation.Uniform": "saealib.mutation",
+    "parent_selection.Sequential": "saealib.parent_selection",
+    "problem.ViolationAggregator": "saealib.problem",
+    "repair.BoundReflect": "saealib.repair",
+    "repair.BoundReinit": "saealib.repair",
+    "repair.Gradient": "saealib.repair",
+    "strategy.Direct": "saealib.strategy",
+    "strategy.GenerationBased": "saealib.strategy",
+    "strategy.IndividualBased": "saealib.strategy",
+    "strategy.PreSelection": "saealib.strategy",
+    "strategy.SteadyState": "saealib.strategy",
+    "surrogate.RBF": "saealib.surrogate",
+    "surrogate.fit_scope.PerCandidate": "saealib.surrogate.fit_scope",
+    "surrogate.fit_scope.Shared": "saealib.surrogate.fit_scope",
+    "surrogate.manager.Local": "saealib.surrogate.manager",
+    "surrogate.manager.Single": "saealib.surrogate.manager",
+    "surrogate.rbf_kernel.Cubic": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Gaussian": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Linear": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Matern": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Multiquadric": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.ThinPlateSpline": "saealib.surrogate.rbf_kernel",
+    "surrogate.rows.AllRows": "saealib.surrogate.rows",
+    "surrogate.rows.Nearest": "saealib.surrogate.rows",
+    "surrogate.rows.PopulationRows": "saealib.surrogate.rows",
+    "surrogate.training_set.F": "saealib.surrogate.training_set",
+    "surrogate.training_set.G": "saealib.surrogate.training_set",
+    "surrogate.training_set.KNNObjective": "saealib.surrogate.training_set",
+    "survivor_selection.Truncation": "saealib.survivor_selection",
+    "termination.Termination": "saealib.termination",
+    "termination.f_target": "saealib.termination",
+    "termination.max_fe": "saealib.termination",
+    "termination.max_gen": "saealib.termination",
+    "termination.max_steps": "saealib.termination",
+    "termination.stalled": "saealib.termination",
+    "transform.BoundsScaling": "saealib.transform",
+    "transform.Log": "saealib.transform",
+    "transform.RangeScaling": "saealib.transform",
+    "transform.StandardScaling": "saealib.transform",
+}
+
+
+def _registered_names() -> list[str]:
+    return sorted(set(_REGISTRY) | set(_BUILTIN_REGISTRY))
+
+
+def _builtin_origin(key: str) -> tuple[str, str]:
+    module_path = _BUILTIN_REGISTRY[key]
+    return module_path, key.rpartition(".")[2]
 
 
 class _Named(Protocol):
@@ -80,10 +160,12 @@ T = TypeVar("T", bound=_Named)
 
 def _origin(target: Any) -> tuple[str, str]:
     """Return where a class or function is defined."""
-    return (
-        str(getattr(target, "__module__", "")),
-        str(getattr(target, "__qualname__", target.__name__)),
-    )
+    qualname = str(getattr(target, "__qualname__", target.__name__))
+    if isinstance(target, type):
+        module = type.__dict__["__module__"].__get__(target, type)
+    else:
+        module = getattr(target, "__module__", "")
+    return (module if isinstance(module, str) else ""), qualname
 
 
 def register(name: str | None = None) -> Callable[[T], T]:
@@ -107,17 +189,38 @@ def register(name: str | None = None) -> Callable[[T], T]:
     A name that another class or function holds is refused with
     :class:`~saealib.exceptions.ValidationError`.  Defining the same class
     again, as re-running a notebook cell does, replaces the earlier definition.
+    Built-in registry names are public module-qualified names and are reserved
+    for the built-in target.
     """
 
     def _decorator(cls: T) -> T:
         key = name or cls.__name__
+        old_replacement = _old_registered_replacement(key)
+        if old_replacement is not None:
+            raise ValidationError(
+                f"the name {key!r} is already registered for "
+                f"{old_replacement.removeprefix('saealib.')}; register "
+                f"{_component_name(cls)} under another name with "
+                "register(name=...)"
+            )
         held = _REGISTRY.get(key)
         if held is not None and held is not cls and _origin(held) != _origin(cls):
             raise ValidationError(
                 f"the name {key!r} is already registered for "
-                f"{'.'.join(_origin(held))}; register "
-                f"{'.'.join(_origin(cls))} under another name with "
+                f"{_component_name(held)}; register "
+                f"{_component_name(cls)} under another name with "
                 "register(name=...)"
+            )
+        if held is None and key in _BUILTIN_REGISTRY:
+            _module_path, attr_name = _builtin_origin(key)
+            origin = _origin(cls)
+            if origin[0].startswith("saealib.") and origin[1] == attr_name:
+                _REGISTRY[key] = cls
+                return cls
+            raise ValidationError(
+                f"the name {key!r} is already registered for "
+                f"{key}; register "
+                f"{_component_name(cls)} under another name with register(name=...)"
             )
         _REGISTRY[key] = cls
         return cls
@@ -125,14 +228,41 @@ def register(name: str | None = None) -> Callable[[T], T]:
     return _decorator
 
 
-for _step in (BoundsScaling, LogTransform, RangeScaling, StandardScaling):
-    register()(_step)
+for _key, _step in (
+    ("transform.BoundsScaling", BoundsScaling),
+    ("transform.Log", Log),
+    ("transform.RangeScaling", RangeScaling),
+    ("transform.StandardScaling", StandardScaling),
+):
+    register(_key)(_step)
+
+
+def _builtin_target(name: str) -> Any:
+    module_path, attr_name = _builtin_origin(name)
+    try:
+        module = importlib.import_module(module_path)
+        target = getattr(module, attr_name)
+    except (ImportError, AttributeError) as error:
+        raise ValidationError(f"Cannot resolve {name!r}: {error}") from error
+    registered = _REGISTRY.get(name)
+    if registered is None:
+        _REGISTRY[name] = target
+    elif registered is not target:
+        raise ValidationError(
+            f"the name {name!r} is already registered for "
+            f"{_component_name(registered)}; register "
+            f"{_component_name(target)} under another name with "
+            "register(name=...)"
+        )
+    return target
 
 
 def get(name: str) -> Any:
-    """Resolve ``name`` to a class/function via the registry, or a dotted path."""
+    """Resolve ``name`` via the registry, a built-in name, or a dotted path."""
     if name in _REGISTRY:
         return _REGISTRY[name]
+    if name in _BUILTIN_REGISTRY:
+        return _builtin_target(name)
     if "." in name:
         module_path, _, cls_name = name.rpartition(".")
         try:
@@ -140,8 +270,14 @@ def get(name: str) -> Any:
             return getattr(module, cls_name)
         except (ImportError, AttributeError) as e:
             raise ValidationError(f"Cannot resolve {name!r}: {e}") from e
+    guidance = _old_registered_guidance(name)
+    if guidance is not None:
+        raise ValidationError(
+            f"Unknown name: {name!r}. {name!r} has been renamed; {guidance}. "
+            f"Registered names: {_registered_names()}"
+        )
     raise ValidationError(
-        f"Unknown name: {name!r}. Registered names: {sorted(_REGISTRY)}"
+        f"Unknown name: {name!r}. Registered names: {_registered_names()}"
     )
 
 
@@ -277,7 +413,7 @@ def build(spec: Any) -> Any:
             _restore_metadata(result, restore, type_name), spec
         )
         if marked:
-            from saealib.surrogate.manager import (
+            from saealib.surrogate._manager import (
                 _mark_default_manager,
                 _matches_default_manager_settings,
             )
@@ -285,7 +421,7 @@ def build(spec: Any) -> Any:
             if _matches_default_manager_settings(result):
                 _mark_default_manager(result)
         if marked_targets:
-            from saealib.surrogate.manager import (
+            from saealib.surrogate._manager import (
                 _mark_library_targets,
                 _matches_library_targets,
             )
@@ -299,7 +435,7 @@ def build(spec: Any) -> Any:
 
 
 def _dotted_path(obj: Any) -> str:
-    return f"{obj.__module__}.{obj.__qualname__}"
+    return _object_path(obj)
 
 
 def _find_registered_name(cls: Any) -> str | None:
@@ -348,7 +484,7 @@ def _numpy_scalar_value(
     if not _numpy_plain_kind(dtype):
         raise _UnrepresentableSpecError(
             f"Cannot serialize {_path_text(path, root)} "
-            f"({type(value).__module__}.{type(value).__qualname__}): a NumPy scalar "
+            f"({_class_path(type(value))}): a NumPy scalar "
             "must be a number, bool, or string"
         )
     kind = dtype.kind
@@ -406,7 +542,7 @@ def _validate_importable_type(
     if not importable:
         raise ValidationError(
             f"Cannot serialize {_path_text(path, root)}: "
-            f"type {type_path!r} is not importable"
+            f"type {_component_name(cls)!r} is not importable"
         )
 
 
@@ -500,7 +636,7 @@ def _shared_value_spec(
     raise _shared_not_serializable(
         location,
         entry,
-        f"a {type(value).__name__} cannot be written",
+        f"a {_component_name(value)} cannot be written",
         "use a number, string, None, numeric array, or tuple of them",
     )
 
@@ -630,14 +766,14 @@ def _require_same_shared_values(
             else getattr(policy, "shared_values_not_checked", None)
         )
         if callable(warn):
-            warn(cls.__name__, location)
+            warn(_component_name(cls), location)
         return
     type_name = _find_registered_name(cls) or _dotted_path(cls)
     try:
         again = _construct_from_params(cls, type_name, params)
     except Exception as error:
         refusal = ConfigurationError(
-            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            f"Cannot serialize {location}: constructing {_component_name(cls)} from "
             "the arguments to write failed "
             f"({type(error).__name__}: {error}); its shared start values would "
             "not be reproduced (shared_values_not_serializable); pass the "
@@ -648,7 +784,7 @@ def _require_same_shared_values(
         raise refusal from error
     if not _same_shared_values(getattr(again, "_shared_values", None), held):
         raise ConfigurationError(
-            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            f"Cannot serialize {location}: constructing {_component_name(cls)} from "
             "the arguments to write gives other shared start values "
             "(shared_values_not_serializable); pass the shared values through "
             "the shared argument unchanged or define _registry_spec",
@@ -713,7 +849,7 @@ def _constructor_spec(
     position: Position | None = None,
     policy: Any = None,
 ) -> dict[str, Any]:
-    from saealib.execution.driving import Optimizer as _Optimizer
+    from saealib.execution.optimizer import Optimizer as _Optimizer
 
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
@@ -733,7 +869,7 @@ def _constructor_spec(
         if recorded is None:
             raise ValidationError(
                 f"Cannot serialize {_path_text(path, root)}: "
-                f"{type(obj).__name__} has no construction record"
+                f"{_component_name(obj)} has no construction record"
             )
     if policy is not None:
         hook = _shadowed_instance_member(
@@ -770,7 +906,7 @@ def _constructor_spec(
             )
         value = argument.value
         if reserved:
-            from saealib.problem.problem import Problem
+            from saealib.problem._problem import Problem
 
             if isinstance(value, Problem):
                 return _MISSING, True
@@ -943,7 +1079,7 @@ def _constructor_spec(
         )
     spec = _with_setting_spec(spec, obj, path, active, seen, root)
     try:
-        from saealib.surrogate.manager import (
+        from saealib.surrogate._manager import (
             _has_library_targets,
             _is_default_manager,
         )
@@ -1095,7 +1231,7 @@ def _to_spec(
                     "it has no recorded registry specification.",
                 )
             raise ValidationError(
-                f"Cannot serialize {_path_text(path, root)}: {type(obj).__name__} "
+                f"Cannot serialize {_path_text(path, root)}: {_component_name(obj)} "
                 "instance has no recorded spec and "
                 "cannot be serialized."
             )

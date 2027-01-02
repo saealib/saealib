@@ -23,19 +23,16 @@ from _support.polling_evaluators import PollEvaluator
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
 
-from saealib.evaluators import (
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
-    SerialEvaluator,
+    Serial,
 )
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
-)
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.problem import Problem
 
 _SHAPES = ("single", "multi", "split", "native_replicate", "metadata_replicate")
@@ -359,7 +356,7 @@ class DifferentialEvaluator(PollEvaluator):
                 request.outputs,
                 request.metadata,
             )
-            result = SerialEvaluator().evaluate_request(nested, problem)
+            result = Serial().evaluate_request(nested, problem)
             result.candidate_ids = np.array(valid, dtype=np.int64)
             result.__post_init__()
         candidate_ids, plan_step = self.records[request_id]
@@ -729,7 +726,7 @@ def _payload_value(payload: Any, position: int, variant: int, problem: Any) -> f
         (),
         {"variant": variant},
     )
-    result = SerialEvaluator().evaluate_request(nested, problem)
+    result = Serial().evaluate_request(nested, problem)
     return float(np.asarray(result.f).reshape(-1)[0])
 
 

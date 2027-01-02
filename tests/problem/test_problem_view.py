@@ -11,13 +11,13 @@ import numpy as np
 import pytest
 
 from saealib.component import Component
+from saealib.core import ProblemView
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.problem import (
     EqualityConstraint,
     InequalityConstraint,
     Problem,
-    ProblemView,
 )
 from saealib.variables import ContinuousVariable, IntegerVariable
 
@@ -353,7 +353,7 @@ def test_constraint_references_are_read_only_and_keep_values_and_gradients() -> 
 
 
 def test_same_evaluated_problem_unwraps_views_without_exposing_objective() -> None:
-    from saealib.execution import same_evaluated_problem
+    from saealib.core import same_evaluated_problem
 
     constraint = InequalityConstraint(lambda x: float(x[0]) - 1.0)
     problem = _problem_with(

@@ -8,7 +8,11 @@ import pytest
 from _support.strategy_builders import baseline_ga
 from _support.transform_probes import ProbeSurrogate, probe_optimizer
 
-from saealib.transforms import BoundsScaling, RangeScaling, StandardScaling
+from saealib.transform import (
+    BoundsScaling,
+    RangeScaling,
+    StandardScaling,
+)
 
 
 def _found(optimizer: Any, code: str) -> list[tuple[str, str]]:
@@ -56,6 +60,6 @@ def test_a_setting_that_nothing_reads_is_warned_about(name: str) -> None:
     optimizer.strategy.algorithm.with_transform(**{name: RangeScaling()})
     ((path, message),) = _found(optimizer, "transform_without_effect")
     assert path == "strategy.algorithm"
-    assert f"with_transform({name}=...) on GA has no effect" in message
+    assert f"with_transform({name}=...) on algorithm.GA has no effect" in message
     used = probe_optimizer().with_transform(**{name: RangeScaling()})
     assert not _found(used, "transform_without_effect")

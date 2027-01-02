@@ -21,14 +21,14 @@ from _support.strategy_builders import (
     sequence_genome_algorithm,
 )
 
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
-from saealib.execution._ledger import _EvaluationLedger
 from saealib.execution._random_streams import _RandomStreams
-from saealib.execution.driving import StepStatus
-from saealib.initializers import GenomeInitializer
+from saealib.execution._true_evaluations import _EvaluationLedger
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Genome
 from saealib.population.genome import DenseVectorBatch, VariableLengthBatch
-from saealib.strategies.direct import SteadyStateStrategy
+from saealib.strategy import SteadyState
 from saealib.termination import max_gen
 
 
@@ -38,7 +38,7 @@ def _sequence_runtime(evaluator):
         problem,
         evaluator,
         direct_strategy_for_algorithm(sequence_genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
         termination=max_gen(1),
     )
     return runtime, problem
@@ -46,9 +46,7 @@ def _sequence_runtime(evaluator):
 
 def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> None:
     problem = sphere_problem_bounded_by_five()
-    runtime = algorithm_runtime(
-        problem, SerialEvaluator(), driven_direct_strategy(problem)
-    )
+    runtime = algorithm_runtime(problem, Serial(), driven_direct_strategy(problem))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         collection = runtime.optimization.published.population
@@ -76,9 +74,7 @@ def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> N
 
 def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
     problem = _individual_problem(constrained=True)
-    runtime = algorithm_runtime(
-        problem, SerialEvaluator(), driven_direct_strategy(problem)
-    )
+    runtime = algorithm_runtime(problem, Serial(), driven_direct_strategy(problem))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         collection = runtime.optimization.published.population
@@ -112,7 +108,7 @@ def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
 
 
 def test_non_dense_driven_population_refuses_x_view() -> None:
-    runtime, _ = _sequence_runtime(SerialEvaluator())
+    runtime, _ = _sequence_runtime(Serial())
     try:
         assert runtime.step() is StepStatus.ADVANCED
         population = runtime.optimization.published.population
@@ -132,8 +128,8 @@ def test_non_vector_async_sequence_run_completes() -> None:
     runtime = _steady_runtime(
         problem,
         evaluator,
-        SteadyStateStrategy(algorithm=sequence_genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 5),
+        SteadyState(algorithm=sequence_genome_algorithm(problem)),
+        initializer=Genome(8, 5),
         termination=max_gen(3),
         max_pending=3,
     )

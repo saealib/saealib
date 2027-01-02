@@ -21,34 +21,39 @@ from _support.invariants import assert_same_publication
 from _support.values import recorded_problem
 
 from saealib import (
-    Algorithm,
-    ArchiveObjectiveSet,
-    AsyncEvaluator,
-    DirectStrategy,
-    EvaluationLimits,
-    FeasibilityClassificationSet,
-    GlobalSurrogateManager,
     InequalityConstraint,
-    Initializer,
-    JoblibEvaluator,
-    LevelBasedSet,
-    MeanPrediction,
     Optimizer,
     Population,
     PopulationAttribute,
-    PreSelectionStrategy,
     Problem,
-    ReferencePointComparisonSet,
-    SerialEvaluator,
-    Surrogate,
-    TopKBipartitionSet,
-    TopKEvaluation,
-    TrueOnlyFeedback,
     f_target,
     max_steps,
     stalled,
 )
-from saealib.surrogate import SurrogatePrediction
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import Algorithm
+from saealib.evaluation_planner import TopK
+from saealib.evaluator import (
+    Async,
+    EvaluationLimits,
+    Joblib,
+    Serial,
+)
+from saealib.feedback import TrueOnly
+from saealib.initializer import Initializer
+from saealib.strategy import (
+    Direct,
+    PreSelection,
+)
+from saealib.surrogate import Surrogate, SurrogatePrediction
+from saealib.surrogate.manager import Global
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    FeasibilityClassification,
+    LevelBased,
+    ReferencePointComparison,
+    TopKBipartition,
+)
 
 
 def _case(**kw: Any) -> CaseConfig:
@@ -114,7 +119,7 @@ def _run(
     evaluator = build_evaluator(case) if evaluator is None else evaluator
     options: dict[str, Any] = {
         "seed": case.seed,
-        "history_channels": ("summary", "front"),
+        "record": ("summary", "front"),
         "recorder": recorder,
     }
     if evaluator is not None:
@@ -260,7 +265,7 @@ def test_same_seed_gives_same_publication_and_components_unchanged(
         with checked_runtime(
             optimizer,
             seed=case.seed,
-            history_channels=("summary", "front"),
+            record=("summary", "front"),
             recorder=recorder,
         ) as runtime:
             observations = list(runtime.iterate())
@@ -358,7 +363,7 @@ PATH_BASE_CASES = (
 PATH = ("row", "batch", "joblib", "async")
 
 
-class _ReservingEvaluator(SerialEvaluator):
+class _ReservingEvaluator(Serial):
     """Reserve at most two rows at a time."""
 
     def __init__(self) -> None:
@@ -370,10 +375,10 @@ def _evaluator(path: str, *, on_failure: str = "raise") -> Any:
     if path == "reserving":
         return _ReservingEvaluator()
     if path in {"row", "batch"}:
-        return SerialEvaluator(on_failure=on_failure)
+        return Serial(on_failure=on_failure)
     if path == "joblib":
-        return JoblibEvaluator(n_jobs=2, backend="threading", on_failure=on_failure)
-    return AsyncEvaluator(SerialEvaluator(), max_workers=1, on_failure=on_failure)
+        return Joblib(n_jobs=2, backend="threading", on_failure=on_failure)
+    return Async(Serial(), max_workers=1, on_failure=on_failure)
 
 
 def _rows(observation: Any) -> list[tuple[bytes, bytes, bytes, bytes]]:
@@ -529,11 +534,11 @@ def _oracle_func(x: Any) -> Any:
 
 
 _KINDS = {
-    "objective": lambda: ArchiveObjectiveSet(),
-    "top_k": lambda: TopKBipartitionSet(source="archive", top_ratio=0.5),
-    "level": lambda: LevelBasedSet(source="archive", n_levels=3),
-    "reference": lambda: ReferencePointComparisonSet(ref_source="population_best"),
-    "feasibility": lambda: FeasibilityClassificationSet(source="archive"),
+    "objective": lambda: ArchiveObjective(),
+    "top_k": lambda: TopKBipartition(source="archive", top_ratio=0.5),
+    "level": lambda: LevelBased(source="archive", n_levels=3),
+    "reference": lambda: ReferencePointComparison(ref_source="population_best"),
+    "feasibility": lambda: FeasibilityClassification(source="archive"),
 }
 
 
@@ -563,14 +568,14 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
             constraints=[InequalityConstraint(lambda x: float(x[0]) + 0.7)],
         )
     oracle = _Oracle()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         3,
         1,
         algorithm=_FixedAlgorithm(candidates),
-        surrogate_manager=GlobalSurrogateManager(oracle, _KINDS[kind]()),
+        surrogate_manager=Global(oracle, _KINDS[kind]()),
         acquisition=MeanPrediction(),
-        evaluation_planner=TopKEvaluation(1),
-        feedback_builder=TrueOnlyFeedback(),
+        evaluation_planner=TopK(1),
+        feedback=TrueOnly(),
     )
     wrapped, recorder = recorded_problem(problem)
     rebuilt = Optimizer(
@@ -580,7 +585,7 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
         termination=max_steps(2),
     )
     with checked_runtime(
-        rebuilt, seed=1, history_channels=("summary", "front"), recorder=recorder
+        rebuilt, seed=1, record=("summary", "front"), recorder=recorder
     ) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
@@ -642,7 +647,7 @@ def _rows_to_rank(cv: Any) -> Population:
 def test_a_comparator_ranks_by_its_current_rule_and_ties_violations_by_objective(
     name: str,
 ) -> None:
-    # NSGA3Comparator is left out: it breaks ties with random numbers.
+    # NSGA3 is left out: it breaks ties with random numbers.
     problem = make_problem("multi_min_2d", "row")[0]
     comparator: Any = build_comparator(name, problem)
     feasible = comparator.sort_population(_rows_to_rank(0.0))
@@ -713,7 +718,7 @@ def test_constrained_termination_uses_threshold_definitions(
         termination=max_steps(2) | f_target(-0.4),
     )
     with checked_runtime(
-        optimizer, seed=1, history_channels=("summary", "front"), recorder=recorder
+        optimizer, seed=1, record=("summary", "front"), recorder=recorder
     ) as runtime:
         runtime.run()
         step = runtime.optimizer.observation.step
@@ -721,12 +726,12 @@ def test_constrained_termination_uses_threshold_definitions(
     wrapped, recorder = recorded_problem(_threshold_problem())
     optimizer = Optimizer(
         wrapped,
-        strategy=DirectStrategy(algorithm=_StepAlgorithm([[0.3, 0.0], [0.5, 0.0]])),
+        strategy=Direct(algorithm=_StepAlgorithm([[0.3, 0.0], [0.5, 0.0]])),
         initializer=_RowsInitializer(rows),
         termination=max_steps(3) | stalled(1),
     )
     with checked_runtime(
-        optimizer, seed=1, history_channels=("summary", "front"), recorder=recorder
+        optimizer, seed=1, record=("summary", "front"), recorder=recorder
     ) as runtime:
         runtime.run()
         step = runtime.optimizer.observation.step

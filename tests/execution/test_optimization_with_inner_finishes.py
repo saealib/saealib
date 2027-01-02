@@ -8,14 +8,18 @@ from _evaluator_limits import _runtime_configured
 from _support.problems import sphere_problem_bounded_by_five as _problem
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_gen
-from saealib.execution.driving import (
+from saealib import max_gen
+from saealib.evaluator import Serial
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
+from saealib.strategy import Proposal
 
 
 def _run(runtime: Any, cap: int = 50) -> StepStatus:
@@ -32,14 +36,14 @@ def test_islands_with_its_own_max_gen_stops_before_its_islands() -> None:
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(5),
             problem=base.derive(),
         )
     ]
     root = Islands(islands, migration_interval=0)
     root.termination = max_gen(1)
-    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, Serial(), seed=1)
     try:
         assert _run(runtime, cap=8) is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "termination"
@@ -54,7 +58,7 @@ def test_islands_without_its_own_condition_finishes_children_finished() -> None:
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             problem=base.derive(),
         )
@@ -63,7 +67,7 @@ def test_islands_without_its_own_condition_finishes_children_finished() -> None:
     runtime = _runtime_configured(
         Islands(islands, migration_interval=0),
         base,
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     try:
@@ -121,7 +125,7 @@ class _StrategyHolder(Optimizer):
     def __init__(self, child: Optimizer) -> None:
         super().__init__(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(3),
         )
         self.child = child
@@ -163,13 +167,11 @@ def test_an_optimization_with_a_strategy_keeps_running_after_children_finish() -
     base = _problem()
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=base.derive(),
     )
-    runtime = _runtime_configured(
-        _StrategyHolder(child), base, SerialEvaluator(), seed=2
-    )
+    runtime = _runtime_configured(_StrategyHolder(child), base, Serial(), seed=2)
     try:
         assert _run(runtime, cap=80) is StepStatus.FINISHED
         assert child.observation.finish_reason == "termination"
@@ -183,11 +185,11 @@ def test_a_generic_holder_finishes_children_finished_without_islands() -> None:
     base = _problem()
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         problem=base.derive(),
     )
-    runtime = _runtime_configured(_Holder(child), base, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(_Holder(child), base, Serial(), seed=1)
     try:
         assert _run(runtime) is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "children_finished"

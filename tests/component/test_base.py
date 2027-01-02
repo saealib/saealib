@@ -19,21 +19,16 @@ from _support.component_doubles import SingleObjectiveProblemStub
 
 from saealib.component import Component
 from saealib.component import _bindings as bindings
-from saealib.component._bindings import (
-    MISSING,
-    _BindingStore,
-    _ExternalWrite,
-    _Observation,
-)
+from saealib.component._bindings import _BindingStore, _ExternalWrite, _Observation
 from saealib.component.base import (
     ComponentMeta,
     _role_context,
     _suspended_role_context,
 )
 from saealib.component.config import _CONSTRUCTION_KEY
-from saealib.component.position import Position
+from saealib.core import Position, ProblemView
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.problem import ProblemView
+from saealib.execution.commit import MISSING
 
 
 def _user_attributes(component: Component) -> dict[str, Any]:

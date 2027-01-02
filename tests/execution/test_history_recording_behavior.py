@@ -9,26 +9,26 @@ import pytest
 from _support.invariants import assert_same_publication
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    IndividualBasedStrategy,
-    MutationUniform,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.callback import GenerationEndEvent
-from saealib.controllers import EpsilonSchedule
-from saealib.evaluators import (
+from saealib.controller import EpsilonSchedule
+from saealib.crossover import BLXAlpha
+from saealib.evaluator import (
     EvaluationResult,
     Evaluator,
 )
-from saealib.execution.driving import Optimizer
-from saealib.initializers import RandomInitializer
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
+from saealib.execution.optimizer import Optimizer
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.problem import InequalityConstraint, linear_epsilon_schedule
 from saealib.problem.constraint import _feasible_mask
+from saealib.strategy import IndividualBased
+from saealib.survivor_selection import Truncation
 
 
 class _MetadataEvaluator(Evaluator):
@@ -68,15 +68,15 @@ def _problem(*, constraints: bool = False) -> Problem:
 
 def _root(problem: Problem) -> Optimizer:
     algorithm = GA(
-        CrossoverBLXAlpha(0.9, 0.4),
-        MutationUniform(prob=0.1),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(0.9, 0.4),
+        Uniform(prob=0.1),
+        Sequential(),
+        Truncation(),
     )
     return Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5, algorithm=algorithm),
-        initializer=RandomInitializer(8, 4),
+        strategy=IndividualBased(0.5, algorithm=algorithm),
+        initializer=Random(8, 4),
         termination=max_gen(3),
     )
 
@@ -84,13 +84,11 @@ def _root(problem: Problem) -> Optimizer:
 def _run(
     checked_runtime,
     problem: Problem,
-    channels: tuple[str, ...],
+    tables: tuple[str, ...],
     evaluator: Evaluator | None = None,
 ):
     root = _root(problem)
-    with checked_runtime(
-        root, seed=17, evaluator=evaluator, history_channels=channels
-    ) as runtime:
+    with checked_runtime(root, seed=17, evaluator=evaluator, record=tables) as runtime:
         runtime.run()
         result = runtime.result()
         history = result.history
@@ -129,7 +127,7 @@ def test_summary_feasibility_matches_the_final_population(
     result, history = _run(checked_runtime, _problem(constraints=True), ("summary",))
 
     assert history is not None
-    summary = history.channel("summary")
+    summary = history.table("summary")
     cv = result.ctx.population.get_array("cv")
     assert summary["feasible_ratio"][-1] == pytest.approx(np.mean(cv <= 0.0))
     assert summary["min_cv"][-1] == pytest.approx(float(np.min(cv)))
@@ -144,7 +142,7 @@ def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics(
     snapshots: dict[
         int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]
     ] = {}
-    with checked_runtime(root, seed=17, history_channels=("summary",)) as runtime:
+    with checked_runtime(root, seed=17, record=("summary",)) as runtime:
         runtime.add_controller(EpsilonSchedule(schedule))
 
         def record(event: Any) -> None:
@@ -163,7 +161,7 @@ def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics(
         result = runtime.result()
 
     assert result.history is not None
-    summary = result.history.channel("summary")
+    summary = result.history.table("summary")
     assert set(snapshots) == set(summary["gen"][1:])
     relaxed_infeasible = False
     for gen, (
@@ -210,6 +208,6 @@ def test_history_recording_does_not_change_the_run_trajectory(
 
     assert_same_publication(recorded.ctx, unrecorded.ctx)
     assert history is not None
-    summary = history.channel("summary")
+    summary = history.table("summary")
     assert len(summary["gen"]) > 1
     assert np.all(np.isfinite(summary["best_f"]))

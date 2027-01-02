@@ -7,8 +7,7 @@ from typing import Any, ClassVar
 import numpy as np
 
 from _support.sticky import StickyList
-from saealib import RandomInitializer
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import (
     Component,
     ParameterSpec,
@@ -18,10 +17,10 @@ from saealib.component import (
 )
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.exceptions import ConfigurationError
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer, Random
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class CandidateSource(Component):
@@ -370,7 +369,7 @@ class FixedDrawer(CandidateSource):
         candidates.update_array("x", values)
 
 
-class PropertyCheckingInitializer(RandomInitializer):
+class PropertyCheckingInitializer(Random):
     @property
     def hidden(self) -> None:
         return None

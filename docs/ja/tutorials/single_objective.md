@@ -49,9 +49,9 @@ UB = [5.0] * DIM
 `minimize`は、`dim`、`lb`、`ub`を指定するだけで最適化を実行できる高レベルAPIです。
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, seed=0)
 
 print(result.x)  # optimal design variables  shape: (dim,)
 print(result.f)  # optimal objective value  shape: (n_obj,)
@@ -73,7 +73,7 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
 
 3つとも、文字列の代わりにインスタンスを直接渡すこともできます。
 
-各コンポーネントの内部動作やカスタマイズ方法は、[Algorithm](../concepts/search_algorithms/algorithm.md)、[Surrogate](../concepts/surrogate_modeling/surrogate.md)、[OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)のページで扱います。
+各コンポーネントの内部動作やカスタマイズ方法は、[sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md)、[sl.surrogate.Surrogate](../concepts/surrogate_modeling/surrogate.md)、[sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)のページで扱います。
 
 ### アルゴリズム
 
@@ -81,8 +81,8 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
 
 | 文字列 | クラス | 特徴 |
 |--------|--------|------|
-| `'GA'` | `GA` | 交叉と突然変異による探索（既定） |
-| `'PSO'` | `PSO` | 粒子の速度更新による探索 |
+| `'GA'` | `sl.algorithm.GA` | 交叉と突然変異による探索（既定） |
+| `'PSO'` | `sl.algorithm.PSO` | 粒子の速度更新による探索 |
 
 ```python
 result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0)
@@ -94,7 +94,7 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0
 
 | 文字列 | 解決される構成 | 説明 |
 |--------|--------|------|
-| `'rbf'` | `RBFSurrogate` + `LocalSurrogateManager`（既定） | ガウスRBFカーネルによる近傍点の局所フィット |
+| `'rbf'` | `sl.surrogate.RBF` + `sl.surrogate.manager.Local`（既定） | ガウスRBFカーネルによる近傍点の局所フィット |
 
 ```python
 result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0)
@@ -106,9 +106,9 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0
 
 | 文字列 | クラス | 動作 |
 |--------|--------|------|
-| `'ib'` | `IndividualBasedStrategy` | 候補を個別にサロゲートで評価し、上位`evaluation_ratio`の割合だけを真に評価する（既定） |
-| `'gb'` | `GenerationBasedStrategy` | `gen_ctrl`世代分をサロゲートのみで進め、1世代だけ真に評価する |
-| `'ps'` | `PreSelectionStrategy` | 大量の候補をサロゲートで絞り込み、上位`n_select`個だけを真に評価する |
+| `'ib'` | `sl.strategy.IndividualBased` | 候補を個別にサロゲートで評価し、上位`evaluation_ratio`の割合だけを真に評価する（既定） |
+| `'gb'` | `sl.strategy.GenerationBased` | `gen_ctrl`世代分をサロゲートのみで進め、1世代だけ真に評価する |
+| `'ps'` | `sl.strategy.PreSelection` | 大量の候補をサロゲートで絞り込み、上位`n_select`個だけを真に評価する |
 
 ```python
 result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
@@ -119,5 +119,5 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
 ## 関連するConceptとReference
 
 - {py:func}`saealib.minimize` / {py:func}`saealib.maximize`
-- {py:class}`saealib.GA` / {py:class}`saealib.PSO`
-- {py:class}`saealib.IndividualBasedStrategy` / {py:class}`saealib.GenerationBasedStrategy` / {py:class}`saealib.PreSelectionStrategy`
+- {py:class}`sl.algorithm.GA` / {py:class}`sl.algorithm.PSO`
+- {py:class}`saealib.strategy.IndividualBased` / {py:class}`saealib.strategy.GenerationBased` / {py:class}`saealib.strategy.PreSelection`

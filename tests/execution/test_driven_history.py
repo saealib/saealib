@@ -13,30 +13,23 @@ from _support.problems import optional_constraint_sphere_problem
 from _support.state_checks import observation_state
 from _support.strategy_builders import individual_strategy
 
-from saealib import IndividualBasedStrategy, Problem
-from saealib.evaluators import EvaluationStatus
+from saealib import Problem
+from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
-from saealib.execution._driven_history import (
-    record_commit_point,
-    record_publication,
-)
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    _Arrival,
-    _ProblemRecord,
-)
-from saealib.execution.driving import StepStatus
-from saealib.execution.history import History
+from saealib.execution._history_recording import record_publication
+from saealib.execution._true_evaluations import _Arrival, _ProblemRecord
+from saealib.execution.commit import record_commit_point
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN, History
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    SURROGATE,
-    TRUE,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.space import ObjectSpace
-from saealib.space.representation import RepresentationSpec
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.space._representation import RepresentationSpec
+from saealib.strategy import IndividualBased
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _attrs(problem: Problem, *, with_source: bool = False) -> list[PopulationAttribute]:
@@ -53,7 +46,7 @@ def _attrs(problem: Problem, *, with_source: bool = False) -> list[PopulationAtt
                 OBJECTIVE_SOURCE_COLUMN,
                 np.uint8,
                 (),
-                int(OBJECTIVE_SOURCE_CODES[TRUE]),
+                int(OBJECTIVE_SOURCE_CODES["true"]),
             )
         )
     return attrs
@@ -217,7 +210,7 @@ def _entry(
     )
 
 
-def test_publication_fills_generation_channels_from_read_only_views() -> None:
+def test_publication_fills_generation_tables_from_read_only_views() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     rows = _rows(
         [[0.35, 0.0], [0.2, 0.0], [0.9, 0.0]],
@@ -226,9 +219,9 @@ def test_publication_fills_generation_channels_from_read_only_views() -> None:
         cv=[0.0, 0.0, 0.4],
         ids=[1, 2, 3],
         source=[
-            int(OBJECTIVE_SOURCE_CODES[TRUE]),
-            int(OBJECTIVE_SOURCE_CODES[TRUE]),
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
+            int(OBJECTIVE_SOURCE_CODES["true"]),
+            int(OBJECTIVE_SOURCE_CODES["true"]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
         ],
     )
     population = _collection(problem, rows)
@@ -264,7 +257,7 @@ def test_publication_fills_generation_channels_from_read_only_views() -> None:
 
     record_publication(history, observation, advances=True)
 
-    summary = history.channel("summary")
+    summary = history.table("summary")
     assert summary["gen"].tolist() == [3]
     assert summary["fe"].tolist() == [9]
     assert summary["decision_count"].tolist() == [2]
@@ -317,8 +310,8 @@ def test_publication_summary_reports_nan_without_truly_evaluated_rows() -> None:
         g=[[0.0], [0.3]],
         cv=[0.0, 0.3],
         source=[
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
         ],
     )
     population = _collection(problem, rows)
@@ -327,7 +320,7 @@ def test_publication_summary_reports_nan_without_truly_evaluated_rows() -> None:
 
     record_publication(history, observation, advances=True)
 
-    summary = history.channel("summary")
+    summary = history.table("summary")
     assert np.isnan(summary["feasible_ratio"][0])
     assert np.isnan(summary["min_cv"][0])
 
@@ -349,7 +342,7 @@ def test_decision_row_carries_plan_scores_predictions_and_selection() -> None:
     candidates = _collection(problem, rows)
     prediction = SurrogatePrediction(
         {
-            "objective": PredictionChannel(
+            "objective": PredictedQuantity(
                 np.array([[1.5, 2.5], [3.5, 4.5], [5.5, 6.5]]),
                 std=np.array([[0.35, 0.2], [0.3, 0.4], [0.5, 0.6]]),
             )
@@ -371,11 +364,11 @@ def test_decision_row_carries_plan_scores_predictions_and_selection() -> None:
 
     record_publication(history, observation, advances=True, decision=entry)
 
-    channel = history.channel("decision_candidates")
-    assert channel["decision_count"].tolist() == [2]
-    assert channel["gen"].tolist() == [4]
-    assert channel["fe"].tolist() == [7]
-    assert channel["size"].tolist() == [3]
+    table = history.table("decision_candidates")
+    assert table["decision_count"].tolist() == [2]
+    assert table["gen"].tolist() == [4]
+    assert table["fe"].tolist() == [7]
+    assert table["size"].tolist() == [3]
     np.testing.assert_array_equal(
         history.blocks("decision_candidates", "candidate_ids")[0][:, 0],
         [10, 11, 12],
@@ -447,7 +440,7 @@ def test_decision_blocks_preserve_values_for_each_representation(
     )
     prediction = SurrogatePrediction(
         {
-            "objective": PredictionChannel(
+            "objective": PredictedQuantity(
                 np.array([[1.5], [3.5], [5.5]]),
                 std=np.array([[0.05], [0.25], [0.35]]),
             )
@@ -490,7 +483,7 @@ def test_decision_blocks_preserve_values_for_each_representation(
         )
 
 
-def test_non_advancing_publication_records_only_arrival_channels() -> None:
+def test_non_advancing_publication_records_only_arrival_tables() -> None:
     problem = optional_constraint_sphere_problem()
     population = _collection(problem, _rows([[0.0, 0.0]], [[1.0]], ids=[10]))
     entry = _entry(population, [10])
@@ -508,12 +501,12 @@ def test_non_advancing_publication_records_only_arrival_channels() -> None:
         arrivals=[(arrival, entry)],
     )
 
-    for channel in ("summary", "front", "population", "decision_candidates"):
-        assert history.channel(channel) == {}
-    channel = history.channel("evaluation")
-    assert channel["request_id"].tolist() == [7]
-    assert channel["gen"].tolist() == [5]
-    assert channel["decision_count"].tolist() == [1]
+    for table in ("summary", "front", "population", "decision_candidates"):
+        assert history.table(table) == {}
+    table = history.table("evaluation")
+    assert table["request_id"].tolist() == [7]
+    assert table["gen"].tolist() == [5]
+    assert table["decision_count"].tolist() == [1]
 
 
 def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
@@ -591,23 +584,23 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
     record_publication(history, observation, advances=False, arrivals=pairs)
     record_publication(history, observation, advances=False, arrivals=pairs)
 
-    channel = history.channel("evaluation")
-    assert channel["request_id"].tolist() == [21, 21, 22, 23]
-    assert channel["sequence"].tolist() == [0, 1, 0, 0]
-    assert channel["status_code"].tolist() == [3, 3, 4, 5]
-    assert channel["attempt"].tolist() == [0, 0, 1, 0]
-    assert channel["gen"].tolist() == [5, 5, 5, 5]
-    assert channel["fe_before"].tolist() == [0, 0, 2, 4]
-    assert channel["fe_after"].tolist() == [2, 2, 4, 6]
-    assert channel["decision_count"].tolist() == [3, 3, 3, 3]
-    assert channel["origin_decision_count"].tolist() == [3, 3, -1, -1]
-    assert channel["origin_gen"].tolist() == [5, 5, -1, -1]
-    assert channel["origin_kind"].tolist() == [0, 0, 1, 2]
-    assert channel["size"].tolist() == [2, 1, 2, 1]
-    assert channel["charged"].tolist() == [2, 0, 2, 0]
-    assert channel["confirmed"].tolist() == [2, 1, 0, 0]
-    assert channel["charged"].dtype == np.dtype(np.int64)
-    assert channel["confirmed"].dtype == np.dtype(np.int64)
+    table = history.table("evaluation")
+    assert table["request_id"].tolist() == [21, 21, 22, 23]
+    assert table["sequence"].tolist() == [0, 1, 0, 0]
+    assert table["status_code"].tolist() == [3, 3, 4, 5]
+    assert table["attempt"].tolist() == [0, 0, 1, 0]
+    assert table["gen"].tolist() == [5, 5, 5, 5]
+    assert table["fe_before"].tolist() == [0, 0, 2, 4]
+    assert table["fe_after"].tolist() == [2, 2, 4, 6]
+    assert table["decision_count"].tolist() == [3, 3, 3, 3]
+    assert table["origin_decision_count"].tolist() == [3, 3, -1, -1]
+    assert table["origin_gen"].tolist() == [5, 5, -1, -1]
+    assert table["origin_kind"].tolist() == [0, 0, 1, 2]
+    assert table["size"].tolist() == [2, 1, 2, 1]
+    assert table["charged"].tolist() == [2, 0, 2, 0]
+    assert table["confirmed"].tolist() == [2, 1, 0, 0]
+    assert table["charged"].dtype == np.dtype(np.int64)
+    assert table["confirmed"].dtype == np.dtype(np.int64)
 
     ids_blocks = history.blocks("evaluation", "candidate_ids")
     assert [block.dtype for block in ids_blocks] == [np.int64] * 4
@@ -671,11 +664,11 @@ def test_evaluation_history_keeps_distinct_failed_deliveries_and_drops_redeliver
     record_publication(history, observation, advances=False, arrivals=[(first, None)])
     record_publication(history, observation, advances=False, arrivals=[(second, None)])
 
-    channel = history.channel("evaluation")
-    assert channel["request_id"].tolist() == [51, 51]
-    assert channel["status_code"].tolist() == [4, 4]
-    assert channel["fe_before"].tolist() == [0, 1]
-    assert channel["fe_after"].tolist() == [1, 2]
+    table = history.table("evaluation")
+    assert table["request_id"].tolist() == [51, 51]
+    assert table["status_code"].tolist() == [4, 4]
+    assert table["fe_before"].tolist() == [0, 1]
+    assert table["fe_after"].tolist() == [1, 2]
 
 
 def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
@@ -687,7 +680,7 @@ def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
     )
     candidates = _collection(problem, rows)
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[10.0], [20.0], [30.0]]))}
+        {"objective": PredictedQuantity(np.array([[10.0], [20.0], [30.0]]))}
     )
     entry = _entry(candidates, [10, 11, 12], predictions=prediction, decision_count=1)
     observation = observation_state(
@@ -721,7 +714,7 @@ def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
     )
     record_commit_point(history, observation, [failed])
 
-    accuracy = history.channel("surrogate_accuracy")
+    accuracy = history.table("surrogate_accuracy")
     assert accuracy["request_id"].tolist() == [31, 32]
     assert accuracy["sequence"].tolist() == [2, 0]
     assert accuracy["status_code"].tolist() == [3, 4]
@@ -768,19 +761,19 @@ def test_commit_point_records_only_arrivals_and_deduplicates_publication() -> No
 
     record_commit_point(history, observation, [arrival])
 
-    for channel in ("summary", "front", "population", "decision_candidates"):
-        assert history.channel(channel) == {}
-    assert history.channel("evaluation")["request_id"].tolist() == [41]
-    assert history.channel("evaluation")["origin_kind"].tolist() == [1]
-    assert history.channel("evaluation")["charged"].tolist() == [1]
-    assert history.channel("surrogate_accuracy")["request_id"].tolist() == [41]
-    assert history.channel("surrogate_accuracy")["size"].tolist() == [0]
+    for table in ("summary", "front", "population", "decision_candidates"):
+        assert history.table(table) == {}
+    assert history.table("evaluation")["request_id"].tolist() == [41]
+    assert history.table("evaluation")["origin_kind"].tolist() == [1]
+    assert history.table("evaluation")["charged"].tolist() == [1]
+    assert history.table("surrogate_accuracy")["request_id"].tolist() == [41]
+    assert history.table("surrogate_accuracy")["size"].tolist() == [0]
 
     record_publication(history, observation, advances=True, arrivals=[(arrival, None)])
 
-    assert history.channel("summary")["gen"].tolist() == [1]
-    assert len(history.channel("evaluation")["request_id"]) == 1
-    assert len(history.channel("surrogate_accuracy")["request_id"]) == 1
+    assert history.table("summary")["gen"].tolist() == [1]
+    assert len(history.table("evaluation")["request_id"]) == 1
+    assert len(history.table("surrogate_accuracy")["request_id"]) == 1
 
 
 def test_summary_on_read_only_observation_without_source_column_is_all_true() -> None:
@@ -800,7 +793,7 @@ def test_summary_on_read_only_observation_without_source_column_is_all_true() ->
 
     record_publication(history, observation, advances=True)
 
-    summary = history.channel("summary")
+    summary = history.table("summary")
     assert summary["feasible_ratio"].tolist() == pytest.approx([0.5])
     assert summary["min_cv"].tolist() == pytest.approx([0.0])
 
@@ -817,7 +810,7 @@ def test_decision_row_skips_repeated_decision_and_empty_plan() -> None:
     record_publication(history, observation, advances=True, decision=entry)
     record_publication(history, observation, advances=True, decision=entry)
 
-    assert len(history.channel("decision_candidates")["decision_count"]) == 1
+    assert len(history.table("decision_candidates")["decision_count"]) == 1
     empty = _entry(
         candidates,
         np.array([], dtype=np.int64),
@@ -831,7 +824,7 @@ def test_decision_row_skips_repeated_decision_and_empty_plan() -> None:
         advances=True,
         decision=empty,
     )
-    assert len(history.channel("decision_candidates")["decision_count"]) == 1
+    assert len(history.table("decision_candidates")["decision_count"]) == 1
 
 
 def test_decision_row_omits_candidates_block_without_dense_view() -> None:
@@ -863,7 +856,7 @@ def test_decision_proposal_carries_acquisition_scores() -> None:
         problem, individual_strategy(problem), termination=None
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        proposal = root_strategy(run, IndividualBasedStrategy).propose(
+        proposal = root_strategy(run, IndividualBased).propose(
             run.optimization.published.population,
             run.optimization.published.archive,
             limit=None,

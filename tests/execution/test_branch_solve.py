@@ -17,7 +17,11 @@ from _support.problems import branch_sphere_problem, shifted_maximise_sphere_pro
 from _support.runtime_control import drive_to_finish
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
+from saealib import (
+    Problem,
+    max_fe,
+    max_gen,
+)
 from saealib.callback import (
     PostAskEvent,
     PostEvaluationEvent,
@@ -26,21 +30,23 @@ from saealib.callback import (
 )
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
-from saealib.component.position import Position
+from saealib.core import Position, ProblemView
 from saealib.diagnostics import DIAGNOSTIC_CODES
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution import _branch as branch_module
-from saealib.execution.driving import (
+from saealib.execution import _nested_optimization as branch_module
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
-from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
-from saealib.space.representation import RepresentationSpec
-from saealib.strategies import OptimizationStrategy
+from saealib.space._representation import RepresentationSpec
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 class _Holder(OptimizationStrategy):
@@ -86,7 +92,7 @@ def test_solve_maximizes_acquisition_with_given_evaluator() -> None:
                     strategy.inner,
                     key="acquisition",
                     problem=scored,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -128,7 +134,7 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
                         key="left",
                         common="pair",
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
                 results.append(
@@ -137,7 +143,7 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
                         key="right",
                         common="pair",
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
 
@@ -174,7 +180,7 @@ def test_branch_compare_with_common_matches_streams_independently() -> None:
                     key="left",
                     common="pair",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -213,7 +219,7 @@ def test_trust_region_branch_uses_narrower_bounds_each_step() -> None:
                 strategy.inner,
                 key=f"tr-{progress.step}",
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             results.append(result)
             seen_bounds.append((lb, ub))
@@ -240,7 +246,7 @@ def test_trust_region_branch_uses_narrower_bounds_each_step() -> None:
 def test_evaluator_overriding_submit_is_refused_before_evaluation() -> None:
     calls = {"n": 0}
 
-    class Overriding(SerialEvaluator):
+    class Overriding(Serial):
         def submit(self, request: Any, problem: Any) -> Any:
             calls["n"] += 1
             return super().submit(request, problem)
@@ -280,21 +286,21 @@ def test_duplicate_key_in_one_step_is_refused_and_next_step_reuses_it() -> None:
                 strategy.inner,
                 key="same",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         elif progress.step == 2:
             strategy.solve(
                 strategy.inner,
                 key="same",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             try:
                 strategy.solve(
                     strategy.inner,
                     key="same",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except ConfigurationError as error:
                 external["duplicate"] = str(error)
@@ -304,19 +310,19 @@ def test_duplicate_key_in_one_step_is_refused_and_next_step_reuses_it() -> None:
                 strategy.inner,
                 key="shared-name",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             strategy.solve(
                 other,
                 key="shared-name",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             strategy.solve(
                 strategy.inner,
                 key="another",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -345,7 +351,7 @@ def test_templates_at_different_positions_and_keys_use_independent_streams() -> 
                         key="a",
                         common=common,
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
                 results.append(
@@ -354,7 +360,7 @@ def test_templates_at_different_positions_and_keys_use_independent_streams() -> 
                         key="b",
                         common=common,
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
 
@@ -388,7 +394,7 @@ def test_same_template_different_keys_without_common_differ() -> None:
                         strategy.inner,
                         key=key,
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
 
@@ -422,7 +428,7 @@ def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs(
             strategy.seed = 5
         template = Optimizer(
             strategy=strategy,
-            initializer=RandomInitializer(1, 1, seed=33),
+            initializer=Random(1, 1, seed=33),
             termination=max_gen(2),
         )
         seen: list[list[list[float]]] = []
@@ -435,7 +441,7 @@ def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs(
                     caller.tmpl,
                     key=key,
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
                 while copied.step_once() is not StepStatus.FINISHED:
                     pass
@@ -472,7 +478,7 @@ def test_released_branch_refuses_advance_and_keeps_observation_readable() -> Non
                 strategy.inner,
                 key="held",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             assert run.step_once() is StepStatus.ADVANCED
             saved["handle"] = run
@@ -511,7 +517,7 @@ def test_cleanup_releases_template_copy_and_leaves_run_streams_and_ledger() -> N
                 strategy.inner,
                 key="weak",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             external["weak"] = weakref.ref(run)
             external["observation"] = run.observation
@@ -553,7 +559,7 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
 
     inner = Optimizer(
         strategy=Capture(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
 
@@ -563,7 +569,7 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
                 strategy.inner,
                 key="unbind",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     enabled = gc.isenabled()
@@ -590,7 +596,7 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
 def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() -> None:
     inner = Optimizer(
         strategy=ScriptedStrategy(n=2, vary=False),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_fe(2),
     )
     results: list[Any] = []
@@ -602,7 +608,7 @@ def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() ->
                     strategy.inner,
                     key="budget",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -626,7 +632,7 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
 
     inner = Optimizer(
         strategy=ShiftStrategy(0.0),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     seen: list[float] = []
@@ -642,7 +648,7 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
                 strategy.inner,
                 key="copy",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             inner_strategy = strategy.inner.strategy
             assert inner_strategy is not None
@@ -682,7 +688,7 @@ def test_template_problem_test_and_run_ledger_refusal() -> None:
                         strategy.inner,
                         key=name,
                         problem=problem,
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 except ConfigurationError as error:
                     external[name] = str(error)
@@ -706,7 +712,7 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
 
     inner = Optimizer(
         strategy=VectorStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     permutation = branch_sphere_problem(2, space=PermutationSpace(2), func=lambda x: x)
@@ -717,7 +723,7 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
                 strategy.inner,
                 key="bad",
                 problem=permutation,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -737,7 +743,7 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
 def test_template_advanced_as_child_is_refused() -> None:
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     external: dict[str, Any] = {}
@@ -750,7 +756,7 @@ def test_template_advanced_as_child_is_refused() -> None:
                     strategy.child,
                     key="copy",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except ConfigurationError as error:
                 external["error"] = str(error)
@@ -771,12 +777,8 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
     inner = branch_template(1, 1)
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
-    )
-    runtime = _runtime_configured(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=4
-    )
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(1))
+    runtime = _runtime_configured(root, branch_sphere_problem(2), Serial(), seed=4)
     external: dict[str, Any] = {}
     try:
         with pytest.raises(ConfigurationError, match="initialize, propose") as info:
@@ -784,7 +786,7 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
                 inner,
                 key="x",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         assert "strategy" in str(info.value)
 
@@ -794,7 +796,7 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
                     inner,
                     key="x",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except ConfigurationError as error:
                 external["callback"] = str(error)
@@ -830,7 +832,7 @@ def test_function_exception_retries_streams_and_keeps_counts() -> None:
                         strategy.inner,
                         key="retry",
                         problem=given,
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
 
@@ -894,7 +896,7 @@ def test_exception_of_a_received_row_propagates_and_the_step_is_retried(
             if progress.step != 1:
                 return
             copied = strategy.branch(
-                strategy.inner, key="r", problem=given, evaluator=SerialEvaluator()
+                strategy.inner, key="r", problem=given, evaluator=Serial()
             )
             for _ in range(steps_before):
                 copied.step_once()
@@ -951,7 +953,7 @@ def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
                     strategy.inner,
                     key="catches",
                     problem=given,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except BaseException as error:
                 caught.append(error)
@@ -981,7 +983,7 @@ def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
                     strategy.inner,
                     key=f"step-{progress.step}",
                     problem=problem,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -1007,7 +1009,7 @@ def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
                     strategy.inner,
                     key=f"b-{progress.step}",
                     problem=budgeted,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -1045,7 +1047,7 @@ def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
                     strategy.inner,
                     key="counts",
                     problem=failing_problem,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -1077,7 +1079,7 @@ def test_branch_events_carry_template_position_and_wait_for_root_publication() -
                 strategy.inner,
                 key="events",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             during_role.extend(events[baseline:])
 
@@ -1128,7 +1130,7 @@ def test_nested_branch_and_branch_inside_branch() -> None:
                         self.inner,
                         key="nested",
                         problem=self.problem,
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                 )
             return Proposal(candidates=population.empty_like())
@@ -1148,7 +1150,7 @@ def test_nested_branch_and_branch_inside_branch() -> None:
 
     outer_template = Optimizer(
         strategy=Nesting(inner),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     outer_results: list[Any] = []
@@ -1160,7 +1162,7 @@ def test_nested_branch_and_branch_inside_branch() -> None:
                     strategy.outer,
                     key="outer",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -1185,7 +1187,7 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
             strategy.inner,
             key="nested",
             problem=shifted_maximise_sphere_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         run.step_once()
         held.append(run)
@@ -1194,7 +1196,7 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
     nesting = Caller(nest)
     nesting.inner = branch_template(3, 1)
     outer = Optimizer(
-        strategy=nesting, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+        strategy=nesting, initializer=Random(1, 1), termination=max_gen(2)
     )
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1202,7 +1204,7 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
             strategy.outer,
             key="outer",
             problem=shifted_maximise_sphere_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
 
     runtime, _, _, _ = run_branch_template(
@@ -1231,7 +1233,7 @@ def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> Non
                     strategy.inner,
                     key="retry-after-branch",
                     problem=given,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
                 if state["armed"]:
                     state["armed"] = False
@@ -1276,7 +1278,7 @@ def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> Non
 
 def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
     from saealib.execution.commit import ReplaceComponent
-    from saealib.execution.transition import Transition
+    from saealib.transition import Transition
 
     class Look(Transition):
         def __init__(self) -> None:
@@ -1287,17 +1289,13 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
 
     child = Optimizer(
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_fe(5),
     )
     caller = Caller(lambda strategy, progress: None)
     caller.child = child
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
-    )
-    runtime = _runtime_configured(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=13
-    )
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(2))
+    runtime = _runtime_configured(root, branch_sphere_problem(2), Serial(), seed=13)
     look = Look()
     try:
         runtime.step()
@@ -1327,7 +1325,7 @@ def test_non_optimization_template_is_refused_with_position() -> None:
                 strategy.slot,
                 key="bad",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -1358,7 +1356,7 @@ class _ChildCaller(OptimizationStrategy):
             key="acq",
             common="pair",
             problem=shifted_maximise_sphere_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         self.results.append(
             result.archive.get_array("x")[: len(result.archive)].tolist()
@@ -1438,7 +1436,7 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
     child_problem = branch_sphere_problem(3, direction=1.0, lb=[0.0] * 3, ub=[1.0] * 3)
     inner = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=child_problem,
     )
@@ -1470,7 +1468,7 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
 
     outer = Optimizer(
         strategy=Nesting(inner),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     results: list[Any] = []
@@ -1482,7 +1480,7 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
                     strategy.outer,
                     key="outer",
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             )
 
@@ -1523,7 +1521,7 @@ def test_many_short_branches_are_released_and_flat() -> None:
                         strategy.inner,
                         key=batch * 25 + offset,
                         problem=shifted_maximise_sphere_problem(),
-                        evaluator=SerialEvaluator(),
+                        evaluator=Serial(),
                     )
                     weak_refs.append(weakref.ref(run))
                     run.step_once()
@@ -1558,13 +1556,13 @@ def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> 
     run_problem = branch_sphere_problem(2, func=score, hard_max_fe=4)
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         problem=run_problem,
     )
     template = Optimizer(
         strategy=_Holder(child),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     seen: dict[str, int] = {}
@@ -1576,7 +1574,7 @@ def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> 
                 strategy.inner,
                 key="nested",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -1605,7 +1603,7 @@ def test_solve_with_explicit_termination_none_is_refused_before_evaluation() -> 
     inner = Optimizer(
         branch_sphere_problem(2, func=score),
         strategy=ScriptedStrategy(n=2),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=None,
     )
     errors: list[ConfigurationError] = []
@@ -1643,7 +1641,7 @@ def test_branch_with_explicit_termination_none_can_be_stepped_by_caller() -> Non
     inner = Optimizer(
         branch_sphere_problem(2, func=score),
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=None,
     )
     seen: dict[str, Any] = {}
@@ -1683,7 +1681,7 @@ def test_solve_allows_a_component_that_stops_itself_without_termination() -> Non
     inner = SelfStopping(
         branch_sphere_problem(2, func=score),
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=None,
     )
     results: list[Any] = []
@@ -1752,7 +1750,7 @@ def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> N
     problem = branch_sphere_problem(2, func=score, hard_max_fe=6)
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_fe(100),
         problem=problem,
     )
@@ -1765,7 +1763,7 @@ def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> N
                 strategy.inner,
                 key="first",
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             seen["after_branch"] = calls["q"]
         if progress.step == 2:
@@ -1801,7 +1799,7 @@ def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> N
     problem = branch_sphere_problem(2, func=score, hard_max_fe=6)
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_fe(100),
         problem=problem,
     )
@@ -1816,7 +1814,7 @@ def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> N
                 strategy.inner,
                 key="reuse",
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -1842,13 +1840,13 @@ def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation()
     problem = shifted_maximise_sphere_problem()
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_fe(5),
         problem=problem,
     )
     template = Optimizer(
         strategy=_Holder(child),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
 
@@ -1858,7 +1856,7 @@ def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation()
                 strategy.inner,
                 key="shared",
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -1906,13 +1904,13 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
         nested_problem = branch_sphere_problem(2, hard_max_fe=4)
         child = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(2),
             problem=nested_problem,
         )
         template = Optimizer(
             strategy=Nested(child),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(2),
         )
         box: dict[str, Any] = {}
@@ -1925,7 +1923,7 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
                 strategy.tmpl,
                 key="b1",
                 problem=outer_given,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             if state["fail"]:
                 state["fail"] = False
@@ -1934,7 +1932,7 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
                 strategy.tmpl,
                 key="b2",
                 problem=nested_problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             box["r1"] = (first.fe, first.finish_reason)
             box["r2"] = (
@@ -2004,7 +2002,7 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
 
     inner = Optimizer(
         strategy=PendingStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
 
@@ -2014,7 +2012,7 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
                 strategy.inner,
                 key="pending",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -2035,7 +2033,7 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
 def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
     inner = Optimizer(
         strategy=_ParamsStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     errors: list[ConfigurationError] = []
@@ -2046,7 +2044,7 @@ def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
                 strategy.inner,
                 key="params",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             try:
                 copied.strategy.set_params(shift=2.0)
@@ -2098,13 +2096,13 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
         strategy.generator.seed = 32
         return Optimizer(
             strategy=strategy,
-            initializer=RandomInitializer(2, 2, seed=33),
+            initializer=Random(2, 2, seed=33),
             termination=max_gen(3),
         )
 
     given = shifted_maximise_sphere_problem()
     standalone_template = build()
-    runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(standalone_template, given, Serial(), seed=1)
     try:
         runtime.run()
         observation = standalone_template.observation
@@ -2132,7 +2130,7 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
                 strategy.tmpl,
                 key="adapt",
                 problem=given,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             while copied.step_once() is not StepStatus.FINISHED:
                 pass
@@ -2221,13 +2219,13 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
         strategy.generator.seed = 32
         return Optimizer(
             strategy=strategy,
-            initializer=RandomInitializer(2, 2, seed=33),
+            initializer=Random(2, 2, seed=33),
             termination=max_gen(3),
         )
 
     given = shifted_maximise_sphere_problem()
     standalone_template = build()
-    runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(standalone_template, given, Serial(), seed=1)
     try:
         runtime.run()
         assert standalone_template.strategy is not None
@@ -2244,7 +2242,7 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
                 strategy.tmpl,
                 key="params",
                 problem=given,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             while copied.step_once() is not StepStatus.FINISHED:
                 pass
@@ -2271,7 +2269,7 @@ def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None
 
     inner = Optimizer(
         strategy=Counting(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
 
@@ -2282,7 +2280,7 @@ def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None
                 strategy.inner,
                 key="once",
                 problem=shifted_maximise_sphere_problem(),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             calls.append("after")
 
@@ -2311,7 +2309,7 @@ def test_non_problem_argument_is_refused_with_position_before_copy(
 
     inner = Optimizer(
         strategy=NoCopy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     errors: list[ValidationError] = []
@@ -2323,7 +2321,7 @@ def test_non_problem_argument_is_refused_with_position_before_copy(
                     strategy.inner,
                     key="bad-problem",
                     problem=invalid,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except ValidationError as error:
                 errors.append(error)
@@ -2373,7 +2371,7 @@ def test_branch_name_argument_of_wrong_type_is_refused_with_position(
                     key="k" if argument == "common" else value,
                     common=value if argument == "common" else None,
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except ValidationError as error:
                 errors.append(error)
@@ -2405,7 +2403,7 @@ def test_branch_name_argument_lone_surrogate_is_refused(argument: str) -> None:
                     key="k" if argument == "common" else "\ud800",
                     common="\ud800" if argument == "common" else None,
                     problem=shifted_maximise_sphere_problem(),
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             except ConfigurationError as error:
                 errors.append(error)
@@ -2480,7 +2478,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
             islands.append(
                 Optimizer(
                     strategy=strategy,
-                    initializer=RandomInitializer(2, 2, seed=51 + index),
+                    initializer=Random(2, 2, seed=51 + index),
                     termination=max_gen(2),
                     problem=base.derive(),
                 )
@@ -2514,7 +2512,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
 
     given = shifted_maximise_sphere_problem()
     standalone = build(given)
-    runtime = _runtime_configured(standalone, given, SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(standalone, given, Serial(), seed=7)
     try:
         runtime.run()
         expected = snapshot(standalone)
@@ -2534,7 +2532,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
                 strategy.tmpl,
                 key="islands",
                 problem=given,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             while copied.step_once() is not StepStatus.FINISHED:
                 pass
@@ -2592,7 +2590,7 @@ def test_a_branch_takes_the_candidates_its_caller_hands_over() -> None:
             strategy.inner,
             key="seeded",
             problem=shifted_maximise_sphere_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         run.step_once()
         run.receive([0.0] * run.observation.problem.dim)
@@ -2661,7 +2659,7 @@ def test_solve_and_branch_shared_overrides_leave_template_values(
         strategy=_shared_recording_strategy(
             seen, "copy", reads=("v", "label"), writes=("v",)
         ),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
         shared={"v": 5, "label": "template"},
     )
@@ -2689,11 +2687,11 @@ def test_solve_and_branch_shared_overrides_leave_template_values(
     outer = Optimizer(
         branch_sphere_problem(2),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 20, "label": "outer"},
     )
-    with checked_runtime(outer, seed=1, evaluator=SerialEvaluator()) as runtime:
+    with checked_runtime(outer, seed=1, evaluator=Serial()) as runtime:
         drive_to_finish(runtime)
         assert runtime.optimizer._shared_values == {"v": 20, "label": "outer"}
         assert runtime.optimizer.strategy.template._shared_values == {
@@ -2736,7 +2734,7 @@ def test_failed_solve_call_keeps_template_shared_values_and_retry_same(
             strategy=_shared_recording_strategy(
                 seen, "copy", reads=("v", "label"), writes=("v",)
             ),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             shared={"v": 5, "label": "template"},
         )
@@ -2759,11 +2757,11 @@ def test_failed_solve_call_keeps_template_shared_values_and_retry_same(
         outer = Optimizer(
             branch_sphere_problem(2),
             strategy=caller,
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
         )
         failures: list[str] = []
-        with checked_runtime(outer, seed=2, evaluator=SerialEvaluator()) as runtime:
+        with checked_runtime(outer, seed=2, evaluator=Serial()) as runtime:
             for _ in range(10):
                 try:
                     status = runtime.step()
@@ -2801,7 +2799,7 @@ def test_solve_and_branch_refuse_shared_name_missing_in_template(
 ) -> None:
     template = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 0},
     )
@@ -2826,10 +2824,10 @@ def test_solve_and_branch_refuse_shared_name_missing_in_template(
     outer = Optimizer(
         branch_sphere_problem(2),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
-    with checked_runtime(outer, seed=3, evaluator=SerialEvaluator()) as runtime:
+    with checked_runtime(outer, seed=3, evaluator=Serial()) as runtime:
         drive_to_finish(runtime)
         assert runtime.optimizer.strategy.template._shared_values == {"v": 0}
     assert template._shared_values == {"v": 0}
@@ -2856,7 +2854,7 @@ def test_solve_and_branch_refuse_shared_values_outside_optimizer_rules(
 ) -> None:
     template = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 0},
     )
@@ -2879,10 +2877,10 @@ def test_solve_and_branch_refuse_shared_values_outside_optimizer_rules(
     outer = Optimizer(
         branch_sphere_problem(2),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
-    with checked_runtime(outer, seed=4, evaluator=SerialEvaluator()) as runtime:
+    with checked_runtime(outer, seed=4, evaluator=Serial()) as runtime:
         drive_to_finish(runtime)
         assert runtime.optimizer.strategy.template._shared_values == {"v": 0}
     assert len(errors) == 2
@@ -2929,7 +2927,7 @@ def test_solve_and_branch_copy_shared_arrays_read_only_and_keep_tuples(
 
     template = Optimizer(
         strategy=ArrayProbe(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={
             "arr": np.array([0, 0], dtype=np.int32),
@@ -2966,10 +2964,10 @@ def test_solve_and_branch_copy_shared_arrays_read_only_and_keep_tuples(
     outer = Optimizer(
         branch_sphere_problem(2),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
-    with checked_runtime(outer, seed=5, evaluator=SerialEvaluator()) as runtime:
+    with checked_runtime(outer, seed=5, evaluator=Serial()) as runtime:
         drive_to_finish(runtime)
         assert runtime.optimizer.strategy.template._shared_values["arr"].tolist() == [
             0,
@@ -2999,7 +2997,7 @@ def test_branch_shared_values_are_per_call_when_a_later_step_reuses_the_key(
         strategy=_shared_recording_strategy(
             seen, label, reads=("v", "tag"), writes=("v",)
         ),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"v": 5, "tag": "template"},
     )
@@ -3024,11 +3022,11 @@ def test_branch_shared_values_are_per_call_when_a_later_step_reuses_the_key(
     outer = Optimizer(
         branch_sphere_problem(2),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(3),
         shared={"v": 20, "tag": "outer"},
     )
-    with checked_runtime(outer, seed=6, evaluator=SerialEvaluator()) as runtime:
+    with checked_runtime(outer, seed=6, evaluator=Serial()) as runtime:
         drive_to_finish(runtime)
         assert runtime.optimizer.strategy.template._shared_values["v"] == 5
     first_by_step = {}

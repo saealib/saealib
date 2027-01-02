@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ast
 import math
+import pickle
+from copy import copy as shallow_copy
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -32,8 +34,9 @@ from _support.ledger_helpers import (
 from _support.narrowing import require
 from _support.problems import constrained_sphere_problem, symbol_sequence_problem
 
-from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -41,7 +44,7 @@ from saealib.evaluators import (
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import (
     BudgetExhaustedError,
@@ -50,9 +53,7 @@ from saealib.exceptions import (
     EvaluationProtocolError,
     ValidationError,
 )
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
+from saealib.execution._true_evaluations import (
     _EvaluationLedger,
     _PlanTicket,
     _TicketState,
@@ -60,7 +61,7 @@ from saealib.execution._ledger import (
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
 from saealib.space import ObjectSpace
-from saealib.space.representation import RepresentationSpec
+from saealib.space._representation import RepresentationSpec
 
 
 def _failure_ticket(error: BaseException) -> _PlanTicket:
@@ -78,7 +79,7 @@ class _GatedEvaluator(Evaluator):
         self.available = 0
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         self.jobs[int(request.request_id)] = (request, problem)
@@ -132,7 +133,7 @@ class _GatedEvaluator(Evaluator):
 
 def _completed_update(request: EvaluationRequest, problem: Problem) -> EvaluationUpdate:
     ids = np.asarray(request.candidate_ids, dtype=np.int64)
-    result = SerialEvaluator().evaluate_request(request, problem)
+    result = Serial().evaluate_request(request, problem)
     result.candidate_ids = ids
     result.__post_init__()
     return EvaluationUpdate(
@@ -143,6 +144,33 @@ def _completed_update(request: EvaluationRequest, problem: Problem) -> Evaluatio
         None,
         0,
     )
+
+
+def test_evaluation_plan_roundtrips_copy_and_pickle() -> None:
+    plan = EvaluationPlan(
+        requests=(
+            PlannedEvaluation(
+                candidate_ids=np.array([3, 5], dtype=np.int64),
+                replicates=2,
+                metadata={"source": ["docs"]},
+            ),
+        ),
+        completion_rule="fidelity_promotion",
+    )
+    for clone in (
+        shallow_copy(plan),
+        deepcopy(plan),
+        pickle.loads(pickle.dumps(plan)),
+    ):
+        assert type(clone) is EvaluationPlan
+        assert clone.completion_rule == plan.completion_rule
+        request = clone.requests[0]
+        assert type(request) is PlannedEvaluation
+        np.testing.assert_array_equal(request.candidate_ids, [3, 5])
+        assert request.candidate_ids.dtype == np.int64
+        assert request.replicates == 2
+        assert request.fidelity is None
+        assert request.metadata == {"source": ["docs"]}
 
 
 def test_invalid_issues_register_nothing() -> None:
@@ -588,7 +616,7 @@ def test_a_multi_update_collect_stops_after_a_failed_ack() -> None:
             request.outputs,
             request.metadata,
         )
-        result = SerialEvaluator().evaluate_request(nested, problem)
+        result = Serial().evaluate_request(nested, problem)
         result.candidate_ids = ids
         result.__post_init__()
         return EvaluationUpdate(request.request_id, status, ids, result, None, sequence)
@@ -719,7 +747,9 @@ def test_a_result_without_a_completion_time_is_collected_before_a_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    monkeypatch.setattr(
+        "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
+    )
     evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1)]
     ledger = checked_ledger(evaluator, timeout=0.1)
@@ -747,7 +777,9 @@ def test_a_completed_request_collected_after_its_timeout_is_accepted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    monkeypatch.setattr(
+        "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
+    )
     evaluator = LedgerScriptedEvaluator()
     evaluator.completion_times = {1: 0.05}
     ledger = checked_ledger(evaluator, timeout=0.1)
@@ -771,7 +803,9 @@ def test_a_settled_request_times_out_by_its_recorded_completion_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    monkeypatch.setattr(
+        "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
+    )
     evaluator = LedgerScriptedEvaluator()
     evaluator.completion_times = {1: 0.05}
     evaluator.ack_failures[1] = 1
@@ -803,7 +837,7 @@ def test_a_terminal_result_completed_at_or_after_its_timeout_is_timed_out(
     def poll_completion(at: float) -> tuple[Any, Any, list[Any]]:
         clock = SimpleNamespace(now=0.0)
         monkeypatch.setattr(
-            "saealib.execution._ledger.time.monotonic", lambda: clock.now
+            "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
         )
         evaluator = LedgerScriptedEvaluator()
         evaluator.completion_times = {1: at}
@@ -1266,7 +1300,7 @@ def test_a_budget_refusal_is_closed_and_uncharged() -> None:
 
 
 def test_identity_covers_every_input_field() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     candidates = CandidateRows([1, 2])
 
     def identity(plan: EvaluationPlan, pool: Any = candidates) -> tuple[Any, ...]:
@@ -1309,7 +1343,7 @@ def test_identity_covers_every_input_field() -> None:
 
 
 def test_lookup_returns_every_unpublished_record_in_issue_order() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     candidates = CandidateRows([1])
     plan = grouped_plan([1])
     first = ledger.issue(plan, candidates, owner=ledger_owner(), step=0)
@@ -1441,9 +1475,7 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
     synchronous: bool,
 ) -> None:
     def run(step_count: int) -> tuple[int, int, dict[str, int]]:
-        evaluator: Evaluator = (
-            SerialEvaluator() if synchronous else LedgerScriptedEvaluator()
-        )
+        evaluator: Evaluator = Serial() if synchronous else LedgerScriptedEvaluator()
         ledger = checked_ledger(evaluator)
         candidates = CandidateRows([1])
         for step in range(step_count):
@@ -1464,7 +1496,7 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
 
 
 def test_publishing_a_later_step_retires_every_step_below_it() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
 
     ledger.publish(0, step=5)
     with pytest.raises(ValidationError):
@@ -1623,7 +1655,7 @@ def test_a_restored_ledger_refuses_a_request_at_a_retired_step() -> None:
 
 
 def test_publish_rejects_a_serial_beyond_the_delivered_serial() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     with pytest.raises(ValidationError):
         ledger.publish(1, step=0)
     ledger.publish(0, step=0)
@@ -1847,9 +1879,7 @@ def _compare_channels(left: list[Any], right: list[Any]) -> None:
 def test_a_restored_sequence_run_continues_with_the_same_channels_and_order() -> None:
     def run(interrupt: bool) -> list[Any]:
         evaluator = _GatedEvaluator(
-            lambda request, problem: SerialEvaluator().evaluate_request(
-                request, problem
-            )
+            lambda request, problem: Serial().evaluate_request(request, problem)
         )
         problem = symbol_sequence_problem()
         ledger = _EvaluationLedger(
@@ -2050,7 +2080,13 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
 
 
 def test_the_ledger_module_imports_no_runtime_state() -> None:
-    module = Path(__file__).parents[2] / "src" / "saealib" / "execution" / "_ledger.py"
+    module = (
+        Path(__file__).parents[2]
+        / "src"
+        / "saealib"
+        / "execution"
+        / "_true_evaluations.py"
+    )
     tree = ast.parse(module.read_text())
     package = "saealib.execution"
     imported: set[str] = set()
@@ -2111,7 +2147,7 @@ def test_capacity_for_rows_reflects_slots_rows_cost_and_holds() -> None:
 
 
 def test_an_empty_plan_does_not_read_the_candidate_container() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     ticket = ledger.issue(EvaluationPlan(), None, owner=ledger_owner(), step=0)
     assert ticket.settled
     assert ledger.poll() == []
@@ -2267,7 +2303,7 @@ def test_an_ack_failure_does_not_starve_other_requests() -> None:
 
 
 def test_a_synchronous_result_is_delivered_by_the_next_poll() -> None:
-    ledger = checked_ledger(SerialEvaluator())
+    ledger = checked_ledger(Serial())
     ticket = ledger.issue(
         grouped_plan([1]), CandidateRows([1]), owner=ledger_owner(), step=0
     )
@@ -3003,12 +3039,12 @@ def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
     assert any(item["final"] for item in state["log"])
     record["final_produced"] = False
 
-    with pytest.raises(CheckpointError, match="final arrival does not match"):
+    with pytest.raises(CheckpointError, match="final delivered result does not match"):
         restore_ledger(state, LedgerScriptedEvaluator(), ledger.problem)
 
     record["final_delivered"] = False
 
-    with pytest.raises(CheckpointError, match="logged final arrival"):
+    with pytest.raises(CheckpointError, match="logged final delivered result"):
         restore_ledger(state, LedgerScriptedEvaluator(), ledger.problem)
 
 
@@ -3109,7 +3145,7 @@ def _result_for(
         request.outputs,
         request.metadata,
     )
-    result = SerialEvaluator().evaluate_request(nested, problem)
+    result = Serial().evaluate_request(nested, problem)
     result.candidate_ids = values
     result.__post_init__()
     return result

@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib.component._representation import _component_representation_requirement
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution._optimization_parts import _OptimizationPart
-from saealib.execution.preparation._common import (
+from saealib.execution.preparation._declaration_helpers import (
     _MISSING,
     _cannot_verify_requirement,
     _declaration_positions,
     _read_declaration,
 )
-from saealib.space.representation import (
+from saealib.space._representation import (
     RepresentationSpec,
     UnificationResult,
     unify_representation_specs,
@@ -62,7 +63,7 @@ def _incompatible_representation(
         severity=Severity.ERROR,
         code="incompatible_representation",
         message=(
-            f"{type(component).__name__} requires representation kind "
+            f"{_component_name(component)} requires representation kind "
             f"{required!r}, {relation}: {mismatch}."
         ),
         path=position,

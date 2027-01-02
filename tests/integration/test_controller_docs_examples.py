@@ -15,39 +15,38 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    ComparatorWorstFallback,
-    CrossoverBLXAlpha,
-    EvaluateAll,
-    GenerationBasedStrategy,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    KFoldAccuracyEvaluator,
-    LHSInitializer,
-    MeanPrediction,
-    MixedFeedback,
-    MutationUniform,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RatioEvaluation,
     ReplaceComponent,
-    SequentialSelection,
     SetParameter,
-    SklearnGPRSurrogate,
-    ThresholdController,
-    TruncationSelection,
     max_fe,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.controllers import SmoothedController
-from saealib.surrogate import ArchiveObjectiveSet
-from saealib.surrogate.switching import (
-    GenCtrlSwitcher,
-    ManagerSwitcher,
-    StrategySwitcher,
+from saealib.controller import Smoothed, Threshold
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll, Ratio
+from saealib.feedback import ComparatorWorstFallback, Mixed
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
 )
+from saealib.surrogate import SklearnGPR
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import Global
+from saealib.surrogate.switcher import (
+    GenCtrl,
+    Manager,
+    Strategy,
+)
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.survivor_selection import Truncation
 
 
 def _sphere(x: Any) -> float:
@@ -68,10 +67,10 @@ def _problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.1),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.1),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -80,40 +79,38 @@ def _children(manager: Any) -> dict[str, Any]:
         "algorithm": _ga(),
         "surrogate_manager": manager,
         "acquisition": MeanPrediction(),
-        "evaluation_planner": RatioEvaluation(0.1, sanitize_nonfinite=True),
-        "feedback_builder": ComparatorWorstFallback(MixedFeedback()),
+        "evaluation_planner": Ratio(0.1, sanitize_nonfinite=True),
+        "feedback": ComparatorWorstFallback(Mixed()),
     }
 
 
-def _ib(manager: Any) -> IndividualBasedStrategy:
-    return IndividualBasedStrategy(0.1, **_children(manager))
+def _ib(manager: Any) -> IndividualBased:
+    return IndividualBased(0.1, **_children(manager))
 
 
-def _gb(manager: Any, *, gen_ctrl: int = 1) -> GenerationBasedStrategy:
+def _gb(manager: Any, *, gen_ctrl: int = 1) -> GenerationBased:
     children = _children(manager)
     children["evaluation_planner"] = EvaluateAll()
-    return GenerationBasedStrategy(gen_ctrl, **children)
+    return GenerationBased(gen_ctrl, **children)
 
 
-def _ps(manager: Any) -> PreSelectionStrategy:
-    return PreSelectionStrategy(8, 4, **_children(manager))
+def _ps(manager: Any) -> PreSelection:
+    return PreSelection(8, 4, **_children(manager))
 
 
 def _optimizer(termination: Any, strategy: Any, *, design_seed: int = 0) -> Optimizer:
     return Optimizer(
         _problem(),
         strategy=strategy,
-        initializer=LHSInitializer(6, 4, design_seed),
+        initializer=LHS(6, 4, design_seed),
         termination=termination,
     )
 
 
 def _manager_pair() -> tuple[Any, Any]:
-    evaluator = KFoldAccuracyEvaluator(n_splits=2)
-    primary = GlobalSurrogateManager(
-        SklearnGPRSurrogate(), ArchiveObjectiveSet(), accuracy_evaluator=evaluator
-    )
-    fallback = GlobalSurrogateManager(SklearnGPRSurrogate(), ArchiveObjectiveSet())
+    evaluator = KFold(n_splits=2)
+    primary = Global(SklearnGPR(), ArchiveObjective(), accuracy_evaluator=evaluator)
+    fallback = Global(SklearnGPR(), ArchiveObjective())
     return primary, fallback
 
 
@@ -170,10 +167,10 @@ def _run_controller(
     return records, states
 
 
-@pytest.mark.filterwarnings("ignore:ManagerSwitcher is deprecated:DeprecationWarning")
+@pytest.mark.filterwarnings("ignore:Manager is deprecated:DeprecationWarning")
 def test_the_manager_switcher_example_runs_as_a_threshold_controller() -> None:
     primary, fallback = _manager_pair()
-    switcher = ManagerSwitcher(primary, fallback)
+    switcher = Manager(primary, fallback)
 
     def decide(state: Any) -> tuple[int, Any]:
         chosen = switcher.switch(_accuracy(state))
@@ -187,7 +184,7 @@ def test_the_manager_switcher_example_runs_as_a_threshold_controller() -> None:
     controller_primary, controller_fallback = _manager_pair()
     in_effect, run_states = _run_controller(
         _optimizer(max_fe(30), _ib(controller_primary)),
-        ThresholdController(
+        Threshold(
             position="strategy.surrogate_manager",
             levels=[(0.0, controller_fallback), (0.5, controller_primary)],
         ),
@@ -208,7 +205,7 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
     primary, _ = _manager_pair()
     ps_strategy = _ps(primary)
     ib_strategy = _ib(primary)
-    switcher = StrategySwitcher(primary=ps_strategy, fallback=ib_strategy)
+    switcher = Strategy(primary=ps_strategy, fallback=ib_strategy)
 
     def decide(state: Any) -> tuple[str, Any]:
         chosen = switcher.switch(_accuracy(state))
@@ -224,7 +221,7 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
     controller_ib = _ib(controller_primary)
     in_effect, run_states = _run_controller(
         _optimizer(max_fe(30), controller_ib),
-        ThresholdController(
+        Threshold(
             position="strategy",
             levels=[(0.0, controller_ib), (0.56, controller_ps)],
         ),
@@ -232,7 +229,7 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
     )
 
     _assert_shifted(in_effect, applied, _kind_name(controller_ib))
-    assert set(in_effect) == {"IndividualBasedStrategy", "PreSelectionStrategy"}
+    assert set(in_effect) == {"IndividualBased", "PreSelection"}
     assert len(run_states) == len(loop_states)
     assert (run_states[-1].fe, run_states[-1].gen) == (
         loop_states[-1].fe,
@@ -247,7 +244,7 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
     ps_strategy = _ps(primary)
     ib_strategy = _ib(primary)
     gb_strategy = _gb(primary)
-    switcher = StrategySwitcher(
+    switcher = Strategy(
         primary=ps_strategy,
         fallback=ib_strategy,
         mid=gb_strategy,
@@ -272,7 +269,7 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
     controller_gb = _gb(controller_primary)
     in_effect, run_states = _run_controller(
         _optimizer(max_fe(30), controller_ib, design_seed=design_seed),
-        ThresholdController(
+        Threshold(
             position="strategy",
             levels=[
                 (0.0, controller_ib),
@@ -285,9 +282,9 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
 
     _assert_shifted(in_effect, applied, _kind_name(controller_ib))
     assert set(in_effect) == {
-        "IndividualBasedStrategy",
-        "GenerationBasedStrategy",
-        "PreSelectionStrategy",
+        "IndividualBased",
+        "GenerationBased",
+        "PreSelection",
     }
     assert len(run_states) == len(loop_states)
     assert (run_states[-1].fe, run_states[-1].gen) == (
@@ -297,17 +294,20 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
-@pytest.mark.filterwarnings("ignore:GenCtrlSwitcher is deprecated:DeprecationWarning")
+@pytest.mark.filterwarnings("ignore:GenCtrl is deprecated:DeprecationWarning")
 def test_the_gen_ctrl_example_runs_as_a_smoothed_controller(
     asynchronous: bool,
 ) -> None:
-    from saealib import AsyncEvaluator, SerialEvaluator
+    from saealib.evaluator import (
+        Async,
+        Serial,
+    )
 
-    switcher = GenCtrlSwitcher(gm_max=5, gm_min=0)
+    switcher = GenCtrl(gm_max=5, gm_min=0)
     switcher.smoothed_error = 0.5
 
     def evaluator() -> Any:
-        return AsyncEvaluator(SerialEvaluator()) if asynchronous else None
+        return Async(Serial()) if asynchronous else None
 
     primary, _ = _manager_pair()
     oracle = _optimizer(max_gen(6), _gb(primary, gen_ctrl=0))
@@ -324,7 +324,7 @@ def test_the_gen_ctrl_example_runs_as_a_smoothed_controller(
     controller_primary, _ = _manager_pair()
     controller = _optimizer(max_gen(6), _gb(controller_primary, gen_ctrl=0))
     runtime = controller.create_runtime(seed=0, evaluator=evaluator())
-    runtime.add_controller(SmoothedController(gm_max=5, gm_min=0))
+    runtime.add_controller(Smoothed(gm_max=5, gm_min=0))
     committed: list[int] = []
     runtime.callbacks.register(
         ConfigurationCommittedEvent, lambda event: committed.append(event.version)

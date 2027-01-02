@@ -17,7 +17,7 @@ from hypothesis.stateful import (
 )
 
 from saealib import PopulationAttribute, ValidationError
-from saealib.identity import IDAllocator
+from saealib.core import IDAllocator
 from saealib.population import Archive, ParetoArchive, Population
 from saealib.problem import InequalityConstraint
 

@@ -18,7 +18,7 @@ from _support.driven_runtimes import probe_context
 from _support.problems import sphere_problem_bounded_by_five
 from _support.sticky import StickyList
 
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.component import Component, register_role
 from saealib.component.roles import roles_of
 from saealib.exceptions import (
@@ -28,7 +28,7 @@ from saealib.exceptions import (
 )
 from saealib.execution._component_streams import _standalone
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import (
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.population import Archive, Population, PopulationAttribute
@@ -36,34 +36,35 @@ from saealib.population.genome import DenseVectorBatch, PermutationBatch
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.space import PermutationSpace
-from saealib.space.vector import _VectorFeatureEncoder
-from saealib.surrogate.accuracy import (
-    RMSE,
-    KFoldAccuracyEvaluator,
-    SpearmanCorrelation,
+from saealib.space._vector import _VectorFeatureEncoder
+from saealib.surrogate import RBF, PredictedQuantity, SurrogatePrediction
+from saealib.surrogate.accuracy_evaluator import (
+    KFold,
     SurrogateAccuracy,
 )
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
 from saealib.surrogate.manager import (
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
+    Composite,
+    Global,
+    Local,
+    Pairwise,
     SurrogateManager,
 )
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.metric import (
+    RMSE,
+    SpearmanCorrelation,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
-    LevelBasedSet,
-    PairwiseComparisonSet,
-    ReferencePointComparisonSet,
-    TopKBipartitionSet,
+    ArchiveObjective,
+    ConstraintObjective,
+    FeasibilityClassification,
+    KNNConstraintObjective,
+    KNNObjective,
+    LevelBased,
+    PairwiseComparison,
+    ReferencePointComparison,
+    TopKBipartition,
 )
 
 _G4 = np.array([[0.0, 0.0], [0.0, 2e-4], [1.5, 0.0], [0.2, 1e-4]])
@@ -182,8 +183,8 @@ class _ScaledVectorEncoder(_VectorFeatureEncoder):
         return 2.0 * np.asarray(genomes.array, dtype=float)
 
 
-def _cmp() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator()
+def _cmp() -> SingleObjective:
+    return SingleObjective()
 
 
 def _nearest(features, candidate, count=3):
@@ -196,10 +197,10 @@ def _refused(match, call, exc=ConfigurationError):
 
 
 def _local_manager(neighbors=3, metrics=None):
-    evaluator = KFoldAccuracyEvaluator(metrics=metrics or [RMSE()], n_splits=2)
-    return LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), KNNObjectiveSet(neighbors), evaluator
-    ).with_transform(x=None)
+    evaluator = KFold(metrics=metrics or [RMSE()], n_splits=2)
+    return Local(RBF(Gaussian()), KNNObjective(neighbors), evaluator).with_transform(
+        x=None
+    )
 
 
 def _step(
@@ -213,11 +214,11 @@ def _step(
     return probe
 
 
-class RecordingRBF(RBFSurrogate):
+class RecordingRBF(RBF):
     default_transform: ClassVar = {"x": None}
 
     def __init__(self, events=None, *, fail_fit: bool = False) -> None:
-        super().__init__(GaussianKernel())
+        super().__init__(Gaussian())
         self.events = events
         self.fail_fit = fail_fit
         self.fit_calls = self.post_fit_calls = self.mark = 0
@@ -273,8 +274,8 @@ register_role(_ComparisonOnly, roles_of(ComparisonSurrogate)[0])
 
 
 class ChildManager(SurrogateManager):
-    def __init__(self, events=None, *, channel="objective", value=1.0) -> None:
-        self.events, self.channel, self.value = events, channel, value
+    def __init__(self, events=None, *, quantity="objective", value=1.0) -> None:
+        self.events, self.quantity, self.value = events, quantity, value
 
     def _log(self, *event):
         if self.events is not None:
@@ -299,11 +300,11 @@ class ChildManager(SurrogateManager):
             encoder,
             self.progress,
         )
-        channel = PredictionChannel(
+        quantity = PredictedQuantity(
             value=np.full((len(xs), 1), self.value),
             std=np.full((len(xs), 1), self.value + 0.5),
         )
-        return SurrogatePrediction(channels={self.channel: channel})
+        return SurrogatePrediction(quantities={self.quantity: quantity})
 
     def on_generation_end(self, gen, archive) -> None:
         self._log("on_generation_end", gen, archive)
@@ -314,8 +315,8 @@ class ChildManager(SurrogateManager):
 def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
     events: list[tuple] = StickyList([])
     surrogate = RecordingRBF(events)
-    evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=2)
-    manager = GlobalSurrogateManager(surrogate, accuracy_evaluator=evaluator)
+    evaluator = KFold(metrics=[SpearmanCorrelation()], n_splits=2)
+    manager = Global(surrogate, accuracy_evaluator=evaluator)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
 
@@ -341,7 +342,7 @@ def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
     _arr(posts[0][2], archive.f)
     assert all(post[3] == progress for post in posts)
     events.clear()
-    failing = GlobalSurrogateManager(RecordingRBF(events, fail_fit=True))
+    failing = Global(RecordingRBF(events, fail_fit=True))
     with pytest.raises(RuntimeError, match="fit failed"):
         _step(
             lambda probe, progress, comparator: failing.predict(
@@ -354,10 +355,10 @@ def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
 
 def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     events: list[tuple] = []
-    manager = LocalSurrogateManager(
+    manager = Local(
         RecordingRBF(events),
-        KNNObjectiveSet(3),
-        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2),
+        KNNObjective(3),
+        KFold(metrics=[RMSE()], n_splits=2),
     ).with_transform(x=None)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.2, 0.2], [0.8, 0.1], [0.1, 0.8]])
@@ -394,10 +395,10 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     assert all(e[1].shape[0] == 3 for e in no_events[::3])
     assert all(e[3] == progress for e in no_events[1::3])
     wide = archive_from_rows(_X10, f=_F10)
-    constrained = LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()),
-        KNNObjectiveSet(4),
-        KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation(), RMSE()], n_splits=2),
+    constrained = Local(
+        RBF(Gaussian()),
+        KNNObjective(4),
+        KFold(metrics=[SpearmanCorrelation(), RMSE()], n_splits=2),
     ).with_transform(x=None)
 
     def neighbors(probe, progress, comparator):
@@ -421,15 +422,15 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
     events_a, events_b = [], []
     surrogate_a = ValuesSurrogate(events_a, base=1.0, spread=0.25)
     surrogate_b = ValuesSurrogate(events_b, base=10.0, spread=0.5)
-    evaluator = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2)
-    manager = CompositeSurrogateManager(
+    evaluator = KFold(metrics=[RMSE()], n_splits=2)
+    manager = Composite(
         {
-            "alpha": GlobalSurrogateManager(
+            "alpha": Global(
                 surrogate_a,
-                TopKBipartitionSet(source="archive", top_ratio=0.25),
+                TopKBipartition(source="archive", top_ratio=0.25),
                 accuracy_evaluator=evaluator,
             ),
-            "beta": GlobalSurrogateManager(surrogate_b, ArchiveObjectiveSet()),
+            "beta": Global(surrogate_b, ArchiveObjective()),
         }
     )
     archive, encoder, comparator = (
@@ -478,13 +479,13 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
             manager.managers["alpha"].last_accuracy.metrics
             != evaluator.evaluate(surrogate_a, archive.x, archive.f).metrics
         )
-        expected_channels = {
+        expected_quantities = {
             "alpha": (np.full((2, 1), 1.25), np.full((2, 1), 0.25)),
             "beta": (np.full((2, 1), np.mean(archive.f) + 10.0), np.full((2, 1), 0.5)),
         }
-        for name, (value, std) in expected_channels.items():
-            _close(pred.channels[name].value, value)
-            _close(pred.channels[name].std, std)
+        for name, (value, std) in expected_quantities.items():
+            _close(pred.quantities[name].value, value)
+            _close(pred.quantities[name].std, std)
         comps = [manager, *manager.managers.values()]
         comps += [
             c for m in manager.managers.values() for c in (m.training_set, m.surrogate)
@@ -500,7 +501,7 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
     events_b: list[tuple] = []
     child_a = ChildManager(events_a, value=1.0)
     child_b = ChildManager(events_b, value=2.0)
-    manager = CompositeSurrogateManager({"a": child_a, "b": child_b})
+    manager = Composite({"a": child_a, "b": child_b})
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     population = _pop(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     encoder = _Scale(np.array([1.0, 1.0]))
@@ -539,17 +540,17 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
         and child_a.last_accuracy is not None
     )
     assert (
-        prediction.channels["a"].value[0, 0] == 1.0
-        and prediction.channels["a"].std[0, 0] == 1.5
+        prediction.quantities["a"].value[0, 0] == 1.0
+        and prediction.quantities["a"].std[0, 0] == 1.5
     )
     assert (
-        prediction.channels["b"].value[0, 0] == 2.0
-        and prediction.channels["b"].std[0, 0] == 2.5
+        prediction.quantities["b"].value[0, 0] == 2.0
+        and prediction.quantities["b"].std[0, 0] == 2.5
     )
-    profile = CompositeSurrogateManager(
+    profile = Composite(
         {
-            "pairwise": PairwiseSurrogateManager(RecordingComparison()),
-            "global": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "pairwise": Pairwise(RecordingComparison()),
+            "global": Global(RBF(Gaussian())),
         }
     )
     _step(
@@ -559,9 +560,7 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
         manager=profile,
     )
     assert profile.last_accuracy is None
-    broken = CompositeSurrogateManager(
-        {"a": ChildManager(channel="win_rate"), "b": ChildManager()}
-    )
+    broken = Composite({"a": ChildManager(quantity="win_rate"), "b": ChildManager()})
     _refused(
         "objective",
         lambda: _step(
@@ -592,13 +591,13 @@ def _run_pairwise_stream_case(seed: int) -> dict:
         np.array([[0.2, 0.2], [0.7, 0.3]]),
     )
     events: list[tuple] = []
-    manager = PairwiseSurrogateManager(
+    manager = Pairwise(
         RecordingComparison(events),
-        training_set=PairwiseComparisonSet(source="archive", n_pairs=3),
+        training_set=PairwiseComparison(source="archive", n_pairs=3),
         n_ref=3,
     )
     sibling, attempts, captured, comparator = (
-        ArchiveObjectiveSet(),
+        ArchiveObjective(),
         [],
         [],
         _cmp(),
@@ -691,13 +690,13 @@ def test_pairwise_streams_draw_own_streams_and_roll_back_on_retry() -> None:
         and _arr_equal(first["events"][2][1], second["events"][2][1])
     )
     with pytest.raises(TypeError):
-        PairwiseComparisonSet(rng=np.random.default_rng(0))
+        PairwiseComparison(rng=np.random.default_rng(0))
 
 
 def test_post_fit_and_last_accuracy_roll_back_with_failed_trials() -> None:
     surrogate = RecordingRBF()
-    evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=2)
-    manager = GlobalSurrogateManager(surrogate, accuracy_evaluator=evaluator)
+    evaluator = KFold(metrics=[SpearmanCorrelation()], n_splits=2)
+    manager = Global(surrogate, accuracy_evaluator=evaluator)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     calls: list[int] = []
 
@@ -744,8 +743,8 @@ def test_post_fit_and_last_accuracy_roll_back_with_failed_trials() -> None:
 
 
 def test_rbf_alpha_and_fitted_model_restore_on_driver() -> None:
-    surrogate = RBFSurrogate(GaussianKernel())
-    manager = GlobalSurrogateManager(surrogate)
+    surrogate = RBF(Gaussian())
+    manager = Global(surrogate)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25]])
     model_states: list[object] = []
@@ -804,15 +803,15 @@ _TRAINING_SET_CASES = [
     "reference",
 ]
 _TRAINING_SET_FACTORIES = {
-    "archive": ArchiveObjectiveSet,
-    "knn": lambda: KNNObjectiveSet(3),
-    "constraint": ConstraintObjectiveSet,
-    "knn_constraint": lambda: KNNConstraintObjectiveSet(3),
-    "feasibility": lambda: FeasibilityClassificationSet(source="population"),
-    "top_k": lambda: TopKBipartitionSet(source="population", top_ratio=0.5),
-    "level": lambda: LevelBasedSet(source="population", n_levels=3),
-    "pairwise": lambda: PairwiseComparisonSet(source="population"),
-    "reference": lambda: ReferencePointComparisonSet(ref_source="population_best"),
+    "archive": ArchiveObjective,
+    "knn": lambda: KNNObjective(3),
+    "constraint": ConstraintObjective,
+    "knn_constraint": lambda: KNNConstraintObjective(3),
+    "feasibility": lambda: FeasibilityClassification(source="population"),
+    "top_k": lambda: TopKBipartition(source="population", top_ratio=0.5),
+    "level": lambda: LevelBased(source="population", n_levels=3),
+    "pairwise": lambda: PairwiseComparison(source="population"),
+    "reference": lambda: ReferencePointComparison(ref_source="population_best"),
 }
 
 
@@ -953,7 +952,7 @@ def test_reference_point_source_selection_on_driver() -> None:
         _pop(_X_POP, f=_F_POP),
         _cmp(),
     )
-    pb = ReferencePointComparisonSet(ref_source="population_best")
+    pb = ReferencePointComparison(ref_source="population_best")
     with probe_context(
         lambda probe, progress, outer: pb.build(archive, None, comparator=comparator),
         empty=True,
@@ -962,7 +961,7 @@ def test_reference_point_source_selection_on_driver() -> None:
         del probe
         with pytest.raises(ValidationError, match="requires population"):
             runtime.step()
-    ab = ReferencePointComparisonSet(ref_source="archive_best")
+    ab = ReferencePointComparison(ref_source="archive_best")
     data = _step(
         lambda probe, progress, outer: ab.build(
             archive, population, comparator=comparator
@@ -980,10 +979,10 @@ def test_reference_point_source_selection_on_driver() -> None:
         g=np.array([[0.0, 0.0], [0.0, 1e-4], [0.0, 2e-4], [1e-5, 0.0]]),
         cv=np.full(4, 0.5),
     )
-    feas = FeasibilityClassificationSet(source="archive")
+    feas = FeasibilityClassification(source="archive")
     tol = _step(
         lambda probe, progress, outer: feas.build(
-            con, None, comparator=SingleObjectiveComparator()
+            con, None, comparator=SingleObjective()
         ),
         problem=_con_prob(),
         training_set=feas,
@@ -1007,7 +1006,7 @@ def test_level_based_set_uses_configured_n_levels_on_driver() -> None:
     comparator = _cmp()
 
     def build(n_levels, source="population"):
-        component = LevelBasedSet(source=source, n_levels=n_levels)
+        component = LevelBased(source=source, n_levels=n_levels)
         return _step(
             lambda probe, progress, outer: component.build(
                 archive, population, comparator=comparator
@@ -1038,10 +1037,10 @@ def test_encoded_knn_boundaries_on_driver() -> None:
     encoded = np.asarray(archive.genomes.array, dtype=float) * encoder.scale
     candidate = encoded[2]
     empty = _perm_arc(space, np.empty((0, space.length), dtype=np.int64))
-    wide, single = KNNObjectiveSet(50), KNNObjectiveSet(1)
+    wide, single = KNNObjective(50), KNNObjective(1)
     zero, constraint = (
-        KNNObjectiveSet(0),
-        KNNConstraintObjectiveSet(2),
+        KNNObjective(0),
+        KNNConstraintObjective(2),
     )
     cases = (
         (wide, archive, candidate.reshape(1, -1)),
@@ -1081,9 +1080,7 @@ def test_encoded_knn_boundaries_on_driver() -> None:
         ("knn", None, "requires candidate_x"),
     ):
         component = (
-            KNNConstraintObjectiveSet(2)
-            if name == "knn_constraint"
-            else KNNObjectiveSet(2)
+            KNNConstraintObjective(2) if name == "knn_constraint" else KNNObjective(2)
         )
         with probe_context(
             lambda probe, progress, comparator: component.build(
@@ -1105,7 +1102,7 @@ def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None
     archive = archive_from_rows(
         np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 5.0]]), f=FOUR_POINT_VALUES[:3]
     )
-    component = KNNObjectiveSet(1).with_transform(x=None)
+    component = KNNObjective(1).with_transform(x=None)
     candidate = np.array([6.0, 4.0])
     explicit = _Scale(np.array([1.0, 1.0]))
 
@@ -1136,7 +1133,7 @@ def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None
         training_set=component,
     )
     assert calls == [1]
-    subclass = ArchiveObjectiveSet()
+    subclass = ArchiveObjective()
     probe = _step(
         lambda probe, progress, comparator: subclass.build(
             archive, None, feature_encoder=_ScaledVectorEncoder()
@@ -1147,7 +1144,7 @@ def test_registered_vector_encoder_is_used_and_invalid_encoder_refused() -> None
     _arr(probe.outcomes[0].train_x, archive.x * 2.0)
     bad_problem = sphere_problem_bounded_by_five()
     bad_problem.space.services.register("FeatureEncoder", object())
-    bad_component = ArchiveObjectiveSet()
+    bad_component = ArchiveObjective()
     with probe_context(
         lambda probe, progress, comparator: bad_component.build(archive, None),
         problem=bad_problem,
@@ -1164,8 +1161,8 @@ def test_encoded_local_manager_uses_encoded_features_on_driver() -> None:
     archive, _ = _perm(space)
     encoder = _Scale(_PERMUTATION_SCALE)
     events: list[tuple] = []
-    evaluator = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2)
-    manager = LocalSurrogateManager(RecordingRBF(events), KNNObjectiveSet(3), evaluator)
+    evaluator = KFold(metrics=[RMSE()], n_splits=2)
+    manager = Local(RecordingRBF(events), KNNObjective(3), evaluator)
     encoded = np.asarray(archive.genomes.array, dtype=float) * encoder.scale
     candidates = encoded[:2]
 
@@ -1210,9 +1207,9 @@ def test_encoded_pairwise_manager_uses_encoded_references_on_driver() -> None:
     archive, _ = _perm(space)
     encoder = _Scale(_PERMUTATION_SCALE)
     events: list[tuple] = []
-    manager = PairwiseSurrogateManager(
+    manager = Pairwise(
         RecordingComparison(events),
-        training_set=PairwiseComparisonSet(n_pairs=3),
+        training_set=PairwiseComparison(n_pairs=3),
         n_ref=2,
     )
     encoded = np.asarray(archive.genomes.array, dtype=float) * encoder.scale
@@ -1251,11 +1248,11 @@ def test_encoded_pairwise_manager_uses_encoded_references_on_driver() -> None:
 
 
 def test_manager_and_training_set_roles_retain_settings() -> None:
-    evaluator = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2)
-    surrogate = RBFSurrogate(GaussianKernel())
+    evaluator = KFold(metrics=[RMSE()], n_splits=2)
+    surrogate = RBF(Gaussian())
 
     def gm(**kw):
-        return GlobalSurrogateManager(surrogate, **kw)
+        return Global(surrogate, **kw)
 
     def check_manager(component, **attrs):
         assert [r.name for r in roles_of(type(component))] == ["surrogate_manager"]
@@ -1273,58 +1270,58 @@ def test_manager_and_training_set_roles_retain_settings() -> None:
 
     check_manager(gm(accuracy_evaluator=evaluator), accuracy_evaluator=evaluator)
     check_manager(
-        LocalSurrogateManager(surrogate, accuracy_evaluator=evaluator),
+        Local(surrogate, accuracy_evaluator=evaluator),
         accuracy_evaluator=evaluator,
     )
     check_manager(
-        CompositeSurrogateManager({"b": gm(), "a": LocalSurrogateManager(surrogate)}),
+        Composite({"b": gm(), "a": Local(surrogate)}),
         managers_order=["b", "a"],
     )
-    check_manager(PairwiseSurrogateManager(RecordingComparison(), n_ref=3), n_ref=3)
-    check_set(KNNObjectiveSet(3), n_neighbors=3)
-    check_set(KNNConstraintObjectiveSet(4), n_neighbors=4)
-    check_set(FeasibilityClassificationSet(source="population"), source="population")
+    check_manager(Pairwise(RecordingComparison(), n_ref=3), n_ref=3)
+    check_set(KNNObjective(3), n_neighbors=3)
+    check_set(KNNConstraintObjective(4), n_neighbors=4)
+    check_set(FeasibilityClassification(source="population"), source="population")
     check_set(
-        TopKBipartitionSet(source="population", top_ratio=0.25),
+        TopKBipartition(source="population", top_ratio=0.25),
         source="population",
         top_ratio=0.25,
     )
-    check_set(LevelBasedSet(source="archive", n_levels=3), source="archive", n_levels=3)
+    check_set(LevelBased(source="archive", n_levels=3), source="archive", n_levels=3)
     check_set(
-        PairwiseComparisonSet(source="population", n_pairs=3),
+        PairwiseComparison(source="population", n_pairs=3),
         source="population",
         n_pairs=3,
     )
     check_set(
-        ReferencePointComparisonSet(ref_source="archive_best"),
+        ReferencePointComparison(ref_source="archive_best"),
         ref_source="archive_best",
     )
 
 
 def test_manager_refusals_construction_and_custom_subclasses() -> None:
-    surrogate = RBFSurrogate(GaussianKernel())
+    surrogate = RBF(Gaussian())
     managers = [
-        GlobalSurrogateManager(surrogate),
-        LocalSurrogateManager(surrogate),
-        CompositeSurrogateManager({"a": GlobalSurrogateManager(surrogate)}),
-        PairwiseSurrogateManager(RecordingComparison()),
+        Global(surrogate),
+        Local(surrogate),
+        Composite({"a": Global(surrogate)}),
+        Pairwise(RecordingComparison()),
     ]
     for manager in managers:
         assert not hasattr(manager, "with_on_generation_end")
-    ts = ArchiveObjectiveSet()
+    ts = ArchiveObjective()
     r = _refused
-    mc = CompositeSurrogateManager
+    mc = Composite
 
     def gd(**kw):
-        return GlobalSurrogateManager(surrogate, **kw)
+        return Global(surrogate, **kw)
 
     def pd(**kw):
-        return PairwiseSurrogateManager(n_ref=2, **kw)
+        return Pairwise(n_ref=2, **kw)
 
     r("at least one", lambda: mc({}), ValidationError)
     r("training_set", lambda: gd(training_set=object()))
-    r("surrogate", lambda: GlobalSurrogateManager(object()))
-    r("comparison_surrogate", lambda: PairwiseSurrogateManager(surrogate))
+    r("surrogate", lambda: Global(object()))
+    r("comparison_surrogate", lambda: Pairwise(surrogate))
     r("surrogate", lambda: pd(surrogate=_ComparisonOnly(), training_set=ts))
     r(
         "training_set",
@@ -1335,7 +1332,7 @@ def test_manager_refusals_construction_and_custom_subclasses() -> None:
     component = mc(OrderedDict([("a", ChildManager())]))
     assert type(component.managers) is dict and list(component.managers) == ["a"]
     assert (
-        GlobalSurrogateManager(
+        Global(
             surrogate=surrogate, training_set=ts, accuracy_evaluator=None
         ).last_accuracy
         is None

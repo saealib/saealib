@@ -4,9 +4,9 @@ Tests for sklearn-based surrogate adapters.
 
 Covers:
 - SklearnSurrogate: fit/predict, single/multi-objective, missing sklearn
-- SklearnSVMSurrogate, SklearnNNSurrogate, SklearnRFRSurrogate: smoke tests
-- SklearnXGBSurrogate, SklearnLGBMSurrogate: smoke tests
-- Integration with GlobalSurrogateManager
+- SklearnSVM, SklearnNN, SklearnRFR: smoke tests
+- SklearnXGB, SklearnLGBM: smoke tests
+- Integration with Global
 """
 
 import sys
@@ -20,7 +20,8 @@ from _support.narrowing import random_state_tuple
 from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import MeanPrediction
-from saealib.component import Position, standalone
+from saealib.component import standalone
+from saealib.core import Position
 from saealib.execution._component_streams import _standalone
 from saealib.execution._random_streams import (
     _external_seed,
@@ -28,20 +29,21 @@ from saealib.execution._random_streams import (
 )
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.sklearn_surrogate import (
+from saealib.surrogate import (
     SklearnClassificationSurrogate,
-    SklearnLGBMSurrogate,
-    SklearnNNSurrogate,
-    SklearnRFCClassificationSurrogate,
-    SklearnRFRSurrogate,
+    SklearnLGBM,
+    SklearnNN,
+    SklearnRFCClassification,
+    SklearnRFR,
     SklearnSurrogate,
-    SklearnSVCClassificationSurrogate,
-    SklearnSVMSurrogate,
-    SklearnXGBSurrogate,
+    SklearnSVCClassification,
+    SklearnSVM,
+    SklearnXGB,
+    SurrogatePrediction,
 )
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import Global
+from saealib.surrogate.metric import RMSE
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -570,9 +572,9 @@ class TestSklearnSurrogate:
                 surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
                 with _standalone(surrogate, SingleObjectiveProblemStub(), seed=23):
                     stream_before = surrogate.rng.bit_generator.state
-                    accuracy = KFoldAccuracyEvaluator(
-                        metrics=[RMSE()], n_splits=2
-                    ).evaluate(surrogate, X, y)
+                    accuracy = KFold(metrics=[RMSE()], n_splits=2).evaluate(
+                        surrogate, X, y
+                    )
                     assert surrogate.rng.bit_generator.state == stream_before
                 assert np.array_equal(
                     before,
@@ -599,9 +601,9 @@ class TestSklearnSurrogate:
             )
             with _standalone(surrogate, SingleObjectiveProblemStub(), seed=seed):
                 before = surrogate.rng.bit_generator.state
-                accuracy = KFoldAccuracyEvaluator(
-                    metrics=[RMSE()], n_splits=len(X)
-                ).evaluate(surrogate, X, y)
+                accuracy = KFold(metrics=[RMSE()], n_splits=len(X)).evaluate(
+                    surrogate, X, y
+                )
                 assert surrogate.rng.bit_generator.state == before
             return accuracy.metrics["rmse"]
 
@@ -611,18 +613,18 @@ class TestSklearnSurrogate:
 
 
 # ===========================================================================
-# SklearnSVMSurrogate Tests
+# SklearnSVM Tests
 # ===========================================================================
 class TestSklearnSVMSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
-        s = SklearnSVMSurrogate()
+        s = SklearnSVM()
         X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
-        s = SklearnSVMSurrogate()
+        s = SklearnSVM()
         X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
@@ -630,61 +632,61 @@ class TestSklearnSVMSurrogate:
     def test_kwargs_forwarded(self) -> None:
         from sklearn.svm import SVR
 
-        s = SklearnSVMSurrogate(kernel="linear", C=10.0)
+        s = SklearnSVM(kernel="linear", C=10.0)
         assert isinstance(s.estimator, SVR)
         assert s.estimator.kernel == "linear"
         assert s.estimator.C == 10.0
 
 
 # ===========================================================================
-# SklearnNNSurrogate Tests
+# SklearnNN Tests
 # ===========================================================================
 class TestSklearnNNSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
-        s = SklearnNNSurrogate(max_iter=200, random_state=0)
+        s = SklearnNN(max_iter=200, random_state=0)
         X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
-        s = SklearnNNSurrogate(max_iter=200, random_state=0)
+        s = SklearnNN(max_iter=200, random_state=0)
         X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
 
 # ===========================================================================
-# SklearnRFRSurrogate Tests
+# SklearnRFR Tests
 # ===========================================================================
 class TestSklearnRFRSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
-        s = SklearnRFRSurrogate(n_estimators=10, random_state=0)
+        s = SklearnRFR(n_estimators=10, random_state=0)
         X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
-        s = SklearnRFRSurrogate(n_estimators=10, random_state=0)
+        s = SklearnRFR(n_estimators=10, random_state=0)
         X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
 
 
 # ===========================================================================
-# SklearnXGBSurrogate Tests
+# SklearnXGB Tests
 # ===========================================================================
 class TestSklearnXGBSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
-        s = SklearnXGBSurrogate(n_estimators=10, random_state=0, verbosity=0)
+        s = SklearnXGB(n_estimators=10, random_state=0, verbosity=0)
         X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
-        s = SklearnXGBSurrogate(n_estimators=10, random_state=0, verbosity=0)
+        s = SklearnXGB(n_estimators=10, random_state=0, verbosity=0)
         X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
@@ -692,22 +694,22 @@ class TestSklearnXGBSurrogate:
     def test_missing_xgboost_raises(self, monkeypatch) -> None:
         monkeypatch.setitem(sys.modules, "xgboost", None)
         with pytest.raises(ImportError, match="xgboost"):
-            SklearnXGBSurrogate()
+            SklearnXGB()
 
 
 # ===========================================================================
-# SklearnLGBMSurrogate Tests
+# SklearnLGBM Tests
 # ===========================================================================
 class TestSklearnLGBMSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
-        s = SklearnLGBMSurrogate(n_estimators=10, random_state=0, verbose=-1)
+        s = SklearnLGBM(n_estimators=10, random_state=0, verbose=-1)
         X, y = single_objective_training_data
         s.fit(X, y)
         pred = s.predict(test_x)
         assert pred.value.shape == (5, 1)
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
-        s = SklearnLGBMSurrogate(n_estimators=10, random_state=0, verbose=-1)
+        s = SklearnLGBM(n_estimators=10, random_state=0, verbose=-1)
         X, y = two_objective_training_data
         s.fit(X, y)
         assert s.predict(test_x).value.shape == (5, 2)
@@ -715,16 +717,16 @@ class TestSklearnLGBMSurrogate:
     def test_missing_lightgbm_raises(self, monkeypatch) -> None:
         monkeypatch.setitem(sys.modules, "lightgbm", None)
         with pytest.raises(ImportError, match="lightgbm"):
-            SklearnLGBMSurrogate()
+            SklearnLGBM()
 
 
 # ===========================================================================
-# Integration: GlobalSurrogateManager
+# Integration: Global
 # ===========================================================================
 class TestSklearnSurrogateIntegration:
     def test_global_manager_svm(self, archive_1obj, candidates) -> None:
         acquisition = MeanPrediction()
-        manager = GlobalSurrogateManager(SklearnSVMSurrogate())
+        manager = Global(SklearnSVM())
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),
@@ -741,9 +743,7 @@ class TestSklearnSurrogateIntegration:
 
     def test_global_manager_rfr(self, archive_1obj, candidates) -> None:
         acquisition = MeanPrediction()
-        manager = GlobalSurrogateManager(
-            SklearnRFRSurrogate(n_estimators=10, random_state=0)
-        )
+        manager = Global(SklearnRFR(n_estimators=10, random_state=0))
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),
@@ -759,9 +759,7 @@ class TestSklearnSurrogateIntegration:
 
     def test_global_manager_xgb(self, archive_1obj, candidates) -> None:
         acquisition = MeanPrediction()
-        manager = GlobalSurrogateManager(
-            SklearnXGBSurrogate(n_estimators=10, verbosity=0)
-        )
+        manager = Global(SklearnXGB(n_estimators=10, verbosity=0))
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),
@@ -777,9 +775,7 @@ class TestSklearnSurrogateIntegration:
 
     def test_global_manager_lgbm(self, archive_1obj, candidates) -> None:
         acquisition = MeanPrediction()
-        manager = GlobalSurrogateManager(
-            SklearnLGBMSurrogate(n_estimators=10, verbose=-1)
-        )
+        manager = Global(SklearnLGBM(n_estimators=10, verbose=-1))
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),
@@ -1119,7 +1115,7 @@ class TestSklearnRFCClassificationSurrogate:
         binary_labels: np.ndarray,
     ) -> None:
         X, _ = single_objective_training_data
-        sur = SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0)
+        sur = SklearnRFCClassification(n_estimators=5, random_state=0)
         sur.fit(X, binary_labels)
         pred = sur.predict_proba(X[:3])
         assert pred.value.shape == (3, 1)
@@ -1134,7 +1130,7 @@ class TestSklearnSVCClassificationSurrogate:
         binary_labels: np.ndarray,
     ) -> None:
         X, _ = single_objective_training_data
-        sur = SklearnSVCClassificationSurrogate(random_state=0)
+        sur = SklearnSVCClassification(random_state=0)
         sur.fit(X, binary_labels)
         pred = sur.predict_proba(X[:3])
         assert pred.value.shape == (3, 1)
@@ -1145,7 +1141,7 @@ class TestSklearnSVCClassificationSurrogate:
 @pytest.mark.parametrize("label", (0.0, 1.0))
 @pytest.mark.parametrize(
     "surrogate",
-    (SklearnRFCClassificationSurrogate, SklearnSVCClassificationSurrogate),
+    (SklearnRFCClassification, SklearnSVCClassification),
 )
 def test_a_classifier_fitted_on_one_label_returns_that_label(surrogate, label) -> None:
     model = surrogate()
@@ -1155,7 +1151,7 @@ def test_a_classifier_fitted_on_one_label_returns_that_label(surrogate, label) -
         np.testing.assert_array_equal(model.predict_proba(x[:3]).value, [[label]] * 3)
         model.fit(x, np.array([0.0, 0.0, 0.0, 1.0, 1.0, 1.0]))
         first, last = model.predict_proba(x[[0, 5]]).value[:, 0]
-    if surrogate is SklearnRFCClassificationSurrogate:
+    if surrogate is SklearnRFCClassification:
         assert first < last
 
 
@@ -1182,7 +1178,7 @@ def test_two_labels_give_the_probability_of_the_larger_one(labels) -> None:
 
 
 def test_a_classifier_ranks_more_than_two_levels() -> None:
-    model = SklearnRFCClassificationSurrogate(n_estimators=30, random_state=0)
+    model = SklearnRFCClassification(n_estimators=30, random_state=0)
     x = np.repeat([[0.0], [1.0], [2.0], [3.0]], 5, axis=0)
     model.fit(x, x[:, 0])
     values = model.predict_proba(np.array([[0.0], [1.0], [2.0], [3.0]])).value[:, 0]

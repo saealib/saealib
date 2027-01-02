@@ -25,23 +25,18 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import (
     EqualityConstraint,
     Problem,
-    ProblemView,
-    RandomInitializer,
-    SerialEvaluator,
     max_gen,
 )
+from saealib.core import ProblemView
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
-from saealib.execution._driver import _Runtime
-from saealib.execution.driving import (
-    Optimizer,
-    Proposal,
-)
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.islands import Islands
-from saealib.initializers import GenomeInitializer
+from saealib.execution.optimizer import Optimizer
+from saealib.initializer import Genome, Random
 from saealib.population import Population
 from saealib.space import PermutationSpace
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
 
 
 def _sphere(x: Any) -> np.ndarray:
@@ -269,7 +264,7 @@ def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() ->
     log = _Log()
     template = Optimizer(
         strategy=_RegionStrategy(branch_template(1, 1), region, log),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
 
@@ -310,7 +305,7 @@ def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> N
     problem = branch_sphere_problem(2, func=func, hard_max_fe=2)
     template = Optimizer(
         strategy=branch_template(1, 1).strategy,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         problem=problem,
     )
@@ -344,7 +339,7 @@ def test_a_template_attribute_problem_with_an_uncopyable_function_is_shared() ->
         strategy=_RegionStrategy(
             branch_template(1, 1), branch_sphere_problem(2, func=func), log
         ),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     results: list[Any] = []
@@ -409,7 +404,7 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
     def island() -> Optimizer:
         return Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=Problem(
                 func=counter.evaluate,
@@ -425,7 +420,7 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
     runtime = _Runtime(
         root,
         branch_sphere_problem(2, func=lambda x: np.array([0.0])),
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     with closing(runtime):
@@ -438,7 +433,7 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
     def island() -> Optimizer:
         return Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=Problem(
                 _sphere,
@@ -454,7 +449,7 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
     runtime = _Runtime(
         root,
         branch_sphere_problem(2, func=lambda x: np.array([0.0])),
-        SerialEvaluator(),
+        Serial(),
         seed=1,
     )
     with closing(runtime):
@@ -531,8 +526,8 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         hard_max_fe=1,
     )
     inner = Optimizer(
-        strategy=DirectStrategy(n_offspring=1, algorithm=genome_algorithm(other)),
-        initializer=GenomeInitializer(1, 1),
+        strategy=Direct(n_offspring=1, algorithm=genome_algorithm(other)),
+        initializer=Genome(1, 1),
         termination=max_gen(1),
     )
     errors: list[ConfigurationError] = []
@@ -592,7 +587,7 @@ def test_equal_returning_an_array_counts_as_not_equal() -> None:
 
 
 def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None:
-    from saealib import ViolationAggregator
+    from saealib.problem import ViolationAggregator
     from saealib.problem.constraint import InequalityConstraint
 
     constraint = InequalityConstraint(lambda x: float(np.sum(x) - 0.5))
@@ -614,7 +609,7 @@ def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None
     def island(explicit: Problem, aggregator: Any) -> Optimizer:
         return Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
             problem=explicit,
             violation_aggregator=aggregator,
@@ -625,6 +620,6 @@ def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None
         topology="ring",
         migration_interval=1,
     )
-    with closing(_Runtime(root, problem, SerialEvaluator(), seed=1)) as runtime:
+    with closing(_Runtime(root, problem, Serial(), seed=1)) as runtime:
         runtime.run()
         assert root.migration_events

@@ -12,10 +12,13 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Surrogate
-   saealib.RegressionSurrogate
-   saealib.ComparisonSurrogate
+   saealib.surrogate.Surrogate
+   saealib.surrogate.RegressionSurrogate
+   saealib.surrogate.ComparisonSurrogate
    saealib.SurrogatePrediction
+   saealib.surrogate.PostFitComparison
+   saealib.surrogate.PostFitSurrogate
+   saealib.PredictedQuantity
 ```
 
 ## Surrogate Managers
@@ -25,12 +28,12 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.SurrogateManager
-   saealib.GlobalSurrogateManager
-   saealib.LocalSurrogateManager
-   saealib.surrogate.SingleSurrogateManager
-   saealib.CompositeSurrogateManager
-   saealib.PairwiseSurrogateManager
+   saealib.surrogate.manager.SurrogateManager
+   saealib.surrogate.manager.Global
+   saealib.surrogate.manager.Local
+   saealib.surrogate.manager.Single
+   saealib.surrogate.manager.Composite
+   saealib.surrogate.manager.Pairwise
    saealib.product_combine
    saealib.rank_weighted_combine
 ```
@@ -42,7 +45,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.RBFSurrogate
+   saealib.surrogate.RBF
 ```
 
 ## RBF Kernels
@@ -52,13 +55,13 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.RBFKernel
-   saealib.GaussianKernel
-   saealib.ThinPlateSplineKernel
-   saealib.LinearKernel
-   saealib.CubicKernel
-   saealib.MultiquadricKernel
-   saealib.MaternKernel
+   saealib.surrogate.rbf_kernel.RBFKernel
+   saealib.surrogate.rbf_kernel.Gaussian
+   saealib.surrogate.rbf_kernel.ThinPlateSpline
+   saealib.surrogate.rbf_kernel.Linear
+   saealib.surrogate.rbf_kernel.Cubic
+   saealib.surrogate.rbf_kernel.Multiquadric
+   saealib.surrogate.rbf_kernel.Matern
 ```
 
 ## scikit-learn / 外部ライブラリアダプター
@@ -68,17 +71,17 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.SklearnSurrogate
-   saealib.SklearnGPRSurrogate
-   saealib.SklearnRFRSurrogate
-   saealib.SklearnSVMSurrogate
-   saealib.SklearnNNSurrogate
-   saealib.SklearnXGBSurrogate
-   saealib.SklearnLGBMSurrogate
-   saealib.SklearnClassificationSurrogate
-   saealib.SklearnRFCClassificationSurrogate
-   saealib.SklearnSVCClassificationSurrogate
-   saealib.TorchSurrogate
+   saealib.surrogate.SklearnSurrogate
+   saealib.surrogate.SklearnGPR
+   saealib.surrogate.SklearnRFR
+   saealib.surrogate.SklearnSVM
+   saealib.surrogate.SklearnNN
+   saealib.surrogate.SklearnXGB
+   saealib.surrogate.SklearnLGBM
+   saealib.surrogate.SklearnClassificationSurrogate
+   saealib.surrogate.SklearnRFCClassification
+   saealib.surrogate.SklearnSVCClassification
+   saealib.surrogate.Torch
 ```
 
 ## 目的ごとのサロゲート
@@ -88,7 +91,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.PerObjectiveSurrogate
+   saealib.surrogate.PerObjective
 ```
 
 ## Prediction Targets, Rows, and Fit Scopes
@@ -98,15 +101,15 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.surrogate.Data
-   saealib.surrogate.PredictionTarget
-   saealib.surrogate.RowSelector
-   saealib.surrogate.FitScope
-   saealib.surrogate.AllRows
-   saealib.surrogate.PopulationRows
-   saealib.surrogate.NearestRows
-   saealib.surrogate.Shared
-   saealib.surrogate.PerCandidate
+   saealib.surrogate.training_set.Data
+   saealib.surrogate.training_set.PredictionTarget
+   saealib.surrogate.rows.RowSelector
+   saealib.surrogate.fit_scope.FitScope
+   saealib.surrogate.rows.AllRows
+   saealib.surrogate.rows.PopulationRows
+   saealib.surrogate.rows.Nearest
+   saealib.surrogate.fit_scope.Shared
+   saealib.surrogate.fit_scope.PerCandidate
 ```
 
 ## Training Sets
@@ -117,16 +120,18 @@ related_layers: [layer3]
    :nosignatures:
 
    saealib.TrainingData
-   saealib.TrainingSet
-   saealib.ArchiveObjectiveSet
-   saealib.ConstraintObjectiveSet
-   saealib.FeasibilityClassificationSet
-   saealib.KNNObjectiveSet
-   saealib.KNNConstraintObjectiveSet
-   saealib.LevelBasedSet
-   saealib.PairwiseComparisonSet
-   saealib.ReferencePointComparisonSet
-   saealib.TopKBipartitionSet
+   saealib.surrogate.training_set.TrainingSet
+   saealib.surrogate.training_set.ArchiveObjective
+   saealib.surrogate.training_set.ConstraintObjective
+   saealib.surrogate.training_set.FeasibilityClassification
+   saealib.surrogate.training_set.KNNObjective
+   saealib.surrogate.training_set.KNNConstraintObjective
+   saealib.surrogate.training_set.LevelBased
+   saealib.surrogate.training_set.PairwiseComparison
+   saealib.surrogate.training_set.ReferencePointComparison
+   saealib.surrogate.training_set.TopKBipartition
+   saealib.surrogate.training_set.F
+   saealib.surrogate.training_set.G
 ```
 
 ## Surrogate Switching
@@ -136,10 +141,10 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.AccuracyBasedSurrogateSwitcher
-   saealib.GenCtrlSwitcher
-   saealib.ManagerSwitcher
-   saealib.StrategySwitcher
+   saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher
+   saealib.surrogate.switcher.GenCtrl
+   saealib.surrogate.switcher.Manager
+   saealib.surrogate.switcher.Strategy
 ```
 
 ## Accuracy Evaluation
@@ -149,13 +154,13 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.AccuracyEvaluator
-   saealib.HeldOutAccuracyEvaluator
-   saealib.KFoldAccuracyEvaluator
-   saealib.LOOAccuracyEvaluator
+   saealib.surrogate.accuracy_evaluator.AccuracyEvaluator
+   saealib.surrogate.accuracy_evaluator.HeldOut
+   saealib.surrogate.accuracy_evaluator.KFold
+   saealib.surrogate.accuracy_evaluator.LOO
    saealib.SurrogateAccuracy
-   saealib.SurrogateAccuracyMetric
-   saealib.RMSE
-   saealib.R2Score
-   saealib.SpearmanCorrelation
+   saealib.surrogate.metric.SurrogateAccuracyMetric
+   saealib.surrogate.metric.RMSE
+   saealib.surrogate.metric.R2Score
+   saealib.surrogate.metric.SpearmanCorrelation
 ```

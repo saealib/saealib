@@ -47,7 +47,7 @@ Solve problems that include integer and categorical variables alongside continuo
 :link: dynamic_optimization
 :link-type: doc
 
-Use controllers to switch the evaluation strategy or `SurrogateManager` based on the surrogate's prediction accuracy.
+Use controllers to switch the evaluation strategy or `sl.surrogate.manager.SurrogateManager` based on the surrogate's prediction accuracy.
 :::
 
 :::{grid-item-card} {fa}`floppy-disk;sd-mr-1` Reproducibility and Checkpointing

@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._access import effective_reads, resolved_names
 from saealib.exceptions import ConfigurationError, ValidationError
 
@@ -92,7 +93,7 @@ def _shared_value(name: str, value: Any) -> Any:
         return converted
     if value is None or type(value) in (bool, int, float, complex, str):
         return value
-    described = type(value).__name__
+    described = _component_name(value)
     if isinstance(value, (np.ndarray, np.generic)):
         described += f" with dtype {value.dtype}"
     raise ValidationError(
@@ -108,7 +109,7 @@ def _shared_values(values: Any) -> dict[str, Any]:
     if not isinstance(values, dict):
         raise ValidationError(
             f"shared must be a dict from names to values or None, not "
-            f"{type(values).__name__}"
+            f"{_component_name(values)}"
         )
     checked: dict[str, Any] = {}
     for name, value in values.items():
@@ -167,7 +168,7 @@ class _SharedView:
 
     def _refuse(self, message: str, code: str) -> ConfigurationError:
         return ConfigurationError(
-            f"{type(self._component).__name__} {message}", code=code
+            f"{_component_name(self._component)} {message}", code=code
         )
 
     def __getitem__(self, name: str) -> Any:

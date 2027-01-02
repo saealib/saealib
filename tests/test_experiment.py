@@ -6,17 +6,20 @@ import pytest
 from _support.builders import sphere_optimizer
 from _support.component_fixtures import FixedRows
 
-from saealib import Initializer, Optimizer, Problem
-from saealib.algorithms import GenomeGA
-from saealib.crossover import OrderCrossover
+from saealib import (
+    Optimizer,
+    Problem,
+)
+from saealib.algorithm import GenomeGA
+from saealib.crossover import Order
 from saealib.exceptions import ValidationError
 from saealib.experiment import RunResult, run_trial
-from saealib.initializers import GenomeInitializer
-from saealib.mutation import SwapMutation
-from saealib.selection import SequentialSelection
-from saealib.selection.selection import TruncationSelection
+from saealib.initializer import Genome, Initializer
+from saealib.mutation import Swap
+from saealib.parent_selection import Sequential
 from saealib.space import PermutationSpace
-from saealib.strategies import DirectStrategy
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 from saealib.termination import Termination, max_gen
 
 
@@ -46,7 +49,7 @@ def test_run_trial_writes_archive_history_and_meta(tmp_path):
     assert meta["seed"] == 3
     assert meta["fe"] == result.fe
     assert meta["gen"] == result.gen
-    assert meta["history_channels"] == ["summary"]
+    assert meta["record"] == ["summary"]
     assert len(archive) - 1 == meta["archive_size"]
 
 
@@ -76,32 +79,29 @@ def test_run_trial_without_output_dir_writes_nothing(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_run_trial_omits_history_file_when_the_channel_is_off(tmp_path):
+def test_run_trial_omits_history_file_when_the_table_is_off(tmp_path):
     out = tmp_path / "run"
 
-    run_trial(sphere_optimizer(), seed=1, output_dir=out, history_channels=())
+    run_trial(sphere_optimizer(), seed=1, output_dir=out, record=())
 
     assert (out / "archive.csv").exists()
     assert (out / "meta.json").exists()
     assert not (out / "history.csv").exists()
-    assert (
-        json.loads((out / "meta.json").read_text(encoding="utf-8"))["history_channels"]
-        == []
-    )
+    assert json.loads((out / "meta.json").read_text(encoding="utf-8"))["record"] == []
 
 
-def test_run_trial_records_the_requested_history_channels(tmp_path):
+def test_run_trial_records_the_requested_record(tmp_path):
     out = tmp_path / "run"
 
     run_trial(
         sphere_optimizer(),
         seed=1,
         output_dir=out,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
     )
 
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
-    assert meta["history_channels"] == ["front", "summary"]
+    assert meta["record"] == ["front", "summary"]
 
 
 def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
@@ -115,7 +115,7 @@ def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=FixedRows([[1.0, 0.0], [1.0, 0.0]]),
         termination=max_gen(0),
     )
@@ -124,7 +124,7 @@ def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
         optimizer,
         seed=3,
         output_dir=out,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
     )
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
     assert meta["archive_size"] == 1
@@ -203,7 +203,7 @@ def test_run_trial_without_a_true_answer_reports_no_best_value(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=OutsideStoredRows(),
         termination=max_gen(1),
     )
@@ -230,15 +230,15 @@ def test_run_trial_on_a_non_dense_space_writes_an_archive_without_x(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Order(),
+                Swap(),
+                Sequential(),
+                Truncation(),
             )
         ),
-        initializer=GenomeInitializer(24, 24),
+        initializer=Genome(24, 24),
         termination=Termination(max_gen(3)),
     )
     out = tmp_path / "permutation"

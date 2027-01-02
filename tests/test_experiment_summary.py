@@ -5,8 +5,7 @@ import numpy as np
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.experiment import RunResult
-from saealib.experiment._summary import write_aggregate, write_summary
+from saealib.experiment import RunResult, write_aggregate, write_summary
 from saealib.indicators import hypervolume
 
 

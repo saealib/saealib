@@ -1,154 +1,62 @@
-from saealib.surrogate.accuracy import (
-    RMSE,
-    AccuracyEvaluator,
-    HeldOutAccuracyEvaluator,
-    KFoldAccuracyEvaluator,
-    LOOAccuracyEvaluator,
-    R2Score,
-    SpearmanCorrelation,
-    SurrogateAccuracy,
-    SurrogateAccuracyMetric,
+"""Surrogate models and their prediction results."""
+
+import saealib.surrogate.accuracy_evaluator as accuracy_evaluator
+import saealib.surrogate.fit_scope as fit_scope
+import saealib.surrogate.manager as manager
+import saealib.surrogate.metric as metric
+import saealib.surrogate.rbf_kernel as rbf_kernel
+import saealib.surrogate.rows as rows
+import saealib.surrogate.switcher as switcher
+import saealib.surrogate.training_set as training_set
+from saealib.surrogate._per_objective import PerObjective
+from saealib.surrogate._prediction import PredictedQuantity, SurrogatePrediction
+from saealib.surrogate._rbf import RBF
+from saealib.surrogate._sklearn_surrogate import (
+    SklearnClassificationSurrogate,
+    SklearnGPR,
+    SklearnLGBM,
+    SklearnNN,
+    SklearnRFCClassification,
+    SklearnRFR,
+    SklearnSurrogate,
+    SklearnSVCClassification,
+    SklearnSVM,
+    SklearnXGB,
 )
+from saealib.surrogate._torch_surrogate import Torch
 from saealib.surrogate.base import (
     ComparisonSurrogate,
-    PostFitComparisonSurrogate,
+    PostFitComparison,
     PostFitSurrogate,
     RegressionSurrogate,
     Surrogate,
 )
-from saealib.surrogate.learning import (
-    AllRows,
-    Data,
-    FitScope,
-    NearestRows,
-    PerCandidate,
-    PopulationRows,
-    PredictionTarget,
-    RowSelector,
-    Shared,
-)
-from saealib.surrogate.manager import (
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
-    SurrogateManager,
-    product_combine,
-    rank_weighted_combine,
-)
-from saealib.surrogate.per_objective import PerObjectiveSurrogate
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import (
-    CubicKernel,
-    GaussianKernel,
-    LinearKernel,
-    MaternKernel,
-    MultiquadricKernel,
-    RBFKernel,
-    ThinPlateSplineKernel,
-)
-from saealib.surrogate.single import SingleSurrogateManager
-from saealib.surrogate.sklearn_surrogate import (
-    SklearnClassificationSurrogate,
-    SklearnGPRSurrogate,
-    SklearnLGBMSurrogate,
-    SklearnNNSurrogate,
-    SklearnRFCClassificationSurrogate,
-    SklearnRFRSurrogate,
-    SklearnSurrogate,
-    SklearnSVCClassificationSurrogate,
-    SklearnSVMSurrogate,
-    SklearnXGBSurrogate,
-)
-from saealib.surrogate.switching import (
-    AccuracyBasedSurrogateSwitcher,
-    GenCtrlSwitcher,
-    ManagerSwitcher,
-    StrategySwitcher,
-)
-from saealib.surrogate.torch_surrogate import TorchSurrogate
-from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
-    LevelBasedSet,
-    PairwiseComparisonSet,
-    ReferencePointComparisonSet,
-    TopKBipartitionSet,
-    TrainingData,
-    TrainingSet,
-)
 
 __all__ = [
-    "RMSE",
-    "AccuracyBasedSurrogateSwitcher",
-    "AccuracyEvaluator",
-    "AllRows",
-    "ArchiveObjectiveSet",
+    "RBF",
     "ComparisonSurrogate",
-    "CompositeSurrogateManager",
-    "ConstraintObjectiveSet",
-    "CubicKernel",
-    "Data",
-    "FeasibilityClassificationSet",
-    "FitScope",
-    "GaussianKernel",
-    "GenCtrlSwitcher",
-    "GlobalSurrogateManager",
-    "HeldOutAccuracyEvaluator",
-    "KFoldAccuracyEvaluator",
-    "KNNConstraintObjectiveSet",
-    "KNNObjectiveSet",
-    "LOOAccuracyEvaluator",
-    "LevelBasedSet",
-    "LinearKernel",
-    "LocalSurrogateManager",
-    "ManagerSwitcher",
-    "MaternKernel",
-    "MultiquadricKernel",
-    "NearestRows",
-    "PairwiseComparisonSet",
-    "PairwiseSurrogateManager",
-    "PerCandidate",
-    "PerObjectiveSurrogate",
-    "PopulationRows",
-    "PostFitComparisonSurrogate",
+    "PerObjective",
+    "PostFitComparison",
     "PostFitSurrogate",
-    "PredictionChannel",
-    "PredictionTarget",
-    "R2Score",
-    "RBFKernel",
-    "RBFSurrogate",
-    "ReferencePointComparisonSet",
+    "PredictedQuantity",
     "RegressionSurrogate",
-    "RowSelector",
-    "Shared",
-    "SingleSurrogateManager",
     "SklearnClassificationSurrogate",
-    "SklearnGPRSurrogate",
-    "SklearnLGBMSurrogate",
-    "SklearnNNSurrogate",
-    "SklearnRFCClassificationSurrogate",
-    "SklearnRFRSurrogate",
-    "SklearnSVCClassificationSurrogate",
-    "SklearnSVMSurrogate",
+    "SklearnGPR",
+    "SklearnLGBM",
+    "SklearnNN",
+    "SklearnRFCClassification",
+    "SklearnRFR",
+    "SklearnSVCClassification",
+    "SklearnSVM",
     "SklearnSurrogate",
-    "SklearnXGBSurrogate",
-    "SpearmanCorrelation",
-    "StrategySwitcher",
+    "SklearnXGB",
     "Surrogate",
-    "SurrogateAccuracy",
-    "SurrogateAccuracyMetric",
-    "SurrogateManager",
     "SurrogatePrediction",
-    "ThinPlateSplineKernel",
-    "TopKBipartitionSet",
-    "TorchSurrogate",
-    "TrainingData",
-    "TrainingSet",
-    "product_combine",
-    "rank_weighted_combine",
+    "Torch",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

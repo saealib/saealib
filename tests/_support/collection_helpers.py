@@ -6,16 +6,13 @@ from typing import Any
 
 import numpy as np
 
-from saealib import IMPUTED, SURROGATE, TRUE
 from saealib.execution.commit import _AppendEvaluatedRows, _AppendUnevaluatedRows
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.population import Population, PopulationAttribute
+from saealib.population._population import CONSTRAINT_SOURCE_COLUMN
+from saealib.population._population import UNKNOWN_SOURCE_CODE as UNKNOWN_SOURCE_CODE
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import (
-    CONSTRAINT_SOURCE_COLUMN,
-    OBJECTIVE_SOURCE_COLUMN,
-)
-from saealib.population.population import UNKNOWN_SOURCE_CODE as UNKNOWN_SOURCE_CODE
 
 
 def collection_rows(collection: Any) -> dict[str, Any]:
@@ -93,9 +90,9 @@ SAMPLE_GENOMES = np.array(
         [-3.0, -2.0],
     ]
 )
-TRUE_SOURCE_CODE = int(OBJECTIVE_SOURCE_CODES[TRUE])
-SURROGATE_SOURCE_CODE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
-IMPUTED_SOURCE_CODE = int(OBJECTIVE_SOURCE_CODES[IMPUTED])
+TRUE_SOURCE_CODE = int(OBJECTIVE_SOURCE_CODES["true"])
+SURROGATE_SOURCE_CODE = int(OBJECTIVE_SOURCE_CODES["surrogate"])
+IMPUTED_SOURCE_CODE = int(OBJECTIVE_SOURCE_CODES["imputed"])
 
 
 def collection_ids(collection: Any) -> list[int]:

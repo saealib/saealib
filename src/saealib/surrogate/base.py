@@ -24,10 +24,10 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate._prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
+    from saealib.strategy import Progress
 
 
 class Surrogate(Component):
@@ -338,7 +338,7 @@ class PostFitSurrogate(Surrogate):
         return _wrapper_deepcopy(self, memo)
 
 
-class PostFitComparisonSurrogate(PostFitSurrogate, ComparisonSurrogate):
+class PostFitComparison(PostFitSurrogate, ComparisonSurrogate):
     """Comparison surrogate that applies hooks after each fit.
 
     Parameters
@@ -359,3 +359,11 @@ class PostFitComparisonSurrogate(PostFitSurrogate, ComparisonSurrogate):
     def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
         """Return the wrapped surrogate's win-probability prediction."""
         return cast(ComparisonSurrogate, self.inner).predict_proba(test_x)
+
+
+def __getattr__(name: str) -> object:
+    if name == "__path__":
+        return []
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

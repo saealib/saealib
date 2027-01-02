@@ -1,4 +1,4 @@
-"""Fixtures for integrating SingleSurrogateManager with the driven runtime."""
+"""Fixtures for integrating Single with the driven runtime."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ from saealib import (
     CategoricalVariable,
     ContinuousVariable,
     IntegerVariable,
-    PreSelectionStrategy,
     Problem,
-    SerialEvaluator,
 )
+from saealib.evaluator import Serial
+from saealib.strategy import PreSelection
 from saealib.surrogate import RegressionSurrogate, SurrogatePrediction
 
 _GATE_TOKENS = itertools.count(1)
@@ -114,7 +114,7 @@ def mixed_problem() -> Problem:
     )
 
 
-class DelayedSerialEvaluator(SerialEvaluator):
+class DelayedSerialEvaluator(Serial):
     """Evaluate serially in a worker thread after a per-request delay."""
 
     def __init__(self, delays: list[float]) -> None:
@@ -137,7 +137,7 @@ class DelayedSerialEvaluator(SerialEvaluator):
         return result
 
 
-class OutOfOrderSerialEvaluator(SerialEvaluator):
+class OutOfOrderSerialEvaluator(Serial):
     """Block the first worker's evaluation until the second worker finishes."""
 
     def __init__(self) -> None:
@@ -165,7 +165,7 @@ class OutOfOrderSerialEvaluator(SerialEvaluator):
         return result
 
 
-class RefillingPreSelection(PreSelectionStrategy):
+class RefillingPreSelection(PreSelection):
     """A pre-selection strategy that lets its plans outlive one step."""
 
     supports_async_refill = True

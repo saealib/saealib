@@ -1,26 +1,32 @@
-from saealib.mutation.deap_mutation import DeapMutation
-from saealib.mutation.mutation import (
+from saealib.mutation._deap_mutation import Deap
+from saealib.mutation._mutation import (
+    Categorical,
+    Gaussian,
+    IntegerUniform,
     Mutation,
-    MutationCategorical,
-    MutationGaussian,
-    MutationIntegerUniform,
-    MutationPolynomial,
-    MutationUniform,
-    PostMutation,
+    Polynomial,
+    Post,
+    Uniform,
 )
-from saealib.mutation.pymoo_mutation import PymooMutation
-from saealib.mutation.representation import SequenceMutation, SwapMutation
+from saealib.mutation._pymoo_mutation import Pymoo
+from saealib.mutation._representation import Sequence, Swap
 
 __all__ = [
-    "DeapMutation",
+    "Categorical",
+    "Deap",
+    "Gaussian",
+    "IntegerUniform",
     "Mutation",
-    "MutationCategorical",
-    "MutationGaussian",
-    "MutationIntegerUniform",
-    "MutationPolynomial",
-    "MutationUniform",
-    "PostMutation",
-    "PymooMutation",
-    "SequenceMutation",
-    "SwapMutation",
+    "Polynomial",
+    "Post",
+    "Pymoo",
+    "Sequence",
+    "Swap",
+    "Uniform",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

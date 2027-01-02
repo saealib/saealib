@@ -27,7 +27,7 @@ flowchart TD
 ## What saealib provides
 
 Candidate generation, surrogate modeling, and selection of candidates for evaluation are separate and replaceable.
-`OptimizationStrategy` is the independent strategy that decides which candidates receive direct evaluation.
+`sl.strategy.OptimizationStrategy` is the independent strategy that decides which candidates receive direct evaluation.
 
 ## Read next
 

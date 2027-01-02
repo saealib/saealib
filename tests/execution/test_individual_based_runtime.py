@@ -38,7 +38,7 @@ from _support.invariants import assert_published
 from _support.narrowing import root_strategy
 from _support.prediction_fixtures import (
     ConstraintScoreAcquisition,
-    FixedChannelManager,
+    FixedQuantityManager,
     FixedScoreAcquisition,
     ObjectiveValueAcquisition,
 )
@@ -71,81 +71,82 @@ from _support.strategy_builders import (
 )
 from _support.warnings import allows_skipped_evaluation
 
+import saealib.acquisition as _sl_acquisition
+import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    PSO,
-    Algorithm,
-    IndividualBasedStrategy,
     InequalityConstraint,
     Optimizer,
     Problem,
-    RatioEvaluation,
-    SerialEvaluator,
-    SingleObjectiveComparator,
-    ViolationAggregator,
     max_gen,
 )
 from saealib.acquisition import (
     AcquisitionResult,
-    CompositeAcquisition,
     LowerConfidenceBound,
     MeanPrediction,
     ProductOfFeasibility,
-    WinRateAcquisition,
+    WinRate,
     gp_ucb_beta_schedule,
 )
-from saealib.comparators import (
+from saealib.algorithm import (
+    PSO,
+    Algorithm,
+)
+from saealib.comparator import SingleObjective
+from saealib.comparator.constraint_rule import (
     ConstraintRule,
     FeasibilityFirst,
     Penalty,
     StochasticRanking,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import EvaluateAll, PlannedEvaluation, Ratio
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
-    ProposalResults,
-    StepStatus,
-)
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackResult,
-    MixedFeedback,
+    Mixed,
     NoFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
+    Predicted,
+    TrueOnly,
 )
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.planning import EvaluateAll
+from saealib.initializer import Genome
+from saealib.initializer import Random as DrivenRandom
 from saealib.population import Population, PopulationAttribute
+from saealib.problem import ViolationAggregator
 from saealib.space import ObjectSpace
-from saealib.space.space import RepresentationSpec
+from saealib.space._space import RepresentationSpec
+from saealib.strategy import IndividualBased, ProposalResults
 from saealib.surrogate import (
-    CompositeSurrogateManager,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    GlobalSurrogateManager,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
-    PredictionChannel,
-    RBFSurrogate,
-    SklearnGPRSurrogate,
-    SklearnRFCClassificationSurrogate,
-    SurrogateManager,
-    TopKBipartitionSet,
+    RBF,
+    PredictedQuantity,
+    SklearnGPR,
+    SklearnRFCClassification,
+    SurrogatePrediction,
 )
 from saealib.surrogate.base import RegressionSurrogate
-from saealib.surrogate.manager import product_combine
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+    Pairwise,
+    SurrogateManager,
+    product_combine,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import (
+    ConstraintObjective,
+    FeasibilityClassification,
+    KNNObjective,
+    TopKBipartition,
+)
 
 
 def _object_problem() -> Problem:
@@ -239,17 +240,15 @@ def _feedback_subset(result: FeedbackResult, indices: Any) -> FeedbackResult:
 
 
 def _sparse_constraint_manager() -> Any:
-    return CompositeSurrogateManager(
+    return _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "constraint": GlobalSurrogateManager(
-                _SparseConstraintRegression(), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "constraint": Global(_SparseConstraintRegression(), ConstraintObjective()),
         }
     )
 
 
-class _ReorderedPredictedFeedback(PredictedFeedback):
+class _ReorderedPredictedFeedback(Predicted):
     def build(
         self,
         candidates,
@@ -274,7 +273,7 @@ class _ReorderedPredictedFeedback(PredictedFeedback):
         return _feedback_subset(result, order)
 
 
-class _SubsetPredictedFeedback(PredictedFeedback):
+class _SubsetPredictedFeedback(Predicted):
     def build(
         self,
         candidates,
@@ -348,7 +347,7 @@ def _fixed(monkeypatch) -> list[Any]:
         captured.append(copy.deepcopy(rng.bit_generator.state))
         return SAMPLE_GENOMES[:count].copy()
 
-    monkeypatch.setattr("saealib.initializers.initializer._uniform_samples", sample)
+    monkeypatch.setattr("saealib.initializer._initializer._uniform_samples", sample)
     return captured
 
 
@@ -356,8 +355,8 @@ def test_ratio_component_validates_selects_and_sanitizes() -> None:
     problem = optional_constraint_sphere_problem()
     for ratio in (-0.25, 1.5, np.nan, np.inf, True, np.bool_(True), "0.4", None):
         with pytest.raises(ValidationError):
-            RatioEvaluation(ratio)
-    planner = RatioEvaluation(0.4, sanitize_nonfinite=True)
+            Ratio(ratio)
+    planner = Ratio(0.4, sanitize_nonfinite=True)
     assert (planner.ratio, planner.sanitize_nonfinite) == (0.4, True)
     with strategy_runtime_context(
         problem, individual_strategy(problem), termination=max_gen(0)
@@ -370,7 +369,7 @@ def test_ratio_component_validates_selects_and_sanitizes() -> None:
         collection_ids(candidates)[3],
     ]
     with pytest.raises(ValidationError):
-        RatioEvaluation(0.4).plan(candidates, scores)
+        Ratio(0.4).plan(candidates, scores)
     empty = candidates.empty_like(capacity=0)
     assert planner.plan(empty, scores).requests == ()
 
@@ -430,7 +429,7 @@ def test_builtin_ga_rbf_mixed_run_completes_with_counts_and_hooks() -> None:
 
 def test_local_and_constrained_composite_managers_complete() -> None:
     problem = optional_constraint_sphere_problem()
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3))
+    manager = Local(RBF(Gaussian()), KNNObjective(3))
     with strategy_runtime_context(
         problem, individual_strategy(problem, manager=manager), termination=max_gen(2)
     ) as run:
@@ -442,19 +441,17 @@ def test_local_and_constrained_composite_managers_complete() -> None:
             for source in objective_source_codes(run.optimization.observation.archive)
         )
     constrained = optional_constraint_sphere_problem(constrained=True)
-    composite = CompositeSurrogateManager(
+    composite = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "constraint": GlobalSurrogateManager(
-                SklearnGPRSurrogate(), ConstraintObjectiveSet()
-            ),
-            "feasibility": GlobalSurrogateManager(
-                SklearnRFCClassificationSurrogate(n_estimators=4, random_state=0),
-                FeasibilityClassificationSet(),
+            "objective": Global(RBF(Gaussian())),
+            "constraint": Global(SklearnGPR(), ConstraintObjective()),
+            "feasibility": Global(
+                SklearnRFCClassification(n_estimators=4, random_state=0),
+                FeasibilityClassification(),
             ),
         }
     )
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {
             "objective": MeanPrediction(),
             "constraint": ProductOfFeasibility(),
@@ -501,11 +498,11 @@ def test_local_and_constrained_composite_managers_complete() -> None:
         assert any(obs.population.get_array("g")[row, 0] != 0.0 for row in predicted)
 
 
-def _proposal_with_fixed_channels(
+def _proposal_with_fixed_quantities(
     checked_runtime,
     problem,
     rows,
-    channels,
+    quantities,
     acquisition,
     *,
     rule=None,
@@ -513,13 +510,13 @@ def _proposal_with_fixed_channels(
     ratio=1.0,
 ):
     if comparator is None:
-        comparator = SingleObjectiveComparator(
+        comparator = SingleObjective(
             constraint_rule=FeasibilityFirst() if rule is None else rule
         )
     strategy = individual_strategy(
         problem,
         algorithm=TwoCandidatesAlgorithm(rows),
-        manager=FixedChannelManager(channels),
+        manager=FixedQuantityManager(quantities),
         acquisition=acquisition,
         ratio=ratio,
     )
@@ -550,11 +547,11 @@ def _five_rows():
     return [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]
 
 
-def _objective_channel(values):
+def _objective_quantity(values):
     return (np.asarray(values, dtype=float).reshape(-1, 1), "objective")
 
 
-def _constraint_channel(values):
+def _constraint_quantity(values):
     return (np.asarray(values, dtype=float).reshape(-1, 1), "constraint")
 
 
@@ -562,30 +559,30 @@ def _runtime_warning_messages(caught: Any) -> list[str]:
     return [str(item.message) for item in caught if item.category is RuntimeWarning]
 
 
-def _assert_unverified_channel_warning(
-    messages: list[str], channel: str, manager: str
+def _assert_unverified_quantity_warning(
+    messages: list[str], quantity: str, manager: str
 ) -> None:
     matching = [
         message
         for message in messages
-        if "cannot_verify_acquisition_channel" in message
+        if "cannot_verify_acquisition_quantity" in message
     ]
     assert len(matching) == 1
-    assert f"Prediction channel {channel!r}" in matching[0]
-    assert f"{manager} does not declare its channel names" in matching[0]
+    assert f"Prediction quantity {quantity!r}" in matching[0]
+    assert f"{manager} does not declare its quantity names" in matching[0]
 
 
 def test_feasibility_first_orders_predicted_candidates_by_tier_then_score(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
-        "constraint": _constraint_channel([0.0, 2.0, 1.0, 0.0, 3.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_quantity([0.0, 2.0, 1.0, 0.0, 3.0]),
     }
     acquisition = FixedScoreAcquisition([10.0, 100.0, 50.0, 20.0, 200.0])
-    proposal, _ = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, _ = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [3.0, 1.0, 2.0, 4.0, 0.0])
     ids = proposal.candidates.get_array("id")
@@ -599,13 +596,13 @@ def test_feasibility_first_orders_infeasible_candidates_without_feasible_rows(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
-        "constraint": _constraint_channel([3.0, 1.0, 2.0, 1.0, 5.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_quantity([3.0, 1.0, 2.0, 1.0, 5.0]),
     }
     acquisition = FixedScoreAcquisition([10.0, 100.0, 50.0, 20.0, 200.0])
-    proposal, _ = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, _ = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [1.0, 4.0, 2.0, 3.0, 0.0])
     ids = proposal.candidates.get_array("id")
@@ -619,13 +616,13 @@ def test_single_predicted_tier_keeps_acquisition_scores_and_ties(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
-        "constraint": _constraint_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_quantity([0.0, 0.0, 0.0, 0.0, 0.0]),
     }
     acquisition = FixedScoreAcquisition([5.0, 5.0, 2.0, 7.0, 3.0])
-    proposal, _ = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, _ = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [5.0, 5.0, 2.0, 7.0, 3.0])
     ids = proposal.candidates.get_array("id")
@@ -639,16 +636,16 @@ def test_penalty_passes_penalized_values_to_acquisition(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "constraint": _constraint_channel([4.0, 1.0, 0.0, 0.0, 0.5]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_quantity([4.0, 1.0, 0.0, 0.0, 0.5]),
     }
     acquisition = ObjectiveValueAcquisition()
-    proposal, bound = _proposal_with_fixed_channels(
+    proposal, bound = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         acquisition,
         rule=Penalty(10.0),
     )
@@ -671,7 +668,7 @@ def test_rule_extra_value_columns_are_not_passed_to_acquisition(
             cv = np.asarray(population.get_array("cv"), dtype=float)
             return np.zeros(len(cv)), np.column_stack([f[:, 0] + cv, cv])
 
-    class _ExtraComparator(SingleObjectiveComparator):
+    class _ExtraComparator(SingleObjective):
         accepts_extra_values = True
 
         def order(self, group):
@@ -680,16 +677,16 @@ def test_rule_extra_value_columns_are_not_passed_to_acquisition(
             )
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "constraint": _constraint_channel([0.0, 1.0, 2.0, 0.0, 3.0]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_quantity([0.0, 1.0, 2.0, 0.0, 3.0]),
     }
     acquisition = ObjectiveValueAcquisition()
-    proposal, bound = _proposal_with_fixed_channels(
+    proposal, bound = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         acquisition,
         comparator=_ExtraComparator(constraint_rule=_ExtraColumnRule()),
     )
@@ -703,16 +700,16 @@ def test_stochastic_ranking_orders_predicted_candidates_by_rule(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "constraint": _constraint_channel([3.0, 1.0, 2.0, 4.0, 0.5]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_quantity([3.0, 1.0, 2.0, 4.0, 0.5]),
     }
     acquisition = FixedScoreAcquisition([100.0, 1.0, 50.0, 0.0, 10.0])
-    proposal, bound = _proposal_with_fixed_channels(
+    proposal, bound = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         acquisition,
         rule=StochasticRanking(pf=0.0),
     )
@@ -727,30 +724,30 @@ def test_stochastic_ranking_orders_predicted_candidates_by_rule(
 
 def test_same_tier_ties_receive_equal_ranked_scores(checked_runtime: Any) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
-        "constraint": _constraint_channel([0.0, 0.0, 0.0, 5.0, 0.0]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 0.0, 0.0, 0.0, 0.0]),
+        "constraint": _constraint_quantity([0.0, 0.0, 0.0, 5.0, 0.0]),
     }
     acquisition = FixedScoreAcquisition([4.0, 4.0, 2.0, 100.0, 0.0])
-    proposal, _ = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, _ = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     assert proposal.scores[0] == proposal.scores[1]
     assert proposal.scores[0] > proposal.scores[2] > proposal.scores[4]
     assert proposal.scores[4] > proposal.scores[3]
 
 
-def test_acquisition_reading_constraint_channel_keeps_its_scores(
+def test_acquisition_reading_constraint_quantity_keeps_its_scores(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
-        "constraint": _constraint_channel([0.0, 1.0, 2.0, 0.0, 3.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_quantity([0.0, 1.0, 2.0, 0.0, 3.0]),
     }
     acquisition = ConstraintScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
-    proposal, bound = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, bound = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.0, 1.0, 2.0, 0.0, 3.0])
@@ -761,24 +758,24 @@ def test_acquisition_reading_constraint_channel_keeps_its_scores(
     )
 
 
-def test_composite_reading_constraint_channel_keeps_its_scores(
+def test_composite_reading_constraint_quantity_keeps_its_scores(
     checked_runtime: Any,
 ) -> None:
     class _ConstraintChild(FixedScoreAcquisition):
         accepts = ("constraint",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
-        "constraint": _constraint_channel([0.0, 1.0, 2.0, 0.0, 3.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_quantity([0.0, 1.0, 2.0, 0.0, 3.0]),
     }
     child = _ConstraintChild([10.0, 20.0, 30.0, 40.0, 50.0])
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {"objective": FixedScoreAcquisition([1.0] * 5), "constraint": child},
         combine_fn=lambda scores: scores[1],
     )
-    proposal, bound = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, bound = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     child_bound = bound.acquisitions["constraint"]
@@ -789,17 +786,17 @@ def test_classifier_and_constraint_regression_together_order_candidates(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([2.0, 1.0, 4.0, 3.0, 0.0]),
-        "constraint": _constraint_channel([0.0, 2.0, 0.0, 1.0, 0.0]),
+    quantities = {
+        "objective": _objective_quantity([2.0, 1.0, 4.0, 3.0, 0.0]),
+        "constraint": _constraint_quantity([0.0, 2.0, 0.0, 1.0, 0.0]),
         "feasibility": (np.array([[0.1], [0.9], [0.5], [0.8], [0.3]]), "score"),
     }
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {"objective": MeanPrediction(), "feasibility": MeanPrediction()},
         combine_fn=lambda scores: scores[1],
     )
-    proposal, _ = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, _ = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [2.0, 0.0, 4.0, 1.0, 3.0])
     ids = proposal.candidates.get_array("id")
@@ -816,13 +813,13 @@ def test_acquisition_declaring_constraint_reads_is_ordered_when_reading_objectiv
         accepts = ("objective", "constraint")
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
-        "constraint": _constraint_channel([0.0, 2.0, 1.0, 0.0, 3.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_quantity([0.0, 2.0, 1.0, 0.0, 3.0]),
     }
     acquisition = _ReadsConstraintAcquisition([10.0, 100.0, 50.0, 20.0, 200.0])
-    proposal, _ = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, _ = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [3.0, 1.0, 2.0, 4.0, 0.0])
 
@@ -837,15 +834,15 @@ def test_custom_tier_dtype_orders_predicted_candidates(
             return (cv > 0).astype(dtype), population.get_array("f")
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "constraint": _constraint_channel([0.0, 1.0, 0.0, 1.0, 0.0]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_quantity([0.0, 1.0, 0.0, 1.0, 0.0]),
     }
-    proposal, _ = _proposal_with_fixed_channels(
+    proposal, _ = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         MeanPrediction(),
         rule=_TypedTier(),
     )
@@ -869,15 +866,15 @@ def test_infinite_tier_ranks_after_finite_tiers(checked_runtime: Any) -> None:
             return tier, f
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "constraint": _constraint_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_quantity([0.0, 0.0, 0.0, 0.0, 0.0]),
     }
-    proposal, _ = _proposal_with_fixed_channels(
+    proposal, _ = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         MeanPrediction(),
         rule=_InfiniteTier(),
     )
@@ -890,23 +887,23 @@ def test_infinite_tier_ranks_after_finite_tiers(checked_runtime: Any) -> None:
 
 
 @pytest.mark.parametrize("rule", [FeasibilityFirst(), Penalty(10.0)])
-def test_objective_channel_named_cost_is_ordered(
+def test_objective_quantity_named_cost_is_ordered(
     checked_runtime: Any, rule: Any
 ) -> None:
     class _CostAcquisition(ObjectiveValueAcquisition):
-        channels = ("cost",)
+        quantities = ("cost",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    quantities = {
+        "cost": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "objective": _objective_quantity([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
-    proposal, bound = _proposal_with_fixed_channels(
+    proposal, bound = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         _CostAcquisition(),
         rule=rule,
     )
@@ -924,25 +921,27 @@ def test_objective_channel_named_cost_is_ordered(
     )
 
 
-def test_nested_composite_reading_one_channel_twice_is_ordered(
+def test_nested_composite_reading_one_quantity_twice_is_ordered(
     checked_runtime: Any,
 ) -> None:
-    inner = CompositeAcquisition(
+    inner = _sl_acquisition.Composite(
         {"objective": ObjectiveValueAcquisition()},
         combine_fn=lambda scores: scores[0],
     )
-    outer = CompositeAcquisition({"cost": inner}, combine_fn=lambda scores: scores[0])
+    outer = _sl_acquisition.Composite(
+        {"cost": inner}, combine_fn=lambda scores: scores[0]
+    )
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    quantities = {
+        "cost": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "objective": _objective_quantity([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
-    proposal, bound = _proposal_with_fixed_channels(
+    proposal, bound = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         outer,
         rule=Penalty(10.0),
     )
@@ -952,24 +951,24 @@ def test_nested_composite_reading_one_channel_twice_is_ordered(
     np.testing.assert_allclose(proposal.scores, -expected)
 
 
-def test_composite_read_objective_channel_precedes_named_objective(
+def test_composite_read_objective_quantity_precedes_named_objective(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    quantities = {
+        "cost": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "objective": _objective_quantity([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {"cost": ObjectiveValueAcquisition()},
         combine_fn=lambda scores: scores[0],
     )
-    proposal, bound = _proposal_with_fixed_channels(
+    proposal, bound = _proposal_with_fixed_quantities(
         checked_runtime,
         problem,
         _five_rows(),
-        channels,
+        quantities,
         acquisition,
         rule=Penalty(10.0),
     )
@@ -984,27 +983,27 @@ def test_label_only_acquisition_prefers_named_objective_with_several_objectives(
 ) -> None:
     class _LabelAcquisition(FixedScoreAcquisition):
         accepts = ("score",)
-        channels = ("feasibility",)
+        quantities = ("feasibility",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
-        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+    quantities = {
+        "objective": _objective_quantity([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "cost": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
         "feasibility": (
             np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
             "score",
         ),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
     acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RuntimeWarning)
-        proposal, bound = _proposal_with_fixed_channels(
-            checked_runtime, problem, _five_rows(), channels, acquisition
+        proposal, bound = _proposal_with_fixed_quantities(
+            checked_runtime, problem, _five_rows(), quantities, acquisition
         )
     messages = _runtime_warning_messages(caught)
     assert len(messages) == 1
-    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
+    _assert_unverified_quantity_warning(messages, "feasibility", "FixedQuantityManager")
     np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
     ids = proposal.candidates.get_array("id")
@@ -1019,27 +1018,27 @@ def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
 ) -> None:
     class _LabelAcquisition(FixedScoreAcquisition):
         accepts = ("score",)
-        channels = ("feasibility",)
+        quantities = ("feasibility",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "other": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
-        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+    quantities = {
+        "other": _objective_quantity([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "cost": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
         "feasibility": (
             np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
             "score",
         ),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
     acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
     with pytest.warns(RuntimeWarning, match="not used to order") as caught:
-        proposal, bound = _proposal_with_fixed_channels(
-            checked_runtime, problem, _five_rows(), channels, acquisition
+        proposal, bound = _proposal_with_fixed_quantities(
+            checked_runtime, problem, _five_rows(), quantities, acquisition
         )
     messages = _runtime_warning_messages(caught)
     assert len(messages) == 2
     assert len([message for message in messages if "not used to order" in message]) == 1
-    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
+    _assert_unverified_quantity_warning(messages, "feasibility", "FixedQuantityManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
     ids = proposal.candidates.get_array("id")
@@ -1049,16 +1048,16 @@ def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
     )
 
 
-def test_two_objective_channels_warn_and_keep_raw_scores(
+def test_two_objective_quantities_warn_and_keep_raw_scores(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
-        "cost": _objective_channel([4.0, 3.0, 2.0, 1.0, 0.0]),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    quantities = {
+        "objective": _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "cost": _objective_quantity([4.0, 3.0, 2.0, 1.0, 0.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {
             "objective": FixedScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0]),
             "cost": FixedScoreAcquisition([1.0, 2.0, 3.0, 4.0, 5.0]),
@@ -1066,17 +1065,17 @@ def test_two_objective_channels_warn_and_keep_raw_scores(
         combine_fn=lambda scores: scores[0],
     )
     with pytest.warns(RuntimeWarning, match="not used to order") as caught:
-        proposal, _ = _proposal_with_fixed_channels(
+        proposal, _ = _proposal_with_fixed_quantities(
             checked_runtime,
             problem,
             _five_rows(),
-            channels,
+            quantities,
             acquisition,
         )
     messages = _runtime_warning_messages(caught)
     assert len(messages) == 2
     assert len([message for message in messages if "not used to order" in message]) == 1
-    _assert_unverified_channel_warning(messages, "cost", "FixedChannelManager")
+    _assert_unverified_quantity_warning(messages, "cost", "FixedQuantityManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     ids = proposal.candidates.get_array("id")
     assert (
@@ -1085,76 +1084,76 @@ def test_two_objective_channels_warn_and_keep_raw_scores(
     )
 
 
-def test_objective_channel_column_mismatch_warns_and_keeps_raw_scores(
+def test_objective_quantity_column_mismatch_warns_and_keeps_raw_scores(
     checked_runtime: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
+    quantities = {
         "objective": (
             np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]]),
             "objective",
         ),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
     acquisition = FixedScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
     with pytest.warns(RuntimeWarning, match="not used to order") as caught:
-        proposal, _ = _proposal_with_fixed_channels(
-            checked_runtime, problem, _five_rows(), channels, acquisition
+        proposal, _ = _proposal_with_fixed_quantities(
+            checked_runtime, problem, _five_rows(), quantities, acquisition
         )
     assert len(caught) == 1
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
 
 
 @pytest.mark.parametrize("objective_name", ["objective", "cost"])
-def test_label_only_acquisition_uses_the_objective_channel(
+def test_label_only_acquisition_uses_the_objective_quantity(
     checked_runtime: Any, objective_name: str
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
-        objective_name: _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+    quantities = {
+        objective_name: _objective_quantity([0.0, 1.0, 2.0, 3.0, 4.0]),
         "feasibility": (
             np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
             "score",
         ),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
 
     class _LabelAcquisition(FixedScoreAcquisition):
         accepts = ("score",)
-        channels = ("feasibility",)
+        quantities = ("feasibility",)
 
     acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
-    proposal, bound = _proposal_with_fixed_channels(
-        checked_runtime, problem, _five_rows(), channels, acquisition
+    proposal, bound = _proposal_with_fixed_quantities(
+        checked_runtime, problem, _five_rows(), quantities, acquisition
     )
     np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
 
 
-def test_label_only_acquisition_without_objective_channel_keeps_scores(
+def test_label_only_acquisition_without_objective_quantity_keeps_scores(
     checked_runtime: Any,
 ) -> None:
     class _LabelAcquisition(FixedScoreAcquisition):
         accepts = ("score",)
-        channels = ("feasibility",)
+        quantities = ("feasibility",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    channels = {
+    quantities = {
         "feasibility": (
             np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
             "score",
         ),
-        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+        "constraint": _constraint_quantity([1.0, 0.0, 0.0, 1.0, 0.0]),
     }
     acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RuntimeWarning)
-        proposal, bound = _proposal_with_fixed_channels(
-            checked_runtime, problem, _five_rows(), channels, acquisition
+        proposal, bound = _proposal_with_fixed_quantities(
+            checked_runtime, problem, _five_rows(), quantities, acquisition
         )
     messages = _runtime_warning_messages(caught)
     assert len(messages) == 1
-    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
+    _assert_unverified_quantity_warning(messages, "feasibility", "FixedQuantityManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
 
@@ -1162,7 +1161,7 @@ def test_label_only_acquisition_without_objective_channel_keeps_scores(
 def test_ordering_warning_is_separate_from_constraint_prediction_warning(
     checked_runtime: Any,
 ) -> None:
-    class _ChangingChannels(SurrogateManager):
+    class _ChangingQuantities(SurrogateManager):
         predicts = "unknown"
         provides_uncertainty = False
 
@@ -1177,25 +1176,25 @@ def test_ordering_warning_is_separate_from_constraint_prediction_warning(
             self.calls += 1
             count = len(candidates_x)
             objective = np.arange(count, dtype=float).reshape(-1, 1)
-            channels = {
-                "objective": PredictionChannel(objective, kind="objective"),
-                "cost": PredictionChannel(objective, kind="objective"),
+            quantities = {
+                "objective": PredictedQuantity(objective, kind="objective"),
+                "cost": PredictedQuantity(objective, kind="objective"),
             }
             if self.calls <= 2:
-                channels["constraint"] = PredictionChannel(
+                quantities["constraint"] = PredictedQuantity(
                     np.zeros((count, 1)), kind="constraint"
                 )
             else:
-                channels["first"] = PredictionChannel(
+                quantities["first"] = PredictedQuantity(
                     np.zeros((count, 1)), kind="constraint"
                 )
-                channels["second"] = PredictionChannel(
+                quantities["second"] = PredictedQuantity(
                     np.ones((count, 1)), kind="constraint"
                 )
-            return SurrogatePrediction(channels=channels)
+            return SurrogatePrediction(quantities=quantities)
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    acquisition = CompositeAcquisition(
+    acquisition = _sl_acquisition.Composite(
         {
             "objective": FixedScoreAcquisition([1.0] * 5),
             "cost": FixedScoreAcquisition([1.0] * 5),
@@ -1205,7 +1204,7 @@ def test_ordering_warning_is_separate_from_constraint_prediction_warning(
     strategy = individual_strategy(
         problem,
         algorithm=TwoCandidatesAlgorithm(_five_rows()),
-        manager=_ChangingChannels(),
+        manager=_ChangingQuantities(),
         acquisition=acquisition,
         ratio=0.4,
     )
@@ -1214,7 +1213,7 @@ def test_ordering_warning_is_separate_from_constraint_prediction_warning(
         strategy=strategy,
         initializer=DrivenRandom(8, 5),
         termination=max_gen(3),
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
     )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RuntimeWarning)
@@ -1226,9 +1225,9 @@ def test_ordering_warning_is_separate_from_constraint_prediction_warning(
     assert len(messages) == 3
     assert len([message for message in messages if "not used to order" in message]) == 1
     assert (
-        len([message for message in messages if "constraint channel" in message]) == 1
+        len([message for message in messages if "constraint quantity" in message]) == 1
     )
-    _assert_unverified_channel_warning(messages, "cost", "_ChangingChannels")
+    _assert_unverified_quantity_warning(messages, "cost", "_ChangingQuantities")
 
 
 def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> None:
@@ -1241,12 +1240,10 @@ def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> N
         ub=[5.0, 5.0],
         constraints=[_BandViolation(lambda x: float(np.sum(x)))],
     )
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "penalty": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "penalty": Global(ConstantRegression(3.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -1280,7 +1277,7 @@ def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> N
 def test_predicted_constraint_values_leave_builder_columns_untouched(
     provided: str,
 ) -> None:
-    class _BuilderWithConstraints(MixedFeedback):
+    class _BuilderWithConstraints(Mixed):
         def build(
             self,
             candidates,
@@ -1323,12 +1320,10 @@ def test_predicted_constraint_values_leave_builder_columns_untouched(
             )
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "constraint": Global(ConstantRegression(3.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -1337,7 +1332,7 @@ def test_predicted_constraint_values_leave_builder_columns_untouched(
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=_BuilderWithConstraints(),
+            feedback=_BuilderWithConstraints(),
         ),
         termination=max_gen(2),
         seed=3,
@@ -1360,25 +1355,21 @@ def test_predicted_constraint_values_leave_builder_columns_untouched(
 
 
 @pytest.mark.parametrize("case", ["missing", "multiple", "columns"])
-def test_predicted_constraints_need_one_complete_constraint_channel(case: str) -> None:
+def test_predicted_constraints_need_one_complete_constraint_quantity(case: str) -> None:
     constraints = [
         InequalityConstraint(lambda x: float(np.sum(x))),
         InequalityConstraint(lambda x: float(x[0])),
     ]
     if case == "missing":
         problem = optional_constraint_sphere_problem(constrained=True)
-        manager: Any = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+        manager: Any = Global(RBF(Gaussian()))
     elif case == "multiple":
         problem = optional_constraint_sphere_problem(constrained=True)
-        manager = CompositeSurrogateManager(
+        manager = _sl_surrogate_manager.Composite(
             {
-                "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-                "first": GlobalSurrogateManager(
-                    ConstantRegression(3.0), ConstraintObjectiveSet()
-                ),
-                "second": GlobalSurrogateManager(
-                    ConstantRegression(7.0), ConstraintObjectiveSet()
-                ),
+                "objective": Global(RBF(Gaussian())),
+                "first": Global(ConstantRegression(3.0), ConstraintObjective()),
+                "second": Global(ConstantRegression(7.0), ConstraintObjective()),
             }
         )
     else:
@@ -1391,12 +1382,10 @@ def test_predicted_constraints_need_one_complete_constraint_channel(case: str) -
             ub=[5.0, 5.0],
             constraints=constraints,
         )
-        manager = CompositeSurrogateManager(
+        manager = _sl_surrogate_manager.Composite(
             {
-                "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-                "constraint": GlobalSurrogateManager(
-                    ConstantRegression(3.0), ConstraintObjectiveSet()
-                ),
+                "objective": Global(RBF(Gaussian())),
+                "constraint": Global(ConstantRegression(3.0), ConstraintObjective()),
             }
         )
     with strategy_runtime_context(
@@ -1430,12 +1419,10 @@ def test_predicted_constraints_need_one_complete_constraint_channel(case: str) -
 )
 def test_nonfinite_predicted_constraint_values_remove_the_row(value: float) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(value), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "constraint": Global(ConstantRegression(value), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -1456,8 +1443,8 @@ def test_nonfinite_predicted_constraint_values_remove_the_row(value: float) -> N
         assert (~finite[order[split:]]).all()
 
 
-def test_constraintless_problem_with_constraint_channels_does_not_warn() -> None:
-    class _ConstraintChannels(SurrogateManager):
+def test_constraintless_problem_with_constraint_quantities_does_not_warn() -> None:
+    class _ConstraintQuantities(SurrogateManager):
         predicts = "unknown"
         provides_uncertainty = False
 
@@ -1468,14 +1455,14 @@ def test_constraintless_problem_with_constraint_channels_does_not_warn() -> None
             del archive, options
             count = len(candidates_x)
             return SurrogatePrediction(
-                channels={
-                    "objective": PredictionChannel(
+                quantities={
+                    "objective": PredictedQuantity(
                         np.ones((count, 1)), kind="objective"
                     ),
-                    "first": PredictionChannel(
+                    "first": PredictedQuantity(
                         np.full((count, 1), 3.0), kind="constraint"
                     ),
-                    "second": PredictionChannel(
+                    "second": PredictedQuantity(
                         np.full((count, 1), 7.0), kind="constraint"
                     ),
                 }
@@ -1487,8 +1474,8 @@ def test_constraintless_problem_with_constraint_channels_does_not_warn() -> None
         individual_strategy(
             problem,
             algorithm=PSO(),
-            manager=_ConstraintChannels(),
-            feedback_builder=PredictedFeedback(),
+            manager=_ConstraintQuantities(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -1502,7 +1489,7 @@ def test_constraintless_problem_with_constraint_channels_does_not_warn() -> None
 
 
 def test_unusable_constraint_prediction_warns_without_feedback_rows() -> None:
-    class _EmptyPredictedFeedback(PredictedFeedback):
+    class _EmptyPredictedFeedback(Predicted):
         def build(
             self,
             candidates,
@@ -1533,15 +1520,11 @@ def test_unusable_constraint_prediction_warns_without_feedback_rows() -> None:
             )
 
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "first": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
-            "second": GlobalSurrogateManager(
-                ConstantRegression(7.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "first": Global(ConstantRegression(3.0), ConstraintObjective()),
+            "second": Global(ConstantRegression(7.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -1550,29 +1533,25 @@ def test_unusable_constraint_prediction_warns_without_feedback_rows() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=_EmptyPredictedFeedback(),
+            feedback=_EmptyPredictedFeedback(),
             ratio=0.4,
         ),
         termination=max_gen(1),
         seed=3,
     ) as run:
-        with pytest.warns(RuntimeWarning, match="prediction channels") as caught:
+        with pytest.warns(RuntimeWarning, match="prediction quantities") as caught:
             assert run.step() is StepStatus.ADVANCED
             assert run.step() is StepStatus.ADVANCED
         assert len(caught) == 1
 
 
-def test_predicted_feedback_full_ratio_reports_multiple_constraint_channels() -> None:
+def test_predicted_feedback_full_ratio_reports_multiple_constraint_quantities() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "first": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
-            "second": GlobalSurrogateManager(
-                ConstantRegression(7.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "first": Global(ConstantRegression(3.0), ConstraintObjective()),
+            "second": Global(ConstantRegression(7.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -1581,13 +1560,13 @@ def test_predicted_feedback_full_ratio_reports_multiple_constraint_channels() ->
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=PredictedFeedback(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(1),
         seed=3,
     ) as run:
-        with pytest.warns(RuntimeWarning, match="prediction channels") as caught:
+        with pytest.warns(RuntimeWarning, match="prediction quantities") as caught:
             assert run.step() is StepStatus.ADVANCED
             assert run.step() is StepStatus.ADVANCED
         assert len(caught) == 1
@@ -1621,12 +1600,10 @@ def test_predicted_feedback_full_ratio_reports_column_mismatch() -> None:
             InequalityConstraint(lambda x: float(x[0])),
         ],
     )
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "constraint": Global(ConstantRegression(3.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -1635,7 +1612,7 @@ def test_predicted_feedback_full_ratio_reports_column_mismatch() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=PredictedFeedback(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -1678,12 +1655,10 @@ def _zero_constraint_problem(
 
 
 def _fixed_constraint_manager(value: float) -> Any:
-    return CompositeSurrogateManager(
+    return _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(value), ConstraintObjectiveSet()
-            ),
+            "objective": Global(RBF(Gaussian())),
+            "constraint": Global(ConstantRegression(value), ConstraintObjective()),
         }
     )
 
@@ -1724,7 +1699,7 @@ def test_aggregator_swap_recomputes_true_and_predicted_constraint_rows() -> None
 
 def test_aggregator_swap_leaves_rows_without_constraint_prediction_unchanged() -> None:
     problem = _zero_constraint_problem()
-    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Global(RBF(Gaussian()))
     with strategy_runtime_context(
         problem,
         individual_strategy(problem, algorithm=PSO(), manager=manager),
@@ -1835,7 +1810,7 @@ def test_predicted_feedback_preserves_evaluated_constraints_with_full_ratio() ->
             problem,
             algorithm=PSO(),
             manager=_fixed_constraint_manager(3.0),
-            feedback_builder=PredictedFeedback(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(2),
@@ -1868,7 +1843,7 @@ def test_predicted_feedback_preserves_evaluated_constraints_in_mixed_population(
             problem,
             algorithm=PSO(),
             manager=_fixed_constraint_manager(3.0),
-            feedback_builder=PredictedFeedback(),
+            feedback=Predicted(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -1908,7 +1883,7 @@ def test_predicted_feedback_preserves_evaluated_rows_by_candidate_id(mode: str) 
             problem,
             algorithm=algorithm,
             manager=_fixed_constraint_manager(3.0),
-            feedback_builder=builder,
+            feedback=builder,
             ratio=0.0,
         ),
         termination=max_gen(1),
@@ -1955,7 +1930,7 @@ def _unit_constraint_problem() -> Problem:
 def test_predicted_constraint_rows_follow_feedback_order_when_reordered() -> None:
     problem = _unit_constraint_problem()
 
-    class _ReversedFeedback(MixedFeedback):
+    class _ReversedFeedback(Mixed):
         def build(
             self,
             candidates,
@@ -1988,7 +1963,7 @@ def test_predicted_constraint_rows_follow_feedback_order_when_reordered() -> Non
             problem,
             algorithm=algorithm,
             manager=_sparse_constraint_manager(),
-            feedback_builder=_ReversedFeedback(),
+            feedback=_ReversedFeedback(),
             ratio=0.0,
         ),
         termination=max_gen(1),
@@ -2004,7 +1979,7 @@ def test_predicted_constraint_rows_follow_feedback_order_when_reordered() -> Non
 def test_predicted_constraint_rows_follow_feedback_rows_when_subset() -> None:
     problem = _unit_constraint_problem()
 
-    class _SubsetFeedback(MixedFeedback):
+    class _SubsetFeedback(Mixed):
         def build(
             self,
             candidates,
@@ -2048,7 +2023,7 @@ def test_predicted_constraint_rows_follow_feedback_rows_when_subset() -> None:
             problem,
             algorithm=algorithm,
             manager=_sparse_constraint_manager(),
-            feedback_builder=_SubsetFeedback(),
+            feedback=_SubsetFeedback(),
             ratio=0.0,
         ),
         termination=max_gen(1),
@@ -2090,7 +2065,7 @@ def test_pso_receives_predictions_or_rows_without_value() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=TrueOnlyFeedback(),
+            feedback=TrueOnly(),
         ),
         termination=max_gen(1),
     ) as skip:
@@ -2128,7 +2103,7 @@ def test_permutation_run_and_default_encoder_diagnostics() -> None:
     )
     assert diagnostic[0].path == Position.parse("strategy")
     with strategy_runtime_context(
-        problem, strategy, initializer=GenomeInitializer(8, 5), termination=max_gen(1)
+        problem, strategy, initializer=Genome(8, 5), termination=max_gen(1)
     ) as run:
         assert (
             drive_limited(run)[-1] is StepStatus.FINISHED
@@ -2168,7 +2143,7 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
     log: list[np.ndarray] = []
     strategy = individual_strategy(
         problem,
-        manager=rbf_surrogate_manager(FaultyRBF(GaussianKernel(), log=log)),
+        manager=rbf_surrogate_manager(FaultyRBF(Gaussian(), log=log)),
         feature_encoder=explicit,
     )
     assert strategy.feature_encoder is explicit
@@ -2201,7 +2176,7 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
     )
     object_problem = missing_encoder_problem()
     assert preparation_errors(
-        IndividualBasedStrategy(
+        IndividualBased(
             0.4,
             algorithm=baseline_ga(optional_constraint_sphere_problem()),
             surrogate_manager=rbf_surrogate_manager(),
@@ -2224,7 +2199,7 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
 def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     problem = optional_constraint_sphere_problem()
     with pytest.raises(ConfigurationError, match="surrogate_manager"):
-        IndividualBasedStrategy(
+        IndividualBased(
             0.4,
             algorithm=baseline_ga(problem),
             surrogate_manager=object(),
@@ -2240,12 +2215,12 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     with pytest.raises(ConfigurationError, match="acquisition"):
         individual_strategy(problem, acquisition=object())
     with pytest.raises(ConfigurationError, match="feedback"):
-        individual_strategy(problem, feedback_builder=object())
+        individual_strategy(problem, feedback=object())
 
-    class DerivedStrategy(IndividualBasedStrategy):
+    class DerivedStrategy(IndividualBased):
         pass
 
-    class DerivedPlanner(RatioEvaluation):
+    class DerivedPlanner(Ratio):
         pass
 
     derived = DerivedStrategy(
@@ -2264,12 +2239,10 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     assert first.evaluation_planner is not second.evaluation_planner
     assert first.evaluation_planner.ratio == 0.4
     assert first.evaluation_planner.sanitize_nonfinite is True
-    assert first.feedback_builder is not second.feedback_builder
+    assert first.feedback is not second.feedback
     planner, builder = EvaluateAll(), RecordingFeedback()
-    kept = individual_strategy(
-        problem, evaluation_planner=planner, feedback_builder=builder
-    )
-    assert kept.evaluation_planner is planner and kept.feedback_builder is builder
+    kept = individual_strategy(problem, evaluation_planner=planner, feedback=builder)
+    assert kept.evaluation_planner is planner and kept.feedback is builder
     assert first.acquisition is not second.acquisition
     assert not hasattr(first, "contract")
 
@@ -2277,15 +2250,15 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
 def test_acquisition_direction_reads_bound_problem() -> None:
     problem = optional_constraint_sphere_problem()
     mean = MeanPrediction()
-    insensitive = WinRateAcquisition()
+    insensitive = WinRate()
     child_a, child_b = MeanPrediction(), MeanPrediction()
-    composite = CompositeAcquisition(
+    composite = _sl_acquisition.Composite(
         {"a": child_a, "b": child_b}, combine_fn=product_combine
     )
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "a": Global(RBF(Gaussian())),
+            "b": Global(RBF(Gaussian())),
         }
     )
     strategy = individual_strategy(problem, acquisition=composite, manager=manager)
@@ -2328,7 +2301,7 @@ def test_mixed_feedback_tells_evaluated_candidates_and_keeps_predictions() -> No
         individual_strategy(
             problem,
             algorithm=baseline_ga(problem, deterministic=True),
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         ScriptedEvaluator(),
         initializer=initializer,
@@ -2354,10 +2327,8 @@ def test_mixed_feedback_tells_evaluated_candidates_and_keeps_predictions() -> No
 def test_surrogate_predict_receives_population_and_progress() -> None:
     problem = optional_constraint_sphere_problem()
     seen: list[tuple[int, int]] = []
-    surrogate = FaultyRBF(GaussianKernel(), progress_log=seen)
-    manager = GlobalSurrogateManager(
-        surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
-    )
+    surrogate = FaultyRBF(Gaussian(), progress_log=seen)
+    manager = Global(surrogate, TopKBipartition(source="population", top_ratio=0.5))
     with strategy_runtime_context(
         problem,
         individual_strategy(problem, manager=manager),
@@ -2377,7 +2348,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
             problem = optional_constraint_sphere_problem()
             algorithm = baseline_ga(problem) if kind == "ga" else PSO()
             evaluator = {
-                "sync": SerialEvaluator(),
+                "sync": Serial(),
                 "reversed": ReversedDelivery(),
                 "partial": PartialScriptedEvaluator(),
             }[mode]
@@ -2419,14 +2390,14 @@ def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
         )
         feedback = RecordingFeedback()
         predictions: list[np.ndarray] = []
-        surrogate = FaultyRBF(GaussianKernel(), outputs=predictions)
+        surrogate = FaultyRBF(Gaussian(), outputs=predictions)
         with strategy_runtime_context(
             problem,
             individual_strategy(
                 problem,
                 algorithm=algorithm,
                 manager=rbf_surrogate_manager(surrogate),
-                feedback_builder=feedback,
+                feedback=feedback,
             ),
             evaluator,
             termination=max_gen(1),
@@ -2459,14 +2430,14 @@ def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
 
 def test_fallback_filled_rows_get_cv_floor_without_prediction() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = GlobalSurrogateManager(_NaNRegression())
+    manager = Global(_NaNRegression())
     with strategy_runtime_context(
         problem,
         individual_strategy(
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2495,12 +2466,10 @@ def test_fallback_filled_rows_get_cv_floor_without_prediction() -> None:
 
 def test_fallback_filled_rows_use_predicted_g_and_cv_floor() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(_NaNRegression()),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(_NaNRegression()),
+            "constraint": Global(ConstantRegression(3.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -2509,7 +2478,7 @@ def test_fallback_filled_rows_use_predicted_g_and_cv_floor() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2535,12 +2504,10 @@ def test_fallback_filled_rows_use_predicted_g_and_cv_floor() -> None:
 
 def test_fallback_filled_rows_use_predicted_g_above_cv_floor() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(_NaNRegression()),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(9.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(_NaNRegression()),
+            "constraint": Global(ConstantRegression(9.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -2549,7 +2516,7 @@ def test_fallback_filled_rows_use_predicted_g_above_cv_floor() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2590,8 +2557,8 @@ def test_feedback_artifacts_drop_filled_mask_before_tell() -> None:
         individual_strategy(
             problem,
             algorithm=_RecordingPSO(),
-            manager=GlobalSurrogateManager(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            manager=Global(_NaNRegression()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2610,8 +2577,8 @@ def test_filled_row_keeps_cv_at_aggregator_swap() -> None:
         individual_strategy(
             problem,
             algorithm=PSO(),
-            manager=GlobalSurrogateManager(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            manager=Global(_NaNRegression()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2658,12 +2625,10 @@ def test_filled_row_keeps_cv_at_aggregator_swap() -> None:
 
 def test_filled_row_with_predicted_g_keeps_cv_at_aggregator_swap() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(_NaNRegression()),
-            "constraint": GlobalSurrogateManager(
-                ConstantRegression(3.0), ConstraintObjectiveSet()
-            ),
+            "objective": Global(_NaNRegression()),
+            "constraint": Global(ConstantRegression(3.0), ConstraintObjective()),
         }
     )
     with strategy_runtime_context(
@@ -2672,7 +2637,7 @@ def test_filled_row_with_predicted_g_keeps_cv_at_aggregator_swap() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2706,7 +2671,7 @@ def test_filled_row_with_predicted_g_keeps_cv_at_aggregator_swap() -> None:
 def test_custom_feedback_source_does_not_get_filled_cv_floor(
     source_code: int,
 ) -> None:
-    class _SourceFeedback(MixedFeedback):
+    class _SourceFeedback(Mixed):
         def build(
             self,
             candidates,
@@ -2743,8 +2708,8 @@ def test_custom_feedback_source_does_not_get_filled_cv_floor(
         individual_strategy(
             problem,
             algorithm=PSO(),
-            manager=GlobalSurrogateManager(ConstantRegression(1.0)),
-            feedback_builder=_SourceFeedback(),
+            manager=Global(ConstantRegression(1.0)),
+            feedback=_SourceFeedback(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2817,8 +2782,8 @@ def test_fallback_artifacts_dropped_by_wrapper_get_no_cv_floor() -> None:
         individual_strategy(
             problem,
             algorithm=PSO(),
-            manager=GlobalSurrogateManager(_NaNRegression()),
-            feedback_builder=_DroppingFallback(MixedFeedback()),
+            manager=Global(_NaNRegression()),
+            feedback=_DroppingFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2848,8 +2813,8 @@ def test_filled_row_keeps_cv_at_smaller_aggregator_exchange() -> None:
         individual_strategy(
             problem,
             algorithm=PSO(),
-            manager=GlobalSurrogateManager(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            manager=Global(_NaNRegression()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2885,7 +2850,7 @@ def test_filled_row_keeps_cv_at_smaller_aggregator_exchange() -> None:
 
 
 def test_builder_own_cv_is_untouched_before_and_after_exchange() -> None:
-    class _OwnCvFeedback(MixedFeedback):
+    class _OwnCvFeedback(Mixed):
         def build(
             self,
             candidates,
@@ -2948,8 +2913,8 @@ def test_builder_own_cv_is_untouched_before_and_after_exchange() -> None:
         individual_strategy(
             problem,
             algorithm=PSO(),
-            manager=GlobalSurrogateManager(_NaNRegression()),
-            feedback_builder=_CapturingFallback(_OwnCvFeedback()),
+            manager=Global(_NaNRegression()),
+            feedback=_CapturingFallback(_OwnCvFeedback()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -3008,8 +2973,8 @@ def test_prefilled_candidate_constraint_code_is_not_read_or_raised() -> None:
         individual_strategy(
             problem,
             algorithm=_PrefilledAlgorithm(),
-            manager=GlobalSurrogateManager(ConstantRegression(1.0)),
-            feedback_builder=MixedFeedback(),
+            manager=Global(ConstantRegression(1.0)),
+            feedback=Mixed(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -3072,8 +3037,8 @@ def test_true_evaluation_overwrites_prefilled_constraint_code() -> None:
         individual_strategy(
             problem,
             algorithm=_PrefilledAlgorithm(),
-            manager=GlobalSurrogateManager(ConstantRegression(1.0)),
-            feedback_builder=MixedFeedback(),
+            manager=Global(ConstantRegression(1.0)),
+            feedback=Mixed(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -3095,7 +3060,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         individual_strategy(
             problem,
             manager=rbf_surrogate_manager(_NaNRegression()),
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         termination=max_gen(1),
         seed=31,
@@ -3113,7 +3078,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
             problem,
             algorithm=PSO(),
             manager=rbf_surrogate_manager(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            feedback=ComparatorWorstFallback(Mixed()),
         ),
         termination=max_gen(1),
         seed=31,
@@ -3130,15 +3095,15 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         assert imputed
         for row in imputed:
             assert pop.get_array("f")[row, 0] == pytest.approx(worst)
-    pairwise = PairwiseSurrogateManager(RecordingComparison())
+    pairwise = Pairwise(RecordingComparison())
     feedback = RecordingFeedback()
     with strategy_runtime_context(
         problem,
         individual_strategy(
             problem,
             manager=pairwise,
-            acquisition=WinRateAcquisition(),
-            feedback_builder=feedback,
+            acquisition=WinRate(),
+            feedback=feedback,
         ),
         termination=max_gen(1),
         seed=31,
@@ -3164,7 +3129,7 @@ def test_default_ratio_planner_stops_before_an_over_budget_plan(
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
         problem,
-        individual_strategy(problem, algorithm=algorithm, feedback_builder=feedback),
+        individual_strategy(problem, algorithm=algorithm, feedback=feedback),
         evaluator,
         termination=max_gen(3),
         seed=37,
@@ -3274,7 +3239,7 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
     problem = optional_constraint_sphere_problem()
     with strategy_runtime_context(
         problem,
-        individual_strategy(problem, feedback_builder=UnknownCandidateFeedback()),
+        individual_strategy(problem, feedback=UnknownCandidateFeedback()),
         termination=max_gen(2),
         seed=47,
     ) as run:
@@ -3379,7 +3344,7 @@ def test_retry_after_each_stage_failure_restores_state_and_charges_once() -> Non
     for stage in ("predict", "post_fit", "tell", "on_generation_end"):
         algorithm, surrogate = (
             baseline_ga(problem, cls=RecordingGA),
-            FaultyRBF(GaussianKernel()),
+            FaultyRBF(Gaussian()),
         )
         manager = rbf_surrogate_manager(surrogate)
         if stage == "predict":
@@ -3433,7 +3398,7 @@ def test_retry_after_each_stage_failure_restores_state_and_charges_once() -> Non
 
 def test_parameter_updates_fixed_attributes_and_replacements() -> None:
     problem = optional_constraint_sphere_problem()
-    target = RBFSurrogate(GaussianKernel(), alpha=1e-6)
+    target = RBF(Gaussian(), alpha=1e-6)
     strategy = individual_strategy(problem, manager=rbf_surrogate_manager(target))
     with strategy_runtime_context(
         problem, strategy, termination=max_gen(10), seed=61
@@ -3481,7 +3446,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
             (strategy.algorithm, replacement_algorithm),
             (strategy.surrogate_manager, replacement_manager),
             (strategy.acquisition, replacement_acquisition),
-            (strategy.feedback_builder, replacement_feedback),
+            (strategy.feedback, replacement_feedback),
         ):
             run.request(ReplaceComponent(run.tree.position_of(old), new))
         assert run.step() is StepStatus.ADVANCED
@@ -3496,7 +3461,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         )
         assert (
             strategy.acquisition is replacement_acquisition
-            and strategy.feedback_builder is replacement_feedback
+            and strategy.feedback is replacement_feedback
         )
         assert (
             len(replacement_algorithm.tells) == 1
@@ -3508,7 +3473,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
             ReplaceComponent(run.tree.position_of(strategy), replacement_strategy)
         )
         assert run.step() is StepStatus.ADVANCED
-        assert root_strategy(run, IndividualBasedStrategy) is run_copy(
+        assert root_strategy(run, IndividualBased) is run_copy(
             run, replacement_strategy, changed=("direction",)
         )
     for ratio in (-0.25, 1.5, np.nan, np.inf, True, np.bool_(True), "0.4", None):
@@ -3556,7 +3521,7 @@ def test_pso_parameter_and_runtime_acquisition_replacement() -> None:
         strategy = individual_strategy(
             max_problem,
             algorithm=baseline_ga(max_problem, deterministic=True),
-            manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+            manager=rbf_surrogate_manager(SklearnGPR()),
             acquisition=LowerConfidenceBound(),
         )
         with strategy_runtime_context(
@@ -3594,7 +3559,7 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
     undirected = LowerConfidenceBound().evaluate(x, prediction, None, rng=rng)
     strategy = individual_strategy(
         problem,
-        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        manager=rbf_surrogate_manager(SklearnGPR()),
         acquisition=lcb,
     )
     with strategy_runtime_context(
@@ -3606,14 +3571,14 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
     assert not np.allclose(undirected.scores, directed.scores)
     assert np.argmax(undirected.scores) == 0 and np.argmax(directed.scores) == 1
     child_a, child_b = MeanPrediction(), MeanPrediction()
-    composite = CompositeAcquisition(
+    composite = _sl_acquisition.Composite(
         {"a": child_a, "b": child_b}, combine_fn=product_combine
     )
     original = dict(composite.acquisitions)
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "a": Global(RBF(Gaussian())),
+            "b": Global(RBF(Gaussian())),
         }
     )
     copied = individual_strategy(problem, acquisition=composite, manager=manager)
@@ -3629,10 +3594,10 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
         assert run.step() is StepStatus.ADVANCED
         for name in ("a", "b"):
             assert composite.acquisitions[name].direction.tolist() == [1.0]
-    unchanged = CompositeAcquisition(
+    unchanged = _sl_acquisition.Composite(
         {
             "a": MeanPrediction(),
-            "b": WinRateAcquisition(),
+            "b": WinRate(),
         },
         combine_fn=product_combine,
     )
@@ -3644,7 +3609,7 @@ def test_acquisition_prepare_receives_progress_with_beta_schedule() -> None:
     acquisition = LowerConfidenceBound(beta_schedule=gp_ucb_beta_schedule(100))
     strategy = individual_strategy(
         problem,
-        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        manager=rbf_surrogate_manager(SklearnGPR()),
         acquisition=acquisition,
     )
     with strategy_runtime_context(
@@ -3729,7 +3694,7 @@ def test_empty_feedback_still_calls_on_generation_end() -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=NoFeedback(),
+            feedback=NoFeedback(),
         ),
         termination=max_gen(1),
         seed=103,
@@ -3771,7 +3736,7 @@ def test_explicit_planner_over_budget_stops_before_issuing() -> None:
 
 def test_explicit_ratio_planner_ignores_ratio_update_and_budget_limit() -> None:
     problem = optional_constraint_sphere_problem()
-    explicit = RatioEvaluation(0.4)
+    explicit = Ratio(0.4)
     strategy = individual_strategy(problem, evaluation_planner=explicit)
     with strategy_runtime_context(
         problem, strategy, termination=max_gen(4), seed=107

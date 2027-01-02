@@ -13,55 +13,62 @@ import pytest
 from _support.surrogate_fixtures import acquisition_call_arguments, score_in_direction
 
 import saealib.acquisition as acquisitions
-import saealib.comparators as comparators
+import saealib.comparator as comparators
 from saealib import (
-    ArchiveObjectiveSet,
-    DirectStrategy,
-    GlobalSurrogateManager,
-    LevelBasedSet,
-    LHSInitializer,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
     max_gen,
 )
 from saealib.acquisition import (
+    EHVI,
+    SMSEGO,
     AcquisitionFunction,
     AcquisitionResult,
     BatchExpectedImprovement,
-    CompositeAcquisition,
+    Composite,
     CORSDistance,
-    EHVIAcquisition,
     ExpectedImprovement,
     LowerConfidenceBound,
     MeanPrediction,
-    ParEGOAcquisition,
+    ParEGO,
     PointwiseAcquisition,
-    SMSEGOAcquisition,
 )
-from saealib.comparators import (
+from saealib.comparator import (
+    NSGA2,
+    NSGA3,
+    RNSGA2,
+    SPEA2,
     Comparator,
-    EpsilonDominanceComparator,
-    FeasibilityFirst,
-    HypervolumeComparator,
-    NSGA2Comparator,
-    NSGA3Comparator,
-    ParetoComparator,
-    Penalty,
-    RNSGA2Comparator,
-    SingleObjectiveComparator,
-    SPEA2Comparator,
-    WeightedSumComparator,
+    Decomposition,
+    EpsilonDominance,
+    Hypervolume,
+    Pareto,
+    SingleObjective,
+    WeightedSum,
     default_comparator,
 )
-from saealib.decomposition import DecompositionComparator, TchebycheffDecomposition
+from saealib.comparator.constraint_rule import (
+    FeasibilityFirst,
+    Penalty,
+)
+from saealib.decomposition import Tchebycheff
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.initializer import LHS
 from saealib.population import Archive, Population, PopulationAttribute
+from saealib.strategy import (
+    Direct,
+    PreSelection,
+)
 from saealib.surrogate import (
-    GaussianKernel,
-    PredictionChannel,
-    RBFSurrogate,
+    RBF,
+    PredictedQuantity,
     SurrogatePrediction,
+)
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    LevelBased,
 )
 
 REFS = np.array([[1.0, 0.0], [0.5, 0.5], [0.0, 1.0]])
@@ -70,28 +77,26 @@ WEIGHTS = np.array([0.4, 0.6])
 # name: (objectives, factory).  ``sign`` is -1 for the negated problem, where a
 # reference point r of normalized objective values lies at 1 - r.
 COMPARATORS: dict[str, tuple[int, Any]] = {
-    "SingleObjectiveComparator": (1, lambda sign, **k: SingleObjectiveComparator(**k)),
-    "WeightedSumComparator": (2, lambda sign, **k: WeightedSumComparator(WEIGHTS, **k)),
-    "ParetoComparator": (2, lambda sign, **k: ParetoComparator(**k)),
-    "NSGA2Comparator": (2, lambda sign, **k: NSGA2Comparator(**k)),
-    "SPEA2Comparator": (2, lambda sign, **k: SPEA2Comparator(**k)),
-    "HypervolumeComparator": (2, lambda sign, **k: HypervolumeComparator(**k)),
-    "EpsilonDominanceComparator": (
+    "SingleObjective": (1, lambda sign, **k: SingleObjective(**k)),
+    "WeightedSum": (2, lambda sign, **k: WeightedSum(WEIGHTS, **k)),
+    "Pareto": (2, lambda sign, **k: Pareto(**k)),
+    "NSGA2": (2, lambda sign, **k: NSGA2(**k)),
+    "SPEA2": (2, lambda sign, **k: SPEA2(**k)),
+    "Hypervolume": (2, lambda sign, **k: Hypervolume(**k)),
+    "EpsilonDominance": (
         2,
-        lambda sign, **k: EpsilonDominanceComparator(0.3, **k),
+        lambda sign, **k: EpsilonDominance(0.3, **k),
     ),
-    "NSGA3Comparator": (2, lambda sign, **k: NSGA3Comparator(REFS, seed=0, **k)),
-    "RNSGA2Comparator": (
+    "NSGA3": (2, lambda sign, **k: NSGA3(REFS, seed=0, **k)),
+    "RNSGA2": (
         2,
-        lambda sign, **k: RNSGA2Comparator(
+        lambda sign, **k: RNSGA2(
             np.array([[0.2, 0.4]]) if sign > 0 else np.array([[0.8, 0.6]]), **k
         ),
     ),
-    "DecompositionComparator": (
+    "Decomposition": (
         2,
-        lambda sign, **k: DecompositionComparator(
-            TchebycheffDecomposition(), WEIGHTS, **k
-        ),
+        lambda sign, **k: Decomposition(Tchebycheff(), WEIGHTS, **k),
     ),
 }
 ACQUISITIONS: dict[str, tuple[int, Any]] = {
@@ -100,9 +105,9 @@ ACQUISITIONS: dict[str, tuple[int, Any]] = {
     "ExpectedImprovement": (1, ExpectedImprovement),
     "LowerConfidenceBound": (1, LowerConfidenceBound),
     "BatchExpectedImprovement": (1, lambda **k: BatchExpectedImprovement(64, **k)),
-    "ParEGOAcquisition": (2, ParEGOAcquisition),
-    "SMSEGOAcquisition": (2, SMSEGOAcquisition),
-    "EHVIAcquisition": (2, lambda **k: EHVIAcquisition(16, **k)),
+    "ParEGO": (2, ParEGO),
+    "SMSEGO": (2, SMSEGO),
+    "EHVI": (2, lambda **k: EHVI(16, **k)),
 }
 each_comparator = pytest.mark.parametrize("name", COMPARATORS)
 each_acquisition = pytest.mark.parametrize("name", ACQUISITIONS)
@@ -120,7 +125,7 @@ def _bundled(module: Any, base: type) -> set[str]:
 
 def test_every_bundled_class_is_covered() -> None:
     assert _bundled(comparators, Comparator) <= set(COMPARATORS)
-    without_direction = {"CompositeAcquisition"} | {
+    without_direction = {"Composite"} | {
         name
         for name in _bundled(acquisitions, AcquisitionFunction)
         if not getattr(acquisitions, name).direction_sensitive
@@ -218,9 +223,9 @@ def test_an_acquisition_refuses_a_direction(name: str) -> None:
 @pytest.mark.parametrize(
     "build",
     (
-        lambda: SingleObjectiveComparator(-1.0),
-        lambda: ParetoComparator(np.array([-1.0, 1.0])),
-        lambda: NSGA3Comparator(REFS, np.array([-1.0, 1.0])),
+        lambda: SingleObjective(-1.0),
+        lambda: Pareto(np.array([-1.0, 1.0])),
+        lambda: NSGA3(REFS, np.array([-1.0, 1.0])),
         lambda: default_comparator(1, np.array([-1.0])),  # ty: ignore[too-many-positional-arguments]
         lambda: MeanPrediction(None, None, np.array([1.0])),
     ),
@@ -230,9 +235,7 @@ def test_a_positional_direction_is_refused_with_the_same_advice(build: Any) -> N
         build()
 
 
-@pytest.mark.parametrize(
-    "component", (NSGA2Comparator(), MeanPrediction(), FeasibilityFirst())
-)
+@pytest.mark.parametrize("component", (NSGA2(), MeanPrediction(), FeasibilityFirst()))
 def test_the_direction_cannot_be_assigned_or_deleted(component: Any) -> None:
     for change in (
         lambda: setattr(component, "direction", np.array([1.0])),
@@ -244,7 +247,7 @@ def test_the_direction_cannot_be_assigned_or_deleted(component: Any) -> None:
     assert component.direction is None
 
 
-@pytest.mark.parametrize("base", (NSGA2Comparator, MeanPrediction, Penalty))
+@pytest.mark.parametrize("base", (NSGA2, MeanPrediction, Penalty))
 def test_a_subclass_cannot_define_a_direction(base: type) -> None:
     with pytest.raises(ConfigurationError, match="cannot define 'direction'"):
         type("Own", (base,), {"direction": np.array([1.0])})
@@ -312,7 +315,7 @@ def test_an_acquisition_minimizes_without_a_direction(name: str) -> None:
 @pytest.mark.parametrize("value", ([0.0], [2.0], [np.nan], [[1.0]], "max", [1.0, 1.0]))
 def test_a_passed_direction_is_checked(value: Any) -> None:
     population = _population([[1.0], [2.0]])
-    comparator = SingleObjectiveComparator()
+    comparator = SingleObjective()
     acquisition = MeanPrediction()
     archive = _archive(np.array([[1.0], [2.0]]))
     arguments = {**acquisition_call_arguments(), "direction": value}
@@ -330,7 +333,7 @@ def test_a_passed_direction_is_checked(value: Any) -> None:
 
 
 def test_a_passed_direction_counts_for_one_call_even_when_it_fails() -> None:
-    class Failing(NSGA2Comparator):
+    class Failing(NSGA2):
         def order(self, group):
             seen.append(self.direction.tolist())
             raise RuntimeError("no order")
@@ -345,7 +348,7 @@ def test_a_passed_direction_counts_for_one_call_even_when_it_fails() -> None:
 
 def test_a_repeated_call_in_another_direction_ranks_again() -> None:
     population = _population([[1.0], [2.0], [3.0]])
-    comparator = SingleObjectiveComparator()
+    comparator = SingleObjective()
     orders = [
         comparator.sort_population(population, direction=direction).tolist()
         for direction in ([1], [-1], None, [1])
@@ -354,7 +357,7 @@ def test_a_repeated_call_in_another_direction_ranks_again() -> None:
 
 
 def test_authors_do_not_have_to_declare_the_parameter() -> None:
-    class Wrapped(SingleObjectiveComparator):
+    class Wrapped(SingleObjective):
         def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             seen.append(self.direction.tolist())
             return super().sort_population(population)
@@ -409,28 +412,30 @@ def test_a_composite_hands_the_direction_to_its_parts() -> None:
     seen: list[Any] = []
     values = _prediction(2)
     prediction = SurrogatePrediction(
-        channels={name: PredictionChannel(values.value) for name in ("objective", "b")}
+        quantities={
+            name: PredictedQuantity(values.value) for name in ("objective", "b")
+        }
     )
-    inner = CompositeAcquisition({"objective": Part()}, sum)
-    composite = CompositeAcquisition({"objective": Part(), "b": inner}, sum)
+    inner = Composite({"objective": Part()}, sum)
+    composite = Composite({"objective": Part(), "b": inner}, sum)
     scores = score_in_direction(composite, prediction, [1, -1], _archive(_values(2)))
     np.testing.assert_allclose(scores, 2.0 * (values.value @ [1.0, -1.0]))
     assert seen == [[1.0, -1.0]] * 2
 
 
 def test_a_passed_direction_is_obeyed_for_labels() -> None:
-    channel = PredictionChannel(np.array([[0.0], [1.0]]))
-    channel.kind = "score"
-    prediction = SurrogatePrediction(channels={"objective": channel})
+    quantity = PredictedQuantity(np.array([[0.0], [1.0]]))
+    quantity.kind = "score"
+    prediction = SurrogatePrediction(quantities={"objective": quantity})
     for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
         scores = score_in_direction(MeanPrediction(), prediction, direction)
         np.testing.assert_array_equal(scores, expected)
 
 
-def _delegating(*names: str) -> type[CompositeAcquisition]:
+def _delegating(*names: str) -> type[Composite]:
     """Return a composite whose overrides do not declare ``direction``."""
 
-    class Delegating(CompositeAcquisition):
+    class Delegating(Composite):
         if "prepare" in names:
 
             def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
@@ -471,9 +476,9 @@ def test_a_composite_override_without_direction_still_hands_it_on(names: Any) ->
     outer.prepare(archive, direction=[1, -1], **acquisition_call_arguments())
     assert len(seen) >= 2
     np.testing.assert_array_equal(seen, [[1.0, -1.0]] * len(seen))
-    channel = PredictionChannel(np.array([[0.0], [1.0]]))
-    channel.kind = "score"
-    labels = SurrogatePrediction(channels={"objective": channel})
+    quantity = PredictedQuantity(np.array([[0.0], [1.0]]))
+    quantity.kind = "score"
+    labels = SurrogatePrediction(quantities={"objective": quantity})
     for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
         scores = score_in_direction(outer, labels, direction, _archive(_values(1)))
         np.testing.assert_array_equal(scores, expected)
@@ -485,21 +490,21 @@ def test_a_decomposition_override_without_direction_reaches_its_rule() -> None:
             seen.append(self.direction.tolist())
             return super().apply(population)
 
-    class Delegating(DecompositionComparator):
+    class Delegating(Decomposition):
         def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             return super().sort_population(population)
 
     seen: list[Any] = []
-    comparator = Delegating(TchebycheffDecomposition(), WEIGHTS, constraint_rule=Rule())
+    comparator = Delegating(Tchebycheff(), WEIGHTS, constraint_rule=Rule())
     f = _values(2)
     order = comparator.sort_population(_population(f), direction=[1, 1])
-    plain = DecompositionComparator(TchebycheffDecomposition(), WEIGHTS)
+    plain = Decomposition(Tchebycheff(), WEIGHTS)
     assert order.tolist() == plain.sort_population(_population(-f)).tolist()
     assert seen == [[1.0, 1.0]]
 
 
 def test_a_passed_direction_ends_with_its_call_in_copied_contexts() -> None:
-    class Copying(SingleObjectiveComparator):
+    class Copying(SingleObjective):
         def order(self, group):
             contexts.append(copy_context())
             during.append(contexts[-1].run(lambda: self.direction))
@@ -517,7 +522,7 @@ def test_a_passed_direction_ends_with_its_call_in_copied_contexts() -> None:
 
 
 def test_prepare_checks_the_length_inside_an_unrelated_call() -> None:
-    class Preparing(SingleObjectiveComparator):
+    class Preparing(SingleObjective):
         def order(self, group):
             MeanPrediction().prepare(
                 _archive(_values(2)),
@@ -562,18 +567,18 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
             )
 
     part = MeanPrediction()
-    first, second = (CompositeAcquisition({"objective": part}, sum) for _ in "ab")
+    first, second = (Composite({"objective": part}, sum) for _ in "ab")
     shared = [
-        CompositeAcquisition({"objective": part, "b": part}, sum),
-        CompositeAcquisition({"objective": first, "b": second}, sum),
+        Composite({"objective": part, "b": part}, sum),
+        Composite({"objective": first, "b": second}, sum),
     ]
-    channel = PredictionChannel(np.array([[1.0], [2.0]]))
-    labels = PredictionChannel(np.array([[1.0], [2.0]]))
+    quantity = PredictedQuantity(np.array([[1.0], [2.0]]))
+    labels = PredictedQuantity(np.array([[1.0], [2.0]]))
     labels.kind = "score"
     # The archive has more objectives than the prediction has columns.
     archive = _archive(_values(2))
-    for held, sign in ((channel, 1.0), (labels, -1.0)):
-        prediction = SurrogatePrediction(channels={"objective": held, "b": held})
+    for held, sign in ((quantity, 1.0), (labels, -1.0)):
+        prediction = SurrogatePrediction(quantities={"objective": held, "b": held})
         for factor, acquisition in [
             (2.0, shared[0]),
             (2.0, shared[1]),
@@ -594,7 +599,7 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
 
 def _fitness_columns() -> list[PopulationAttribute]:
     problem = _problem([-1.0, -1.0])
-    return SPEA2Comparator().get_required_attrs(problem)
+    return SPEA2().get_required_attrs(problem)
 
 
 def _store(population: Any, fitness: Any, direction: Any) -> None:
@@ -616,8 +621,8 @@ def test_spea2_reads_stored_fitness_only_in_the_direction_it_was_computed_in(
     # Stored values that contradict the objectives show whether they are read.
     fitness = np.linspace(5.0, 6.0, len(f))
     _store(stored, fitness, stored_in)
-    order = SPEA2Comparator().sort_population(stored, direction=passed)
-    fresh = SPEA2Comparator().sort_population(_population(f), direction=passed)
+    order = SPEA2().sort_population(stored, direction=passed)
+    fresh = SPEA2().sort_population(_population(f), direction=passed)
     if np.array_equal(stored_in, counting):
         assert order.tolist() == list(range(len(f)))
     else:
@@ -630,7 +635,7 @@ def test_ranking_in_a_passed_direction_keeps_fitness_of_another(stored_in: Any) 
     for passed in ([1, 1], [-1, -1], None):
         stored = _population(f, extra=_fitness_columns())
         _store(stored, np.linspace(5.0, 6.0, len(f)), stored_in)
-        SPEA2Comparator().rank_population(stored, direction=passed)
+        SPEA2().rank_population(stored, direction=passed)
         kept = passed is not None and passed != stored_in
         expected = stored_in if kept else passed or [-1, -1]
         assert (stored.get_array("spea2_fitness")[0] == 5.0) == kept
@@ -648,8 +653,8 @@ def test_spea2_computes_every_tier_when_one_row_has_other_fitness(
     fitness = np.linspace(5.0, 6.0, len(f))
     recorded = np.where(cv[:, None] > 0, other, [1.0, 1.0])
     _store(stored, fitness, recorded)
-    order = getattr(SPEA2Comparator(), method)(stored, direction=[1, 1])
-    fresh = SPEA2Comparator().sort_population(_population(f, cv), direction=[1, 1])
+    order = getattr(SPEA2(), method)(stored, direction=[1, 1])
+    fresh = SPEA2().sort_population(_population(f, cv), direction=[1, 1])
     assert fresh.tolist() != list(range(len(f)))
     assert order.tolist() == fresh.tolist()
     if method == "sort_population" or other == -1.0:
@@ -661,9 +666,9 @@ def test_the_population_of_a_run_is_ranked_in_the_direction_that_counts() -> Non
     def run(sign: float) -> tuple[Any, Any]:
         with Optimizer(
             _problem([sign, sign]),
-            strategy=DirectStrategy(),
-            comparator=SPEA2Comparator(),
-            initializer=LHSInitializer(12, 8),
+            strategy=Direct(),
+            comparator=SPEA2(),
+            initializer=LHS(12, 8),
             termination=max_gen(2),
         ).create_runtime(seed=1) as runtime:
             runtime.run()
@@ -675,10 +680,10 @@ def test_the_population_of_a_run_is_ranked_in_the_direction_that_counts() -> Non
         assert np.all(population.get_array("spea2_direction") == sign)
         fresh = _population(population.get_array("f"))
         other = [-sign, -sign]
-        expected = SPEA2Comparator().sort_population(fresh, direction=other).tolist()
+        expected = SPEA2().sort_population(fresh, direction=other).tolist()
         # A comparator of the opposite run follows its own problem by itself.
         assert runs[-sign][0].sort_population(population).tolist() == expected
-        for comparator in (SPEA2Comparator(), runs[sign][0], runs[-sign][0]):
+        for comparator in (SPEA2(), runs[sign][0], runs[-sign][0]):
             order = comparator.sort_population(population, direction=other)
             assert order.tolist() == expected
 
@@ -694,7 +699,7 @@ def test_the_weighted_sum_multiplies_direction_weight_and_value() -> None:
     for weights in (None, [2.0, 1.0], [0.0, 3.0]):
         for direction in (None, [1, 1], [-1, 1]):
             factors = np.asarray(direction or [-1, -1]) * (weights or [1.0, 1.0])
-            order = WeightedSumComparator(weights).sort_population(
+            order = WeightedSum(weights).sort_population(
                 population, direction=direction
             )
             assert order.tolist() == np.argsort(-(f @ factors)).tolist()
@@ -704,8 +709,8 @@ def test_the_weighted_sum_multiplies_direction_weight_and_value() -> None:
 def test_comparator_weights_follow_the_rules_of_the_acquisitions(weights: Any) -> None:
     for build in (
         MeanPrediction,
-        WeightedSumComparator,
-        lambda w: DecompositionComparator(TchebycheffDecomposition(), w),
+        WeightedSum,
+        lambda w: Decomposition(Tchebycheff(), w),
     ):
         with pytest.raises(ValidationError, match="weights must hold one finite"):
             build(weights)
@@ -714,8 +719,8 @@ def test_comparator_weights_follow_the_rules_of_the_acquisitions(weights: Any) -
 @pytest.mark.parametrize(
     "build",
     (
-        WeightedSumComparator,
-        lambda weights: DecompositionComparator(TchebycheffDecomposition(), weights),
+        WeightedSum,
+        lambda weights: Decomposition(Tchebycheff(), weights),
     ),
 )
 def test_comparator_weights_are_copied_and_checked_again(build: Any) -> None:
@@ -737,7 +742,7 @@ def test_comparator_weights_are_copied_and_checked_again(build: Any) -> None:
 
 @pytest.mark.parametrize("sign", (-1.0, 1.0), ids=("min", "max"))
 def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> None:
-    class Watching(NSGA2Comparator):
+    class Watching(NSGA2):
         def sort_population(self, population, *, direction=None):
             passed.append(direction)
             read.append(self.direction.tolist())
@@ -771,12 +776,10 @@ def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> 
     passed: list[Any] = []
     read: list[Any] = []
     comparator = Watching()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         8,
         3,
-        surrogate_manager=GlobalSurrogateManager(
-            RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-        ),
+        surrogate_manager=Global(RBF(Gaussian()), ArchiveObjective()),
         acquisition=Acquiring(),
     )
     direction = [sign, -sign]
@@ -785,7 +788,7 @@ def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> 
             _problem(direction),
             strategy=strategy,
             comparator=comparator,
-            initializer=LHSInitializer(8, 6),
+            initializer=LHS(8, 6),
             termination=max_gen(2),
         ),
         seed=0,
@@ -829,21 +832,19 @@ def test_a_direction_passed_in_a_run_is_obeyed_for_objectives_and_labels() -> No
             return result
 
     for training_set, unpassed in (
-        (ArchiveObjectiveSet(), -1.0),
-        (LevelBasedSet(source="archive", n_levels=3), 1.0),
+        (ArchiveObjective(), -1.0),
+        (LevelBased(source="archive", n_levels=3), 1.0),
     ):
         found: list[Any] = []
         optimizer = Optimizer(
             _problem([-1.0]),
-            strategy=PreSelectionStrategy(
+            strategy=PreSelection(
                 6,
                 2,
-                surrogate_manager=GlobalSurrogateManager(
-                    RBFSurrogate(GaussianKernel()), training_set
-                ),
+                surrogate_manager=Global(RBF(Gaussian()), training_set),
                 acquisition=Asking(),
             ),
-            initializer=LHSInitializer(8, 6),
+            initializer=LHS(8, 6),
             termination=max_gen(1),
         )
         with optimizer.create_runtime(seed=0) as runtime:
@@ -866,8 +867,8 @@ def test_a_result_ranks_in_the_direction_of_its_problem(name: str, sign: float) 
     direction = np.full(n_obj, sign)
     with Optimizer(
         _problem(direction),
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(12, 8),
+        strategy=Direct(),
+        initializer=LHS(12, 8),
         termination=max_gen(2),
     ).create_runtime(seed=1) as runtime:
         runtime.run()
@@ -876,7 +877,7 @@ def test_a_result_ranks_in_the_direction_of_its_problem(name: str, sign: float) 
     criterion = make(1.0)
     first = make(1.0).sort_population(_population(f), direction=direction)[0]
     np.testing.assert_array_equal(result.best(criterion)[1], f[first])
-    front = result.front(ParetoComparator())[1]
+    front = result.front(Pareto())[1]
     dominated = np.array(
         [(np.all(f * sign >= g * sign, axis=1)).sum() > 1 for g in f], dtype=bool
     )
@@ -888,7 +889,7 @@ def test_the_direction_of_a_result_overrides_a_criterion_of_another_run() -> Non
     results = {}
     for sign in (-1.0, 1.0):
         with Optimizer(
-            _problem([sign]), strategy=DirectStrategy(), termination=max_gen(1)
+            _problem([sign]), strategy=Direct(), termination=max_gen(1)
         ).create_runtime(seed=1) as runtime:
             runtime.run()
             results[sign] = runtime.result(), runtime.optimizer.comparator
@@ -903,8 +904,8 @@ def test_a_rule_without_a_comparator_reads_the_direction_of_the_problem() -> Non
     for sign, expected in ((-1.0, 3.0), (1.0, 1.0)):
         with Optimizer(
             _problem([sign]),
-            strategy=DirectStrategy(),
-            comparator=SingleObjectiveComparator(constraint_rule=Penalty(1.0)),
+            strategy=Direct(),
+            comparator=SingleObjective(constraint_rule=Penalty(1.0)),
             termination=max_gen(1),
         ).create_runtime(seed=0) as runtime:
             rule = runtime.optimizer.comparator.constraint_rule
@@ -919,12 +920,12 @@ def test_a_rule_reads_the_direction_of_the_call() -> None:
             return super().apply(population)
 
     seen: list[Any] = []
-    comparator = NSGA2Comparator(constraint_rule=Recording())
+    comparator = NSGA2(constraint_rule=Recording())
     population = _population(_values(2))
     comparator.sort_population(population, direction=[1, -1])
     with Optimizer(
         _problem([-1.0, -1.0]),
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         comparator=comparator,
         termination=max_gen(1),
     ).create_runtime(seed=0) as runtime:
@@ -937,9 +938,9 @@ def test_a_rule_reads_the_direction_of_the_call() -> None:
 def test_a_result_reads_the_fitness_its_run_stored() -> None:
     with Optimizer(
         _problem([1.0, 1.0]),
-        strategy=DirectStrategy(),
-        comparator=SPEA2Comparator(),
-        initializer=LHSInitializer(12, 8),
+        strategy=Direct(),
+        comparator=SPEA2(),
+        initializer=LHS(12, 8),
         termination=max_gen(1),
     ).create_runtime(seed=1) as runtime:
         runtime.run()
@@ -947,11 +948,11 @@ def test_a_result_reads_the_fitness_its_run_stored() -> None:
     archive = result.archive.extract(np.arange(len(result.archive)))
     state = SimpleNamespace(archive=archive, problem=result.problem)
     result = replace(result, ctx=cast(Any, state))
-    computed = result.best(SPEA2Comparator())[1]
+    computed = result.best(SPEA2())[1]
     # Stored values that prefer another row show that they are read.
     fitness = np.ones(len(archive))
     chosen = int(np.flatnonzero((archive.get_array("f") != computed).any(axis=1))[0])
     fitness[chosen] = 0.0
     _store(archive, fitness, [1.0, 1.0])
-    best = result.best(SPEA2Comparator())[1]
+    best = result.best(SPEA2())[1]
     np.testing.assert_array_equal(best, archive.get_array("f")[chosen])

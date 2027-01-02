@@ -8,7 +8,7 @@ problem evaluates them again.
 
 import numpy as np
 
-from saealib import PSO, DirectStrategy, Initializer, LHSInitializer, Optimizer, max_fe
+import saealib as sl
 
 try:
     from examples._support import reference_problem
@@ -16,7 +16,7 @@ except ModuleNotFoundError:
     from _support import reference_problem
 
 
-class StoredSolutions(Initializer):
+class StoredSolutions(sl.initializer.Initializer):
     """Start a run from stored decision vectors, evaluated on the new problem."""
 
     def __init__(self, x: np.ndarray) -> None:
@@ -32,11 +32,11 @@ class StoredSolutions(Initializer):
 
 def run_environment(shift: float, seed: int, budget: int, initializer):
     """Optimize one environment and return its final archive columns."""
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         reference_problem(shift=shift),
         initializer=initializer,
-        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
-        termination=max_fe(budget),
+        strategy=sl.strategy.Direct(n_offspring=2, algorithm=sl.algorithm.PSO()),
+        termination=sl.max_fe(budget),
     )
     with optimizer.create_runtime(seed=seed) as runtime:
         runtime.run()
@@ -47,7 +47,7 @@ def run_environment(shift: float, seed: int, budget: int, initializer):
 def main():
     """Run three environments and warm-start the last from the nearest stored one."""
     archives = {
-        "env_0": run_environment(0.0, 0, 4, LHSInitializer(2, 2, 0)),
+        "env_0": run_environment(0.0, 0, 4, sl.initializer.LHS(2, 2, 0)),
     }
     archives["env_10"] = run_environment(
         10.0, 10, 8, StoredSolutions(archives["env_0"]["x"])

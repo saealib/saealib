@@ -21,24 +21,27 @@ from saealib.problem.constraint import (
     ViolationAggregator,
 )
 from saealib.registry import build, to_spec
-from saealib.repair import GradientRepair, Repair
-from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
-from saealib.surrogate.per_objective import PerObjectiveSurrogate
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.surrogate.sklearn_surrogate import (
-    SklearnClassificationSurrogate,
-    SklearnGPRSurrogate,
-    SklearnLGBMSurrogate,
-    SklearnNNSurrogate,
-    SklearnRFCClassificationSurrogate,
-    SklearnRFRSurrogate,
-    SklearnSurrogate,
-    SklearnSVCClassificationSurrogate,
-    SklearnSVMSurrogate,
-    SklearnXGBSurrogate,
+from saealib.repair import (
+    Gradient,
+    Repair,
 )
-from saealib.surrogate.torch_surrogate import TorchSurrogate
+from saealib.surrogate import (
+    RBF,
+    PerObjective,
+    SklearnClassificationSurrogate,
+    SklearnGPR,
+    SklearnLGBM,
+    SklearnNN,
+    SklearnRFCClassification,
+    SklearnRFR,
+    SklearnSurrogate,
+    SklearnSVCClassification,
+    SklearnSVM,
+    SklearnXGB,
+    Torch,
+)
+from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
+from saealib.surrogate.rbf_kernel import Gaussian
 
 X = np.array(
     [
@@ -80,8 +83,8 @@ def test_each_base_carries_its_role() -> None:
         "aggregate"
     ]
     assert [role.name for role in roles_of(RegressionSurrogate)] == ["surrogate"]
-    assert [role.name for role in roles_of(PerObjectiveSurrogate)] == ["surrogate"]
-    assert [role.name for role in roles_of(GradientRepair)] == ["repair"]
+    assert [role.name for role in roles_of(PerObjective)] == ["surrogate"]
+    assert [role.name for role in roles_of(Gradient)] == ["repair"]
 
 
 def test_a_comparison_surrogate_carries_a_second_role_before_the_surrogate() -> None:
@@ -126,10 +129,10 @@ def test_methods_outside_the_role_table_are_not_role_methods() -> None:
 
 
 def test_an_unbound_surrogate_and_aggregator_run_with_the_role_arguments() -> None:
-    rbf = RBFSurrogate(GaussianKernel())
+    rbf = RBF(Gaussian())
     rbf.fit(X, Y)
     prediction = rbf.predict(TEST)
-    classifier = SklearnSVCClassificationSurrogate(random_state=7)
+    classifier = SklearnSVCClassification(random_state=7)
     classifier.fit(X, LABELS)
     aggregator = ViolationAggregator()
     point = np.array([1.0, 1.0])
@@ -174,14 +177,14 @@ def test_a_renamed_repair_parameter_is_refused() -> None:
 def test_the_base_repair_refuses_an_undeclared_keyword() -> None:
     bounds = (np.array([-1.0]), np.array([1.0]))
     with pytest.raises(TypeError):
-        GradientRepair().repair(
+        Gradient().repair(
             np.array([2.0]),
             constraints=[],
             lb=bounds[0],
             ub=bounds[1],
             parent=np.array([0.0]),
         )
-    repaired = GradientRepair().repair(
+    repaired = Gradient().repair(
         np.array([2.0, 2.0]),
         constraints=[InequalityConstraint(_constraint)],
         lb=np.full(2, -2.0),
@@ -199,27 +202,27 @@ def _sklearn_surrogate():
 
 def _sklearn_nn():
     pytest.importorskip("sklearn")
-    return SklearnNNSurrogate(hidden_layer_sizes=(4,), max_iter=4, random_state=7)
+    return SklearnNN(hidden_layer_sizes=(4,), max_iter=4, random_state=7)
 
 
 def _sklearn_rfr():
     pytest.importorskip("sklearn")
-    return SklearnRFRSurrogate(n_estimators=3, random_state=7, n_jobs=1)
+    return SklearnRFR(n_estimators=3, random_state=7, n_jobs=1)
 
 
 def _sklearn_gpr():
     pytest.importorskip("sklearn")
-    return SklearnGPRSurrogate(optimizer=None, random_state=7)
+    return SklearnGPR(optimizer=None, random_state=7)
 
 
 def _sklearn_xgb():
     pytest.importorskip("xgboost")
-    return SklearnXGBSurrogate(n_estimators=2, max_depth=2, random_state=7, n_jobs=1)
+    return SklearnXGB(n_estimators=2, max_depth=2, random_state=7, n_jobs=1)
 
 
 def _sklearn_lgbm():
     pytest.importorskip("lightgbm")
-    return SklearnLGBMSurrogate(
+    return SklearnLGBM(
         n_estimators=2,
         min_child_samples=1,
         verbosity=-1,
@@ -236,9 +239,7 @@ def _sklearn_classification():
 
 
 def _per_objective():
-    return PerObjectiveSurrogate(
-        [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-    )
+    return PerObjective([RBF(Gaussian()), RBF(Gaussian())])
 
 
 def _torch():
@@ -246,7 +247,7 @@ def _torch():
     import torch
 
     torch.manual_seed(31)
-    return TorchSurrogate(
+    return Torch(
         torch.nn.Sequential(
             torch.nn.Linear(2, 4), torch.nn.Tanh(), torch.nn.Linear(4, 1)
         ),
@@ -255,20 +256,18 @@ def _torch():
 
 
 SERIALIZABLE_SURROGATES = [
-    pytest.param(lambda: RBFSurrogate(GaussianKernel()), id="rbf"),
+    pytest.param(lambda: RBF(Gaussian()), id="rbf"),
     pytest.param(_sklearn_surrogate, id="sklearn"),
-    pytest.param(lambda: SklearnSVMSurrogate(), id="svm"),
+    pytest.param(lambda: SklearnSVM(), id="svm"),
     pytest.param(_sklearn_nn, id="nn"),
     pytest.param(_sklearn_rfr, id="rfr"),
     pytest.param(_sklearn_gpr, id="gpr"),
     pytest.param(_sklearn_xgb, id="xgb"),
     pytest.param(_sklearn_lgbm, id="lgbm"),
     pytest.param(_sklearn_classification, id="classification"),
-    pytest.param(lambda: SklearnSVCClassificationSurrogate(random_state=7), id="svc"),
+    pytest.param(lambda: SklearnSVCClassification(random_state=7), id="svc"),
     pytest.param(
-        lambda: SklearnRFCClassificationSurrogate(
-            n_estimators=3, random_state=7, n_jobs=1
-        ),
+        lambda: SklearnRFCClassification(n_estimators=3, random_state=7, n_jobs=1),
         id="rfc",
     ),
     pytest.param(_per_objective, id="per-objective"),
@@ -281,7 +280,7 @@ SURROGATES = [
 
 
 def _fitted(surrogate) -> None:
-    if isinstance(surrogate, PerObjectiveSurrogate):
+    if isinstance(surrogate, PerObjective):
         surrogate.fit(X, np.column_stack([Y, Y + 1]))
     elif isinstance(surrogate, ComparisonSurrogate):
         surrogate.fit(X, LABELS)
@@ -325,7 +324,7 @@ def test_a_torch_surrogate_is_refused_by_the_registry() -> None:
 
 
 def test_a_plain_assignment_to_an_unbound_surrogate_and_repair_takes_effect() -> None:
-    surrogate = RBFSurrogate(GaussianKernel())
+    surrogate = RBF(Gaussian())
     surrogate.fit(X, Y)
     surrogate.n_obj = 3
     assert surrogate.n_obj == 3
@@ -335,7 +334,7 @@ def test_a_plain_assignment_to_an_unbound_surrogate_and_repair_takes_effect() ->
     assert surrogate.n_features_in_ is None
     surrogate.fit(X, Y)
     assert surrogate.predict(TEST).value.shape == (2, 1)
-    repair = GradientRepair(max_iter=2)
+    repair = Gradient(max_iter=2)
     repair.max_iter = 3
     repair.epsilon = 1e-8
     assert repair.max_iter == 3

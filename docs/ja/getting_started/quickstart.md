@@ -8,11 +8,10 @@ primary_layer: layer1
 ## 初めての実行
 まずは最小の記述で最適化問題を解いてみましょう。
 ```python
-from saealib import minimize
-from saealib.benchmarks import rastrigin
+import saealib as sl
 
-problem = rastrigin(n_var=10)
-result = minimize(func=problem)
+problem = sl.benchmarks.rastrigin(n_var=10)
+result = sl.minimize(func=problem)
 print(f"objective: {result.f}")
 print(f"solution: {result.x}")
 print(f"evaluated: {result.fe}")
@@ -23,15 +22,15 @@ print(f"generation: {result.gen}")
 ## 任意の関数を最適化
 前節ではベンチマーク問題を使用しましたが、ここでは任意の関数を最適化する例を見てみましょう。 `saealib`のベンチマークパッケージを利用する場合は必要なパラメータが自動的にAPIへ渡されますが、任意の関数(`callable`)を渡す場合はいくつかのパラメータを自分で指定する必要があります。
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def rastrigin(x: np.ndarray) -> float:
     return 10 * len(x) + np.sum(x**2 - 10 * np.cos(2 * np.pi * x))
 
 
-result = minimize(func=rastrigin, dim=10, lb=[-5.12] * 10, ub=[5.12] * 10)
+result = sl.minimize(func=rastrigin, dim=10, lb=[-5.12] * 10, ub=[5.12] * 10)
 print(f"objective: {result.f}")
 print(f"solution: {result.x}")
 ```

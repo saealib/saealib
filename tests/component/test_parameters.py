@@ -15,19 +15,21 @@ from _support.component_doubles import SingleObjectiveProblemStub
 
 from saealib.component import (
     Component,
-    Position,
-    build_from_spec,
-    build_tree,
-    capture_configuration,
-    diagnostic_for,
     runtime_parameters,
-    settable_parameters,
     updates,
 )
 from saealib.component._bindings import _BindingStore
 from saealib.component.base import ComponentMeta
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.parameters import _CLASS_DECLARATIONS, _HandlerEntry
+from saealib.core import (
+    Position,
+    build_from_spec,
+    build_tree,
+    capture_configuration,
+    diagnostic_for,
+    settable_parameters,
+)
 from saealib.diagnostics import (
     DIAGNOSTIC_CODES,
     DiagnosticCodeDescriptor,

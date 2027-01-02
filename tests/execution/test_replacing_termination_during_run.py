@@ -11,19 +11,20 @@ from _support.problems import sphere_problem_bounded_by_five as _problem
 from _support.run_copies import run_copy
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import SerialEvaluator
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.population import Population
 from saealib.registry import build, to_spec
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 from saealib.termination import Termination, max_gen
 
 
@@ -82,7 +83,7 @@ def test_a_plain_callable_at_construction_occupies_the_termination_slot() -> Non
         initializer=DrawingInitializer(1),
         termination=stop,
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=1)
     try:
         assert isinstance(root.termination, Termination)
         assert runtime.tree.position_of(root.termination) == Position.parse(
@@ -114,7 +115,7 @@ def test_replacing_a_termination_component_changes_the_next_stop_test() -> None:
         termination=old,
     )
     replacement = Termination(new)
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert old_calls == []
@@ -144,7 +145,7 @@ def test_a_pending_write_to_the_termination_slot_replaces_it_at_the_commit() -> 
         initializer=DrawingInitializer(1),
         termination=max_gen(5),
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=2)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=2)
     try:
         replacement = Termination(condition)
         root.pending.termination = replacement
@@ -169,7 +170,7 @@ def test_a_plain_callable_replacement_is_refused_and_points_to_the_wrapper() -> 
         termination=max_gen(5),
     )
     original = root.termination
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=3)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=3)
     try:
         with pytest.raises(ConfigurationError) as requested:
             runtime.request(SetParameter(Position.root(), "termination", later))
@@ -206,7 +207,7 @@ def test_a_run_without_termination_can_get_one_through_pending() -> None:
         initializer=DrawingInitializer(1),
         termination=None,
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert root.termination is None
@@ -227,7 +228,7 @@ def test_an_empty_termination_slot_refills_after_removal() -> None:
         initializer=DrawingInitializer(1),
         termination=None,
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=6)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=6)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         first = Termination(max_gen(100))
@@ -265,7 +266,7 @@ def test_a_plain_callable_optimizer_spec_rebuilds_an_equivalent_optimizer() -> N
     explicit_rebuilt = build(to_spec(explicit))
     assert isinstance(explicit_rebuilt, Termination)
     assert to_spec(explicit_rebuilt) == to_spec(explicit)
-    runtime = _runtime_configured(rebuilt, _problem(), SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(rebuilt, _problem(), Serial(), seed=7)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
@@ -283,7 +284,7 @@ def test_an_invalid_component_replacement_is_rejected_and_keeps_the_configuratio
         termination=max_gen(5),
     )
     runtime = _runtime_configured(
-        root, _problem(), SerialEvaluator(), seed=4, on_rejection="stop"
+        root, _problem(), Serial(), seed=4, on_rejection="stop"
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED

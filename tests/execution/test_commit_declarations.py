@@ -23,10 +23,10 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component.parameters import runtime_parameters
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import PopulationAttribute
 from saealib.problem import InequalityConstraint
 
@@ -239,14 +239,14 @@ def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -
         _runtime_configured(
             ScriptedOptimizer(strategy=FactNode(completion="bad")),
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=11,
         )
     node = FactNode()
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     old = runtime.optimization.completion
@@ -281,7 +281,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
     runtime = _runtime_configured(
         LengthRoot(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
         max_pending=4,
     )
@@ -295,7 +295,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
         assert runtime.configuration_version == version
         assert seen == []
         assert runtime.optimization.refill is True
-        from saealib.component.position import Position
+        from saealib.core import Position
 
         assert runtime.tree[Position.parse("strategy.parts[0]")] is keep
     finally:
@@ -325,7 +325,7 @@ def test_the_root_facts_are_stored_as_the_getters_return_them() -> None:
         runtime = _runtime_configured(
             Root(strategy=ScaledStrategy(first=ChildContainerComponent())),
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=11,
             max_pending=max_pending,
         )
@@ -364,7 +364,7 @@ def test_an_invalid_column_default_precedes_an_invalid_rejection_mode() -> None:
             _runtime_configured(
                 root,
                 sphere_problem_bounded_by_five(),
-                SerialEvaluator(),
+                Serial(),
                 seed=11,
                 on_rejection=mode,
             )
@@ -393,7 +393,7 @@ def test_an_old_root_fact_is_kept_until_the_commit_point_ends() -> None:
     runtime = _runtime_configured(
         Root(strategy=ScaledStrategy(first=ChildContainerComponent())),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -422,7 +422,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
     pytest.importorskip("deap")
     from deap import cma
 
-    from saealib.algorithms import DeapGenerateUpdateAlgorithm
+    from saealib.algorithm import DeapGenerateUpdate
 
     problem = sphere_problem_bounded_by_five()
     constrained = type(problem)(
@@ -434,14 +434,12 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
         ub=problem.ub,
         constraints=[InequalityConstraint(lambda x: float(sum(x)) - 0.5)],
     )
-    algorithm = DeapGenerateUpdateAlgorithm(
-        cma.Strategy([0.0] * problem.dim, 1.0, lambda_=6)
-    )
+    algorithm = DeapGenerateUpdate(cma.Strategy([0.0] * problem.dim, 1.0, lambda_=6))
     with pytest.raises(ConfigurationError, match="unconstrained"):
         _runtime_configured(
             ScriptedOptimizer(strategy=ScaledStrategy(first=DeapColumns(algorithm))),
             constrained,
-            SerialEvaluator(),
+            Serial(),
             seed=11,
         )
 

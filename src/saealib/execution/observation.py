@@ -1,6 +1,6 @@
-"""What a driven run publishes and when it stops.
+"""What a run publishes and when it stops.
 
-An :class:`OptimizationState` is the value a driven run hands to termination
+An :class:`OptimizationState` is the value a run hands to termination
 conditions, to its step iterator, and to later observers.  It is built once per
 publication from the working state and holds read-only views of the published
 collections, frozen copies of the seed and the problem facts, and the random
@@ -27,16 +27,17 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution._random_streams import _DERIVATION_VERSION
 from saealib.population import Population
-from saealib.problem.view import (
+from saealib.problem._view import (
     ProblemView,
     _fresh,
     _frozen_array,
 )
-from saealib.problem.view import (
+from saealib.problem._view import (
     _read_only_value as _read_only_array_value,
 )
 from saealib.termination import Termination
@@ -45,7 +46,7 @@ __all__ = ["OptimizationState"]
 
 
 class OptimizationState:
-    """Read-only value of the last publication of a driven run.
+    """Read-only value of the last publication of a run.
 
     A run rebuilds it after every publication.  It holds read-only views of the
     published collections and frozen copies of the seed and the problem facts,
@@ -63,7 +64,7 @@ class OptimizationState:
     fe : int
         Rows charged to the optimization's problem at publication, including
         the rows of step 0.  The observation handed to the stop test carries
-        the current ledger count at decision time instead.
+        the current evaluation record count at decision time instead.
     remaining_fe : int or None
         Smallest remaining budget over the problem's source chain, or ``None``
         when no problem of the chain has a budget.  The observation handed to
@@ -415,7 +416,7 @@ class OptimizationState:
 
     @property
     def key(self) -> Any:
-        """Return the branch or solve key of this optimization, or ``None``."""
+        """Return the nested optimization key of this optimization, or ``None``."""
         return self._key
 
     @property
@@ -479,9 +480,10 @@ class _StopPredicate:
             return
         if not callable(termination):
             raise ValidationError(
-                "termination must be a termination condition, a Termination, a "
-                "callable that takes the observation, or None, not "
-                f"{type(termination).__name__}"
+                "termination must be a termination condition, a "
+                "termination.Termination, a callable that takes the observation, "
+                "or None, not "
+                f"{_component_name(termination)}"
             )
         self._evaluate = termination
 

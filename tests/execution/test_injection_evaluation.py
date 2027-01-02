@@ -23,13 +23,14 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
-from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
     ORIGIN_KIND_TRANSITION,
@@ -45,28 +46,24 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import (
-    Proposal,
-    StepStatus,
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
+from saealib.execution.step_status import StepStatus
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
 )
-from saealib.execution.transition import (
-    EvaluateRequest,
+from saealib.population.genome import DenseVectorBatch
+from saealib.strategy import Proposal
+from saealib.transition import (
+    EvaluateRows,
     Transition,
     TransitionContext,
 )
-from saealib.feedback import (
-    OBJECTIVE_SOURCE_CODES,
-    TRUE,
-)
-from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 _UNKNOWN_CANDIDATE = 10_000
 
@@ -92,7 +89,7 @@ def _true_ids(runtime: Any) -> set[int]:
     return {
         int(candidate_id)
         for candidate_id, code in zip(_ids(collection), source, strict=True)
-        if int(code) == OBJECTIVE_SOURCE_CODES[TRUE]
+        if int(code) == OBJECTIVE_SOURCE_CODES["true"]
     }
 
 
@@ -102,7 +99,7 @@ def _true_archive_ids(runtime: Any) -> set[int]:
     return {
         int(candidate_id)
         for candidate_id, code in zip(_ids(collection), source, strict=True)
-        if int(code) == OBJECTIVE_SOURCE_CODES[TRUE]
+        if int(code) == OBJECTIVE_SOURCE_CODES["true"]
     }
 
 
@@ -301,7 +298,7 @@ class Asker(Transition):
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            outcome = yield EvaluateRequest(self.ids, metadata=self.metadata)
+            outcome = yield EvaluateRows(self.ids, metadata=self.metadata)
             self.outcomes.append(outcome)
         finally:
             self.finished.append("closed")
@@ -498,7 +495,7 @@ def test_evaluated_rows_join_the_next_trial_with_their_request_ids() -> None:
             )
             assert (
                 int(_column(archive, OBJECTIVE_SOURCE_COLUMN)[index])
-                == (OBJECTIVE_SOURCE_CODES[TRUE])
+                == (OBJECTIVE_SOURCE_CODES["true"])
             )
         assert not set(kept) & _told(runtime)
         assert told <= _told(runtime)
@@ -554,7 +551,7 @@ def test_evaluated_rows_carry_the_constraint_values() -> None:
             assert float(_column(archive, "cv")[index]) == pytest.approx(expected_cv)
             assert (
                 int(_column(archive, OBJECTIVE_SOURCE_COLUMN)[index])
-                == (OBJECTIVE_SOURCE_CODES[TRUE])
+                == (OBJECTIVE_SOURCE_CODES["true"])
             )
     finally:
         runtime.close()
@@ -1862,7 +1859,7 @@ def test_a_request_that_spends_the_budget_records_generation_and_evaluation() ->
     runtime = scripted_runtime(
         ScriptedStrategy(n=2),
         hard_max_fe=4,
-        history_channels=("summary", "evaluation", "decision_candidates"),
+        record=("summary", "evaluation", "decision_candidates"),
     )
     events: list[Any] = []
     request_events: list[Any] = []
@@ -1895,12 +1892,12 @@ def test_a_request_that_spends_the_budget_records_generation_and_evaluation() ->
         assert appended[0].size == 2
         history = runtime.optimization.history
         assert history is not None
-        summary = history.channel("summary")
+        summary = history.table("summary")
         assert summary["gen"].tolist() == [0, 0]
         assert summary["fe"].tolist() == [2, 4]
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         assert evaluation["origin_kind"].tolist().count(ORIGIN_KIND_APPENDED_ROWS) == 1
-        decisions = history.channel("decision_candidates")
+        decisions = history.table("decision_candidates")
         assert decisions == {}
     finally:
         runtime.close()

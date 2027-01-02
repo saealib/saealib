@@ -2,7 +2,7 @@
 
 ``PostEvaluationRequestEvent`` fires once for every evaluation request whose
 results are counted, on every evaluation path.  The History ``evaluation``
-channel records who requested each evaluation in ``origin_kind``.
+table records who requested each evaluation in ``origin_kind``.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib
 
 from saealib.execution.history import (
-    SUPPORTED_HISTORY_CHANNELS,
+    SUPPORTED_HISTORY_TABLES,
 )
 
 
@@ -30,4 +30,4 @@ def test_the_event_is_exported_from_the_callback_namespace_and_the_root() -> Non
     ):
         module = importlib.import_module(module_name)
         assert "PostEvaluationRequestEvent" not in getattr(module, "__all__", [])
-    assert "configuration" not in SUPPORTED_HISTORY_CHANNELS
+    assert "configuration" not in SUPPORTED_HISTORY_TABLES

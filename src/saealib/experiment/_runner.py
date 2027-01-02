@@ -50,7 +50,7 @@ def execute_trial(
         seed=trial.seed,
         output_dir=directory,
         labels=trial.labels,
-        history_channels=config.history_channels,
+        record=config.record,
         result_format=config.result_format,
     )
 

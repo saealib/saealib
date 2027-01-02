@@ -28,7 +28,7 @@ from saealib.indicators import (
 
 @dataclass(frozen=True)
 class _ValueSpec:
-    channel: str
+    table: str
     column: str | None = None
     reference: str | None = None
     compute: Callable[..., float] | None = None
@@ -174,7 +174,7 @@ def _builtin_values(
 ) -> list[float]:
     history = result.history
     assert history is not None
-    if spec.channel == "summary":
+    if spec.table == "summary":
         if value == "best" and result.problem.n_obj > 1:
             raise ValidationError(
                 '"best" is available only for single-objective results; use '
@@ -199,7 +199,7 @@ def _builtin_values(
             )
         return values
 
-    blocks = history.get(spec.channel, spec.column or "f")
+    blocks = history.get(spec.table, spec.column or "f")
     sign = np.asarray(direction_to_minimize_sign(result.problem.direction), dtype=float)
     compute = spec.compute
     if compute is None:

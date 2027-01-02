@@ -24,7 +24,7 @@ from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._component_streams import _standalone
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 @runtime_parameters("_component")

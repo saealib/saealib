@@ -12,15 +12,15 @@ from _support.driven_runtimes import scripted_runtime
 from _support.operator_fixtures import single_objective_comparator
 from _support.strategy_nodes import ScriptedStrategy
 
+from saealib.core import ProblemView
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     ComparatorWorstFallback,
-    MixedFeedback,
+    Mixed,
     NoFeedback,
 )
 from saealib.population import Population, PopulationAttribute
-from saealib.problem import ProblemView
 
 
 def _candidates() -> Population:
@@ -82,7 +82,7 @@ class Wrapping(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.builder = ComparatorWorstFallback(MixedFeedback())
+        self.builder = ComparatorWorstFallback(Mixed())
 
     def _propose(self, population, limit):
         candidates = _candidates()

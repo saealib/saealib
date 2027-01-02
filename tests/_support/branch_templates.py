@@ -9,12 +9,14 @@ from _evaluator_limits import _runtime_configured
 
 from _support.problems import branch_sphere_problem
 from _support.strategy_nodes import ScriptedStrategy
-from saealib import RandomInitializer, SerialEvaluator, max_gen
+from saealib import max_gen
 from saealib.component import Component
-from saealib.execution.driving import Optimizer, Proposal
+from saealib.evaluator import Serial
+from saealib.execution.optimizer import Optimizer
+from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 class Caller(OptimizationStrategy):
@@ -54,7 +56,7 @@ def branch_template(
 ) -> Optimizer:
     return Optimizer(
         strategy=ScriptedStrategy(n=n, vary=vary),
-        initializer=RandomInitializer(n, n),
+        initializer=Random(n, n),
         termination=max_gen(generations),
     )
 
@@ -73,10 +75,10 @@ def run_branch_template(
         setattr(caller, name, value)
     root = Optimizer(
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(generations),
     )
-    runtime = _runtime_configured(root, outer, SerialEvaluator(), seed=seed)
+    runtime = _runtime_configured(root, outer, Serial(), seed=seed)
     if callbacks is not None:
         callbacks(runtime)
     return runtime, root, caller, []

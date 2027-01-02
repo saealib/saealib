@@ -8,31 +8,36 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    Controller,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    EvaluateAll,
-    EvaluationOutcome,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
     Problem,
     ReplaceComponent,
-    SequentialSelection,
     SetParameter,
-    SingleObjectiveComparator,
-    StagedColumns,
-    Transition,
-    TransitionContext,
-    TrueOnlyFeedback,
-    TruncationSelection,
     execution,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.component.position import Position
+from saealib.comparator import SingleObjective
+from saealib.controller import Controller
+from saealib.core import Position
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import ReplacementRejectedError
+from saealib.feedback import TrueOnly
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
+from saealib.transition import (
+    Chain,
+    EvaluatedRows,
+    EvaluateRows,
+    StagedColumns,
+    Transition,
+    TransitionContext,
+    chain,
+)
 
 
 def _problem() -> Problem:
@@ -49,18 +54,18 @@ def _problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.1),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.1),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
-def _direct() -> DirectStrategy:
-    return DirectStrategy(
+def _direct() -> Direct:
+    return Direct(
         algorithm=_ga(),
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnlyFeedback(),
+        feedback=TrueOnly(),
     )
 
 
@@ -94,31 +99,39 @@ def _optimizer() -> Optimizer:
     return Optimizer(
         _problem(),
         strategy=_direct(),
-        initializer=LHSInitializer(4, 2),
+        initializer=LHS(4, 2),
         termination=max_gen(4),
     )
 
 
 def test_the_public_command_and_transition_families_are_the_driven_ones() -> None:
     import saealib
-    from saealib.execution import (
-        commit,
-        transition,
-    )
+    from saealib import transition as transition_module
+    from saealib.execution import commit
 
     assert saealib.ReplaceComponent is commit.ReplaceComponent
     assert saealib.SetParameter is commit.SetParameter
     assert execution.ReplaceComponent is commit.ReplaceComponent
     assert execution.SetParameter is commit.SetParameter
-    assert saealib.Transition is transition.Transition
-    assert saealib.Chain is transition.Chain
-    assert saealib.chain is transition.chain
-    assert saealib.EvaluateRequest is transition.EvaluateRequest
-    assert saealib.TransitionContext is transition.TransitionContext
-    assert (
-        saealib.EvaluationOutcome is transition.EvaluationOutcome is EvaluationOutcome
-    )
-    assert saealib.StagedColumns is transition.StagedColumns is StagedColumns
+    assert saealib.transition is transition_module
+    assert transition_module.Transition is Transition
+    assert transition_module.TransitionContext is TransitionContext
+    assert transition_module.Chain is Chain
+    assert transition_module.chain is chain
+    assert transition_module.EvaluateRows is EvaluateRows
+    assert transition_module.EvaluatedRows is EvaluatedRows
+    assert transition_module.StagedColumns is StagedColumns
+    for name in (
+        "Transition",
+        "TransitionContext",
+        "Chain",
+        "chain",
+        "EvaluateRows",
+        "EvaluatedRows",
+        "StagedColumns",
+    ):
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)
     assert not hasattr(saealib, "AlignColumns")
     command = ReplaceComponent("strategy", "value")
     assert command.component == "value"
@@ -256,10 +269,10 @@ def test_a_refused_controller_parameter_path_reports_its_diagnostic(
 def test_a_public_comparator_enters_as_an_explicit_comparator_component(
     path: str,
 ) -> None:
-    from saealib.comparators.comparators import _is_framework_default_comparator
+    from saealib.comparator._comparator import _is_framework_default_comparator
 
     runtime = _optimizer().create_runtime(seed=1)
-    replacement = SingleObjectiveComparator()
+    replacement = SingleObjective()
     try:
         assert runtime.step().name == "ADVANCED"
         if path == "request":
@@ -269,7 +282,7 @@ def test_a_public_comparator_enters_as_an_explicit_comparator_component(
         assert runtime.step().name == "ADVANCED"
         component = runtime.optimizer.comparator
         assert not _is_framework_default_comparator(component)
-        assert type(component) is SingleObjectiveComparator
+        assert type(component) is SingleObjective
     finally:
         runtime.close()
 

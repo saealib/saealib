@@ -17,17 +17,21 @@ from _support.transform_probes import (
     to_unit,
 )
 
-from saealib import ConfigurationError, PreSelectionStrategy, ValidationError
-from saealib.surrogate import (
-    GlobalSurrogateManager,
-    PairwiseComparisonSet,
-    PairwiseSurrogateManager,
+from saealib import (
+    ConfigurationError,
+    ValidationError,
 )
+from saealib.strategy import PreSelection
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.transforms import (
+from saealib.surrogate.manager import (
+    Global,
+    Pairwise,
+)
+from saealib.surrogate.training_set import PairwiseComparison
+from saealib.transform import (
     BoundsScaling,
-    LogTransform,
+    Log,
     RangeScaling,
     Scaling,
     StandardScaling,
@@ -103,7 +107,7 @@ def test_steps_change_what_the_surrogate_is_trained_on(
 def test_a_later_bounds_step_uses_the_transformed_bounds(
     scaled: bool, checked_runtime: Any
 ) -> None:
-    steps: list[Any] = [LogTransform(columns=[1])]
+    steps: list[Any] = [Log(columns=[1])]
     if scaled:
         steps.append(BoundsScaling())
     optimizer = probe_optimizer(
@@ -147,10 +151,8 @@ class _Pairs(ComparisonSurrogate):
 
 def test_both_halves_of_a_pair_are_transformed_alike(checked_runtime: Any) -> None:
     surrogate = _Pairs().with_transform(x=BoundsScaling())
-    manager = PairwiseSurrogateManager(surrogate, PairwiseComparisonSet(6))
-    optimizer = probe_optimizer(
-        strategy=PreSelectionStrategy(12, 3, surrogate_manager=manager)
-    )
+    manager = Pairwise(surrogate, PairwiseComparison(6))
+    optimizer = probe_optimizer(strategy=PreSelection(12, 3, surrogate_manager=manager))
     with checked_runtime(optimizer, seed=0) as run:
         run.run()
         seen = run.optimizer.strategy.surrogate_manager.surrogate.fitted
@@ -229,7 +231,7 @@ def test_a_list_that_holds_itself_is_searched_once(checked_runtime: Any) -> None
         assert surrogate.fitted[0][0].max() <= 1.0
 
 
-class _ByName(GlobalSurrogateManager):
+class _ByName(Global):
     """Call the surrogate with its arguments by name."""
 
     predicts = "objective"
@@ -240,7 +242,7 @@ class _ByName(GlobalSurrogateManager):
         return self.surrogate.predict(test_x=candidates_x)
 
 
-@pytest.mark.parametrize("manager", [GlobalSurrogateManager, _ByName])
+@pytest.mark.parametrize("manager", [Global, _ByName])
 def test_arguments_are_replaced_by_place_and_by_name(
     manager: Any, checked_runtime: Any
 ) -> None:

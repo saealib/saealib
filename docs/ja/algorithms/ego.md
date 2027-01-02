@@ -34,7 +34,7 @@ $x^*$ を真の関数で評価し、アーカイブに追加する
 ```{mermaid}
 flowchart TD
     INIT["初期化器<br/>初期個体群をサンプリング<br/>LHSなどでサンプリング→真の評価<br/>(L1)"] --> ASK
-    subgraph GEN["1世代 (IndividualBasedStrategy.step)"]
+    subgraph GEN["1世代 (sl.strategy.IndividualBased.step)"]
         direction TB
         ASK["GA.ask()<br/>候補を生成"] --> SCORE["SurrogateManager<br/>GPをフィット (L2)<br/>→ EIでスコア化 (L3)"]
         SCORE --> SORT["上位を選択<br/>EIによるevaluation_ratioの割合<br/>(argmax EIを近似)"]
@@ -50,51 +50,39 @@ flowchart TD
 
 |役割|saealibでの実装|対応ステップ|
 |---|---|---|
-|探索アルゴリズム本体|`GA`（交叉、突然変異、選択の組み合わせ自体はEGOの定義に含まれない）|L3|
-|サロゲートモデル|`SklearnGPRSurrogate`（GP回帰。`sklearn` extraが必要）|L2|
-|獲得関数|`ExpectedImprovement`|L3|
-|サロゲート管理|`GlobalSurrogateManager`（アーカイブ全体でGPをフィットする）|L2-3|
-|評価戦略|`IndividualBasedStrategy`（EI上位の個体だけを真に評価する）|L3-4|
+|探索アルゴリズム本体|`sl.algorithm.GA`（交叉、突然変異、選択の組み合わせ自体はEGOの定義に含まれない）|L3|
+|サロゲートモデル|`sl.surrogate.SklearnGPR`（GP回帰。`sklearn` extraが必要）|L2|
+|獲得関数|`sl.acquisition.ExpectedImprovement`|L3|
+|サロゲート管理|`sl.surrogate.manager.Global`（アーカイブ全体でGPをフィットする）|L2-3|
+|評価戦略|`sl.strategy.IndividualBased`（EI上位の個体だけを真に評価する）|L3-4|
 
 ```python
 import numpy as np
-from saealib import (
-    GA,
-    Optimizer,
-    Problem,
-    IndividualBasedStrategy,
-    SklearnGPRSurrogate,
-    ExpectedImprovement,
-)
-from saealib.crossover import CrossoverBLXAlpha
-from saealib.mutation import MutationUniform
-from saealib.selection import SequentialSelection, TruncationSelection
-from saealib.surrogate import GlobalSurrogateManager
-from saealib.termination import max_fe
+import saealib as sl
 
 
 def sphere(x: np.ndarray) -> float:
     return np.sum(x**2)
 
 
-problem = Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
+problem = sl.Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
 
-algorithm = GA(
-    CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-    MutationUniform(prob_var=0.3),
-    SequentialSelection(),
-    TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+    sl.mutation.Uniform(prob_var=0.3),
+    sl.parent_selection.Sequential(),
+    sl.survivor_selection.Truncation(),
 )
-surrogate_manager = GlobalSurrogateManager(SklearnGPRSurrogate())
-strategy = IndividualBasedStrategy(evaluation_ratio=0.2)
+surrogate_manager = sl.surrogate.manager.Global(sl.surrogate.SklearnGPR())
+strategy = sl.strategy.IndividualBased(evaluation_ratio=0.2)
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     algorithm=algorithm,
     surrogate=surrogate_manager,
-    acquisition=ExpectedImprovement(),
+    acquisition=sl.acquisition.ExpectedImprovement(),
     strategy=strategy,
-    termination=max_fe(200),
+    termination=sl.termination.max_fe(200),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
@@ -103,16 +91,16 @@ with opt.create_runtime(seed=0) as runtime:
 
 ## 原法との差分
 
-EGOの原法は獲得関数の最大化点を一度に1点ずつ求めます。一方、saealibは`GA`が生成した候補プールからEIが最大の候補を選び、`argmax EI`を近似します。`IndividualBasedStrategy.evaluation_ratio`により、選択した複数の候補をまとめて真の評価に回すこともできます。例の交叉、突然変異、親選択、環境選択の組み合わせはsaealibの構成上の選択であり、EGOの定義の一部ではありません。
+EGOの原法は獲得関数の最大化点を一度に1点ずつ求めます。一方、saealibは`sl.algorithm.GA`が生成した候補プールからEIが最大の候補を選び、`argmax EI`を近似します。`sl.strategy.IndividualBased.evaluation_ratio`により、選択した複数の候補をまとめて真の評価に回すこともできます。例の交叉、突然変異、親選択、環境選択の組み合わせはsaealibの構成上の選択であり、EGOの定義の一部ではありません。
 
 ## パラメータと変種
 
-**ξ（探索と活用のトレードオフ）**：`ExpectedImprovement(xi=...)`で調整します。既定値の`0.01`は、EGOの原提案で規定された値ではなく、実用上のヒューリスティックです。Brochu et al. (2010)は、この値が先行実験で使われたことを紹介しています{cite}`brochu2010tutorial`。$\xi=0$では活用寄りになり、大きくすると探索寄りになります。
+**ξ（探索と活用のトレードオフ）**：`sl.acquisition.ExpectedImprovement(xi=...)`で調整します。既定値の`0.01`は、EGOの原提案で規定された値ではなく、実用上のヒューリスティックです。Brochu et al. (2010)は、この値が先行実験で使われたことを紹介しています{cite}`brochu2010tutorial`。$\xi=0$では活用寄りになり、大きくすると探索寄りになります。
 
 ## 関連
 
 - [文献リファレンス](../references.md)：出典の完全な書誌情報と、EI以外の獲得関数の出典一覧
-- [SurrogateManager](../concepts/surrogate_modeling/surrogate_manager.md)：`GlobalSurrogateManager`の詳しい使い方
-- [AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md)：`ExpectedImprovement`を含む獲得関数一覧
-- [Surrogate](../concepts/surrogate_modeling/surrogate.md)：`SklearnGPRSurrogate`を含むサロゲートモデルの一覧と、`sklearn` extraの説明
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)：`IndividualBasedStrategy`の`evaluation_ratio`を含む戦略の一覧
+- [sl.surrogate.manager.SurrogateManager](../concepts/surrogate_modeling/surrogate_manager.md)：`sl.surrogate.manager.Global`の詳しい使い方
+- [sl.acquisition.AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md)：`sl.acquisition.ExpectedImprovement`を含む獲得関数一覧
+- [sl.surrogate.Surrogate](../concepts/surrogate_modeling/surrogate.md)：`sl.surrogate.SklearnGPR`を含むサロゲートモデルの一覧と、`sklearn` extraの説明
+- [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)：`sl.strategy.IndividualBased`の`evaluation_ratio`を含む戦略の一覧

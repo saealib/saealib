@@ -6,8 +6,8 @@ page_type: concept
 
 # OptimizationState
 
-`OptimizationState`は、`Runtime`がステップ後に公開する読み取り専用の観測です。
-実行のカウンター、作業コレクション、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。
+`OptimizationState`は、`Runtime`がステップ後に公開する読み取り専用の{term}`観測 <observation>`です。
+実行のカウンター、作業{term}`コレクション <collection>`、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。
 
 ## OptimizationStateの役割
 
@@ -15,7 +15,7 @@ page_type: concept
 すべての属性は読み取り専用で、フィールドへの代入や削除は`AttributeError`になります。`population`、`archive`、`pareto_archive`、`archives`の値のようなコレクションも読み取り専用ビューであり、配列は`get_array()`で読みます。`archives`はライブラリの`main`、`pareto`、`evaluations`とその最適化が宣言した手法のアーカイブを公開し、スナップショットは凍結した行と配列を保持します。
 コンポーネントは状態全体を変更可能なストアとして受け取りません。戦略は作業用PopulationとArchiveを引数として受け取り、コントローラーはコマンドを決めるためだけに観測を受け取ります。
 
-Runtimeは各公開境界で新しい観測を作ります。現在の観測を`x`、`f`、`fe`、`gen`、`history`、`ctx`を持つ`Result`に変換するには`runtime.result()`を使います。
+Runtimeは各{term}`公開 <publication>`境界で新しい観測を作ります。現在の観測を`x`、`f`、`fe`、`gen`、`history`、`ctx`を持つ`Result`に変換するには`runtime.result()`を使います。
 
 ## OptimizationStateが保持する値
 
@@ -33,9 +33,9 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 | `problem` | 読み取り専用の`ProblemView`。目的評価の直接入口は拒否され、制約は読み取り専用参照です |
 | `direction` | 読み取り専用の目的方向配列 |
 | `n_obj` | 目的数 |
-| `comparator` | 最適化向けに解決された`Comparator` |
+| `comparator` | 最適化向けに解決された`sl.comparator.Comparator` |
 | `tree` | 最適化の読み取り専用コンポーネントツリー |
-| `surrogate_accuracy` | コンポーネント位置から報告精度への読み取り専用マップ |
+| `surrogate_accuracy` | コンポーネント{term}`位置 <position>`から報告精度への読み取り専用マップ |
 | `key` | 最適化のbranch/solveキー、なければ`None` |
 | `position` | 実行内での最適化の型付き位置 |
 | `seed` | 不変のシードビュー |
@@ -52,7 +52,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 |---|---|
 | `"termination"` | 終了条件が成り立った |
 | `"hard_max_fe"` | 評価回数の上限`Problem.hard_max_fe`により、次のステップの評価が残っていない |
-| `"empty_proposal"` | 戦略が何も提案せず、内側の最適化も進まなかった |
+| `"empty_proposal"` | 戦略が何も{term}`提案 <propose>`せず、内側の最適化も進まなかった |
 | `"children_finished"` | 自身の戦略を持たない最適化で、内側の最適化がすべて終了した |
 | `"enclosing_finished"` | この最適化を囲む最適化が先に終了した |
 
@@ -64,17 +64,17 @@ mainアーカイブに範囲内の真の答えがない場合、`Result.x`と`Re
 
 記録された実行の`History`は、観測とは別に`runtime.histories`から参照できます。
 
-`history_channels`が受け付ける名前は次のとおりです。`"summary"`（進んだ公開ごとに1行のカウンターと要約統計）、`"front"`（Paretoアーカイブの目的値）、`"population"`（公開された個体群の目的値、可能なら密な`x`）、`"surrogate_accuracy"`（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、`"decision_candidates"`（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、`"evaluation"`（確定した評価リクエストごとの候補ID、生の`f`と`g`、`cv`、`cost`、`noise`、状態、カウンター）。`None`は`("summary",)`を記録し、`()`は何も記録しません。未知の名前は受け付ける名前の一覧を示す`ValidationError`になります。
+`record`が受け付ける名前は次のとおりです。`"summary"`（進んだ公開ごとに1行のカウンターと要約統計）、`"front"`（Paretoアーカイブの目的値）、`"population"`（公開された個体群の目的値、可能なら密な`x`）、`"surrogate_accuracy"`（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、`"decision_candidates"`（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、`"evaluation"`（確定した評価リクエストごとの候補ID、生の`f`と`g`、`cv`、`cost`、`noise`、状態、カウンター）。`None`は`("summary",)`を記録し、`()`は何も記録しません。未知の名前は受け付ける名前の一覧を示す`ValidationError`になります。
 
-`History.channel()`、`History.blocks()`、`History.get()`、`History.records()`が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、`setflags(write=True)`は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。
+`History.table()`、`History.blocks()`、`History.get()`、`History.records()`が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、`setflags(write=True)`は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。
 
 ## 実行を読む
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -82,15 +82,15 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
-    termination=max_fe(20),
+    initializer=sl.initializer.LHS(8, 4),
+    termination=sl.max_fe(20),
 )
 counts = []
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.callbacks.register(
-        GenerationEndEvent,
+        sl.GenerationEndEvent,
         lambda event: counts.append((event.ctx.step, event.ctx.fe, event.ctx.gen)),
     )
     final = runtime.run()
@@ -103,11 +103,11 @@ print(final.fe, result.x.shape, len(counts) > 0)
 | 境界 | 渡す値 | 利用者 |
 |---|---|---|
 | コールバックと終了条件への観測 | 読み取り専用の`OptimizationState` | `CallbackManager`ハンドラー、終了条件、コントローラー |
-| 戦略のロール | 作業用の`Population`と`Archive`引数 | `OptimizationStrategy.propose()` / `apply_results()` |
-| アルゴリズムのロール | 作業コレクションと`FeedbackResult` | `Algorithm.ask()` / `tell()` |
+| 戦略の{term}`ロール <role>` | 作業用の`Population`と`Archive`引数 | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
+| アルゴリズムのロール | 作業コレクションと`FeedbackResult` | `sl.algorithm.Algorithm.ask()` / `tell()` |
 | 公開コレクション | `get_array()`、`get()`、`extract()`を持つ読み取り専用ビュー | 利用者の確認と結果選択 |
 
-実行時の変更は`runtime.request(SetParameter(...))`、`runtime.request(ReplaceComponent(...))`、`Controller`、`component.pending.name = value`で行い、公開状態を変更するのではなく次のコミットポイントで適用します。
+実行時の変更は`runtime.request(SetParameter(...))`、`runtime.request(ReplaceComponent(...))`、`sl.controller.Controller`、`component.pending.name = value`で行い、公開状態を変更するのではなく次の{term}`コミットポイント <commit point>`で適用します。
 
 ## 関連コンポーネント
 
@@ -119,7 +119,7 @@ print(final.fe, result.x.shape, len(counts) > 0)
 
 ## 参照
 
-- {py:class}`saealib.OptimizationState`
+- {py:class}`saealib.core.OptimizationState`
 - {py:class}`saealib.Runtime`
 - {py:class}`saealib.Result`
 - {py:class}`saealib.execution.History`

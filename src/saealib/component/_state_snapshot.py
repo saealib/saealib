@@ -16,6 +16,7 @@ from typing import Any, Literal, cast
 
 import numpy as np
 
+from saealib._component_names import _class_path, _component_name
 from saealib._rng import _is_python_random
 from saealib.exceptions import ConfigurationError
 
@@ -74,6 +75,7 @@ _SKIP_MODULE_ROOTS = (
     "lightgbm",
 )
 _RESTORED_MODULE_ROOTS = ("saealib.population",)
+_RESTORED_POPULATION_TYPES: frozenset[type] | None = None
 _EXCLUDED_ESTIMATOR_ROOTS = (
     "deap",
     "pymoo",
@@ -133,7 +135,22 @@ def _excluded_module_of(value: Any) -> str | None:
     return None
 
 
-def _is_skipped_module(module: str) -> bool:
+def _restored_population_types() -> frozenset[type]:
+    global _RESTORED_POPULATION_TYPES
+    if _RESTORED_POPULATION_TYPES is None:
+        from saealib import population
+
+        _RESTORED_POPULATION_TYPES = frozenset(
+            value
+            for name in population.__all__
+            if isinstance((value := getattr(population, name, None)), type)
+        )
+    return _RESTORED_POPULATION_TYPES
+
+
+def _is_skipped_module(module: str, cls: type | None = None) -> bool:
+    if cls is not None and cls in _restored_population_types():
+        return False
     if _module_in(module, _RESTORED_MODULE_ROOTS):
         return False
     return _module_in(module, _SKIP_MODULE_ROOTS)
@@ -595,7 +612,7 @@ class _SkippedState:
 
     def notice(self) -> str:
         return (
-            f"{type(self.owner).__name__}.{self.name} ({self.module}) "
+            f"{_component_name(self.owner)}.{self.name} ({self.module}) "
             "was not restored and may have changed"
         )
 
@@ -868,7 +885,7 @@ class _Snapshot:
             module = _module_of(value)
             excluded_module = _excluded_module_of(value)
             if (
-                excluded_module is not None or _is_skipped_module(module)
+                excluded_module is not None or _is_skipped_module(module, type(value))
             ) and not isinstance(value, types.SimpleNamespace):
                 continue
             dictionary = getattr(value, "__dict__", None)
@@ -1095,7 +1112,7 @@ class _Snapshot:
             module = _module_of(current)
             excluded_module = _excluded_module_of(current)
             if (
-                excluded_module is not None or _is_skipped_module(module)
+                excluded_module is not None or _is_skipped_module(module, type(current))
             ) and not isinstance(current, types.SimpleNamespace):
                 if excluded_module is not None:
                     return excluded_module
@@ -1270,7 +1287,7 @@ def _probe_deepcopy(value: Any, owner: Any, name: str) -> None:
         copied = copy.deepcopy(value)
     except Exception as error:
         raise ConfigurationError(
-            f"{type(owner).__name__}.{name} cannot be copied for the "
+            f"{_component_name(owner)}.{name} cannot be copied for the "
             f"state snapshot: {type(error).__name__}: {error}",
             code="uncopyable_attribute",
         ) from error
@@ -1278,7 +1295,7 @@ def _probe_deepcopy(value: Any, owner: Any, name: str) -> None:
         getattr(value, "__dict__", None) is not None or _slot_names(type(value))
     ):
         raise ConfigurationError(
-            f"{type(owner).__name__}.{name} cannot be copied for the "
+            f"{_component_name(owner)}.{name} cannot be copied for the "
             "state snapshot: its copy shares the same opaque object",
             code="uncopyable_attribute",
         )
@@ -1586,9 +1603,7 @@ def _hash_chunk(digest: Any, data: bytes) -> None:
 def _hash_type(digest: Any, cls: type) -> None:
     _hash_chunk(
         digest,
-        f"{getattr(cls, '__module__', '')}.{getattr(cls, '__qualname__', '')}".encode(
-            "utf-8", "surrogatepass"
-        ),
+        _class_path(cls).encode("utf-8", "surrogatepass"),
     )
 
 
@@ -1689,7 +1704,9 @@ def _value_fingerprint(
                     _hash_chunk(digest, str(id(value_item)).encode())
             continue
         module = getattr(value_type, "__module__", "") or ""
-        if _excluded_module_of(value_item) is not None or _is_skipped_module(module):
+        if _excluded_module_of(value_item) is not None or _is_skipped_module(
+            module, value_type
+        ):
             _hash_chunk(digest, b"excluded")
             _hash_type(digest, value_type)
             _hash_chunk(digest, str(id(value_item)).encode())

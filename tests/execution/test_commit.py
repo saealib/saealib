@@ -30,13 +30,10 @@ from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent, GenerationStartEvent
 from saealib.component import Component
-from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
+from saealib.core import Position, capture_configuration
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluators import (
-    SerialEvaluator,
-)
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -46,7 +43,7 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import commit as commit_module
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import (
     MISSING,
     RejectedParameterChange,
@@ -54,7 +51,7 @@ from saealib.execution.commit import (
     SetParameter,
     _CommitPoint,
 )
-from saealib.execution.driving import (
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.population import Population
@@ -1839,7 +1836,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     writer.holder.append(runtime)
@@ -2041,7 +2038,7 @@ def test_an_own_role_set_params_is_not_held() -> None:
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -2667,7 +2664,7 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     writer.holder.append(runtime)
@@ -3157,7 +3154,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
         _runtime_configured(
             root,
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=-1,
             on_rejection="bad",
         )
@@ -3169,7 +3166,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
         _runtime_configured(
             root,
             sphere_problem_bounded_by_five(),
-            SerialEvaluator(),
+            Serial(),
             seed=11,
             on_rejection=[],
         )

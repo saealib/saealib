@@ -29,55 +29,63 @@ from _support.sticky import StickyDict, StickyList
 from _support.strategy_builders import driven_direct_strategy
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
-    MutationCategorical,
-    MutationIntegerUniform,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-)
-from saealib._observations import IMPUTED, TRUE
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib._rng import _operator_rng
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
-from saealib.crossover.crossover import Crossover
-from saealib.evaluators import SerialEvaluator
+from saealib.algorithm import GA, DuplicateElimination
+from saealib.core import Position, ServiceRegistry, build_tree, capture_configuration
+from saealib.crossover import (
+    BLXAlpha,
+    Crossover,
+    IntegerSBX,
+)
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    EvaluationPlanner,
+    PlannedEvaluation,
+    TopK,
+)
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
-    ProposalResults,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     FeedbackResult,
     NoFeedback,
-    TrueOnlyFeedback,
+    TrueOnly,
 )
-from saealib.initializers import Initializer, RandomInitializer
-from saealib.mutation.mutation import Mutation
-from saealib.planning import (
-    EvaluateAll,
-    EvaluationPlanner,
-    TopKEvaluation,
+from saealib.initializer import (
+    Initializer,
+    Random,
 )
+from saealib.mutation import (
+    IntegerUniform,
+    Mutation,
+    Uniform,
+)
+from saealib.parent_selection import Sequential
 from saealib.problem import Problem
 from saealib.problem.constraint import (
     InequalityConstraint,
 )
 from saealib.repair import Repair
-from saealib.selection.dedup import DuplicateElimination
-from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
-from saealib.strategies.direct import DirectStrategy
+from saealib.space import (
+    PermutationSpace,
+    VectorSpace,
+)
+from saealib.strategy import (
+    Direct,
+    Proposal,
+    ProposalResults,
+)
+from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 
@@ -133,10 +141,10 @@ def _constrained_problem() -> Problem:
 
 def _make_ga() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.5),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=0.5),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -146,16 +154,16 @@ def _algorithm(problem: Problem) -> GA:
 
 def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
     """Return the driven Direct strategy over this algorithm's operators."""
-    return DirectStrategy(n_offspring=n_offspring, algorithm=_algorithm(problem))
+    return Direct(n_offspring=n_offspring, algorithm=_algorithm(problem))
 
 
 def _assert_problem_refused(
     problem: Problem, exception: type[BaseException], match: str
 ) -> None:
     evaluator = ScriptedEvaluator()
-    strategy = DirectStrategy(n_offspring=3, algorithm=_make_ga())
+    strategy = Direct(n_offspring=3, algorithm=_make_ga())
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(8, 5), termination=max_gen(2)
+        strategy=strategy, initializer=Random(8, 5), termination=max_gen(2)
     )
     with pytest.raises(exception, match=match):
         _runtime_configured(root, problem, evaluator, seed=5)
@@ -246,7 +254,7 @@ class FixedGenomesGA(GA):
         return population
 
 
-class AlwaysDrawingTruncation(TruncationSelection):
+class AlwaysDrawingTruncation(Truncation):
     """Draw one number before truncating, so the selection consumes randomness."""
 
     def __init__(self) -> None:
@@ -303,10 +311,10 @@ def test_a_randominitializer_and_three_offspring_publish_two_generations() -> No
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=17, trace=True)
+    runtime = _runtime_configured(root, problem, Serial(), seed=17, trace=True)
     try:
         counters = []
         for _ in range(3):
@@ -333,7 +341,7 @@ def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
     runtime = _runtime_configured(
@@ -356,10 +364,10 @@ def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=17)
+    runtime = _runtime_configured(root, problem, Serial(), seed=17)
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
@@ -397,7 +405,7 @@ def test_the_population_keeps_the_best_evaluated_rows_of_each_generation() -> No
     problem = sphere_problem_bounded_by_five()
     root = Optimizer(
         strategy=_strategy(problem),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=17)
@@ -427,7 +435,7 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
     evaluator = ScriptedEvaluator()
     root = Optimizer(
         strategy=_strategy(problem, n_offspring),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(1),
     )
     runtime = _runtime_configured(root, problem, evaluator, seed=5)
@@ -447,7 +455,7 @@ def test_a_hard_budget_over_an_offspring_plan_stops_without_evaluating_it() -> N
     evaluator = ScriptedEvaluator()
     root = Optimizer(
         strategy=_strategy(problem),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
     runtime = _runtime_configured(
@@ -477,7 +485,7 @@ def test_initial_evaluations_that_all_fail_raise_and_leave_the_run_unpublished()
     evaluator.default_script = [("fail", 0)]
     root = Optimizer(
         strategy=_strategy(problem),
-        initializer=RandomInitializer(8, 5),
+        initializer=Random(8, 5),
         termination=max_gen(2),
     )
     runtime = _runtime_configured(root, problem, evaluator, seed=5, trace=True)
@@ -501,7 +509,7 @@ def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None
     problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     algorithm = TwoCandidatesAlgorithm([[0.5, 0.5], [-0.5, 0.5]])
-    strategy = DirectStrategy(
+    strategy = Direct(
         n_offspring=None, algorithm=algorithm, evaluation_planner=EmptyPlan()
     )
     root = Optimizer(
@@ -540,7 +548,7 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
     problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     planner = CountingPlanner()
-    strategy = DirectStrategy(
+    strategy = Direct(
         n_offspring=3, algorithm=TwoCandidatesAlgorithm([]), evaluation_planner=planner
     )
     root = Optimizer(
@@ -561,9 +569,7 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
 
 def test_the_driven_evaluate_all_plans_no_request_for_no_candidates() -> None:
     problem = sphere_problem_bounded_by_five()
-    runtime = algorithm_runtime(
-        problem, SerialEvaluator(), driven_direct_strategy(problem)
-    )
+    runtime = algorithm_runtime(problem, Serial(), driven_direct_strategy(problem))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         planner = EvaluateAll()
@@ -748,7 +754,7 @@ class TellRecorder(GA):
         return population
 
 
-class WatchBuilder(TrueOnlyFeedback):
+class WatchBuilder(TrueOnly):
     """Record what one delivery gives the builder and let ``rewrite`` change it."""
 
     def __init__(self, rewrite: Any = None) -> None:
@@ -789,7 +795,7 @@ class WatchBuilder(TrueOnlyFeedback):
         return self.rewrite(result)
 
 
-class ChosenBuilder(TrueOnlyFeedback):
+class ChosenBuilder(TrueOnly):
     """Return feedback for the candidate IDs one test names."""
 
     def __init__(self, choose: Any) -> None:
@@ -822,10 +828,8 @@ class ChosenBuilder(TrueOnlyFeedback):
 def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
     problem = sphere_problem_bounded_by_five()
     builder = WatchBuilder()
-    strategy = DirectStrategy(
-        n_offspring=3, algorithm=_algorithm(problem), feedback_builder=builder
-    )
-    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
+    strategy = Direct(n_offspring=3, algorithm=_algorithm(problem), feedback=builder)
+    runtime = algorithm_runtime(problem, Serial(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = runtime.optimization.published.population
@@ -866,9 +870,7 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
     problem = sphere_problem_bounded_by_five()
     builder = WatchBuilder()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
-    strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = driven_direct_strategy(problem, algorithm=algorithm, feedback=builder)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem, evaluator, strategy, initializer=_initial_five()
@@ -890,7 +892,7 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
         rows = algorithm.rows[0]
         assert rows["ids"] == [5, 6, 7]
         assert np.allclose(np.asarray(rows["f"]), true_values)
-        assert rows["source"] == [OBJECTIVE_SOURCE_CODES[TRUE]] * 3
+        assert rows["source"] == [OBJECTIVE_SOURCE_CODES["true"]] * 3
     finally:
         runtime.close()
 
@@ -906,14 +908,12 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
             None,
             None,
             np.asarray(result.evaluated_mask)[order],
-            np.full(len(order), OBJECTIVE_SOURCE_CODES[IMPUTED], dtype=np.uint8),
+            np.full(len(order), OBJECTIVE_SOURCE_CODES["imputed"], dtype=np.uint8),
         )
 
     builder = WatchBuilder(rewrite)
     algorithm = _recreate(_algorithm(problem), TellRecorder)
-    strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = driven_direct_strategy(problem, algorithm=algorithm, feedback=builder)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem, evaluator, strategy, initializer=_initial_five()
@@ -931,7 +931,7 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
         positions = [request["ids"].index(value) for value in (7, 5)]
         assert np.allclose(np.asarray(rows["x"]), payload[positions])
         assert np.allclose(np.asarray(rows["f"]), true_values[positions] + 100.0)
-        assert rows["source"] == [OBJECTIVE_SOURCE_CODES[IMPUTED]] * 2
+        assert rows["source"] == [OBJECTIVE_SOURCE_CODES["imputed"]] * 2
         assert np.array_equal(
             np.asarray(rows["g"]), np.zeros((2, problem.n_constraints))
         )
@@ -970,9 +970,7 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
 
     algorithm = _recreate(_algorithm(problem), FixedGenomesGA, rows=[[0.5, 0.0]])
     builder = WatchBuilder(rewrite)
-    strategy = DirectStrategy(
-        n_offspring=1, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = Direct(n_offspring=1, algorithm=algorithm, feedback=builder)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem,
@@ -1024,9 +1022,9 @@ def test_missing_constraint_channels_keep_the_delivered_values() -> None:
 
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=WatchBuilder(rewrite)
+        problem, algorithm=algorithm, feedback=WatchBuilder(rewrite)
     )
-    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, Serial(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -1059,7 +1057,7 @@ def test_a_builder_can_change_the_selection_constraints_while_archives_keep_true
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     evaluator = Recorder()
     strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=WatchBuilder(rewrite)
+        problem, algorithm=algorithm, feedback=WatchBuilder(rewrite)
     )
     runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
@@ -1103,10 +1101,10 @@ def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
         evaluation_planner=ContractPlanner(
             lambda ids: LedgerEvaluationPlan.of(ids[:2])
         ),
-        feedback_builder=ChosenBuilder(choose),
+        feedback=ChosenBuilder(choose),
     )
     runtime = algorithm_runtime(
-        problem, SerialEvaluator(), strategy, initializer=_initial_five()
+        problem, Serial(), strategy, initializer=_initial_five()
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1218,24 +1216,24 @@ def test_an_explicit_planner_sits_at_its_position_and_defaults_are_fresh() -> No
     first = driven_direct_strategy(problem, evaluation_planner=planner)
     second = driven_direct_strategy(problem)
     assert first.evaluation_planner is planner
-    assert type(first.feedback_builder) is TrueOnlyFeedback
-    assert first.feedback_builder is not second.feedback_builder
+    assert type(first.feedback) is TrueOnly
+    assert first.feedback is not second.feedback
     assert second.evaluation_planner is not first.evaluation_planner
 
 
 def test_an_explicit_builder_keeps_its_identity() -> None:
     problem = sphere_problem_bounded_by_five()
-    builder = TrueOnlyFeedback()
-    first = driven_direct_strategy(problem, feedback_builder=builder)
+    builder = TrueOnly()
+    first = driven_direct_strategy(problem, feedback=builder)
     second = driven_direct_strategy(problem)
-    assert first.feedback_builder is builder
+    assert first.feedback is builder
     assert isinstance(first.evaluation_planner, EvaluationPlanner)
     assert first.evaluation_planner is not second.evaluation_planner
 
 
-@pytest.mark.parametrize("planner", [EvaluateAll(), TopKEvaluation(2)])
+@pytest.mark.parametrize("planner", [EvaluateAll(), TopK(2)])
 def test_a_planner_of_the_public_api_is_refused_at_assembly(planner: Any) -> None:
-    strategy = DirectStrategy(
+    strategy = Direct(
         n_offspring=3,
         algorithm=_algorithm(sphere_problem_bounded_by_five()),
         evaluation_planner=planner,
@@ -1245,7 +1243,7 @@ def test_a_planner_of_the_public_api_is_refused_at_assembly(planner: Any) -> Non
 
 def test_a_wrong_algorithm_is_refused_at_assembly() -> None:
     with pytest.raises(ConfigurationError, match="does not carry that role"):
-        DirectStrategy(n_offspring=3, algorithm=object())
+        Direct(n_offspring=3, algorithm=object())
 
 
 def test_a_space_without_the_services_the_algorithm_needs_is_refused() -> None:
@@ -1309,29 +1307,27 @@ def test_bounds_of_another_width_are_refused_before_initial_evaluation() -> None
 
 def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> None:
     problem = sphere_problem_bounded_by_five()
-    crossover = CrossoverBLXAlpha(prob=1.0, alpha=0.4)
+    crossover = BLXAlpha(prob=1.0, alpha=0.4)
     ga = GA(
         crossover=crossover,
-        mutation=MutationUniform(prob_var=0.5),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        mutation=Uniform(prob_var=0.5),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
         integer_crossover=crossover,
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    strategy = Direct(n_offspring=3, algorithm=ga)
     with pytest.raises(ConfigurationError) as refused:
         _runtime_configured(
-            Optimizer(strategy=strategy, initializer=RandomInitializer(8, 5)),
+            Optimizer(strategy=strategy, initializer=Random(8, 5)),
             problem,
-            SerialEvaluator(),
+            Serial(),
         )
     assert refused.value.code == "duplicate_component_placement"
 
 
 def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
     problem = sphere_problem_bounded_by_five()
-    runtime = algorithm_runtime(
-        problem, SerialEvaluator(), driven_direct_strategy(problem)
-    )
+    runtime = algorithm_runtime(problem, Serial(), driven_direct_strategy(problem))
     try:
         with pytest.raises(
             ValidationError, match=r"no argument refers to \(comparator"
@@ -1388,7 +1384,7 @@ class ScriptedByOrder(ScriptedEvaluator):
         return handle
 
 
-class RecordingDirect(DirectStrategy):
+class RecordingDirect(Direct):
     """Record the budget each trial borrows."""
 
     def __init__(self, **options: Any) -> None:
@@ -1412,9 +1408,7 @@ def test_a_partial_delivery_waits_and_feeds_back_at_the_completion() -> None:
     evaluator = HoldAfterPartial()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     builder = WatchBuilder()
-    strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = driven_direct_strategy(problem, algorithm=algorithm, feedback=builder)
     runtime = algorithm_runtime(problem, evaluator, strategy, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1505,7 +1499,7 @@ def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
         problem,
         algorithm=algorithm,
         evaluation_planner=SplitPlanner(),
-        feedback_builder=builder,
+        feedback=builder,
     )
     runtime = algorithm_runtime(problem, evaluator, strategy, on_failure="skip")
     try:
@@ -1527,7 +1521,7 @@ def test_an_explicit_empty_feedback_leaves_the_population_and_skips_selection() 
     problem = sphere_problem_bounded_by_five()
     algorithm = _recreate(_algorithm(problem), RecordingGA)
     strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=NoFeedback()
+        problem, algorithm=algorithm, feedback=NoFeedback()
     )
     runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     try:
@@ -1612,9 +1606,9 @@ def test_an_ask_failure_rolls_back_and_the_retry_matches_an_unfailed_run() -> No
 def _drawing_component(problem: Problem) -> GA:
     """Return a GA component whose survivor selection always draws a number."""
     return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.5),
-        parent_selection=SequentialSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=0.5),
+        parent_selection=Sequential(),
         survivor_selection=AlwaysDrawingTruncation(),
     )
 
@@ -1628,7 +1622,7 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
         n_offspring=1,
         algorithm=algorithm,
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnlyFeedback(),
+        feedback=TrueOnly(),
     )
     runtime = algorithm_runtime(problem, evaluator, strategy, hard_max_fe=9)
     plain_runtime = algorithm_runtime(
@@ -1842,7 +1836,7 @@ class DrawingMutation(Mutation):
         return candidates_batch
 
 
-class DrawingParentSelection(SequentialSelection):
+class DrawingParentSelection(Sequential):
     """Draw one number and select the configured parents."""
 
     def __init__(self) -> None:
@@ -1858,7 +1852,7 @@ class DrawingParentSelection(SequentialSelection):
         )
 
 
-class DrawingSurvivorSelection(TruncationSelection):
+class DrawingSurvivorSelection(Truncation):
     """Draw one number and truncate the merged pool."""
 
     def __init__(self) -> None:
@@ -1901,11 +1895,11 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
     ga = GA(
         crossover=crossover,
         mutation=NoMutation(),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
         duplicate_elimination=DuplicateElimination(max_retries=1),
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    strategy = Direct(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem,
@@ -1947,8 +1941,8 @@ def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
-    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
+    strategy = Direct(n_offspring=3, algorithm=ga)
+    runtime = algorithm_runtime(problem, Serial(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         algorithm_position = Position.parse("strategy.algorithm")
@@ -2046,7 +2040,7 @@ def test_a_generation_repairs_once_at_the_ask_exit_after_the_mutation() -> None:
 # ----------------------------------------------------------- mixed variables
 
 
-class RecordingIntegerCrossover(CrossoverIntegerSBX):
+class RecordingIntegerCrossover(IntegerSBX):
     """Record the bounds the integer crossover varies."""
 
     def __init__(self) -> None:
@@ -2062,7 +2056,7 @@ class RecordingIntegerCrossover(CrossoverIntegerSBX):
         return super().crossover_batch(parents_batch, bounds, rng)
 
 
-class RecordingCategoricalCrossover(CrossoverCategorical):
+class RecordingCategoricalCrossover(_sl_crossover.Categorical):
     """Record the bounds the categorical crossover varies and return zero."""
 
     def __init__(self) -> None:
@@ -2079,7 +2073,7 @@ class RecordingCategoricalCrossover(CrossoverCategorical):
         return np.zeros_like(parents_batch)
 
 
-class ForcingCategoricalMutation(MutationCategorical):
+class ForcingCategoricalMutation(_sl_mutation.Categorical):
     """Set every categorical variable to two and count the calls."""
 
     def __init__(self) -> None:
@@ -2092,7 +2086,7 @@ class ForcingCategoricalMutation(MutationCategorical):
         return np.full_like(candidates_batch, 2.0)
 
 
-class ForcingIntegerMutation(MutationIntegerUniform):
+class ForcingIntegerMutation(IntegerUniform):
     """Set every integer variable to two and count the calls."""
 
     def __init__(self) -> None:
@@ -2126,15 +2120,15 @@ def test_a_mixed_variable_run_varies_typed_bounds_and_repairs(mode: str) -> None
     ga = GA(
         crossover=HoistedCrossover(),
         mutation=NoMutation(),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
         integer_crossover=integer_crossover,
         integer_mutation=integer_mutation,
         categorical_crossover=categorical_crossover,
         categorical_mutation=categorical_mutation,
         variation_execution=mode,
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    strategy = Direct(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem, evaluator, strategy, initializer=FixedRows(_mixed_rows())
@@ -2190,19 +2184,19 @@ def test_a_changed_crossover_probability_gates_the_next_proposal() -> None:
 def test_set_parameter_updates_base_rate_only_for_default_typed_operators() -> None:
     problem = _mixed_problem()
     ga = GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.4),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.4),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    strategy = Direct(n_offspring=3, algorithm=ga)
     runtime = algorithm_runtime(
-        problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
+        problem, Serial(), strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimization.root.strategy
-        assert isinstance(strategy, DirectStrategy)
+        assert isinstance(strategy, Direct)
         bound = strategy.algorithm
         tree = runtime.tree
         crossover_position = tree.position_of(bound.crossover)
@@ -2227,19 +2221,19 @@ def test_set_parameter_updates_base_rate_only_for_default_typed_operators() -> N
 def test_replacing_base_operator_slots_keeps_default_typed_operators() -> None:
     problem = _mixed_problem()
     ga = GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.4),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.4),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    strategy = Direct(n_offspring=3, algorithm=ga)
     runtime = algorithm_runtime(
-        problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
+        problem, Serial(), strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimization.root.strategy
-        assert isinstance(strategy, DirectStrategy)
+        assert isinstance(strategy, Direct)
         bound = strategy.algorithm
         tree = runtime.tree
         integer_crossover = bound.integer_crossover
@@ -2252,11 +2246,9 @@ def test_replacing_base_operator_slots_keeps_default_typed_operators() -> None:
         mutation_stream = runtime.streams.stream(integer_mutation_position)
 
         runtime.request(
-            ReplaceComponent(crossover_position, CrossoverBLXAlpha(prob=0.1, alpha=0.4))
+            ReplaceComponent(crossover_position, BLXAlpha(prob=0.1, alpha=0.4))
         )
-        runtime.request(
-            ReplaceComponent(mutation_position, MutationUniform(prob_var=0.15))
-        )
+        runtime.request(ReplaceComponent(mutation_position, Uniform(prob_var=0.15)))
         assert runtime.step() is StepStatus.ADVANCED
 
         assert bound.crossover.prob == 0.1
@@ -2276,25 +2268,25 @@ def test_replacing_base_operator_slots_keeps_default_typed_operators() -> None:
 def test_replacing_each_typed_operator_slot() -> None:
     problem = _mixed_problem()
     ga = GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.4),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.4),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
-    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    strategy = Direct(n_offspring=3, algorithm=ga)
     runtime = algorithm_runtime(
-        problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
+        problem, Serial(), strategy, initializer=FixedRows(_mixed_rows())
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimization.root.strategy
-        assert isinstance(strategy, DirectStrategy)
+        assert isinstance(strategy, Direct)
         bound = strategy.algorithm
         replacements = {
-            "integer_crossover": CrossoverIntegerSBX(0.3, eta=10.0),
-            "categorical_crossover": CrossoverCategorical(0.4),
-            "integer_mutation": MutationIntegerUniform(prob=0.2, prob_var=0.5),
-            "categorical_mutation": MutationCategorical(prob=0.25, prob_var=0.5),
+            "integer_crossover": IntegerSBX(0.3, eta=10.0),
+            "categorical_crossover": _sl_crossover.Categorical(0.4),
+            "integer_mutation": IntegerUniform(prob=0.2, prob_var=0.5),
+            "categorical_mutation": _sl_mutation.Categorical(prob=0.25, prob_var=0.5),
         }
         for name, operator in replacements.items():
             position = runtime.tree.position_of(getattr(bound, name))
@@ -2319,12 +2311,12 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    strategy = DirectStrategy(
+    strategy = Direct(
         n_offspring=3,
         algorithm=ga,
-        feedback_builder=builder,
+        feedback=builder,
     )
-    runtime = algorithm_runtime(problem, SerialEvaluator(), strategy)
+    runtime = algorithm_runtime(problem, Serial(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED

@@ -9,9 +9,9 @@ page_type: concept
 `Problem` brings the objective function, objective directions, constraints, and SearchSpace together.
 `Optimizer` and each component use this `Problem` to refer to the same optimization target.
 
-For a vector representation, `VectorSpace` is created from `lb`, `ub`, or `variables`.
+For a vector {term}`representation <representation>`, `VectorSpace` is created from `lb`, `ub`, or `variables`.
 For a non-vector representation, pass a `SearchSpace` to `space`.
-The design of `SearchSpace` and Genomes is covered in [SearchSpace](search_space.md).
+The design of `SearchSpace` and {term}`Genomes <genome>` is covered in [SearchSpace](search_space.md).
 
 ## Problem's role
 
@@ -38,7 +38,7 @@ Passing any other value raises an exception at construction time.
 **`lb`**/**`ub`**: The lower and upper bounds for a vector design space.
 They are required when neither `variables` nor `space` supplies the representation.
 When `variables` is provided, the bounds are derived from the variables' ranges.
-The bundled vector initializers (`LHSInitializer`, `RandomInitializer`, `SobolInitializer`) sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises `ValidationError` before the first evaluation. `GenomeInitializer` needs finite bounds only when the space's `sample()` draws between the bounds. Give finite bounds, or use an initializer of your own that does not sample between the bounds.
+The bundled vector initializers (`sl.initializer.LHS`, `sl.initializer.Random`, `sl.initializer.Sobol`) sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises `ValidationError` before the first evaluation. `sl.initializer.Genome` needs finite bounds only when the space's `sample()` draws between the bounds. Give finite bounds, or use an initializer of your own that does not sample between the bounds.
 
 **`constraints`**: A list of constraints (`InequalityConstraint` and `EqualityConstraint`).
 How to define them is covered in [Constrained Optimization](../../tutorials/constraints.md).
@@ -46,7 +46,7 @@ How to define them is covered in [Constrained Optimization](../../tutorials/cons
 
 **`variables`**: Specifies each design variable's type as a list of `Variable`.
 This can be omitted for problems with only continuous variables, in which case every dimension is treated as `ContinuousVariable`.
-If you want to mix integer and categorical variables, including `IntegerVariable`/`CategoricalVariable` here makes [Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md) automatically assign a different operator per variable type.
+If you want to mix integer and categorical variables, including `IntegerVariable`/`CategoricalVariable` here makes [sl.crossover.Crossover](../search_algorithms/crossover.md)/[sl.mutation.Mutation](../search_algorithms/mutation.md) automatically assign a different operator per variable type.
 
 **`space`**: A `SearchSpace` that provides Genome representation and services such as sampling, validation, comparison, and distance calculation.
 When `space` is passed and `variables`, `lb`, and `ub` are omitted, `dim` is obtained from the SearchSpace.
@@ -66,9 +66,9 @@ Passing one raises `ValidationError` naming its replacement and the call to use:
 | Removed argument | Replacement |
 |---|---|
 | `comparator=` | `Optimizer(problem, comparator=...)`, or `minimize(..., comparator=...)` / `maximize(..., comparator=...)` |
-| `handler=` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)`; register `EpsilonSchedule` with `Runtime.add_controller()` for a moving relaxation |
+| `handler=` | `Optimizer(problem, repair=..., violation_aggregator=..., comparator=...)`; register `sl.controller.EpsilonSchedule` with `Runtime.add_controller()` for a moving relaxation |
 | `cv_aggregator=` | `Optimizer(problem, violation_aggregator=...)` |
-| `eps_cv=` | `FeasibilityFirst(eps_cv=...)` on the comparator rule passed to `Optimizer(problem, comparator=...)`, or register `EpsilonSchedule` with `Runtime.add_controller()` |
+| `eps_cv=` | `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)` on the comparator rule passed to `Optimizer(problem, comparator=...)`, or register `sl.controller.EpsilonSchedule` with `Runtime.add_controller()` |
 | `eps_obj=` | `eps_obj=...` on the comparator passed to `Optimizer(problem, comparator=...)` |
 
 ## Raw evaluation and feasibility
@@ -93,24 +93,24 @@ Candidate repair parts and the runtime's final clipping and rounding are configu
 
 The optimizer owns the three choices that used to sit on `Problem`:
 
-- **`comparator=`**: the [Comparator](comparators.md) that ranks solutions; its `constraint_rule` child decides tiers and values.
-- **`violation_aggregator=`**: the function or [ViolationAggregator](constraints.md) that turns per-constraint violations into `cv`.
+- **`comparator=`**: the [sl.comparator.Comparator](comparators.md) that ranks solutions; its `constraint_rule` child decides tiers and values.
+- **`violation_aggregator=`**: the function or [sl.problem.ViolationAggregator](constraints.md) that turns per-constraint violations into `cv`.
 - **`repair=`**: one repair part or a sequence of parts applied to each candidate before bounds clipping and rounding.
 
-All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved in presets, and have runtime positions (`comparator`, `violation_aggregator`, `repair`, or `repair[0]`, `islands[0].repair`, and so on).
+All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved in presets, and have runtime {term}`positions <position>` (`comparator`, `violation_aggregator`, `repair`, or `repair[0]`, `islands[0].repair`, and so on).
 
 `direction` is a `±1` array, unified across all of saealib, representing sign only.
-No comparator or acquisition function stores a direction of its own; see [Comparator](comparators.md).
-Weights are a separate concept: `WeightedSumComparator`, `DecompositionComparator`, and the acquisition functions that take `weights` read them as the non-negative importance of each objective.
+No comparator or acquisition function stores a direction of its own; see [sl.comparator.Comparator](comparators.md).
+Weights are a separate concept: `sl.comparator.WeightedSum`, `sl.comparator.Decomposition`, and the acquisition functions that take `weights` read them as the non-negative importance of each objective.
 
-With `DecompositionComparator`, `weights` represents the allocation used for aggregation.
+With `sl.comparator.Decomposition`, `weights` represents the allocation used for aggregation.
 To adjust the scale of objective values for a comparator, scale them inside `func`. Surrogates and acquisition functions can [scale them on their own](../surrogate_modeling/transforms.md).
 
 ## Read-only problem views
 
-Runs expose a `ProblemView` as a component's `problem` and as an observation's `problem`.
+Runs expose a `ProblemView` as a component's `problem` and as an {term}`observation <observation>`'s `problem`.
 It reads attributes and ordinary methods live from the wrapped `Problem`, freezes `direction` and `n_obj`, and makes arrays read-only.
-Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component role with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
+Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component {term}`role <role>` with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
 `constraints` is a tuple of read-only references.
 Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in custom aggregators and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by `branch()`. Special methods such as `__call__`, equality between two reads, and pickling are not supported.
 `evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.
@@ -133,11 +133,11 @@ The following example is a variable that wraps around at the boundary instead of
 It can be used for a design variable, like an angle, where you want a value exceeding the upper bound to be treated as continuing from the lower bound.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Variable
 
 
-class PeriodicVariable(Variable):
+class PeriodicVariable(sl.Variable):
     def __init__(self, lb: float, ub: float):
         self._lb = float(lb)
         self._ub = float(ub)
@@ -165,16 +165,16 @@ For a variable type that needs a correspondence between category values and an i
 Its `eq_tolerance` default is the equality tolerance `1e-4`.
 `direction` is always all `-1`, since pymoo problems are unconditionally minimization; pymoo's inequality constraints (`G`) map to `InequalityConstraint` and equality constraints (`H`) to `EqualityConstraint`, both verbatim (no sign flip).
 
-pymoo problems batch-evaluate (`_evaluate(X, out)`), and `PymooProblem.evaluate_batch` exploits this directly by calling the wrapped problem's own `evaluate(X, return_as_dictionary=True)` once for the whole batch; `SerialEvaluator` uses this automatically whenever it's available.
-For callers that evaluate row-by-row instead (calling `Problem.evaluate`/`evaluate_constraints` directly rather than going through `SerialEvaluator`), a one-slot cache keyed on `x` still keeps this to exactly one pymoo call per candidate — `evaluate_constraints()` and `evaluate()` are called back-to-back for the same `x`, and would otherwise cost one pymoo call per constraint plus one for the objective.
+pymoo problems batch-evaluate (`_evaluate(X, out)`), and `PymooProblem.evaluate_batch` exploits this directly by calling the wrapped problem's own `evaluate(X, return_as_dictionary=True)` once for the whole batch; `sl.evaluator.Serial` uses this automatically whenever it's available.
+For callers that evaluate row-by-row instead (calling `Problem.evaluate`/`evaluate_constraints` directly rather than going through `sl.evaluator.Serial`), a one-slot cache keyed on `x` still keeps this to exactly one pymoo call per candidate — `evaluate_constraints()` and `evaluate()` are called back-to-back for the same `x`, and would otherwise cost one pymoo call per constraint plus one for the objective.
 
 See [Installation](../../getting_started/installation.md) for the `pymoo` extra.
 
 ## Related components
 
-- [Comparator](comparators.md): Swaps out how solutions are compared, via the `comparator` argument of `Optimizer`
-- [Constraints and violation aggregation](constraints.md): Feasibility, `violation_aggregator`, `Repair`, and constraint rules
-- [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md): Operators applied per variable type as defined in `variables`
+- [sl.comparator.Comparator](comparators.md): Swaps out how solutions are compared, via the `comparator` argument of `Optimizer`
+- [Constraints and violation aggregation](constraints.md): Feasibility, `violation_aggregator`, `sl.repair.Repair`, and constraint rules
+- [sl.crossover.Crossover](../search_algorithms/crossover.md) / [sl.mutation.Mutation](../search_algorithms/mutation.md): Operators applied per variable type as defined in `variables`
 - [Constrained Optimization](../../tutorials/constraints.md): Defining constraints and configuring repair or violation aggregation
 
 ## References

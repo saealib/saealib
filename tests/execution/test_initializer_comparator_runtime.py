@@ -20,34 +20,34 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyList
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.initializers.initializer as initializer_module
-from saealib.comparators import (
-    FeasibilityFirst,
-    NSGA3Comparator,
-    SingleObjectiveComparator,
-    SPEA2Comparator,
+import saealib.initializer._initializer as initializer_module
+from saealib.comparator import (
+    NSGA3,
+    SPEA2,
+    SingleObjective,
 )
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component._bindings import _BindingStore
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
-from saealib.evaluators import (
+from saealib.core import Position, build_tree, capture_configuration
+from saealib.evaluator import (
     EvaluationResult,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.initializers import (
-    GenomeInitializer,
+from saealib.initializer import (
+    LHS,
+    Genome,
     Initializer,
-    LHSInitializer,
-    RandomInitializer,
-    SobolInitializer,
+    Random,
+    Sobol,
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
@@ -135,7 +135,7 @@ class PreparedRows(Initializer):
         return candidates
 
 
-class CountingComparator(SingleObjectiveComparator):
+class CountingComparator(SingleObjective):
     """Record the size of every ranking it answers, and refuse the first one."""
 
     def __init__(self, sizes: list[int], *, refuse: bool = False) -> None:
@@ -150,7 +150,7 @@ class CountingComparator(SingleObjectiveComparator):
         return super().sort_population(population)
 
 
-class ReversingRank(SingleObjectiveComparator):
+class ReversingRank(SingleObjective):
     """Order the rows from the last one to the first, ignoring their values."""
 
     def __init__(self) -> None:
@@ -160,7 +160,7 @@ class ReversingRank(SingleObjectiveComparator):
         return np.arange(len(population))[::-1]
 
 
-class DuplicatingRank(SingleObjectiveComparator):
+class DuplicatingRank(SingleObjective):
     """Return the first row index once per row instead of a permutation."""
 
     def __init__(self) -> None:
@@ -170,7 +170,7 @@ class DuplicatingRank(SingleObjectiveComparator):
         return np.zeros(len(population), dtype=np.int64)
 
 
-class FractionalRank(SingleObjectiveComparator):
+class FractionalRank(SingleObjective):
     """Return fractional indices that truncate to a permutation."""
 
     def __init__(self) -> None:
@@ -228,9 +228,9 @@ class RowRecorder(ScriptedEvaluator):
 @pytest.mark.parametrize(
     "initializer",
     [
-        RandomInitializer(6, 3, seed=5),
-        LHSInitializer(6, 3, seed=5),
-        SobolInitializer(8, 3, seed=5),
+        Random(6, 3, seed=5),
+        LHS(6, 3, seed=5),
+        Sobol(8, 3, seed=5),
     ],
     ids=["random", "lhs", "sobol"],
 )
@@ -262,7 +262,7 @@ def test_a_builtin_initializer_publishes_step_zero_and_hands_step_one_its_popula
 
 def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
     node, runtime = recording_initializer_runtime(
-        GenomeInitializer(6, 3, seed=5), unweighted_permutation_problem()
+        Genome(6, 3, seed=5), unweighted_permutation_problem()
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -284,9 +284,9 @@ def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
 
 
 def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
-    comparator = SPEA2Comparator()
+    comparator = SPEA2()
     _, runtime = recording_initializer_runtime(
-        LHSInitializer(6, 3, seed=5),
+        LHS(6, 3, seed=5),
         multi_objective_sphere_problem(2),
         comparator=comparator,
     )
@@ -320,8 +320,8 @@ def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
 
 def test_the_pareto_archive_keys_every_built_in_run_by_candidate_id() -> None:
     for initializer, problem in (
-        (LHSInitializer(4, 2, seed=5), multi_objective_sphere_problem(2)),
-        (GenomeInitializer(4, 2, seed=5), unweighted_permutation_problem()),
+        (LHS(4, 2, seed=5), multi_objective_sphere_problem(2)),
+        (Genome(4, 2, seed=5), unweighted_permutation_problem()),
     ):
         _, runtime = recording_initializer_runtime(initializer, problem)
         try:
@@ -383,7 +383,7 @@ def test_a_budget_below_the_initial_population_refuses_the_built_run_before_draw
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match="needs 3 initial evaluations"):
         recording_initializer_runtime(
-            LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=2
+            LHS(6, 3, seed=5), evaluator=evaluator, hard_max_fe=2
         )
     assert evaluator.submitted == []
 
@@ -394,7 +394,7 @@ def test_a_budget_below_the_archive_size_limits_the_sample(
 ) -> None:
     evaluator = ScriptedEvaluator()
     _, runtime = recording_initializer_runtime(
-        LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=budget
+        LHS(6, 3, seed=5), evaluator=evaluator, hard_max_fe=budget
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -411,7 +411,7 @@ def test_a_budget_below_the_archive_size_limits_the_sample(
 def test_a_zero_budget_finishes_without_calling_the_initialization_role() -> None:
     evaluator = ScriptedEvaluator()
     _, runtime = recording_initializer_runtime(
-        LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=0, trace=True
+        LHS(6, 3, seed=5), evaluator=evaluator, hard_max_fe=0, trace=True
     )
     try:
         before = runtime.streams.export_state()
@@ -430,10 +430,10 @@ def test_a_zero_budget_finishes_without_calling_the_initialization_role() -> Non
 @pytest.mark.parametrize(
     ("initializer", "sampler", "problem"),
     [
-        (RandomInitializer(0, 0, seed=5), "_uniform_samples", None),
-        (LHSInitializer(0, 0, seed=5), "_lhs_samples", None),
-        (SobolInitializer(0, 0, seed=5), "_sobol_samples", None),
-        (GenomeInitializer(0, 0, seed=5), "_sampled_genomes", "genome"),
+        (Random(0, 0, seed=5), "_uniform_samples", None),
+        (LHS(0, 0, seed=5), "_lhs_samples", None),
+        (Sobol(0, 0, seed=5), "_sobol_samples", None),
+        (Genome(0, 0, seed=5), "_sampled_genomes", "genome"),
     ],
     ids=["random", "lhs", "sobol", "genome"],
 )
@@ -522,7 +522,7 @@ def test_a_partial_delivery_reaches_the_root_and_the_final_one_ranks_once() -> N
     strategy.completion = "partial_allowed"
     sizes: list[int] = []
     root = RecordingRoot(
-        strategy, LHSInitializer(4, 2, seed=5), comparator=CountingComparator(sizes)
+        strategy, LHS(4, 2, seed=5), comparator=CountingComparator(sizes)
     )
     runtime = _runtime_configured(
         root, multi_objective_sphere_problem(), evaluator, seed=91
@@ -608,7 +608,7 @@ def test_an_order_that_is_not_a_permutation_is_refused_at_step_zero(
 
 
 def test_an_order_shorter_than_the_archive_is_refused_at_step_zero() -> None:
-    class ShortRank(SingleObjectiveComparator):
+    class ShortRank(SingleObjective):
         def __init__(self) -> None:
             super().__init__()
 
@@ -634,9 +634,7 @@ def test_an_order_shorter_than_the_archive_is_refused_at_step_zero() -> None:
 def test_an_initializer_seed_gives_the_same_candidates_under_other_masters() -> None:
     collected: list[list[list[float]]] = []
     for seed in (91, 92):
-        _, runtime = recording_initializer_runtime(
-            LHSInitializer(6, 3, seed=5), seed=seed
-        )
+        _, runtime = recording_initializer_runtime(LHS(6, 3, seed=5), seed=seed)
         try:
             assert runtime.step() is StepStatus.ADVANCED
             collected.append(
@@ -658,7 +656,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
     bound_states: list[Any] = []
     orders: list[list[int]] = []
     for master in (91, 92):
-        comparator = NSGA3Comparator(reference_points, seed=0)
+        comparator = NSGA3(reference_points, seed=0)
         _, runtime = recording_initializer_runtime(
             PreparedRows(rows),
             multi_objective_sphere_problem(2),
@@ -685,7 +683,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
             }
             bound_states.append(_stream_state(before, position))
             order = visible_collection_ids(runtime.optimization.published.archive)
-            probe = NSGA3Comparator(reference_points, seed=0)
+            probe = NSGA3(reference_points, seed=0)
             generator = np.random.default_rng()
             generator.bit_generator.state = initial
             probe._rng = generator
@@ -706,7 +704,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
 
 @pytest.mark.parametrize(
     "initializer",
-    [LHSInitializer(8, 3, seed=5), SobolInitializer(8, 3, seed=5)],
+    [LHS(8, 3, seed=5), Sobol(8, 3, seed=5)],
     ids=["lhs", "sobol"],
 )
 def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
@@ -742,7 +740,7 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
 
 
 def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
-    comparator = SingleObjectiveComparator()
+    comparator = SingleObjective()
     root = Optimizer(
         strategy=RecordingStepStrategy(),
         initializer=PreparedRows(
@@ -773,7 +771,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
 
 def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
     problem = multi_objective_sphere_problem()
-    component = SingleObjectiveComparator()
+    component = SingleObjective()
     store = _BindingStore()
     store.bind(
         component,
@@ -804,7 +802,7 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
 
 def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> None:
     problem = multi_objective_sphere_problem(2)
-    component = NSGA3Comparator(np.array([[1.0, 0.0], [0.0, 1.0]]))
+    component = NSGA3(np.array([[1.0, 0.0], [0.0, 1.0]]))
     store = _BindingStore()
     store.bind(
         component,
@@ -854,7 +852,7 @@ def test_a_ranking_uses_the_comparators_own_rank_population() -> None:
 @pytest.mark.parametrize("maximization", [False, True], ids=["minimize", "maximize"])
 def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> None:
     problem = _maximize() if maximization else multi_objective_sphere_problem()
-    comparator = SingleObjectiveComparator(
+    comparator = SingleObjective(
         eps_obj=0.25,
         constraint_rule=FeasibilityFirst(eps_cv=0.5),
     )
@@ -882,7 +880,7 @@ def test_the_comparator_uses_its_configured_tolerances(maximization: bool) -> No
 
 def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> None:
     problem = multi_objective_sphere_problem(2)
-    public = NSGA3Comparator(np.array([[1.0, 0.0], [0.0, 1.0]]))
+    public = NSGA3(np.array([[1.0, 0.0], [0.0, 1.0]]))
     from copy import copy
 
     first = copy(public)
@@ -912,7 +910,7 @@ def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> No
         )
         same = Population(_attributes(problem), 4, space=problem.space)
         same.extend({"f": np.array([[0.0, 1.0], [1.0, 0.0]]), "cv": np.zeros(2)})
-        seeded = NSGA3Comparator(
+        seeded = NSGA3(
             np.array([[1.0, 0.0], [0.0, 1.0]]),
             seed=3,
         )
@@ -947,8 +945,8 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
     evaluator = TradeoffEvaluator()
     root = RecordingRoot(
         RecordingStepStrategy(),
-        LHSInitializer(6, 3, seed=5),
-        comparator=NSGA3Comparator(REFS, seed=0),
+        LHS(6, 3, seed=5),
+        comparator=NSGA3(REFS, seed=0),
     )
     runtime = _runtime_configured(
         root, multi_objective_sphere_problem(2), evaluator, seed=91
@@ -1000,9 +998,7 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
 
 
 def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
-    root = Optimizer(
-        strategy=RecordingStepStrategy(), initializer=LHSInitializer(4, 2, seed=5)
-    )
+    root = Optimizer(strategy=RecordingStepStrategy(), initializer=LHS(4, 2, seed=5))
     first = _runtime_configured(
         root, multi_objective_sphere_problem(), ScriptedEvaluator(), seed=91
     )
@@ -1019,7 +1015,7 @@ def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
 
 
 def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
-    _, runtime = recording_initializer_runtime(LHSInitializer(6, 3, seed=5))
+    _, runtime = recording_initializer_runtime(LHS(6, 3, seed=5))
     try:
         with pytest.raises(
             ValidationError, match=r"no argument refers to \(comparator"
@@ -1069,7 +1065,7 @@ def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> Non
 def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
     problem: Problem, sign: float, expected: list[list[float]]
 ) -> None:
-    comparator = SingleObjectiveComparator()
+    comparator = SingleObjective()
     rows = [{"x": [0.0, 0.0], "f": [1.0]}, {"x": [2.0, 2.0], "f": [2.0]}]
     _, runtime = recording_initializer_runtime(
         PreparedRows(rows), problem, comparator=comparator
@@ -1153,7 +1149,7 @@ def _fixed_samples(problem, rng, count):
     return FIXED[:count]
 
 
-class RecordingEvaluator(SerialEvaluator):
+class RecordingEvaluator(Serial):
     """Record the rows of each evaluated batch."""
 
     def __init__(self) -> None:
@@ -1175,7 +1171,7 @@ def test_fixed_samples_supply_the_initial_rows(monkeypatch) -> None:
 
     driven_evaluator = RecordingEvaluator()
     _, runtime = recording_initializer_runtime(
-        RandomInitializer(6, 3, seed=5), problem, evaluator=driven_evaluator
+        Random(6, 3, seed=5), problem, evaluator=driven_evaluator
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1194,9 +1190,7 @@ def test_fixed_samples_supply_the_initial_rows(monkeypatch) -> None:
 
 
 def test_the_runtime_prepares_a_comparator_for_the_built_in_root() -> None:
-    root = Optimizer(
-        strategy=RecordingStepStrategy(), initializer=LHSInitializer(4, 2, seed=5)
-    )
+    root = Optimizer(strategy=RecordingStepStrategy(), initializer=LHS(4, 2, seed=5))
     assert root.comparator is None
     runtime = _runtime_configured(
         root, multi_objective_sphere_problem(2), ScriptedEvaluator(), seed=91
@@ -1233,7 +1227,7 @@ def test_the_chosen_default_ranks_a_multi_objective_archive_by_pareto_front() ->
 
 
 def test_a_public_nsga3_subclass_keeps_its_own_helper_method_names() -> None:
-    class UserComparator(NSGA3Comparator):
+    class UserComparator(NSGA3):
         def __init__(self) -> None:
             super().__init__(REFS, seed=0)
 
@@ -1250,7 +1244,7 @@ def test_a_public_nsga3_subclass_keeps_its_own_helper_method_names() -> None:
 
 def test_extend_keeps_evaluated_ids_only_in_the_originating_run() -> None:
     def collections():
-        _, runtime = recording_initializer_runtime(RandomInitializer(6, 3, seed=5))
+        _, runtime = recording_initializer_runtime(Random(6, 3, seed=5))
         try:
             assert runtime.step() is StepStatus.ADVANCED
             return runtime.optimization.published

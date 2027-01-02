@@ -17,7 +17,8 @@ from typing import Any, Final
 
 import numpy as np
 
-from saealib.component._transform_parts import (
+from saealib._component_names import _component_name
+from saealib.component._transform_selection import (
     _ENCODED_TEXT,
     _NOT_APPLICABLE,
     _decide,
@@ -115,7 +116,7 @@ class _Source:
 
     def rows(self, name: str) -> np.ndarray:
         """Return the rows a step is measured on: finite and inside the bounds."""
-        from saealib.population.population import _in_bounds_rows
+        from saealib.population._population import _in_bounds_rows
 
         if name == "f" and self.targets is not None:
             return self.targets
@@ -169,7 +170,7 @@ def _parts_of(component: Any, binding: Any, source: _Source | None) -> dict[str,
     for part in parts.values():
         if part.refusal is not None:
             raise ConfigurationError(
-                f"{type(component).__name__} at {key}: {part.refusal}.",
+                f"{_component_name(component)} at {key}: {part.refusal}.",
                 code=_NOT_APPLICABLE,
             )
     if source is not None and key is not None:
@@ -178,7 +179,7 @@ def _parts_of(component: Any, binding: Any, source: _Source | None) -> dict[str,
 
 
 def _has_bounds(problem: Any) -> bool:
-    from saealib.space.vector import VectorSpace
+    from saealib.space._vector import VectorSpace
 
     return isinstance(getattr(problem, "space", None), VectorSpace)
 
@@ -291,15 +292,15 @@ def _measured(
     return fitted
 
 
-def _declared_channel_kind(outer: Any, name: str) -> str | None:
+def _declared_quantity_kind(outer: Any, name: str) -> str | None:
     """Return what the manager around the surrogate explicitly declares for ``name``."""
-    from saealib.surrogate.manager import (
+    from saealib.surrogate._manager import (
         _FROM_TRAINING_SET,
         _KIND_NAMES,
         _PREDICTS,
-        SurrogateManager,
         _stated_kind,
     )
+    from saealib.surrogate.manager import SurrogateManager
 
     frame = outer
     while frame is not None and getattr(frame, "_open", False):
@@ -320,46 +321,46 @@ def _declared_channel_kind(outer: Any, name: str) -> str | None:
 def _change_prediction(
     prediction: Any, fitted: _Fitted, *, back: bool, outer: Any = None
 ) -> Any:
-    """Return ``prediction`` with every channel of objectives rescaled.
+    """Return ``prediction`` with every quantity of objectives rescaled.
 
-    A channel that does not say what it holds counts as objectives, like everywhere,
-    unless it has other columns than they do. A non-objective channel without a
+    A quantity that does not say what it holds counts as objectives, like everywhere,
+    unless it has other columns than they do. A non-objective quantity without a
     kind follows what the manager around the surrogate declares for its name.
     """
-    from saealib.surrogate.prediction import _OBJECTIVE_TARGET, _channel_kind
+    from saealib.surrogate._prediction import _OBJECTIVE_TARGET, _quantity_kind
 
     shift, width = fitted.shift_and_width
     changed = copy.copy(prediction)
-    changed.channels = dict(prediction.channels)
-    for name, channel in prediction.channels.items():
+    changed.quantities = dict(prediction.quantities)
+    for name, quantity in prediction.quantities.items():
         declared = None
-        if back and channel.kind is None and name != "objective":
-            declared = _declared_channel_kind(outer, name)
-        kind = declared if declared is not None else _channel_kind(channel)
+        if back and quantity.kind is None and name != "objective":
+            declared = _declared_quantity_kind(outer, name)
+        kind = declared if declared is not None else _quantity_kind(quantity)
         if kind != _OBJECTIVE_TARGET:
             continue
-        count = channel.value.shape[1]
+        count = quantity.value.shape[1]
         if count != len(width):
-            if channel.kind is None and name != "objective" and declared is None:
+            if quantity.kind is None and name != "objective" and declared is None:
                 continue
             raise ValidationError(
-                f"prediction channel {name!r} holds {count} columns, but the "
+                f"prediction quantity {name!r} holds {count} columns, but the "
                 f"objectives were transformed in {len(width)}"
             )
-        new = copy.copy(channel)
-        new.value = _rescaled(channel.value, shift, width, back)
-        if channel.std is not None:
-            new.std = channel.std * width if back else channel.std / width
-        if channel.covariance is not None:
+        new = copy.copy(quantity)
+        new.value = _rescaled(quantity.value, shift, width, back)
+        if quantity.std is not None:
+            new.std = quantity.std * width if back else quantity.std / width
+        if quantity.covariance is not None:
             if count != 1:
                 raise _unknown_layout("covariance", back)
             square = width[0] ** 2
             new.covariance = (
-                channel.covariance * square if back else channel.covariance / square
+                quantity.covariance * square if back else quantity.covariance / square
             )
-        if channel.samples is not None:
-            new.samples = _rescaled_samples(channel.samples, shift, width, back)
-        changed.channels[name] = new
+        if quantity.samples is not None:
+            new.samples = _rescaled_samples(quantity.samples, shift, width, back)
+        changed.quantities[name] = new
     return changed
 
 
@@ -437,7 +438,8 @@ def _select_rows(
     run: Any, component: Any, binding: Any, call: _Arguments, outer: Any
 ) -> Any:
     """Give one row selector its own distances in its own coordinates."""
-    from saealib.surrogate.learning import Data, _distances
+    from saealib.surrogate._learning import _distances
+    from saealib.surrogate.training_set import Data
 
     data = call.get("data")
     if not isinstance(data, Data):
@@ -536,7 +538,7 @@ def _warn_unbound(component: Any, role: str, method: str) -> None:
     """Say that a setting does not count in a call outside a run."""
     if _own_setting(component) is not None and (role, method) in _ADAPTERS:
         warnings.warn(
-            f"{type(component).__name__}.{method}() was called outside a run, so "
+            f"{_component_name(component)}.{method}() was called outside a run, so "
             "its with_transform() setting is not applied: the values are used as "
             "they are given.",
             UserWarning,

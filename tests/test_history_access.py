@@ -19,7 +19,7 @@ def test_get_selects_scalar_and_block_columns_as_read_only_views() -> None:
 
     assert isinstance(scalar, np.ndarray)
     assert scalar.flags.writeable is False
-    assert np.shares_memory(scalar, history.channel("summary")["gen"])
+    assert np.shares_memory(scalar, history.table("summary")["gen"])
     assert isinstance(block, tuple)
     assert len(block) == 1
     assert block[0].flags.writeable is False
@@ -30,7 +30,7 @@ def test_get_selects_scalar_and_block_columns_as_read_only_views() -> None:
         block[0][0, 0] = 4
 
 
-def test_get_reports_unknown_channel_and_scalar_and_block_columns() -> None:
+def test_get_reports_unknown_table_and_scalar_and_block_columns() -> None:
     history = History(("summary",))
     history.append_block("summary", {"x": np.zeros((1, 1))}, gen=0)
 
@@ -45,7 +45,7 @@ def test_get_reports_unknown_channel_and_scalar_and_block_columns() -> None:
     assert "block" in message
 
 
-def test_records_support_mixed_channels_and_preserve_row_count() -> None:
+def test_records_support_mixed_tables_and_preserve_row_count() -> None:
     history = History(("summary",))
     history.append_block("summary", {"x": np.array([[1.0], [2.0]])}, gen=0, size=2)
     history.append_block("summary", {"x": np.array([[3.0]])}, gen=1, size=1)
@@ -64,7 +64,7 @@ def test_records_support_mixed_channels_and_preserve_row_count() -> None:
         records[0]["x"][0, 0] = 10
 
 
-def test_records_support_scalar_only_block_only_and_empty_channels() -> None:
+def test_records_support_scalar_only_block_only_and_empty_tables() -> None:
     scalar = History(("summary",))
     scalar.append("summary", gen=0)
     assert [record["gen"] for record in scalar.records("summary")] == [0]
@@ -85,7 +85,7 @@ def test_accessor_arrays_cannot_be_made_writable() -> None:
     history.append_block("population", {"x": np.array([[1.0, 2.0]])}, size=2)
 
     arrays = [
-        history.channel("summary")["gen"],
+        history.table("summary")["gen"],
         history.blocks("population", "x")[0],
         next(history.records("population"))["x"],
     ]
@@ -95,7 +95,7 @@ def test_accessor_arrays_cannot_be_made_writable() -> None:
             array.setflags(write=True)
         with pytest.raises(ValueError):
             array[...] = 0
-    assert history.channel("summary")["gen"].tolist() == [1]
+    assert history.table("summary")["gen"].tolist() == [1]
     assert history.blocks("population", "x")[0].tolist() == [[1.0, 2.0]]
 
 
@@ -140,19 +140,24 @@ def test_read_only_view_copies_dtypes_without_a_buffer_format(dtype: str) -> Non
         view[...] = view
 
 
-def test_unknown_history_channel_lists_the_accepted_names() -> None:
+def test_unknown_history_table_lists_the_accepted_names() -> None:
     accepted = (
         "decision_candidates, evaluation, front, population, summary, "
         "surrogate_accuracy"
     )
     with pytest.raises(ValidationError) as history_error:
         History(("summary", "decision"))
-    assert "Unknown history channel(s): decision" in str(history_error.value)
-    assert f"Accepted history channels: {accepted}" in str(history_error.value)
+    assert "Unknown history table(s): decision" in str(history_error.value)
+    assert f"Accepted history tables: {accepted}" in str(history_error.value)
 
     import numpy as np
 
-    from saealib import LHSInitializer, Optimizer, Problem, max_fe
+    from saealib import (
+        Optimizer,
+        Problem,
+        max_fe,
+    )
+    from saealib.initializer import LHS
 
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x) ** 2)),
@@ -164,9 +169,9 @@ def test_unknown_history_channel_lists_the_accepted_names() -> None:
     )
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(2, 1),
+        initializer=LHS(2, 1),
         termination=max_fe(2),
     )
     with pytest.raises(ValidationError) as runtime_error:
-        optimizer.create_runtime(seed=0, history_channels=("summary", "decision"))
-    assert f"Accepted history channels: {accepted}" in str(runtime_error.value)
+        optimizer.create_runtime(seed=0, record=("summary", "decision"))
+    assert f"Accepted history tables: {accepted}" in str(runtime_error.value)

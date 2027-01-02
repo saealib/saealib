@@ -60,15 +60,15 @@ def check_lost_rows(checker, observation, pending_requests=0):
 
 def _check_read_only(checker, history):
     """Require that no array read from the history can be made writable."""
-    for channel in sorted(history.enabled):
-        for record in history.records(channel):
+    for table in sorted(history.enabled):
+        for record in history.records(table):
             arrays = [v for v in record.values() if isinstance(v, np.ndarray)]
-            for array in [*arrays, *history.channel(channel).values()]:
+            for array in [*arrays, *history.table(table).values()]:
                 try:
                     array.setflags(write=True)
                 except ValueError:
                     continue
-                checker.fail(f"history {channel}", -1, "array", "writable", "read-only")
+                checker.fail(f"history {table}", -1, "array", "writable", "read-only")
 
 
 def check_history(checker, result, histories, snapshots):
@@ -81,10 +81,10 @@ def check_history(checker, result, histories, snapshots):
     if result.problem.n_obj != 1:
         checker.v.skip("history best: multiple objectives")
         return
-    if not (history.is_enabled("summary") and "best_f" in history.channel("summary")):
+    if not (history.is_enabled("summary") and "best_f" in history.table("summary")):
         checker.v.skip("history best: summary best_f column not recorded")
         return
-    cols = history.channel("summary")
+    cols = history.table("summary")
     gens, fes = np.asarray(cols["gen"]), np.asarray(cols["fe"])
     bests, prior = np.asarray(cols["best_f"], float), None
     for row in range(len(bests)):

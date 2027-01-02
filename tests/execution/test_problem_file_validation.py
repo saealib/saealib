@@ -7,7 +7,7 @@ import textwrap
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 
 _PROBLEM = """
 import numpy as np
@@ -24,7 +24,7 @@ problem = Problem(func=lambda x: float(np.sum(x * x)), dim=2, n_obj=1,
         ("strategy", "'not a strategy'"),
         ("surrogate_manager", "object()"),
         ("evaluation_planner", "object()"),
-        ("feedback_builder", "object()"),
+        ("feedback", "object()"),
         ("termination", "'not a termination'"),
         ("seed", "7"),
     ],

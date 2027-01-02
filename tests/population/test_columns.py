@@ -7,7 +7,7 @@ import pickle
 import numpy as np
 import pytest
 
-from saealib.comparators import NSGA2Comparator
+from saealib.comparator import NSGA2
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 
@@ -229,7 +229,7 @@ def test_add_and_drop_invalidate_a_population_keyed_cache() -> None:
 
 def test_add_and_drop_invalidate_the_comparator_sort_cache() -> None:
     population = _population()
-    comparator = NSGA2Comparator()
+    comparator = NSGA2()
     comparator.sort_population(population)
     cached = comparator._ranking_key()
     assert population.get_cache(cached) is not None

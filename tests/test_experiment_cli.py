@@ -1,9 +1,8 @@
 import subprocess
 import sys
 
-from saealib.experiment import ExperimentConfig
+from saealib.experiment import ExperimentConfig, ExperimentRunner
 from saealib.experiment._cli import main
-from saealib.experiment._runner import ExperimentRunner
 
 PROBLEM = """
 import numpy as np

@@ -12,7 +12,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Decomposition
+   saealib.decomposition.Decomposition
 ```
 
 ## Implementations
@@ -22,17 +22,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.WeightedSumDecomposition
-   saealib.TchebycheffDecomposition
-   saealib.PBIDecomposition
-```
-
-## Comparator
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.DecompositionComparator
+   saealib.decomposition.WeightedSum
+   saealib.decomposition.Tchebycheff
+   saealib.decomposition.PBI
 ```

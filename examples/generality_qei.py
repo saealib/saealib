@@ -1,20 +1,6 @@
 import numpy as np
 
-from saealib import (
-    PSO,
-    BatchExpectedImprovement,
-    GlobalSurrogateManager,
-    LHSInitializer,
-    Optimizer,
-    PreSelectionStrategy,
-    max_fe,
-)
-from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    PredictionChannel,
-    Surrogate,
-    SurrogatePrediction,
-)
+import saealib as sl
 
 try:
     from examples._support import reference_problem
@@ -22,7 +8,7 @@ except ModuleNotFoundError:
     from _support import reference_problem
 
 
-class CorrelatedQuadraticSurrogate(Surrogate):
+class CorrelatedQuadraticSurrogate(sl.surrogate.Surrogate):
     """Small deterministic joint-posterior surrogate for this example."""
 
     provides_uncertainty = True
@@ -35,7 +21,7 @@ class CorrelatedQuadraticSurrogate(Surrogate):
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """Keep the example posterior independent of training data."""
 
-    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+    def predict(self, test_x: np.ndarray) -> sl.surrogate.SurrogatePrediction:
         """Return correlated objective uncertainty for the query batch."""
         x = np.atleast_2d(np.array(test_x, dtype=np.float64, copy=True))
         n = len(x)
@@ -43,9 +29,9 @@ class CorrelatedQuadraticSurrogate(Surrogate):
         std = np.full((n, 1), 0.25, dtype=np.float64)
         covariance = np.full((n, n), self.correlation * 0.25**2)
         np.fill_diagonal(covariance, 0.25**2)
-        return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(
+        return sl.surrogate.SurrogatePrediction(
+            quantities={
+                "objective": sl.surrogate.PredictedQuantity(
                     value=mean, std=std, covariance=covariance
                 )
             },
@@ -56,17 +42,17 @@ class CorrelatedQuadraticSurrogate(Surrogate):
 def main():
     """Run joint batch expected improvement."""
     problem = reference_problem()
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
-        initializer=LHSInitializer(2, 2, 29),
-        algorithm=PSO(),
-        surrogate=GlobalSurrogateManager(
+        initializer=sl.initializer.LHS(2, 2, 29),
+        algorithm=sl.algorithm.PSO(),
+        surrogate=sl.surrogate.manager.Global(
             CorrelatedQuadraticSurrogate(correlation=0.75),
-            ArchiveObjectiveSet(),
+            sl.surrogate.training_set.ArchiveObjective(),
         ),
-        acquisition=BatchExpectedImprovement(n_draws=512),
-        strategy=PreSelectionStrategy(4, 2),
-        termination=max_fe(6),
+        acquisition=sl.acquisition.BatchExpectedImprovement(n_draws=512),
+        strategy=sl.strategy.PreSelection(4, 2),
+        termination=sl.max_fe(6),
     )
     with optimizer.create_runtime(seed=29) as runtime:
         return runtime.run()

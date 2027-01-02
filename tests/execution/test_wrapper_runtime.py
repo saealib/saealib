@@ -18,25 +18,21 @@ from _support.component_fakes import (
 from _support.driven_runtimes import scripted_runtime
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.crossover import (
-    Crossover,
-    PostCrossover,
-)
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
+from saealib.crossover import Crossover
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
-from saealib.mutation import (
-    Mutation,
-    PostMutation,
-)
+from saealib.execution.step_status import StepStatus
+from saealib.mutation import Mutation
 from saealib.surrogate import (
+    RBF,
     ComparisonSurrogate,
-    PostFitComparisonSurrogate,
+    PostFitComparison,
     PostFitSurrogate,
+    SurrogatePrediction,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import Gaussian
 
 
 def _records(runtime: Any, role: str) -> list[tuple[str, str, str]]:
@@ -195,17 +191,15 @@ class _SequenceStrategy(ScriptedStrategy):
             self.fit_order.append("second")
             log.append("second_fit")
 
-        self.crossover = PostCrossover(
+        self.crossover = _sl_crossover.Post(
             _MeanCrossover(),
             (first_crossover, second_crossover),
         )
-        self.mutation = PostMutation(
+        self.mutation = _sl_mutation.Post(
             _ShiftMutation(),
             (first_mutation, second_mutation),
         )
-        self.model = PostFitSurrogate(
-            RBFSurrogate(GaussianKernel()), (first_fit, second_fit)
-        )
+        self.model = PostFitSurrogate(RBF(Gaussian()), (first_fit, second_fit))
         self.values: list[tuple[np.ndarray, np.ndarray]] = []
 
     def _propose(self, population, limit):
@@ -262,7 +256,7 @@ class ComparisonWrapperStrategy(ScriptedStrategy):
 
     def __init__(self, hook: Any) -> None:
         super().__init__()
-        self.comparison = PostFitComparisonSurrogate(_ComparisonModel(), (hook,))
+        self.comparison = PostFitComparison(_ComparisonModel(), (hook,))
 
     def _propose(self, population, limit):
         self.comparison.fit(WRAPPER_TRAIN_X, np.array([0, 1, 0]))

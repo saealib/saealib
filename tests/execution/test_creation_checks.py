@@ -17,32 +17,33 @@ from _support.strategy_builders import (
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    DirectStrategy,
-    DuplicateElimination,
-    GenerationBasedStrategy,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
-    RandomInitializer,
-    RatioEvaluation,
-    SequentialSelection,
-    SerialEvaluator,
     max_gen,
 )
-from saealib.acquisition import LowerConfidenceBound
-from saealib.component.position import Position
+from saealib.acquisition import LowerConfidenceBound, MeanPrediction
+from saealib.algorithm import DuplicateElimination
+from saealib.core import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import EvaluationPlan, Ratio
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import Proposal
-from saealib.planning import EvaluationPlan
-from saealib.surrogate import CompositeSurrogateManager, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    Proposal,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Composite
+from saealib.surrogate.rbf_kernel import Gaussian
 
 
 def _optimizer(problem: Any, strategy: Any, **options: Any) -> Optimizer:
     parts: dict[str, Any] = {
-        "initializer": RandomInitializer(6, 4),
+        "initializer": Random(6, 4),
         "termination": max_gen(3),
         **options,
     }
@@ -58,7 +59,7 @@ def _ga_with(name: str, component: Any) -> Any:
 def test_creation_reports_every_error_and_evaluates_nothing() -> None:
     problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
-    algorithm = _ga_with("crossover", MutationUniform(prob_var=0.5))
+    algorithm = _ga_with("crossover", Uniform(prob_var=0.5))
     manager = rbf_surrogate_manager()
     manager.training_set = MeanPrediction()
     optimizer = _optimizer(
@@ -95,7 +96,7 @@ def test_creation_reports_every_error_and_evaluates_nothing() -> None:
 def test_an_operator_of_another_role_is_refused_at_its_place(name: str) -> None:
     wrong = MeanPrediction()
     problem = sphere_problem_bounded_by_five()
-    optimizer = _optimizer(problem, DirectStrategy(algorithm=_ga_with(name, wrong)))
+    optimizer = _optimizer(problem, Direct(algorithm=_ga_with(name, wrong)))
     with pytest.raises(ConfigurationError, match="MeanPrediction") as refused:
         optimizer.create_runtime(seed=1)
     (diagnostic,) = refused.value.diagnostics
@@ -109,9 +110,9 @@ def test_an_empty_operator_place_is_refused(value: Any) -> None:
     incomplete = _ga_with("parent_selection", value)
     place = "strategy.algorithm.parent_selection"
     with pytest.raises(ConfigurationError, match="is empty") as refused:
-        _optimizer(problem, DirectStrategy(algorithm=incomplete)).create_runtime()
+        _optimizer(problem, Direct(algorithm=incomplete)).create_runtime()
     assert [str(item.path) for item in refused.value.diagnostics] == [place]
-    optimizer = _optimizer(problem, DirectStrategy(algorithm=baseline_ga()))
+    optimizer = _optimizer(problem, Direct(algorithm=baseline_ga()))
     with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         for command in (
@@ -129,7 +130,7 @@ def test_an_empty_operator_place_is_refused(value: Any) -> None:
 def test_a_manager_part_of_another_role_is_refused_at_its_place() -> None:
     problem = sphere_problem_bounded_by_five()
     manager = rbf_surrogate_manager()
-    manager.surrogate = SequentialSelection()
+    manager.surrogate = Sequential()
     optimizer = _optimizer(problem, individual_strategy(problem, manager=manager))
     with pytest.raises(ConfigurationError) as refused:
         optimizer.create_runtime(seed=1)
@@ -139,7 +140,7 @@ def test_a_manager_part_of_another_role_is_refused_at_its_place() -> None:
 
 
 def test_a_warning_does_not_refuse_the_creation() -> None:
-    class Undeclared(RBFSurrogate):
+    class Undeclared(RBF):
         provides_uncertainty: Any = None
 
     problem = sphere_problem_bounded_by_five()
@@ -147,7 +148,7 @@ def test_a_warning_does_not_refuse_the_creation() -> None:
         problem,
         individual_strategy(
             problem,
-            manager=rbf_surrogate_manager(Undeclared(GaussianKernel())),
+            manager=rbf_surrogate_manager(Undeclared(Gaussian())),
             acquisition=LowerConfidenceBound(),
         ),
     )
@@ -163,7 +164,7 @@ def test_a_warning_does_not_refuse_the_creation() -> None:
 @pytest.mark.parametrize("entry", ("solve", "branch"))
 def test_an_inner_optimization_is_checked_like_a_runtime(entry: str) -> None:
     inner = _optimizer(
-        None, DirectStrategy(2, algorithm=_ga_with("crossover", MeanPrediction()))
+        None, Direct(2, algorithm=_ga_with("crossover", MeanPrediction()))
     )
     inner_problem, calls = counting_branch_problem()
     refused: list[ConfigurationError] = []
@@ -175,7 +176,7 @@ def test_an_inner_optimization_is_checked_like_a_runtime(entry: str) -> None:
                 caller.inner,
                 key="inner",
                 problem=inner_problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         refused.append(raised.value)
 
@@ -196,7 +197,7 @@ def test_an_inner_optimization_is_checked_like_a_runtime(entry: str) -> None:
 
 
 def _managers(value: Any) -> Any:
-    manager = CompositeSurrogateManager({"objective": rbf_surrogate_manager()})
+    manager = Composite({"objective": rbf_surrogate_manager()})
     manager.managers = value
     return manager
 
@@ -204,8 +205,8 @@ def _managers(value: Any) -> Any:
 @pytest.mark.parametrize(
     ("place", "value"),
     (
-        ("algorithm.mutation", [MutationUniform(prob_var=0.5)]),
-        ("algorithm.mutation", {"a": MutationUniform(prob_var=0.5)}),
+        ("algorithm.mutation", [Uniform(prob_var=0.5)]),
+        ("algorithm.mutation", {"a": Uniform(prob_var=0.5)}),
         ("algorithm.mutation", object()),
         ("algorithm.duplicate_elimination", [DuplicateElimination()]),
         ("algorithm", [baseline_ga()]),
@@ -234,7 +235,7 @@ def test_a_value_of_another_form_is_refused_at_its_place(
     path = f"strategy.{place}"
     with pytest.raises(ConfigurationError, match="needs") as refused:
         _optimizer(problem, strategy).create_runtime(seed=1)
-    # An unreadable manager also leaves the acquisition without its channel.
+    # An unreadable manager also leaves the acquisition without its quantity.
     found = {str(item.path) for item in refused.value.diagnostics}
     assert found - {"strategy.acquisition"} == {str(Position.parse(path))}
     if type(value) is object:
@@ -304,7 +305,7 @@ def test_a_custom_strategy_still_needs_what_it_requires(value: Any) -> None:
         _optimizer(problem, _Requiring(value)).create_runtime(seed=1)
 
 
-class _WithSpare(GenerationBasedStrategy):
+class _WithSpare(GenerationBased):
     """Hold further components that the strategy does not read."""
 
     spare: Any = None
@@ -322,7 +323,7 @@ def test_a_generation_strategy_needs_the_parts_it_reads(
         algorithm=baseline_ga(),
         surrogate_manager=rbf_surrogate_manager(),
         acquisition=MeanPrediction(),
-        evaluation_planner=RatioEvaluation(0.5),
+        evaluation_planner=Ratio(0.5),
     )
     strategy.spare = [rbf_surrogate_manager(), MeanPrediction()]
     codes = {"missing_surrogate_manager": "surrogate_manager"}

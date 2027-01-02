@@ -1,14 +1,14 @@
 """Pairwise component combinations through public optimizer entry points.
 
 Short factor ids in case ids:
-- strategy: direct=DirectStrategy, steady=SteadyStateStrategy,
-  ib=IndividualBasedStrategy, gb=GenerationBasedStrategy,
-  ps=PreSelectionStrategy.
+- strategy: direct=Direct, steady=SteadyState,
+  ib=IndividualBased, gb=GenerationBased,
+  ps=PreSelection.
 - algorithm: ga_*=GA with the named operators, pso=PSO,
-  pymoo_engine=PymooAlgorithm, deap_strategy=DeapGenerateUpdateAlgorithm.
-- surrogate: global_rbf/local_rbf are Global/LocalSurrogateManager with RBF,
-  rfr is SklearnRFRSurrogate, pairwise is PairwiseSurrogateManager.
-- planner: all=EvaluateAll, ratio=RatioEvaluation, topk=TopKEvaluation;
+  pymoo_engine=Pymoo, deap_strategy=DeapGenerateUpdate.
+- surrogate: global_rbf/local_rbf are Global/Local with RBF,
+  rfr is SklearnRFR, pairwise is Pairwise.
+- planner: all=EvaluateAll, ratio=Ratio, topk=TopK;
   feedback: true/predicted/mixed/fallback.
 - comparator: single/weighted/pareto/nsga2/nsga3/decomposition.
 """
@@ -52,15 +52,15 @@ from _support.values import (
 from _support.values_recording import Published
 
 from saealib import Islands, Optimizer, Problem, max_steps
-from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
+from saealib.algorithm import DeapGenerateUpdate
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
     GenerationStartEvent,
 )
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 from saealib.surrogate import Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
 
@@ -97,7 +97,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
             or c["problem"] in DISCRETE
         ),
         (
-            "external_libraries.md/algorithm.md: DeapGenerateUpdateAlgorithm "
+            "external_libraries.md/algorithm.md: DeapGenerateUpdate "
             "supports unconstrained single-objective continuous problems only; "
             "ConfigurationError from deap_algorithm._check_problem"
         ),
@@ -110,7 +110,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
             or c.get("acquisition") not in {None, "mean"}
         ),
         (
-            "strategies.md: DirectStrategy/SteadyStateStrategy use no surrogate and "
+            "strategies.md: Direct/SteadyState use no surrogate and "
             "expose no surrogate_manager/acquisition/training_set position; "
             "ConfigurationError/TypeError placing children"
         ),
@@ -128,14 +128,14 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         and c.get("algorithm") in {"pso", "pymoo_engine", "deap_strategy"},
         (
             "algorithm.md: one pending ask/row-updating algorithms cannot refill; "
-            "ConfigurationError from SteadyStateStrategy"
+            "ConfigurationError from SteadyState"
         ),
     ),
     (
         lambda c: c.get("acquisition") in UNCERTAINTY_ACQUISITIONS
         and c.get("surrogate") not in {None, "gpr"},
         (
-            "acquisition_functions.md: only SklearnGPRSurrogate provides "
+            "acquisition_functions.md: only SklearnGPR provides "
             "uncertainty; preparation diagnostic surrogate_uncertainty_mismatch"
         ),
     ),
@@ -148,13 +148,13 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     (
         lambda c: c.get("surrogate") == "pairwise" and c.get("strategy") == "gb",
         (
-            "strategies.md: GenerationBasedStrategy with gen_ctrl > 0 needs "
+            "strategies.md: GenerationBased with gen_ctrl > 0 needs "
             "objective predictions; ConfigurationError prediction_kind_mismatch"
         ),
     ),
     (
         lambda c: c.get("surrogate") == "pairwise" and c.get("feedback") == "predicted",
-        "feedback.md: PredictedFeedback requires an objective prediction channel",
+        "feedback.md: Predicted requires an objective prediction quantity",
     ),
     (
         lambda c: c.get("training_set") in {"constraint", "knn_constraint"}
@@ -172,16 +172,13 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     (
         lambda c: c.get("surrogate") == "pairwise"
         and c.get("acquisition") not in {None, "win_rate"},
-        (
-            "winrate.md: WinRateAcquisition reads PairwiseSurrogateManager's "
-            "win_rate channel"
-        ),
+        ("winrate.md: WinRate reads Pairwise's win_rate quantity"),
     ),
     (
         lambda c: c.get("surrogate") == "pairwise"
         and c.get("training_set") not in {None, "default"},
         (
-            "training_set.md warning: PairwiseComparisonSet's paired features need "
+            "training_set.md warning: PairwiseComparison's paired features need "
             "paired training data; Archive/KNN/Constraint sets have single-row features"
         ),
     ),
@@ -189,7 +186,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         lambda c: c.get("training_set") == "knn"
         and c.get("surrogate") not in {None, "local_rbf"},
         (
-            "training_set.md: KNNObjectiveSet needs LocalSurrogateManager's "
+            "training_set.md: KNNObjective needs Local's "
             "candidate_x; ValidationError requires candidate_x"
         ),
     ),
@@ -198,7 +195,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         and c.get("problem") is not None
         and not _constrained(c["problem"]),
         (
-            "training_set.md: ConstraintObjectiveSet/KNNConstraintObjectiveSet "
+            "training_set.md: ConstraintObjective/KNNConstraintObjective "
             "raise ValidationError without constraints"
         ),
     ),
@@ -206,20 +203,20 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         lambda c: c.get("comparator") == "single"
         and c.get("problem") is not None
         and _n_obj(c["problem"]) > 1,
-        "comparators.md: SingleObjectiveComparator is for single-objective problems",
+        "comparators.md: SingleObjective is for single-objective problems",
     ),
     (
         lambda c: c.get("planner") in {"ratio", "topk"}
         and c.get("strategy") in {"direct", "steady"},
         (
-            "evaluation.md and preparation: RatioEvaluation/TopKEvaluation require "
+            "evaluation.md and preparation: Ratio/TopK require "
             "acquisition scores, Direct/Steady produce none"
         ),
     ),
     (
         lambda c: c.get("feedback") == "predicted"
         and c.get("strategy") in {"direct", "steady"},
-        "feedback.md: PredictedFeedback requires an objective prediction channel",
+        "feedback.md: Predicted requires an objective prediction quantity",
     ),
     (
         lambda c: c.get("change") not in {None, "none"}
@@ -235,7 +232,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
             or c["problem"] in DISCRETE
         ),
         (
-            "external_libraries.md: DeapGenerateUpdateAlgorithm needs "
+            "external_libraries.md: DeapGenerateUpdate needs "
             "single-objective unconstrained continuous problems; ConfigurationError"
         ),
     ),
@@ -510,12 +507,9 @@ def _verify_change(
         raise AssertionError(
             f"{case.change} did not publish its replacement for {_case_text(case)}"
         )
-    if case.change == "replace_deap" and not isinstance(
-        algorithm, DeapGenerateUpdateAlgorithm
-    ):
+    if case.change == "replace_deap" and not isinstance(algorithm, DeapGenerateUpdate):
         raise AssertionError(
-            f"replace_deap did not install DeapGenerateUpdateAlgorithm for "
-            f"{_case_text(case)}"
+            f"replace_deap did not install DeapGenerateUpdate for {_case_text(case)}"
         )
 
 
@@ -526,7 +520,7 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
     evaluator = build_evaluator(case)
     options: dict[str, Any] = {
         "seed": case.seed,
-        "history_channels": ("summary", "front"),
+        "record": ("summary", "front"),
         "recorder": recorder,
     }
     if evaluator is not None:
@@ -557,7 +551,7 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
 
 
 def _empty_initializer() -> Any:
-    from saealib.initializers import Initializer
+    from saealib.initializer import Initializer
 
     class Empty(Initializer):
         def initial_candidates(
@@ -680,7 +674,7 @@ def _run_multi(case: CaseConfig) -> None:
         evaluator = build_evaluator(case)
         options: dict[str, Any] = {
             "seed": case.seed,
-            "history_channels": {re.compile(".*"): ("summary", "front")},
+            "record": {re.compile(".*"): ("summary", "front")},
         }
         if evaluator is not None:
             options["evaluator"] = evaluator
@@ -726,7 +720,7 @@ def _run_multi(case: CaseConfig) -> None:
     evaluator = build_evaluator(case)
     options = {
         "seed": case.seed,
-        "history_channels": {re.compile(".*"): ("summary", "front")},
+        "record": {re.compile(".*"): ("summary", "front")},
     }
     if evaluator is not None:
         options["evaluator"] = evaluator

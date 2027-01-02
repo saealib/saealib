@@ -1,12 +1,4 @@
-from saealib import (
-    PSO,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    Optimizer,
-    ParEGOAcquisition,
-    SklearnGPRSurrogate,
-    max_fe,
-)
+import saealib as sl
 
 try:
     from examples._support import reference_problem
@@ -17,14 +9,14 @@ except ModuleNotFoundError:
 def main():
     """Run ParEGO global optimization."""
     problem = reference_problem()
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
-        initializer=LHSInitializer(2, 2, 23),
-        algorithm=PSO(),
-        surrogate=SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=23),
-        acquisition=ParEGOAcquisition(),
-        strategy=IndividualBasedStrategy(0.5),
-        termination=max_fe(6),
+        initializer=sl.initializer.LHS(2, 2, 23),
+        algorithm=sl.algorithm.PSO(),
+        surrogate=sl.surrogate.SklearnGPR(alpha=1e-6, optimizer=None, random_state=23),
+        acquisition=sl.acquisition.ParEGO(),
+        strategy=sl.strategy.IndividualBased(0.5),
+        termination=sl.max_fe(6),
     )
     with optimizer.create_runtime(seed=23) as runtime:
         return runtime.run()

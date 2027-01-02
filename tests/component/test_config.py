@@ -14,8 +14,10 @@ import pytest
 from _support.component_doubles import ConfigValue, SingleObjectiveProblemStub
 from _support.component_fixtures import SlotComponent as WithoutInit
 
-from saealib.component import (
-    Component,
+from saealib.component import Component
+from saealib.component._bindings import _BindingStore
+from saealib.component.config import _CONSTRUCTION_KEY
+from saealib.core import (
     ComponentReference,
     Configuration,
     Position,
@@ -24,11 +26,9 @@ from saealib.component import (
     build_tree,
     capture_configuration,
 )
-from saealib.component._bindings import _BindingStore
-from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.problem import Problem
 
 
@@ -944,6 +944,20 @@ def test_a_spec_that_is_not_a_component_spec_is_refused() -> None:
         build_from_spec({"type": "test_config.Leaf", "params": {"missing": {"int": 1}}})
     with pytest.raises(ValidationError, match="one tag"):
         build_from_spec({"type": "test_config.Leaf", "params": {"label": "plain"}})
+
+
+def test_build_from_spec_error_names_public_destination_for_earlier_path() -> None:
+    with pytest.raises(ValidationError) as raised:
+        build_from_spec(
+            {
+                "type": "saealib.crossover.crossover.CrossoverSBX",
+                "params": {"prob": 0.9, "eta": 15, "prob_var": 0.5},
+            }
+        )
+
+    message = str(raised.value)
+    assert "does not name an object" in message
+    assert "saealib.crossover.SBX" in message
 
 
 def test_a_shared_child_cannot_be_exported() -> None:

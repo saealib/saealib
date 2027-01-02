@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any, NoReturn
 
+from saealib._component_names import _component_name
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ConfigurationError
 
@@ -59,7 +60,7 @@ def _pending_read(component: Any, name: str) -> Any:
 
 
 def _refuse_outside_run(component: Any, name: str) -> NoReturn:
-    inside = type(component).__name__
+    inside = _component_name(component)
     raise ConfigurationError(
         f"{inside} belongs to no running tree, so it has no pending change for "
         f"{name!r}; before a run, assign {inside}.{name} directly, and during a "

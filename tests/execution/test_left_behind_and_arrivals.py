@@ -15,21 +15,22 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, max_gen
+from saealib import max_gen
 from saealib.callback import InitialEvaluationStartEvent
-from saealib.component.position import Position
-from saealib.evaluators import ORIGIN_KIND_APPENDED_ROWS
+from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ValidationError
-from saealib.execution._driver import _StepMemory
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    _EvaluationLedger,
-)
+from saealib.execution._step_execution import _StepMemory
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
+from saealib.initializer import Random
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 
@@ -178,7 +179,7 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
     events: list[tuple[int, int, int | None]] = []
     state = {"fail": True}
 
-    class RecordingInitializer(RandomInitializer):
+    class RecordingInitializer(Random):
         def initial_candidates(self, population, archive, *, limit):
             attempts.append((self.progress.step, self.progress.fe, limit))
             return super().initial_candidates(population, archive, limit=limit)
@@ -272,7 +273,7 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
     attempts: list[tuple[int, int, int | None]] = []
     state = {"fails": 2}
 
-    class RecordingInitializer(RandomInitializer):
+    class RecordingInitializer(Random):
         def initial_candidates(self, population, archive, *, limit):
             attempts.append((self.progress.step, self.progress.fe, limit))
             return super().initial_candidates(population, archive, limit=limit)

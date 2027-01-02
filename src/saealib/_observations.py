@@ -10,37 +10,22 @@ from typing import Any, TypeAlias, cast
 import numpy as np
 from typing_extensions import Self
 
+from saealib._identity import CandidateIds
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.exceptions import ValidationError
-from saealib.identity import CandidateIds
-from saealib.population.population import PopulationAttribute
-from saealib.space.services import GenomeCodec
-from saealib.space.space import ValidationResult
+from saealib.population._population import PopulationAttribute
+from saealib.space._services import GenomeCodec
+from saealib.space._space import ValidationResult
 
 __all__ = [
-    "BEHAVIOR",
-    "CANCELLED",
-    "CONSTRAINT",
-    "COST",
-    "CV",
-    "FAILED",
-    "FEATURE",
-    "HUMAN",
-    "IMPUTED",
-    "OBJECTIVE",
     "OBSERVATION_QUANTITY_KINDS",
     "OBSERVATION_SOURCES",
     "OBSERVATION_STATUSES",
     "OBSERVATION_SUBJECT_KINDS",
     "OBSERVATION_SUBJECT_MANY",
     "OBSERVATION_SUBJECT_ONE",
-    "OK",
     "PORTABLE_CODECS",
     "QUANTITY_KINDS",
-    "SIMULATOR",
-    "SURROGATE",
-    "TIMEOUT",
-    "TRUE",
     "ObservationBatch",
     "ObservationRecord",
     "ObservationRecords",
@@ -64,23 +49,6 @@ ObservationSubjectArity: TypeAlias = str
 ObservationSubjectPayload: TypeAlias = np.ndarray
 OBSERVATION_SUBJECT_ONE: ObservationSubjectArity = "ONE"
 OBSERVATION_SUBJECT_MANY: ObservationSubjectArity = "MANY"
-
-TRUE: ObservationSource = "true"
-SURROGATE: ObservationSource = "surrogate"
-HUMAN: ObservationSource = "human"
-SIMULATOR: ObservationSource = "simulator"
-IMPUTED: ObservationSource = "imputed"
-OK: ObservationStatus = "ok"
-FAILED: ObservationStatus = "failed"
-CANCELLED: ObservationStatus = "cancelled"
-TIMEOUT: ObservationStatus = "timeout"
-
-OBJECTIVE: QuantityKind = "objective"
-CONSTRAINT: QuantityKind = "constraint"
-CV: QuantityKind = "cv"
-FEATURE: QuantityKind = "feature"
-BEHAVIOR: QuantityKind = "behavior"
-COST: QuantityKind = "cost"
 
 # Portable values are recursively restricted to these shapes.  The annotation
 # is deliberately readable rather than a fully recursive union; validators
@@ -118,11 +86,11 @@ class ObservationSubjectKind(VocabularyDescriptor):
 
 OBSERVATION_SOURCES: Vocabulary[VocabularyDescriptor] = Vocabulary()
 for _name, _description in (
-    (TRUE, "The value came from a true evaluation."),
-    (SURROGATE, "The value came from a surrogate prediction."),
-    (HUMAN, "The value came from a human assessment."),
-    (SIMULATOR, "The value came from a simulator."),
-    (IMPUTED, "The value was imputed because no usable observation was available."),
+    ("true", "The value came from a true evaluation."),
+    ("surrogate", "The value came from a surrogate prediction."),
+    ("human", "The value came from a human assessment."),
+    ("simulator", "The value came from a simulator."),
+    ("imputed", "The value was imputed because no usable observation was available."),
     ("unknown", "The objective source is unknown or was not recorded."),
 ):
     OBSERVATION_SOURCES.register(
@@ -131,10 +99,10 @@ for _name, _description in (
 
 OBSERVATION_STATUSES: Vocabulary[VocabularyDescriptor] = Vocabulary()
 for _name, _description in (
-    (OK, "The observation completed successfully."),
-    (FAILED, "The observation failed."),
-    (CANCELLED, "The observation was cancelled."),
-    (TIMEOUT, "The observation exceeded its time limit."),
+    ("ok", "The observation completed successfully."),
+    ("failed", "The observation failed."),
+    ("cancelled", "The observation was cancelled."),
+    ("timeout", "The observation exceeded its time limit."),
 ):
     OBSERVATION_STATUSES.register(
         _name, VocabularyDescriptor(name=_name, description=_description)
@@ -142,12 +110,12 @@ for _name, _description in (
 
 OBSERVATION_QUANTITY_KINDS: Vocabulary[VocabularyDescriptor] = Vocabulary()
 for _name, _description in (
-    (OBJECTIVE, "An objective quantity."),
-    (CONSTRAINT, "A constraint quantity."),
-    (CV, "A constraint-violation quantity."),
-    (FEATURE, "A feature quantity."),
-    (BEHAVIOR, "A behavior-descriptor quantity."),
-    (COST, "An evaluation cost quantity."),
+    ("objective", "An objective quantity."),
+    ("constraint", "A constraint quantity."),
+    ("cv", "A constraint-violation quantity."),
+    ("feature", "A feature quantity."),
+    ("behavior", "A behavior-descriptor quantity."),
+    ("cost", "An evaluation cost quantity."),
 ):
     OBSERVATION_QUANTITY_KINDS.register(
         _name, VocabularyDescriptor(name=_name, description=_description)
@@ -355,8 +323,8 @@ class ObservationSchema:
             raise ValidationError("extra_quantities must be a tuple of names")
 
         spaces: dict[str, tuple[int | str, ...]] = {
-            OBJECTIVE: tuple(range(self.objective_count)),
-            CONSTRAINT: tuple(range(self.constraint_count)),
+            "objective": tuple(range(self.objective_count)),
+            "constraint": tuple(range(self.constraint_count)),
         }
         for name in self.extra_quantities:
             if not isinstance(name, str) or not name:
@@ -366,8 +334,8 @@ class ObservationSchema:
             if not isinstance(kind, str) or not kind:
                 raise ValidationError("quantity names must be non-empty strings")
             spaces[kind] = self._normalize_space(kind, space)
-        spaces[OBJECTIVE] = tuple(range(self.objective_count))
-        spaces[CONSTRAINT] = tuple(range(self.constraint_count))
+        spaces["objective"] = tuple(range(self.objective_count))
+        spaces["constraint"] = tuple(range(self.constraint_count))
         for kind in spaces:
             if not OBSERVATION_QUANTITY_KINDS.contains(kind):
                 raise ValidationError(f"quantity kind is not registered: {kind!r}")
@@ -375,7 +343,7 @@ class ObservationSchema:
         object.__setattr__(
             self,
             "extra_quantities",
-            tuple(kind for kind in spaces if kind not in {OBJECTIVE, CONSTRAINT}),
+            tuple(kind for kind in spaces if kind not in {"objective", "constraint"}),
         )
 
     @staticmethod
@@ -599,8 +567,8 @@ class ObservationRecords:
         g: np.ndarray,
         cv: np.ndarray | None = None,
         *,
-        source: ObservationSource = TRUE,
-        status: ObservationStatus = OK,
+        source: ObservationSource = "true",
+        status: ObservationStatus = "ok",
         subject_kind: str = "candidate",
     ) -> Self:
         """Construct complete dense records with array operations only."""
@@ -622,16 +590,16 @@ class ObservationRecords:
             (
                 np.full(
                     objective.shape[1],
-                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, OBJECTIVE),
+                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, "objective"),
                     dtype=np.int8,
                 ),
                 np.full(
                     constraint.shape[1],
-                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, CONSTRAINT),
+                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, "constraint"),
                     dtype=np.int8,
                 ),
                 np.full(
-                    1, _vocabulary_code(OBSERVATION_QUANTITY_KINDS, CV), dtype=np.int8
+                    1, _vocabulary_code(OBSERVATION_QUANTITY_KINDS, "cv"), dtype=np.int8
                 )
                 if cv_array is not None
                 else np.empty(0, dtype=np.int8),
@@ -1054,8 +1022,8 @@ class ObservationBatch:
         g: np.ndarray,
         cv: np.ndarray | None = None,
         *,
-        source: ObservationSource = TRUE,
-        status: ObservationStatus = OK,
+        source: ObservationSource = "true",
+        status: ObservationStatus = "ok",
         subject_kind: str = "candidate",
     ) -> Self:
         """Build a dense batch from complete objective/constraint arrays."""
@@ -1171,7 +1139,7 @@ class ObservationBatch:
             return fast
         candidate_ids, record_positions = self._single_candidate_ids()
         statuses = self.records.column("status")
-        if not np.all(statuses == OK):
+        if not np.all(statuses == "ok"):
             raise ValidationError("dense observation requires all statuses to be ok")
         sources = self.records.column("source")
         if len(sources) and not np.all(sources == sources[0]):
@@ -1181,7 +1149,7 @@ class ObservationBatch:
         quantity_indices = self.records.column("quantity_index")
         values = self.records.column("value")
         objective = self._dense_kind(
-            OBJECTIVE,
+            "objective",
             candidate_ids,
             record_positions,
             quantity_kinds,
@@ -1189,7 +1157,7 @@ class ObservationBatch:
             values,
         )
         constraint = self._dense_kind(
-            CONSTRAINT,
+            "constraint",
             candidate_ids,
             record_positions,
             quantity_kinds,
@@ -1207,8 +1175,8 @@ class ObservationBatch:
         if inputs is None:
             return None
         candidate_ids, objective, constraint, explicit_cv, subject_kind = inputs
-        objective_count = len(self.schema.indices(OBJECTIVE))
-        constraint_count = len(self.schema.indices(CONSTRAINT))
+        objective_count = len(self.schema.indices("objective"))
+        constraint_count = len(self.schema.indices("constraint"))
         if (
             objective.shape[1] != objective_count
             or constraint.shape[1] != constraint_count
@@ -1216,7 +1184,7 @@ class ObservationBatch:
             return None
 
         columns = self.records.columns
-        ok_code = _vocabulary_code(OBSERVATION_STATUSES, OK)
+        ok_code = _vocabulary_code(OBSERVATION_STATUSES, "ok")
         statuses = columns["status"]
         if not np.all(statuses == ok_code):
             raise ValidationError("dense observation requires all statuses to be ok")
@@ -1254,16 +1222,16 @@ class ObservationBatch:
             (
                 np.full(
                     objective_count,
-                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, OBJECTIVE),
+                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, "objective"),
                     dtype=np.int8,
                 ),
                 np.full(
                     constraint_count,
-                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, CONSTRAINT),
+                    _vocabulary_code(OBSERVATION_QUANTITY_KINDS, "constraint"),
                     dtype=np.int8,
                 ),
                 np.full(
-                    1, _vocabulary_code(OBSERVATION_QUANTITY_KINDS, CV), dtype=np.int8
+                    1, _vocabulary_code(OBSERVATION_QUANTITY_KINDS, "cv"), dtype=np.int8
                 )
                 if explicit_cv is not None
                 else np.empty(0, dtype=np.int8),
@@ -1374,7 +1342,7 @@ class ObservationBatch:
         quantity_kinds = self.records.column("quantity_kind")
         quantity_indices = self.records.column("quantity_index")
         value_column = self.records.column("value")
-        cv_mask = quantity_kinds == CV
+        cv_mask = quantity_kinds == "cv"
         cv_rows = np.flatnonzero(cv_mask)
         if len(cv_rows) == 0:
             result = np.maximum(constraint, 0.0).sum(axis=1)

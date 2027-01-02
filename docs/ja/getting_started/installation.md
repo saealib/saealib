@@ -55,7 +55,7 @@ pip install "saealib[all]"
 | `xgboost` | XGBoostサロゲートモデル |
 | `lightgbm` | LightGBMサロゲートモデル |
 | `torch` | PyTorchベースのコンポーネント |
-| `pymoo` | `PymooCrossover`/`PymooMutation`/`PymooAlgorithm`/`PymooProblem`アダプタ |
+| `pymoo` | `sl.crossover.Pymoo`/`sl.mutation.Pymoo`/`sl.algorithm.Pymoo`/`PymooProblem`アダプタ |
 | `parallel` | joblibによる並列評価 |
 | `deap` | DEAPのアルゴリズム・オペレータアダプタ |
 | `viz` | Matplotlibによる結果・履歴のプロット |

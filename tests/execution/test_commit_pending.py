@@ -20,11 +20,11 @@ from _support.strategy_nodes import ScaledStrategy
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
-from saealib.evaluators import SerialEvaluator
+from saealib.core import Position
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 @runtime_parameters("tag")
@@ -130,7 +130,7 @@ def test_a_root_replacement_is_refused_and_a_root_value_is_accepted() -> None:
     runtime = _runtime_configured(
         Root(ScaledStrategy()),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -331,7 +331,7 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
     runtime = _runtime_configured(
         ReadingRoot(strategy=ScaledStrategy()),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
         on_rejection="stop",
     )

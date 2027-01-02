@@ -17,19 +17,17 @@ from _support.transform_probes import (
 from saealib import (
     ConfigurationError,
     Optimizer,
-    RandomInitializer,
     ReplaceComponent,
     SetParameter,
     max_gen,
     runtime_parameters,
 )
-from saealib.execution.driving import StepStatus
-from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
-    KFoldAccuracyEvaluator,
-)
-from saealib.transforms import BoundsScaling
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Random
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import Global
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.transform import BoundsScaling
 
 
 def _is_unit(rows: np.ndarray) -> bool:
@@ -136,7 +134,7 @@ def test_a_copied_inner_optimization_inherits_from_the_place_of_its_template(
     outer = Optimizer(
         problem,
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     ).with_transform(x=None)
     if at != "nowhere":
@@ -180,9 +178,7 @@ def test_accuracy_copies_read_the_same_units(checked_runtime: Any) -> None:
             rows.append(np.array(train_x))
             super().fit(train_x, train_y)
 
-    manager = GlobalSurrogateManager(
-        _Logged(), ArchiveObjectiveSet(), KFoldAccuracyEvaluator(n_splits=2)
-    )
+    manager = Global(_Logged(), ArchiveObjective(), KFold(n_splits=2))
     optimizer = probe_optimizer(manager=manager).with_transform(x=BoundsScaling())
     with checked_runtime(optimizer, seed=0) as run:
         run.run()

@@ -8,23 +8,25 @@ import numpy as np
 import pytest
 
 from saealib import (
-    BoundReflect,
-    BoundReinit,
     ConfigurationError,
     EqualityConstraint,
-    GradientRepair,
     InequalityConstraint,
-    LHSInitializer,
     Optimizer,
     Problem,
-    Repair,
     max_fe,
     max_gen,
     standalone,
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.repair import repair_candidates
+from saealib.initializer import LHS
+from saealib.repair import (
+    BoundReflect,
+    BoundReinit,
+    Gradient,
+    Repair,
+    repair_candidates,
+)
 from saealib.space import PermutationSpace
 from saealib.variables import ContinuousVariable, IntegerVariable
 
@@ -140,7 +142,7 @@ def test_bound_reinit_draws_in_bounds_from_its_rng_and_repeats() -> None:
 
 def test_gradient_repair_moves_a_violated_solution_toward_feasibility() -> None:
     constraint = InequalityConstraint(lambda x: float(x[0] + x[1] - 0.5))
-    part = GradientRepair(max_iter=1)
+    part = Gradient(max_iter=1)
     result = part.repair(
         np.array([1.0, 1.0]),
         constraints=[constraint],
@@ -152,7 +154,7 @@ def test_gradient_repair_moves_a_violated_solution_toward_feasibility() -> None:
 
 def test_gradient_repair_supports_equalities_with_numerical_gradients() -> None:
     constraint = EqualityConstraint(lambda x: float(x[0] - 1.0), tolerance=0.0)
-    result = GradientRepair(max_iter=2).repair(
+    result = Gradient(max_iter=2).repair(
         np.array([0.0, 0.0]),
         constraints=[constraint],
         lb=np.array([-2.0, -2.0]),
@@ -245,7 +247,7 @@ class _LinearInequality(InequalityConstraint):
 
 def test_gradient_repair_uses_the_analytical_gradient() -> None:
     constraint = _LinearInequality(0, 0.5)
-    repaired = GradientRepair().repair(
+    repaired = Gradient().repair(
         np.array([0.8, 0.3]),
         constraints=[constraint],
         lb=np.zeros(2),
@@ -264,10 +266,10 @@ def test_gradient_repair_runs_more_than_one_iteration() -> None:
     one_constraint = circle()
     two_constraint = circle()
     x = np.array([0.9, 0.9])
-    one = GradientRepair(max_iter=1, epsilon=0.0).repair(
+    one = Gradient(max_iter=1, epsilon=0.0).repair(
         x, constraints=[one_constraint], lb=np.zeros(2), ub=np.ones(2)
     )
-    two = GradientRepair(max_iter=2, epsilon=0.0).repair(
+    two = Gradient(max_iter=2, epsilon=0.0).repair(
         x, constraints=[two_constraint], lb=np.zeros(2), ub=np.ones(2)
     )
     assert abs(two_constraint.evaluate(two)) < abs(one_constraint.evaluate(one))
@@ -280,10 +282,10 @@ def test_gradient_repair_stops_on_epsilon() -> None:
         )
 
     x = np.array([0.9, 0.9])
-    one = GradientRepair(max_iter=1, epsilon=0.0).repair(
+    one = Gradient(max_iter=1, epsilon=0.0).repair(
         x, constraints=[circle()], lb=np.zeros(2), ub=np.ones(2)
     )
-    stopped = GradientRepair(max_iter=10, epsilon=1e9).repair(
+    stopped = Gradient(max_iter=10, epsilon=1e9).repair(
         x, constraints=[circle()], lb=np.zeros(2), ub=np.ones(2)
     )
     np.testing.assert_allclose(stopped, one)
@@ -292,7 +294,7 @@ def test_gradient_repair_stops_on_epsilon() -> None:
 def test_gradient_repair_repairs_every_violated_constraint() -> None:
     first = _LinearInequality(0, 0.5)
     second = _LinearInequality(1, 0.5)
-    repaired = GradientRepair().repair(
+    repaired = Gradient().repair(
         np.array([0.8, 0.8]),
         constraints=[first, second],
         lb=np.zeros(2),
@@ -303,7 +305,7 @@ def test_gradient_repair_repairs_every_violated_constraint() -> None:
 
 def test_gradient_repair_uses_inequality_thresholds() -> None:
     constraint = _LinearInequality(0, 0.5)
-    repaired = GradientRepair().repair(
+    repaired = Gradient().repair(
         np.array([0.8, 0.3]),
         constraints=[constraint],
         lb=np.zeros(2),
@@ -314,7 +316,7 @@ def test_gradient_repair_uses_inequality_thresholds() -> None:
 
 def test_gradient_repair_leaves_equalities_within_tolerance() -> None:
     constraint = EqualityConstraint(lambda x: float(x[0]), tolerance=0.2)
-    repaired = GradientRepair().repair(
+    repaired = Gradient().repair(
         np.array([0.1, 0.5]),
         constraints=[constraint],
         lb=np.zeros(2),
@@ -324,7 +326,7 @@ def test_gradient_repair_leaves_equalities_within_tolerance() -> None:
 
 
 def test_repair_that_is_not_a_part_is_refused_at_construction() -> None:
-    with pytest.raises(ValidationError, match="must be a Repair component"):
+    with pytest.raises(ValidationError, match=r"must be a repair\.Repair component"):
         Optimizer(_problem(), repair=lambda x: x)  # type: ignore[arg-type]
 
 
@@ -354,7 +356,7 @@ def test_bound_reinit_continues_its_stream_between_calls() -> None:
 def test_gradient_repair_ignores_satisfied_inequalities() -> None:
     satisfied = InequalityConstraint(lambda x: float(x[1] - 1.0))
     violated = InequalityConstraint(lambda x: float(x[0] - 0.5))
-    result = GradientRepair().repair(
+    result = Gradient().repair(
         np.array([1.0, 0.0]),
         constraints=(satisfied, violated),
         lb=np.full(2, -2.0),
@@ -366,17 +368,17 @@ def test_gradient_repair_ignores_satisfied_inequalities() -> None:
 @pytest.mark.parametrize("bad", [-1, 1.5, True, float("nan"), "2"])
 def test_gradient_repair_refuses_invalid_max_iter(bad) -> None:
     with pytest.raises(ValidationError) as raised:
-        GradientRepair(max_iter=bad)
+        Gradient(max_iter=bad)
     message = str(raised.value)
     assert "max_iter" in message
     assert repr(bad) in message
 
 
 def test_gradient_repair_max_iter_is_checked_when_set() -> None:
-    repair = GradientRepair(max_iter=2.0)
+    repair = Gradient(max_iter=2.0)
     assert type(repair.max_iter) is int
     assert repair.max_iter == 2
-    assert GradientRepair(max_iter=0).max_iter == 0
+    assert Gradient(max_iter=0).max_iter == 0
     repair.set_params(max_iter=3.0)
     assert type(repair.max_iter) is int
     assert repair.max_iter == 3
@@ -413,7 +415,7 @@ def test_gradient_repair_moves_to_the_nearest_end_of_the_nearest_interval(
     start, expected
 ) -> None:
     constraint = _StatedBand(lambda x: float(x[0]), ((-np.inf, 0.0), (5.0, 6.0)))
-    repaired = GradientRepair(max_iter=1, epsilon=0.0).repair(
+    repaired = Gradient(max_iter=1, epsilon=0.0).repair(
         np.array([start, 0.0]),
         constraints=[constraint],
         lb=np.full(2, -4.0),
@@ -424,7 +426,7 @@ def test_gradient_repair_moves_to_the_nearest_end_of_the_nearest_interval(
 
 def test_gradient_repair_keeps_equality_target_zero_for_base_violation() -> None:
     constraint = EqualityConstraint(lambda x: float(x[0]), tolerance=0.2)
-    repaired = GradientRepair(max_iter=1, epsilon=0.0).repair(
+    repaired = Gradient(max_iter=1, epsilon=0.0).repair(
         np.array([0.5, 0.0]),
         constraints=[constraint],
         lb=np.full(2, -2.0),
@@ -442,7 +444,7 @@ def test_gradient_repair_moves_custom_equality_to_its_nearest_interval_end() -> 
             return super().feasible_intervals()
 
     constraint = ScaledEquality(lambda x: float(x[0]), tolerance=0.2)
-    repaired = GradientRepair(max_iter=1, epsilon=0.0).repair(
+    repaired = Gradient(max_iter=1, epsilon=0.0).repair(
         np.array([0.5, 0.0]),
         constraints=[constraint],
         lb=np.full(2, -2.0),
@@ -453,7 +455,7 @@ def test_gradient_repair_moves_custom_equality_to_its_nearest_interval_end() -> 
 
 def test_gradient_repair_reads_intervals_once_per_call() -> None:
     constraint = _StatedBand(lambda x: float(x[0]), ((-np.inf, 0.5),))
-    repaired = GradientRepair(max_iter=4, epsilon=0.0).repair(
+    repaired = Gradient(max_iter=4, epsilon=0.0).repair(
         np.array([3.0, 0.0]),
         constraints=[constraint],
         lb=np.full(2, -4.0),
@@ -476,8 +478,8 @@ def test_gradient_repair_refuses_integer_only_problem(
     )
     optimizer = Optimizer(
         problem,
-        repair=GradientRepair(max_iter=1),
-        initializer=LHSInitializer(6, 6),
+        repair=Gradient(max_iter=1),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     errors = _error_codes(optimizer, problem, "gradient_repair_integer_only")
@@ -485,7 +487,7 @@ def test_gradient_repair_refuses_integer_only_problem(
     assert "integer-only" in errors[0].message
     assert "fractional perturbations" in errors[0].message
     with (
-        pytest.raises(ConfigurationError, match="GradientRepair"),
+        pytest.raises(ConfigurationError, match="Gradient"),
         checked_runtime(optimizer, seed=0),
     ):
         pass
@@ -498,8 +500,8 @@ def test_gradient_repair_refuses_integer_only_problem(
     )
     unconstrained_optimizer = Optimizer(
         unconstrained,
-        repair=GradientRepair(max_iter=1),
-        initializer=LHSInitializer(6, 6),
+        repair=Gradient(max_iter=1),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     assert (
@@ -511,20 +513,20 @@ def test_gradient_repair_refuses_integer_only_problem(
         == 1
     )
     with (
-        pytest.raises(ConfigurationError, match="GradientRepair"),
+        pytest.raises(ConfigurationError, match="Gradient"),
         checked_runtime(unconstrained_optimizer, seed=0),
     ):
         pass
-    with pytest.raises(ValidationError, match="GradientRepair"):
+    with pytest.raises(ValidationError, match="Gradient"):
         repair_candidates(
             np.array([1.0, 1.0]),
             problem=problem,
-            repair=GradientRepair(max_iter=1),
+            repair=Gradient(max_iter=1),
         )
-    part = GradientRepair(max_iter=1)
+    part = Gradient(max_iter=1)
     with (
         standalone(part, problem=problem, rng=np.random.default_rng(17)),
-        pytest.raises(ValidationError, match="GradientRepair"),
+        pytest.raises(ValidationError, match="Gradient"),
     ):
         part.repair(
             np.array([1.0, 1.0]),
@@ -557,11 +559,11 @@ def test_gradient_repair_works_on_mixed_integer_and_continuous_problem(
         variables=[ContinuousVariable(-2.0, 2.0), IntegerVariable(-2, 2)],
         constraints=[InequalityConstraint(constraint)],
     )
-    part = GradientRepair(max_iter=2)
+    part = Gradient(max_iter=2)
     optimizer = Optimizer(
         problem,
         repair=part,
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     assert _error_codes(optimizer, problem, "gradient_repair_integer_only") == []
@@ -571,7 +573,7 @@ def test_gradient_repair_works_on_mixed_integer_and_continuous_problem(
     assert dtypes
     assert all(dtype == np.dtype(np.float64) for dtype in dtypes)
     direct = standalone(
-        GradientRepair(max_iter=2), problem=problem, rng=np.random.default_rng(18)
+        Gradient(max_iter=2), problem=problem, rng=np.random.default_rng(18)
     )
     with direct as bound:
         repaired = bound.repair(

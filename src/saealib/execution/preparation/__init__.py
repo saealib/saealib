@@ -1,6 +1,6 @@
-"""Preparation diagnostics of a driven run's component tree.
+"""Preparation diagnostics of a run's component tree.
 
-The entry builds the tree from a driven root without binding any component,
+The entry builds the tree from a root without binding any component,
 without placing a default comparator, and without filling defaults.  It
 combines the tree inference diagnostics with the diagnostics of the registered
 preparation checks.
@@ -33,7 +33,7 @@ from saealib.execution._optimization_parts import (
 )
 from saealib.execution.preparation import _checks, _components
 from saealib.execution.preparation._problem_hooks import _problem_hook_checks
-from saealib.problem.view import ProblemView
+from saealib.problem._view import ProblemView
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
@@ -123,7 +123,7 @@ def preparation_diagnostics(
     Parameters
     ----------
     root : Component
-        Root component of the driven run.
+        Root component of the run.
     problem : Problem
         Problem the run evaluates.
     evaluator : object or None, optional
@@ -212,7 +212,7 @@ def validate_preparation(
     Parameters
     ----------
     root : Component
-        Root component of the driven run.
+        Root component of the run.
     problem : Problem
         Problem the run evaluates.
     evaluator : object or None, optional

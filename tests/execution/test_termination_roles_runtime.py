@@ -17,10 +17,10 @@ from _support.problems import constant_problem
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.component.config import capture_configuration
+from saealib.core import capture_configuration
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.problem import Problem
 from saealib.problem.constraint import InequalityConstraint
 from saealib.registry import to_spec
@@ -199,7 +199,7 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
         assert runtime.optimization.observation.gen == 6
         assert (stall.window, stall.tol) == (4, 0.5)
         assert to_spec(stall) == {
-            "type": "stalled",
+            "type": "termination.stalled",
             "params": {"window": 4, "tol": 0.5},
         }
         captured = {

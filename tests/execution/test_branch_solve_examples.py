@@ -8,28 +8,30 @@ import numpy as np
 from _evaluator_limits import _runtime_configured
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    EvaluateAll,
-    MutationUniform,
     Problem,
-    RandomInitializer,
-    SequentialSelection,
-    SerialEvaluator,
-    TruncationSelection,
     max_fe,
     max_gen,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.execution.driving import (
+from saealib.algorithm import GA
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll
+from saealib.evaluator import Serial
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _problem(dim: int = 2) -> Problem:
@@ -53,14 +55,14 @@ def _inner(
     generations: int = 2,
 ) -> Optimizer:
     algorithm = GA(
-        CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        MutationUniform(prob_var=0.5),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=1.0, alpha=0.4),
+        Uniform(prob_var=0.5),
+        Sequential(),
+        Truncation(),
     )
     return Optimizer(
-        strategy=DirectStrategy(n_offspring=n_offspring, algorithm=algorithm),
-        initializer=RandomInitializer(n_offspring, n_offspring),
+        strategy=Direct(n_offspring=n_offspring, algorithm=algorithm),
+        initializer=Random(n_offspring, n_offspring),
         termination=max_gen(generations),
     )
 
@@ -120,7 +122,7 @@ class _AcquisitionMaximizer(OptimizationStrategy):
             self.inner,
             key="acquisition",
             problem=problem,
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         if self.progress.step == 1:
             left = self.branch(
@@ -128,14 +130,14 @@ class _AcquisitionMaximizer(OptimizationStrategy):
                 key="left",
                 common=self.compare_common,
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             right = self.branch(
                 self.other,
                 key="right",
                 common=self.compare_common,
                 problem=problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             while left.step_once() is not StepStatus.FINISHED:
                 pass
@@ -165,12 +167,10 @@ class _AcquisitionMaximizer(OptimizationStrategy):
 
 
 def test_bayesian_optimization_maximizes_acquisition_and_compares_with_common() -> None:
-    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Global(RBF(Gaussian()))
     strategy = _AcquisitionMaximizer(manager, MeanPrediction(), EvaluateAll(), _inner())
-    root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(4, 4), termination=max_fe(8)
-    )
-    evaluator = SerialEvaluator()
+    root = Optimizer(strategy=strategy, initializer=Random(4, 4), termination=max_fe(8))
+    evaluator = Serial()
     runtime = _runtime_configured(root, _problem(), evaluator, seed=3)
     try:
         while runtime.step() is not StepStatus.FINISHED:
@@ -224,7 +224,7 @@ class _TrustRegionSearch(OptimizationStrategy):
             self.inner,
             key=f"trust-{self.progress.step}",
             problem=problem,
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         xs = np.asarray(
             result.archive.get_array("x")[: len(result.archive)], dtype=float
@@ -251,9 +251,9 @@ class _TrustRegionSearch(OptimizationStrategy):
 def test_trust_region_branch_has_narrower_bounds_each_step() -> None:
     strategy = _TrustRegionSearch(_inner(n_offspring=2, generations=1))
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(4, 4), termination=max_gen(2)
+        strategy=strategy, initializer=Random(4, 4), termination=max_gen(2)
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=5)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -332,7 +332,7 @@ class _MemeticSurrogate(OptimizationStrategy):
 
 
 def test_surrogate_strategy_takes_local_search_rows_for_next_fit() -> None:
-    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Global(RBF(Gaussian()))
     strategy = _MemeticSurrogate(
         manager,
         MeanPrediction(),
@@ -341,10 +341,10 @@ def test_surrogate_strategy_takes_local_search_rows_for_next_fit() -> None:
     )
     root = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=6)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=6)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -418,9 +418,9 @@ def test_trust_region_derives_run_problem_with_budget_per_region() -> None:
         _inner(n_offspring=2, generations=1), region_budget=2
     )
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(2, 2), termination=max_gen(2)
+        strategy=strategy, initializer=Random(2, 2), termination=max_gen(2)
     )
-    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(root, _problem(), Serial(), seed=7)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass

@@ -47,14 +47,18 @@ from _support.strategy_builders import (
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    DirectStrategy,
-    PreSelectionStrategy,
     Problem,
-    SteadyStateStrategy,
     max_gen,
 )
-from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluation_planner import (
+    Fidelity,
+    FidelityPromotion,
+    PlannedEvaluation,
+    Repeated,
+)
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationResult,
     EvaluationStatus,
@@ -65,14 +69,12 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
-from saealib.planning import (
-    FidelityEvaluation,
-    FidelityPromotion,
-    RepeatedEvaluation,
+from saealib.execution.step_status import StepStatus
+from saealib.strategy import (
+    Direct,
+    PreSelection,
+    SteadyState,
 )
 
 
@@ -119,10 +121,10 @@ def test_repeated_component_validates_plans_and_normalizes_replicates() -> None:
         with pytest.raises(
             ValidationError, match="replicates must be a positive integer"
         ):
-            RepeatedEvaluation(bad)
-    normalized = RepeatedEvaluation(np.int64(3))
+            Repeated(bad)
+    normalized = Repeated(np.int64(3))
     assert normalized.replicates == 3 and type(normalized.replicates) is int
-    guarded = RepeatedEvaluation(2)
+    guarded = Repeated(2)
     with pytest.raises(ValidationError, match="replicates must be a positive integer"):
         guarded._change_replicates(0)
     assert guarded.replicates == 2
@@ -146,14 +148,14 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
         with pytest.raises(
             ValidationError, match="fidelity must be a non-negative integer"
         ):
-            FidelityEvaluation(bad)
+            Fidelity(bad)
     with pytest.raises(TypeError):
-        FidelityEvaluation(extra=1)
+        Fidelity(extra=1)
     with pytest.raises(TypeError):
-        FidelityEvaluation(0, 1)
-    normalized = FidelityEvaluation(np.int64(2))
+        Fidelity(0, 1)
+    normalized = Fidelity(np.int64(2))
     assert normalized.fidelity == 2 and type(normalized.fidelity) is int
-    keyword = FidelityEvaluation(fidelity=np.int64(2))
+    keyword = Fidelity(fidelity=np.int64(2))
     assert keyword.fidelity == 2 and type(keyword.fidelity) is int
     candidates = _candidate_batch(optional_constraint_sphere_problem())
     plan = normalized.plan(candidates, None)
@@ -258,12 +260,12 @@ def test_promotion_component_validates_strictly() -> None:
 
 
 def test_planners_retain_settings_and_support_subclasses() -> None:
-    first = RepeatedEvaluation(3)
-    second = RepeatedEvaluation(3)
-    assert type(first) is RepeatedEvaluation
+    first = Repeated(3)
+    second = Repeated(3)
+    assert type(first) is Repeated
     assert first is not second and first.replicates == 3
-    fidelity = FidelityEvaluation(2)
-    assert type(fidelity) is FidelityEvaluation and fidelity.fidelity == 2
+    fidelity = Fidelity(2)
+    assert type(fidelity) is Fidelity and fidelity.fidelity == 2
     promotion = FidelityPromotion(0, 1, promotion_count=2, promotion_fraction=0.25)
     assert type(promotion) is FidelityPromotion
     assert (
@@ -276,27 +278,27 @@ def test_planners_retain_settings_and_support_subclasses() -> None:
     assert not hasattr(fidelity, "contract")
     assert not hasattr(promotion, "contract")
 
-    class DerivedRepeated(RepeatedEvaluation):
+    class DerivedRepeated(Repeated):
         pass
 
-    class DerivedFidelity(FidelityEvaluation):
+    class DerivedFidelity(Fidelity):
         pass
 
     class DerivedPromotion(FidelityPromotion):
         pass
 
-    assert isinstance(DerivedRepeated(2), RepeatedEvaluation)
-    assert isinstance(DerivedFidelity(2), FidelityEvaluation)
+    assert isinstance(DerivedRepeated(2), Repeated)
+    assert isinstance(DerivedFidelity(2), Fidelity)
     assert isinstance(DerivedPromotion(0, 1), FidelityPromotion)
 
 
 def test_direct_runs_repeated_planner_to_termination() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = FidelityOffsetEvaluator()
-    strategy = DirectStrategy(
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with strategy_runtime_context(
         problem,
@@ -325,7 +327,7 @@ def test_direct_runs_repeated_planner_to_termination() -> None:
 def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)
+    planner = Repeated(2)
     strategy = generation_strategy(problem, gen_ctrl=2, evaluation_planner=planner)
     with strategy_runtime_context(
         problem,
@@ -380,9 +382,9 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
 def test_steady_state_refills_repeated_plans() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    strategy = SteadyStateStrategy(
+    strategy = SteadyState(
         algorithm=recording_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with strategy_runtime_context(
         problem,
@@ -413,7 +415,7 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(kind: str) -> None:
     problem = optional_constraint_sphere_problem()
     manager = rbf_surrogate_manager(recording=True)
     evaluator = FidelityOffsetEvaluator()
-    planner = RepeatedEvaluation(2)
+    planner = Repeated(2)
     if kind == "ib":
         strategy = individual_strategy(
             problem,
@@ -481,8 +483,8 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2),
-        feedback_builder=feedback,
+        evaluation_planner=Repeated(2),
+        feedback=feedback,
     )
     with strategy_runtime_context(
         problem,
@@ -601,7 +603,7 @@ def test_malformed_promotion_plans_are_refused_with_no_charge(
 ) -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    strategy = DirectStrategy(
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
         evaluation_planner=ContractPlanner(build),
@@ -628,7 +630,7 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
 ):
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    strategy = DirectStrategy(
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
         evaluation_planner=ContractPlanner(
@@ -658,7 +660,7 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
 
 def test_refill_refuses_fidelity_promotion_even_as_a_public_holder() -> None:
     problem = optional_constraint_sphere_problem()
-    public_holder = SteadyStateStrategy(
+    public_holder = SteadyState(
         algorithm=recording_ga(problem),
         evaluation_planner=PromotionHolder(FidelityPromotion(0, 1, promotion_count=1)),
     )
@@ -671,7 +673,7 @@ def test_refill_refuses_fidelity_promotion_even_as_a_public_holder() -> None:
         ),
     ):
         pass
-    driven = SteadyStateStrategy(
+    driven = SteadyState(
         algorithm=recording_ga(problem),
         evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
     )
@@ -695,10 +697,10 @@ def test_refill_refuses_fidelity_promotion_even_as_a_public_holder() -> None:
 def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
-    strategy = DirectStrategy(
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
-        evaluation_planner=RepeatedEvaluation(3),
+        evaluation_planner=Repeated(3),
     )
     with strategy_runtime_context(
         problem,
@@ -744,10 +746,10 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
         )
 
     sync_evaluator = _RequestOffsetEvaluator()
-    sync_strategy = DirectStrategy(
+    sync_strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
-        evaluation_planner=RepeatedEvaluation(3),
+        evaluation_planner=Repeated(3),
     )
     with strategy_runtime_context(
         problem,
@@ -786,10 +788,10 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
 def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
-    strategy = DirectStrategy(
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with strategy_runtime_context(
         problem,
@@ -909,9 +911,7 @@ def test_a_candidate_keeps_the_mean_of_its_successful_replicates(bad, order) -> 
         evaluator = None if order is None else _FailingRows(bad, order)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(
-            4, algorithm=baseline_ga(problem), evaluation_planner=RepeatedEvaluation(3)
-        ),
+        Direct(4, algorithm=baseline_ga(problem), evaluation_planner=Repeated(3)),
         evaluator,
         initializer=FixedRows(x),
         termination=max_gen(0),
@@ -945,9 +945,7 @@ def test_a_replicate_that_times_out_leaves_the_mean_of_the_others(late) -> None:
     evaluator.script = {number: [("silent", 0)] * 10_000 for number in late}
     with strategy_runtime_context(
         problem,
-        DirectStrategy(
-            2, algorithm=baseline_ga(problem), evaluation_planner=RepeatedEvaluation(3)
-        ),
+        Direct(2, algorithm=baseline_ga(problem), evaluation_planner=Repeated(3)),
         evaluator,
         initializer=FixedRows(SAMPLE_GENOMES.tolist()),
         termination=max_gen(0),
@@ -977,9 +975,7 @@ def test_a_replicate_that_times_out_leaves_the_mean_of_the_others(late) -> None:
 def test_a_failed_replicate_of_a_split_request_affects_only_its_part(fail) -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
-    strategy = DirectStrategy(
-        4, algorithm=baseline_ga(problem), evaluation_planner=RepeatedEvaluation(2)
-    )
+    strategy = Direct(4, algorithm=baseline_ga(problem), evaluation_planner=Repeated(2))
     with strategy_runtime_context(
         problem,
         strategy,
@@ -1027,7 +1023,7 @@ def test_tell_failure_retry_does_not_charge_twice() -> None:
     strategy = individual_strategy(
         problem,
         algorithm=algorithm,
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with strategy_runtime_context(
         problem,
@@ -1059,8 +1055,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
 ):
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(
+    planner = Repeated(2)
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
         evaluation_planner=planner,
@@ -1089,8 +1085,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
     for bad in (0, -1, True, np.bool_(True), 1.5, "2", None):
         problem = optional_constraint_sphere_problem()
         evaluator = ScriptedEvaluator()
-        planner = RepeatedEvaluation(2)
-        strategy = DirectStrategy(
+        planner = Repeated(2)
+        strategy = Direct(
             2,
             algorithm=baseline_ga(problem),
             evaluation_planner=planner,
@@ -1122,8 +1118,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             assert len(evaluator.submitted) == submitted == 2
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(
+    planner = Repeated(2)
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
         evaluation_planner=planner,
@@ -1149,8 +1145,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         assert len(evaluator.submitted) > submitted
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(
+    planner = Repeated(2)
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
         evaluation_planner=planner,
@@ -1179,8 +1175,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
 def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = HeldEvaluator()
-    planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(
+    planner = Repeated(2)
+    strategy = Direct(
         2,
         algorithm=baseline_ga(problem),
         evaluation_planner=planner,
@@ -1222,7 +1218,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with strategy_runtime_context(
         problem,
@@ -1234,7 +1230,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         assert (run.optimization.observation.gen, run.ledger.charged) == (1, 26)
-        replacement_planner = RepeatedEvaluation(3)
+        replacement_planner = Repeated(3)
         run.request(
             ReplaceComponent(
                 run.tree.position_of(strategy.evaluation_planner),
@@ -1249,20 +1245,20 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         replacement_ps = preselection_strategy(
             problem,
             algorithm=baseline_ga(problem),
-            evaluation_planner=RepeatedEvaluation(2),
+            evaluation_planner=Repeated(2),
             n_candidates=5,
             n_select=5,
         )
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ps))
         assert run.step() is StepStatus.ADVANCED
         replacement_ps = run_copy(run, replacement_ps, changed=("direction",))
-        assert root_strategy(run, PreSelectionStrategy) is replacement_ps
+        assert root_strategy(run, PreSelection) is replacement_ps
         assert (run.optimization.observation.gen, run.ledger.charged) == (3, 51)
         assert len(evaluator.submitted[-1].candidate_ids) == 5
     for planner in (
-        RepeatedEvaluation(2),
-        FidelityEvaluation(2),
+        Repeated(2),
+        Fidelity(2),
         FidelityPromotion(0, 1),
     ):
-        DirectStrategy(2, algorithm=baseline_ga(problem), evaluation_planner=planner)
+        Direct(2, algorithm=baseline_ga(problem), evaluation_planner=planner)
         individual_strategy(problem, evaluation_planner=planner)

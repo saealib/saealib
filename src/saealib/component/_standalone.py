@@ -6,6 +6,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
+from saealib._component_names import _component_name
+
 __all__ = ["standalone"]
 
 
@@ -70,7 +72,7 @@ def standalone(
         Finished generation count the components read as ``self.progress.gen``.
         The counters of a block stay as given; while a strategy with inner
         generations runs, its finished inner generations are added to
-        ``gen``.  ``GenerationBasedStrategy.propose`` starts again from the
+        ``gen``.  ``GenerationBased.propose`` starts again from the
         given ``gen``; an overridden ``propose`` that reads
         ``self.progress.gen`` before it calls ``super().propose()`` still sees
         the finished inner generations of the preceding proposal in the same
@@ -108,11 +110,11 @@ def standalone(
     --------
     >>> import numpy as np
     >>> import saealib as sl
-    >>> ga = sl.GA(
-    ...     sl.CrossoverSBX(prob=0.9, eta=15),
-    ...     sl.MutationPolynomial(eta=20),
-    ...     sl.TournamentSelection(2),
-    ...     sl.TruncationSelection(),
+    >>> ga = sl.algorithm.GA(
+    ...     sl.crossover.SBX(prob=0.9, eta=15),
+    ...     sl.mutation.Polynomial(eta=20),
+    ...     sl.parent_selection.Tournament(2),
+    ...     sl.survivor_selection.Truncation(),
     ... )
     >>> bounds = (np.full(2, -1.0), np.full(2, 1.0))
     >>> with sl.standalone(ga, rng=np.random.default_rng(0), fe=8, gen=3):
@@ -130,12 +132,12 @@ def standalone(
     from saealib.exceptions import ValidationError
     from saealib.execution._component_streams import _bind_tree
     from saealib.execution._random_streams import _standalone_generator
-    from saealib.execution.driving import Progress
-    from saealib.problem.problem import _hard_max_fe_value
+    from saealib.problem._problem import _hard_max_fe_value
+    from saealib.strategy import Progress
 
     if rng is not None and not isinstance(rng, np.random.Generator):
         raise ValidationError(
-            f"rng must be a numpy.random.Generator or None, not {type(rng).__name__}"
+            f"rng must be a numpy.random.Generator or None, not {_component_name(rng)}"
         )
     max_fe = _hard_max_fe_value(max_fe)
     values = _shared_values(shared)

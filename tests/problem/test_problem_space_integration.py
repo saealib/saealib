@@ -13,17 +13,15 @@ import numpy as np
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
-from saealib.algorithms.ga import GA
-from saealib.algorithms.pso import PSO
-from saealib.crossover.crossover import CrossoverSBX
-from saealib.mutation.mutation import MutationPolynomial
+from saealib.algorithm import GA, PSO
+from saealib.core import BoundsService
+from saealib.crossover import SBX
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
-from saealib.problem.problem import Problem
-from saealib.selection.selection import (
-    TournamentSelection,
-    TruncationSelection,
-)
-from saealib.space import BoundsService, VectorSpace
+from saealib.problem import Problem
+from saealib.space import VectorSpace
+from saealib.survivor_selection import Truncation
 
 
 def dummy_func(x: np.ndarray) -> float:
@@ -34,10 +32,10 @@ def dummy_func(x: np.ndarray) -> float:
 def _make_ga() -> GA:
     """Helper to construct a GA algorithm instance."""
     return GA(
-        crossover=CrossoverSBX(eta=20.0, prob=0.9),
-        mutation=MutationPolynomial(eta=20.0, prob=0.1),
-        parent_selection=TournamentSelection(tournament_size=2),
-        survivor_selection=TruncationSelection(),
+        crossover=SBX(eta=20.0, prob=0.9),
+        mutation=Polynomial(eta=20.0, prob=0.1),
+        parent_selection=Tournament(tournament_size=2),
+        survivor_selection=Truncation(),
     )
 
 

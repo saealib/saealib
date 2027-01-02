@@ -1,14 +1,12 @@
 """
-Decomposition strategies and DecompositionComparator for MOEA/D-style optimization.
+Decomposition strategies for MOEA/D-style optimization.
 
 This module provides:
 
 - :class:`Decomposition` — ABC for scalarization functions.
-- :class:`WeightedSumDecomposition` — linear weighted sum.
-- :class:`TchebycheffDecomposition` — Tchebycheff (Chebyshev) scalarization.
-- :class:`PBIDecomposition` — Penalty-Based Boundary Intersection.
-- :class:`DecompositionComparator` — :class:`~saealib.comparators.Comparator`
-  that ranks solutions by their decomposition score.
+- :class:`WeightedSum` — linear weighted sum.
+- :class:`Tchebycheff` — Tchebycheff (Chebyshev) scalarization.
+- :class:`PBI` — Penalty-Based Boundary Intersection.
 
 References
 ----------
@@ -22,19 +20,8 @@ References
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
 
 import numpy as np
-
-from saealib._weights import _validate_weights
-from saealib.comparators import Comparator
-from saealib.comparators.rules import ConstraintRule
-from saealib.component._direction import _refuse_direction
-from saealib.exceptions import ValidationError
-
-if TYPE_CHECKING:
-    from saealib.population import Population
-
 
 # ---------------------------------------------------------------------------
 # Decomposition ABC
@@ -61,7 +48,7 @@ class Decomposition(ABC):
         Non-negative weight vector, shape ``(n_obj,)``.
     ideal_point : np.ndarray
         Reference minimum per objective, shape ``(n_obj,)``. For methods that
-        do not use the ideal point (e.g. :class:`WeightedSumDecomposition`),
+        do not use the ideal point (e.g. :class:`WeightedSum`),
         this argument is accepted but ignored.
 
     Returns
@@ -102,7 +89,7 @@ class Decomposition(ABC):
 # ---------------------------------------------------------------------------
 
 
-class WeightedSumDecomposition(Decomposition):
+class WeightedSum(Decomposition):
     """
     Linear weighted-sum scalarization.
 
@@ -110,7 +97,7 @@ class WeightedSumDecomposition(Decomposition):
 
     The ideal point is not used.  This is the simplest decomposition but
     cannot reach non-convex parts of the Pareto front — use
-    :class:`TchebycheffDecomposition` or :class:`PBIDecomposition` for
+    :class:`Tchebycheff` or :class:`PBI` for
     non-convex problems.
 
     References
@@ -146,7 +133,7 @@ class WeightedSumDecomposition(Decomposition):
         return np.asarray(f, dtype=float) @ np.asarray(weights, dtype=float)
 
 
-class TchebycheffDecomposition(Decomposition):
+class Tchebycheff(Decomposition):
     """
     Tchebycheff (Chebyshev) scalarization.
 
@@ -200,7 +187,7 @@ class TchebycheffDecomposition(Decomposition):
         return (w * np.abs(f - z)).max(axis=1)
 
 
-class PBIDecomposition(Decomposition):
+class PBI(Decomposition):
     """
     Penalty-Based Boundary Intersection (PBI) scalarization.
 
@@ -275,117 +262,17 @@ class PBIDecomposition(Decomposition):
         return d1 + self._theta * d2
 
 
-# ---------------------------------------------------------------------------
-# DecompositionComparator
-# ---------------------------------------------------------------------------
+__all__ = [
+    "PBI",
+    "Decomposition",
+    "Tchebycheff",
+    "WeightedSum",
+]
 
 
-class DecompositionComparator(Comparator):
-    """
-    Comparator that ranks solutions by a scalarization (decomposition) score.
+def __getattr__(name: str) -> object:
+    if name == "__path__":
+        return []
+    from saealib._migration import _missing_attribute
 
-    Feasibility is handled by the comparator's constraint rule.  Within a
-    tier, the individual with the lower aggregate score returned by
-    ``decomposition.aggregate`` is ranked first; scores within ``eps_obj``
-    are considered equal for pairwise comparison.
-
-    **Direction handling**: ``weights`` contains non-negative magnitudes only.
-    Objectives are transformed as ``f_min = f * (-direction)`` before calling
-    ``decomposition.aggregate``.
-
-    **Ideal-point tracking**: when ``ideal_point=None``, the per-objective
-    minimum of the group being ranked is used.
-
-    Parameters
-    ----------
-    decomposition : Decomposition
-        Scalarization function (e.g. :class:`TchebycheffDecomposition`).
-    weights : np.ndarray
-        Importance of each objective, shape ``(n_obj,)``. Values are finite and
-        not negative, and at least one is positive.
-    ideal_point : np.ndarray or None
-        Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the
-        default) computes it from the rows being ranked.
-    eps_obj : float
-        Score tolerance: differences smaller than this are treated as equal.
-    constraint_rule : ConstraintRule or None
-        Rule mapping rows to tiers and values.
-
-    References
-    ----------
-    :cite:`zhang2007moead`: Zhang, Q., & Li, H. (2007). MOEA/D: A
-    multiobjective evolutionary algorithm based on decomposition. *IEEE
-    Transactions on Evolutionary Computation*, 11(6), 712-731.
-    """
-
-    @_refuse_direction(3)
-    def __init__(
-        self,
-        decomposition: Decomposition,
-        weights: np.ndarray,
-        ideal_point: np.ndarray | None = None,
-        *,
-        eps_obj: float = 1e-6,
-        constraint_rule: ConstraintRule | None = None,
-    ) -> None:
-        super().__init__(
-            _validate_weights(self, weights), eps_obj, constraint_rule=constraint_rule
-        )
-        self._decomposition = decomposition
-        self._ideal_point: np.ndarray | None = (
-            None if ideal_point is None else np.asarray(ideal_point, dtype=float)
-        )
-
-    @property
-    def decomposition(self) -> Decomposition:
-        """The scalarization function used by this comparator."""
-        return self._decomposition
-
-    @property
-    def ideal_point(self) -> np.ndarray | None:
-        """Fixed ideal point, or None for dynamic computation."""
-        return self._ideal_point
-
-    def _to_min_frame(self, f: np.ndarray) -> np.ndarray:
-        if self.direction is None:
-            return f
-        return f * (-self.direction)
-
-    def _scores(self, group: Population) -> np.ndarray:
-        """Return per-row aggregate scores for one tier."""
-
-        def compute() -> np.ndarray:
-            weights = _validate_weights(self, self.weights)
-            if weights is None:
-                raise ValidationError(f"{type(self).__name__} requires weights")
-            f_arr = np.asarray(group.get_array("f"), dtype=float)
-            if f_arr.ndim != 2 or f_arr.shape[1] != len(weights):
-                raise ValueError(
-                    f"DecompositionComparator expects {len(weights)} value "
-                    f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
-                )
-            f_min = self._to_min_frame(f_arr)
-            z = (
-                self._ideal_point
-                if self._ideal_point is not None
-                else f_min.min(axis=0)
-            )
-            return self._decomposition.aggregate(f_min, weights, z)
-
-        return self._group_value(group, "decomp_scores", compute)
-
-    def order(self, group: Population) -> np.ndarray:
-        """Order rows by ascending aggregate score."""
-        scores = self._scores(group)
-        return np.argsort(scores, kind="stable").astype(np.intp)
-
-    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
-        """Compare two rows by aggregate score within ``eps_obj``."""
-        scores = self._scores(group)
-        sa = float(scores[idx_a])
-        sb = float(scores[idx_b])
-        if sa < sb - self.eps_obj:
-            return -1
-        if sa > sb + self.eps_obj:
-            return 1
-        return 0
+    raise _missing_attribute(__name__, name)

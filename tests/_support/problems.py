@@ -9,7 +9,7 @@ import numpy as np
 from saealib.problem import Problem
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
-from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
 from saealib.variables import IntegerVariable
 
 SPHERE_LOWER = [-5.0, -5.0]

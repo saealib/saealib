@@ -19,11 +19,11 @@ from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def _box(first: Any = None, **options: Any) -> Any:
@@ -481,7 +481,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     from _support.problems import sphere_problem_bounded_by_five
     from _support.strategy_nodes import ScaledStrategy
 
-    from saealib.evaluators import SerialEvaluator
+    from saealib.evaluator import Serial
 
     accepted: list[bool] = []
 
@@ -505,7 +505,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     runtime = _runtime_configured(
         ScriptedOptimizer(strategy=Strategy(first=NamedChildComponent())),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:

@@ -3,30 +3,14 @@ import logging
 import numpy as np
 from opfunu.cec_based import cec2015
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    GaussianKernel,
-    GenerationBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MutationUniform,
-    Optimizer,
-    Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
-    max_fe,
-)
+import saealib as sl
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate").setLevel(logging.CRITICAL)
 
 
 def main():
-    """Run SAGA-RBF with GenerationBasedStrategy."""
+    """Run SAGA-RBF with GenerationBased."""
     dim = 10
     seed = 1
     knn = 50
@@ -36,7 +20,7 @@ def main():
 
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -44,28 +28,29 @@ def main():
         lb=lb,
         ub=ub,
     )
-    initializer = LHSInitializer(
+    initializer = sl.initializer.LHS(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
     )
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = Termination(max_fe(200 * dim))
-    surrogate = RBFSurrogate(kernel=GaussianKernel())
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
+    surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
     # gen_ctrl=5: 5 surrogate generations followed by 1 real-evaluation generation
-    strategy = GenerationBasedStrategy(gen_ctrl=gen_ctrl)
+    strategy = sl.strategy.GenerationBased(gen_ctrl=gen_ctrl)
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,
         termination=termination,
-        surrogate=LocalSurrogateManager(
-            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        surrogate=sl.surrogate.manager.Local(
+            surrogate,
+            training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn),
         ),
         strategy=strategy,
     )

@@ -15,24 +15,28 @@ from _support.transform_probes import (
 
 from saealib import (
     ConfigurationError,
-    KNNObjectiveSet,
     Optimizer,
     Problem,
-    SklearnGPRSurrogate,
 )
 from saealib.acquisition import MeanPrediction
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
-    LevelBasedSet,
-    LocalSurrogateManager,
-    PerObjectiveSurrogate,
+    PerObjective,
     PostFitSurrogate,
+    SklearnGPR,
     SurrogatePrediction,
 )
-from saealib.transforms import (
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    KNNObjective,
+    LevelBased,
+)
+from saealib.transform import (
     BoundsScaling,
-    LogTransform,
+    Log,
     RangeScaling,
     StandardScaling,
 )
@@ -56,7 +60,7 @@ def test_a_child_for_one_objective_is_scaled_by_it_through_any_wrapper(
 ) -> None:
     children = [ProbeSurrogate().with_transform(f=RangeScaling()) for _ in range(2)]
     held = [PostFitSurrogate(child) if wrapped else child for child in children]
-    manager = LocalSurrogateManager(PerObjectiveSurrogate(held), KNNObjectiveSet(3))
+    manager = Local(PerObjective(held), KNNObjective(3))
     optimizer = probe_optimizer(manager=manager, problem=probe_problem(2))
     with checked_runtime(optimizer, seed=0) as run:
         run.run()
@@ -70,7 +74,7 @@ def test_a_child_for_one_objective_is_scaled_by_it_through_any_wrapper(
 def test_columns_named_above_are_objectives_of_the_problem(
     column: int, checked_runtime: Any
 ) -> None:
-    surrogate = PerObjectiveSurrogate([ProbeSurrogate(), ProbeSurrogate()])
+    surrogate = PerObjective([ProbeSurrogate(), ProbeSurrogate()])
     optimizer = probe_optimizer(surrogate, problem=probe_problem(2))
     optimizer.with_transform(f=RangeScaling(columns=[column]))
     spreads = _spreads(checked_runtime, optimizer)
@@ -78,7 +82,7 @@ def test_columns_named_above_are_objectives_of_the_problem(
     assert spreads[1 - column] > 2.0
 
 
-class _Direct(GlobalSurrogateManager):
+class _Direct(Global):
     """Fit and ask the child of each objective without its parent."""
 
     predicts = "objective"
@@ -98,7 +102,7 @@ class _Direct(GlobalSurrogateManager):
 def test_the_place_of_a_component_counts_and_not_its_caller(
     checked_runtime: Any,
 ) -> None:
-    surrogate = PerObjectiveSurrogate([ProbeSurrogate(), ProbeSurrogate()])
+    surrogate = PerObjective([ProbeSurrogate(), ProbeSurrogate()])
     optimizer = probe_optimizer(manager=_Direct(surrogate), problem=probe_problem(2))
     optimizer.with_transform(f=RangeScaling(columns=[1]))
     first, second = _spreads(checked_runtime, optimizer)
@@ -108,9 +112,7 @@ def test_the_place_of_a_component_counts_and_not_its_caller(
 def test_columns_named_on_a_child_are_its_own(checked_runtime: Any) -> None:
     children = [ProbeSurrogate(), ProbeSurrogate()]
     children[1].with_transform(f=RangeScaling(columns=[0]))
-    optimizer = probe_optimizer(
-        PerObjectiveSurrogate(children), problem=probe_problem(2)
-    )
+    optimizer = probe_optimizer(PerObjective(children), problem=probe_problem(2))
     first, second = _spreads(checked_runtime, optimizer)
     assert first > 2.0 and second == pytest.approx(1.0)
 
@@ -118,9 +120,7 @@ def test_columns_named_on_a_child_are_its_own(checked_runtime: Any) -> None:
 @pytest.mark.parametrize("place", ["optimizer", "child"])
 def test_an_objective_that_is_not_read_is_refused_before_the_run(place: str) -> None:
     children = [ProbeSurrogate(), ProbeSurrogate()]
-    optimizer = probe_optimizer(
-        PerObjectiveSurrogate(children), problem=probe_problem(2)
-    )
+    optimizer = probe_optimizer(PerObjective(children), problem=probe_problem(2))
     held, column = (optimizer, 2) if place == "optimizer" else (children[1], 1)
     held.with_transform(f=RangeScaling(columns=[column]))
     with pytest.raises(ConfigurationError, match=r"at strategy\..*does not fit"):
@@ -128,25 +128,23 @@ def test_an_objective_that_is_not_read_is_refused_before_the_run(place: str) -> 
 
 
 def test_a_training_set_without_distances_reads_no_transform() -> None:
-    training_set = ArchiveObjectiveSet().with_transform(x=LogTransform())
-    optimizer = probe_optimizer(
-        manager=GlobalSurrogateManager(ProbeSurrogate(), training_set)
-    )
+    training_set = ArchiveObjective().with_transform(x=Log())
+    optimizer = probe_optimizer(manager=Global(ProbeSurrogate(), training_set))
     assert not _found(optimizer, "transform_not_applicable")
     ((message),) = _found(optimizer, "transform_without_effect")
-    assert "ArchiveObjectiveSet has no effect" in message
+    assert "ArchiveObjective has no effect" in message
     (shown,) = _found(optimizer, "transform_selected")
     assert "training_set" not in shown
 
 
 def test_no_warning_for_a_default_that_labels_would_not_use() -> None:
-    manager = GlobalSurrogateManager(SklearnGPRSurrogate(), LevelBasedSet())
+    manager = Global(SklearnGPR(), LevelBased())
     optimizer = probe_optimizer(manager=manager, acquisition=MeanPrediction())
     optimizer.with_transform(f=None)
     assert not _found(optimizer, "transform_default_switched_off")
 
 
-class _PositionalPredict(GlobalSurrogateManager):
+class _PositionalPredict(Global):
     predicts = "objective"
     provides_uncertainty = True
 
@@ -173,7 +171,7 @@ def test_a_positional_override_reads_arguments_at_its_own_places(
         np.array([[10.0, 0.0], [14.0, 0.0]]),
         f=np.array([[0.0], [1.0]]),
     )
-    manager = _PositionalPredict(ProbeSurrogate(), ArchiveObjectiveSet())
+    manager = _PositionalPredict(ProbeSurrogate(), ArchiveObjective())
     candidates = np.array([[30.0, 0.0]])
     optimizer = probe_optimizer(manager=manager)
     with checked_runtime(optimizer, seed=0) as run:
@@ -183,7 +181,7 @@ def test_a_positional_override_reads_arguments_at_its_own_places(
     np.testing.assert_array_equal(asked[0], candidates)
 
 
-class _EncodedFit(GlobalSurrogateManager):
+class _EncodedFit(Global):
     predicts = "objective"
     provides_uncertainty = True
 
@@ -231,9 +229,7 @@ def test_an_encoder_after_positional_arguments_is_read_from_its_keyword(
         f=np.array([[0.0], [1.0]]),
     )
     candidates = np.array([[30.0, 0.0]])
-    optimizer = probe_optimizer(
-        manager=manager(ProbeSurrogate(), ArchiveObjectiveSet())
-    )
+    optimizer = probe_optimizer(manager=manager(ProbeSurrogate(), ArchiveObjective()))
     with checked_runtime(optimizer, seed=0) as run:
         held = run.optimizer.strategy.surrogate_manager
         held.predict(
@@ -269,7 +265,7 @@ def test_unreadable_bounds_do_not_break_diagnosis(lb_mode: str, factory: str) ->
         if d.code in ("transform_not_applicable", "transform_not_applicable")
     ]
 
-    for step in (BoundsScaling(), LogTransform()):
+    for step in (BoundsScaling(), Log()):
         checked = probe_optimizer(problem=problem)
         surrogate = checked.strategy.surrogate_manager.surrogate
         surrogate.with_transform(x=step)

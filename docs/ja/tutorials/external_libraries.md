@@ -10,8 +10,8 @@ page_type: guide
 アダプタが翻訳するのは`Problem`/`Population`/`ctx`といった`saealib`側のデータ表現だけで、学習アルゴリズムや探索演算子そのものは外部ライブラリの実装をそのまま使います。
 
 サロゲートモデル用にscikit-learn、XGBoost、LightGBM、PyTorchのアダプターを、進化計算ライブラリ用にpymooとDEAPのアダプターを実装しています。
-DEAPアダプターは`DeapCrossover`、`DeapMutation`、`DeapGenerateUpdateAlgorithm`で、`deap` extraに含まれます。
-外部の進化計算ライブラリへのランタイム依存を取り除きたい場合は、{ref}`saealibネイティブなコードへの演算子の移植 <port-operators-to-native-saealib-code>`で、pymooやDEAP風の演算子をネイティブな`Crossover`/`Mutation`サブクラスとして書き直す方法を扱います。
+DEAPアダプターは`sl.crossover.Deap`、`sl.mutation.Deap`、`sl.algorithm.DeapGenerateUpdate`で、`deap` extraに含まれます。
+外部の進化計算ライブラリへのランタイム依存を取り除きたい場合は、{ref}`saealibネイティブなコードへの演算子の移植 <port-operators-to-native-saealib-code>`で、pymooやDEAP風の演算子をネイティブな`sl.crossover.Crossover`/`sl.mutation.Mutation`サブクラスとして書き直す方法を扱います。
 
 :::{admonition} このページでできるようになること
 :class: tip
@@ -35,23 +35,23 @@ pip install "saealib[sklearn]"
 
 ## サロゲートアダプターを使う
 
-各アダプタは`saealib`の`Surrogate`基底クラスを実装しており、組み込みの`RBFSurrogate`と同じように`surrogate`引数へ渡せます。
+各アダプタは`saealib`の`sl.surrogate.Surrogate`基底クラスを実装しており、組み込みの`sl.surrogate.RBF`と同じように`surrogate`引数へ渡せます。
 
 | クラス | 対応する`extra` | ラップするモデル |
 |--------|--------|--------|
-| `SklearnGPRSurrogate` | `sklearn` | ガウス過程回帰 |
-| `SklearnRFRSurrogate` | `sklearn` | ランダムフォレスト回帰 |
-| `SklearnSVMSurrogate` | `sklearn` | サポートベクター回帰 |
-| `SklearnNNSurrogate` | `sklearn` | 多層パーセプトロン |
-| `SklearnXGBSurrogate` | `xgboost` | XGBoost回帰 |
-| `SklearnLGBMSurrogate` | `lightgbm` | LightGBM回帰 |
-| `TorchSurrogate` | `torch` | 任意のPyTorch `nn.Module` |
+| `sl.surrogate.SklearnGPR` | `sklearn` | ガウス過程回帰 |
+| `sl.surrogate.SklearnRFR` | `sklearn` | ランダムフォレスト回帰 |
+| `sl.surrogate.SklearnSVM` | `sklearn` | サポートベクター回帰 |
+| `sl.surrogate.SklearnNN` | `sklearn` | 多層パーセプトロン |
+| `sl.surrogate.SklearnXGB` | `xgboost` | XGBoost回帰 |
+| `sl.surrogate.SklearnLGBM` | `lightgbm` | LightGBM回帰 |
+| `sl.surrogate.Torch` | `torch` | 任意のPyTorch `nn.Module` |
 
 コンストラクタへのキーワード引数は、そのまま対応するライブラリのモデルへ渡されます。
 
 ```python
 import numpy as np
-from saealib import minimize, SklearnGPRSurrogate
+import saealib as sl
 
 
 def expensive_func(x):
@@ -60,20 +60,20 @@ def expensive_func(x):
 
 DIM = 10
 
-result = minimize(
+result = sl.minimize(
     expensive_func,
     dim=DIM,
     lb=[-5.0] * DIM,
     ub=[5.0] * DIM,
-    surrogate=SklearnGPRSurrogate(),
+    surrogate=sl.surrogate.SklearnGPR(),
     max_fe=300,
     seed=0,
 )
 ```
 
-`Surrogate`インスタンスを `minimize(..., surrogate=...)` に渡すと、内部で `LocalSurrogateManager` にラップされます。
+`sl.surrogate.Surrogate`インスタンスを `minimize(..., surrogate=...)` に渡すと、内部で `sl.surrogate.manager.Local` にラップされます。
 
-分類問題向けのアダプタ（実行可能性分類など）や、各アダプタの詳細な引数は[Surrogate](../concepts/surrogate_modeling/surrogate.md)を参照してください。
+分類問題向けのアダプタ（実行可能性分類など）や、各アダプタの詳細な引数は[sl.surrogate.Surrogate](../concepts/surrogate_modeling/surrogate.md)を参照してください。
 
 ## pymooアダプターを使う
 
@@ -81,20 +81,18 @@ result = minimize(
 
 | Class | ラップする対象 |
 |--------|--------|
-| `PymooCrossover` | pymooの`Crossover`（例：`SBX()`） |
-| `PymooMutation` | pymooの`Mutation`（例：`PM()`） |
-| `PymooAlgorithm` | pymooの`Algorithm`（例：`NSGA2()`、`DE()`） |
+| `sl.crossover.Pymoo` | pymooの`sl.crossover.Crossover`（例：`SBX()`） |
+| `sl.mutation.Pymoo` | pymooの`sl.mutation.Mutation`（例：`PM()`） |
+| `sl.algorithm.Pymoo` | pymooの`sl.algorithm.Algorithm`（例：`NSGA2()`、`DE()`） |
 | `PymooProblem` | pymooの`Problem`（ベンチマークや既存の研究コード） |
 
-`PymooCrossover`/`PymooMutation`は、そのまま`GA`に組み込めます。
+`sl.crossover.Pymoo`/`sl.mutation.Pymoo`は、そのまま`sl.algorithm.GA`に組み込めます。
 
 ```python
 import numpy as np
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
-from saealib import GA, TournamentSelection, TruncationSelection, minimize
-from saealib.crossover import PymooCrossover
-from saealib.mutation import PymooMutation
+import saealib as sl
 
 
 def expensive_func(x):
@@ -103,16 +101,16 @@ def expensive_func(x):
 
 DIM = 10
 
-result = minimize(
+result = sl.minimize(
     expensive_func,
     dim=DIM,
     lb=[-5.0] * DIM,
     ub=[5.0] * DIM,
-    algorithm=GA(
-        crossover=PymooCrossover(SBX(eta=15)),
-        mutation=PymooMutation(PM(eta=20)),
-        parent_selection=TournamentSelection(2),
-        survivor_selection=TruncationSelection(),
+    algorithm=sl.algorithm.GA(
+        crossover=sl.crossover.Pymoo(SBX(eta=15)),
+        mutation=sl.mutation.Pymoo(PM(eta=20)),
+        parent_selection=sl.parent_selection.Tournament(2),
+        survivor_selection=sl.survivor_selection.Truncation(),
     ),
     surrogate="rbf",
     max_fe=300,
@@ -120,47 +118,45 @@ result = minimize(
 )
 ```
 
-`PymooAlgorithm`はpymooアルゴリズム全体の探索・生存選択ロジックをそのまま再利用し、`PymooProblem`は既存のpymoo問題定義をそのまま再利用します。
+`sl.algorithm.Pymoo`はpymooアルゴリズム全体の探索・生存選択ロジックをそのまま再利用し、`PymooProblem`は既存のpymoo問題定義をそのまま再利用します。
 
 ```python
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.problems import get_problem
-from saealib import minimize, PymooProblem
-from saealib.algorithms import PymooAlgorithm
-from saealib.strategies import DirectStrategy
+import saealib as sl
 
-problem = PymooProblem(get_problem("zdt1"))
-result = minimize(
+problem = sl.PymooProblem(get_problem("zdt1"))
+result = sl.minimize(
     problem,
-    algorithm=PymooAlgorithm(NSGA2(pop_size=20)),
-    strategy=DirectStrategy(),
+    algorithm=sl.algorithm.Pymoo(NSGA2(pop_size=20)),
+    strategy=sl.strategy.Direct(),
     max_fe=200,
     pop_size=20,
     seed=0,
 )
 ```
 
-`PymooAlgorithm`はエンジンモードで動作します。
-ラップしたpymooアルゴリズムが自身の個体群と内部の生存選択状態を保持し、作業用Populationは基準となるデータではなく各世代後にそこから更新されます。ラップしたpymooアルゴリズムに設定した`seed`は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。アダプター内では、非公開の作業コピーの最初のsetupが、コンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。実際の意味（実行の保存と再開には非対応、`n_offspring`は無視される、`PreSelectionStrategy`の部分的な`tell()`には明示的なオプトインが必要）については[Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
+`sl.algorithm.Pymoo`はエンジンモードで動作します。
+ラップしたpymooアルゴリズムが自身の個体群と内部の生存選択状態を保持し、作業用Populationは基準となるデータではなく各世代後にそこから更新されます。ラップしたpymooアルゴリズムに設定した`seed`は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。アダプター内では、非公開の作業コピーの最初のsetupが、コンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。実際の意味（実行の保存と再開には非対応、`n_offspring`は無視される、`sl.strategy.PreSelection`の部分的な`tell()`には明示的なオプトインが必要）については[sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md)を参照してください。
 
 ## DEAPアダプターを使う
 
-`DeapCrossover`と`DeapMutation`は、DEAPの交叉関数と突然変異関数を`Crossover`と`Mutation`として利用します。
-`DeapGenerateUpdateAlgorithm`は、`generate`と`update`を持つDEAPのStrategy（`deap.cma.Strategy`など）をアルゴリズムとして利用します。
-`DeapGenerateUpdateAlgorithm`は制約なしの単目的問題のみをサポートし、`DeapCrossover`と`DeapMutation`は固定長の数値列に対応します。
-`DeapGenerateUpdateAlgorithm`は、各`generate`（反復を含む）呼び出しと`update`呼び出しの周囲で、Pythonの`random`とNumPyの旧来の大域乱数器の両方をコンポーネントのストリームから初期化し、戦略が例外を送出した場合も含めて終了後に復元します。このプロセス大域の差し替えは同一プロセス内の並行利用では安全ではありません。
-`DeapCrossover`と`DeapMutation`が初期化して復元するのはPythonの`random`だけなので、NumPyの大域乱数器を使う演算子は実行シードに従いません。
+`sl.crossover.Deap`と`sl.mutation.Deap`は、DEAPの交叉関数と突然変異関数を`sl.crossover.Crossover`と`sl.mutation.Mutation`として利用します。
+`sl.algorithm.DeapGenerateUpdate`は、`generate`と`update`を持つDEAPのStrategy（`deap.cma.Strategy`など）をアルゴリズムとして利用します。
+`sl.algorithm.DeapGenerateUpdate`は制約なしの単目的問題のみをサポートし、`sl.crossover.Deap`と`sl.mutation.Deap`は固定長の数値列に対応します。
+`sl.algorithm.DeapGenerateUpdate`は、各`generate`（反復を含む）呼び出しと`update`呼び出しの周囲で、Pythonの`random`とNumPyの旧来の大域乱数器の両方をコンポーネントのストリームから初期化し、戦略が例外を送出した場合も含めて終了後に復元します。このプロセス大域の差し替えは同一プロセス内の並行利用では安全ではありません。
+`sl.crossover.Deap`と`sl.mutation.Deap`が初期化して復元するのはPythonの`random`だけなので、NumPyの大域乱数器を使う演算子は実行シードに従いません。
 これらのアダプターには`deap` extraが必要です。
 
 ## 関連コンセプトと参考情報
 
-- {py:class}`saealib.Surrogate`
-- {py:class}`saealib.SklearnGPRSurrogate` / {py:class}`saealib.SklearnRFRSurrogate` / {py:class}`saealib.SklearnSVMSurrogate` / {py:class}`saealib.SklearnNNSurrogate`
-- {py:class}`saealib.SklearnXGBSurrogate` / {py:class}`saealib.SklearnLGBMSurrogate`
-- {py:class}`saealib.TorchSurrogate`
-- {py:class}`saealib.PymooCrossover` / {py:class}`saealib.PymooMutation`
-- {py:class}`saealib.PymooAlgorithm`
+- {py:class}`sl.surrogate.Surrogate`
+- {py:class}`saealib.surrogate.SklearnGPR` / {py:class}`saealib.surrogate.SklearnRFR` / {py:class}`saealib.surrogate.SklearnSVM` / {py:class}`saealib.surrogate.SklearnNN`
+- {py:class}`saealib.surrogate.SklearnXGB` / {py:class}`saealib.surrogate.SklearnLGBM`
+- {py:class}`saealib.surrogate.Torch`
+- {py:class}`saealib.crossover.Pymoo` / {py:class}`saealib.mutation.Pymoo`
+- {py:class}`saealib.algorithm.Pymoo`
 - {py:class}`saealib.PymooProblem`
-- {py:class}`saealib.crossover.DeapCrossover` / {py:class}`saealib.mutation.DeapMutation`
-- {py:class}`saealib.algorithms.DeapGenerateUpdateAlgorithm`
+- {py:class}`saealib.crossover.Deap` / {py:class}`saealib.mutation.Deap`
+- {py:class}`saealib.algorithm.DeapGenerateUpdate`
 - {py:func}`saealib.minimize`

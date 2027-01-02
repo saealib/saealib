@@ -28,18 +28,17 @@ from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._archive_rows import rows_for
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
-    EvaluateRequest,
-    EvaluationOutcome,
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
+from saealib.execution.step_status import StepStatus
+from saealib.feedback import (
+    OBJECTIVE_SOURCE_CODES,
+)
+from saealib.transition import (
+    EvaluatedRows,
+    EvaluateRows,
     Transition,
     TransitionContext,
 )
-from saealib.feedback import (
-    OBJECTIVE_SOURCE_CODES,
-    SURROGATE,
-)
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 
 class Sequence(Transition):
@@ -47,7 +46,7 @@ class Sequence(Transition):
 
     def __init__(self, *parts: Any) -> None:
         self.parts = [np.asarray(part, dtype=np.int64) for part in parts]
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.observations: list[Any] = []
         self.marks: list[list[int]] = []
 
@@ -60,7 +59,7 @@ class Sequence(Transition):
                     population.get_array(OBJECTIVE_SOURCE_COLUMN)[: len(population)]
                 ).tolist()
             )
-            outcome = yield EvaluateRequest(ids)
+            outcome = yield EvaluateRows(ids)
             self.outcomes.append(outcome)
 
 
@@ -80,7 +79,7 @@ class Derived(Transition):
 
     def __init__(self, ids: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.observations: list[Any] = []
         self.marks: list[list[int]] = []
 
@@ -102,13 +101,13 @@ class Derived(Transition):
 
     def apply(self, tctx: TransitionContext) -> Any:
         self.observations.append(tctx.observation)
-        first = yield EvaluateRequest(self.ids[:3])
+        first = yield EvaluateRows(self.ids[:3])
         self.outcomes.append(first)
         done = {int(value) for value in first.candidate_ids}
-        second = yield EvaluateRequest(self._remaining(tctx, done))
+        second = yield EvaluateRows(self._remaining(tctx, done))
         self.outcomes.append(second)
         done |= {int(value) for value in second.candidate_ids}
-        third = yield EvaluateRequest(self._remaining(tctx, done))
+        third = yield EvaluateRows(self._remaining(tctx, done))
         self.outcomes.append(third)
 
 
@@ -178,7 +177,7 @@ def test_a_synchronous_request_evaluates_the_rows_in_one_request() -> None:
 def test_an_asynchronous_request_is_split_by_the_free_capacity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from saealib.execution import transition as transition_module
+    from saealib import transition as transition_module
 
     copied: list[int] = []
     apply_arrival = transition_module._apply_arrival
@@ -306,7 +305,7 @@ def test_two_sequential_requests_keep_the_observation_and_use_the_outcomes() -> 
         assert len(transition.observations) == 1
         assert transition.observations[0] is published
         assert all(
-            set(marks) == {OBJECTIVE_SOURCE_CODES[SURROGATE]}
+            set(marks) == {OBJECTIVE_SOURCE_CODES["surrogate"]}
             for marks in transition.marks
         )
         assert events.live == [True, True]

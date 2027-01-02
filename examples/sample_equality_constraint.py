@@ -2,14 +2,10 @@ import logging
 
 import numpy as np
 
-from saealib import (
-    EqualityConstraint,
-    Problem,
-    minimize,
-)
+import saealib as sl
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate").setLevel(logging.CRITICAL)
 
 
 def main():
@@ -33,9 +29,9 @@ def main():
     ub = [2.0] * dim
 
     # tolerance defines the feasible band |x1 + x2 - 1| <= tolerance.
-    equality = EqualityConstraint(lambda x: x[0] + x[1] - 1.0, tolerance=5e-2)
+    equality = sl.EqualityConstraint(lambda x: x[0] + x[1] - 1.0, tolerance=5e-2)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=lambda x: float(x[0] ** 2 + x[1] ** 2),
         dim=dim,
         n_obj=1,
@@ -45,7 +41,7 @@ def main():
         constraints=[equality],
     )
 
-    result = minimize(problem, max_fe=400, seed=seed)
+    result = sl.minimize(problem, max_fe=400, seed=seed)
 
     x = result.x
     h = x[0] + x[1] - 1.0

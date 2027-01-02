@@ -18,7 +18,8 @@ from _support.ledger_helpers import (
 from _support.problems import constrained_sphere_problem
 from _support.scripted_evaluators import FidelityOffsetEvaluator
 
-from saealib.evaluators import (
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationRequest,
     EvaluationResult,
@@ -26,11 +27,7 @@ from saealib.evaluators import (
     EvaluationUpdate,
 )
 from saealib.exceptions import CheckpointError, ValidationError
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
-    _EvaluationLedger,
-)
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.problem import Problem
 
 
@@ -338,7 +335,7 @@ def test_an_arrival_refuses_a_noise_block_of_the_wrong_width() -> None:
     )
     arrival = ledger.poll()[0]
 
-    with pytest.raises(ValidationError, match="arrival noise must have shape"):
+    with pytest.raises(ValidationError, match="delivered result noise must have shape"):
         replace(arrival, noise=np.zeros((2, 2)))
 
 
@@ -354,7 +351,7 @@ def test_an_arrival_refuses_a_cost_column_of_the_wrong_length() -> None:
     )
     arrival = ledger.poll()[0]
 
-    with pytest.raises(ValidationError, match="arrival channel lengths"):
+    with pytest.raises(ValidationError, match="delivered result channel lengths"):
         replace(arrival, cost=np.zeros(1))
 
 

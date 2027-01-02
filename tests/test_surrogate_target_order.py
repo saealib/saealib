@@ -17,21 +17,23 @@ from _support.problems import optional_constraint_sphere_problem
 from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
-    HeldOutAccuracyEvaluator,
     InequalityConstraint,
-    LOOAccuracyEvaluator,
     Problem,
     standalone,
 )
 from saealib.population import Archive, PopulationAttribute
-from saealib.surrogate import (
-    AllRows,
-    ConstraintObjectiveSet,
-    GlobalSurrogateManager,
-    SingleSurrogateManager,
-    SklearnGPRSurrogate,
+from saealib.surrogate import SklearnGPR
+from saealib.surrogate.accuracy_evaluator import (
+    LOO,
+    HeldOut,
 )
-from saealib.transforms import StandardScaling
+from saealib.surrogate.manager import (
+    Global,
+    Single,
+)
+from saealib.surrogate.rows import AllRows
+from saealib.surrogate.training_set import ConstraintObjective
+from saealib.transform import StandardScaling
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 F = np.array([[10.0, 1000.0], [20.0, 2000.0], [30.0, 3000.0], [40.0, 4000.0]])
@@ -85,7 +87,7 @@ def test_column_transform_follows_problem_objective_for_each_target_order() -> N
     predictions: dict[tuple[str, ...], Any] = {}
     for order in (("f", "g"), ("g", "f")):
         model = RecordingScaledModel().with_transform(f=StandardScaling(columns=(0,)))
-        manager = SingleSurrogateManager(model, targets=list(order), rows=AllRows())
+        manager = Single(model, targets=list(order), rows=AllRows())
         with standalone(manager, problem=problem, rng=np.random.default_rng(0)):
             predictions[order] = manager.predict(candidates, archive, refit=True)
         seen = model.seen_y[0]
@@ -95,17 +97,17 @@ def test_column_transform_follows_problem_objective_for_each_target_order() -> N
         else:
             expected = np.column_stack([G, f0, F[:, 1:]])
         np.testing.assert_allclose(seen, expected)
-    for channel in ("objective", "constraint"):
+    for quantity in ("objective", "constraint"):
         np.testing.assert_allclose(
-            predictions[("f", "g")].channels[channel].value,
-            predictions[("g", "f")].channels[channel].value,
+            predictions[("f", "g")].quantities[quantity].value,
+            predictions[("g", "f")].quantities[quantity].value,
         )
     np.testing.assert_allclose(
-        predictions[("f", "g")].channels["objective"].value,
+        predictions[("f", "g")].quantities["objective"].value,
         np.broadcast_to(F.mean(axis=0), (2, 2)),
     )
     np.testing.assert_allclose(
-        predictions[("f", "g")].channels["constraint"].value,
+        predictions[("f", "g")].quantities["constraint"].value,
         np.broadcast_to(G.mean(axis=0), (2, 2)),
     )
 
@@ -114,7 +116,7 @@ def test_constraint_only_targets_apply_unrestricted_transforms_to_all_columns() 
     problem = optional_constraint_sphere_problem(constrained=True)
     archive = archive_from_rows(X, f=F[:, :1], g=G[:, :1])
     model = RecordingScaledModel()
-    manager = SingleSurrogateManager(model, targets=["g"], rows=AllRows())
+    manager = Single(model, targets=["g"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(1)):
         manager.fit(archive)
     seen = model.seen_y[0]
@@ -125,7 +127,7 @@ def test_constraint_only_targets_apply_unrestricted_transforms_to_all_columns() 
         default_transform: ClassVar = {}
 
     bare = BareRecorder().with_transform(f=StandardScaling())
-    manager = SingleSurrogateManager(bare, targets=["g"], rows=AllRows())
+    manager = Single(bare, targets=["g"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(2)):
         manager.fit(archive)
     seen = bare.seen_y[0]
@@ -137,7 +139,7 @@ def test_training_set_constraint_rows_remain_unscaled() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     archive = archive_from_rows(X, f=F[:, :1], g=G[:, :1])
     model = RecordingScaledModel()
-    manager = GlobalSurrogateManager(model, ConstraintObjectiveSet())
+    manager = Global(model, ConstraintObjective())
     with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
         manager.fit(archive)
     seen = model.seen_y[0]
@@ -158,7 +160,7 @@ def test_split_learning_groups_map_columns_to_problem_objective_numbers() -> Non
     g = np.array([[1.0], [2.0], [3.0], [4.0]])
     archive = _archive(X, f, g)
     model = IndependentRecordingModel().with_transform(f=StandardScaling(columns=(1,)))
-    manager = SingleSurrogateManager(model, targets=["g", "f"], rows=AllRows())
+    manager = Single(model, targets=["g", "f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(4)):
         manager.fit(archive)
     groups = [array.ravel() for array in model.seen_y]
@@ -193,12 +195,12 @@ def test_accuracy_is_measured_only_on_objective_targets_in_any_order(
     targets: list[str],
 ) -> None:
     problem, archive = _accuracy_archive()
-    model = SklearnGPRSurrogate(optimizer=None, random_state=0)
-    manager = SingleSurrogateManager(
+    model = SklearnGPR(optimizer=None, random_state=0)
+    manager = Single(
         model,
         targets=targets,
         rows=AllRows(),
-        accuracy_evaluator=LOOAccuracyEvaluator(),
+        accuracy_evaluator=LOO(),
     )
     with standalone(manager, problem=problem, rng=np.random.default_rng(5)):
         manager.fit(archive)
@@ -209,9 +211,9 @@ def test_accuracy_is_measured_only_on_objective_targets_in_any_order(
     assert accuracy is not None
     assert accuracy.n_samples == len(archive)
     assert accuracy.metrics["spearman"] > 0.9
-    assert np.isfinite(prediction.channels["objective"].value).all()
+    assert np.isfinite(prediction.quantities["objective"].value).all()
     if targets != ["f"]:
-        assert np.isfinite(prediction.channels["constraint"].value).all()
+        assert np.isfinite(prediction.quantities["constraint"].value).all()
 
 
 def test_accuracy_and_predictions_do_not_depend_on_target_order() -> None:
@@ -219,12 +221,12 @@ def test_accuracy_and_predictions_do_not_depend_on_target_order() -> None:
     candidates = np.array([[0.0, 0.0], [0.1, 0.2]])
     results = {}
     for order in (["f", "g"], ["g", "f"]):
-        model = SklearnGPRSurrogate(optimizer=None, random_state=0)
-        manager = SingleSurrogateManager(
+        model = SklearnGPR(optimizer=None, random_state=0)
+        manager = Single(
             model,
             targets=order,
             rows=AllRows(),
-            accuracy_evaluator=LOOAccuracyEvaluator(),
+            accuracy_evaluator=LOO(),
         )
         with standalone(manager, problem=problem, rng=np.random.default_rng(6)):
             manager.fit(archive)
@@ -235,10 +237,10 @@ def test_accuracy_and_predictions_do_not_depend_on_target_order() -> None:
     assert first[0].n_samples == second[0].n_samples
     for metric, value in first[0].metrics.items():
         assert second[0].metrics[metric] == pytest.approx(value, rel=1e-12, abs=1e-12)
-    for channel in ("objective", "constraint"):
+    for quantity in ("objective", "constraint"):
         np.testing.assert_allclose(
-            first[1].channels[channel].value,
-            second[1].channels[channel].value,
+            first[1].quantities[quantity].value,
+            second[1].quantities[quantity].value,
         )
 
 
@@ -270,14 +272,14 @@ def _missing_accuracy_archive() -> tuple[Problem, Archive, np.ndarray, np.ndarra
 def test_accuracy_on_missing_targets_uses_common_rows_in_every_order() -> None:
     problem, archive, held_x, held_y = _missing_accuracy_archive()
     evaluators = [
-        ("loo", lambda: LOOAccuracyEvaluator()),
-        ("held", lambda: HeldOutAccuracyEvaluator(held_x, held_y)),
+        ("loo", lambda: LOO()),
+        ("held", lambda: HeldOut(held_x, held_y)),
     ]
     for name, make_evaluator in evaluators:
         results: dict[tuple[str, ...], Any] = {}
         for order in (("f",), ("f", "g"), ("g", "f")):
-            manager = SingleSurrogateManager(
-                SklearnGPRSurrogate(optimizer=None, random_state=0),
+            manager = Single(
+                SklearnGPR(optimizer=None, random_state=0),
                 targets=list(order),
                 rows=AllRows(),
                 accuracy_evaluator=make_evaluator(),
@@ -307,7 +309,7 @@ def test_no_common_objective_rows_reports_empty_accuracy() -> None:
         np.array([[0.0, 0.0], [1.0, 1.0]]),
         np.array([[1.0, np.nan], [np.nan, 2.0]]),
     )
-    manager = SingleSurrogateManager(
+    manager = Single(
         IndependentRecordingModel(),
         targets=["f"],
         rows=AllRows(),
@@ -326,7 +328,7 @@ def test_no_common_objective_rows_reports_empty_accuracy() -> None:
 def test_relearning_for_accuracy_calls_post_fit_like_the_first_fit() -> None:
     problem, archive = _accuracy_archive()
     model = PostFitRecordingModel()
-    manager = SingleSurrogateManager(
+    manager = Single(
         model,
         targets=["f", "g"],
         rows=AllRows(),
@@ -348,7 +350,7 @@ def test_no_objective_columns_reports_empty_accuracy() -> None:
         ub=[1.0, 1.0],
     )
     archive = archive_with_columns(np.array([[0.0, 0.0], [1.0, 1.0]]), np.empty((2, 0)))
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingScaledModel().with_transform(f=None),
         targets=["f"],
         rows=AllRows(),

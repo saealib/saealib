@@ -1,0 +1,7 @@
+schema_version: 2
+initializer:
+  type: saealib.initializers.initializer.SobolInitializer
+  params:
+    n_init_archive: 4
+    n_init_population: 3
+    seed: null

@@ -13,24 +13,23 @@ from _support.problems import callable_sphere_problem, weighted_permutation_prob
 from _support.strategy_builders import genome_ga
 
 from saealib import (
-    DirectStrategy,
-    Initializer,
     Optimizer,
     Problem,
     ReplaceComponent,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.callback import PostAskEvent
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
-from saealib.initializers import GenomeInitializer
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Genome, Initializer
 from saealib.population import (
     PermutationBatch,
     Population,
     PopulationAttribute,
 )
+from saealib.strategy import Direct
 
 
 def _problem() -> Problem:
@@ -195,7 +194,7 @@ def test_archive_views_expose_read_only_snapshot_reads(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Inspector()),
+        strategy=Direct(1, algorithm=Inspector()),
         initializer=_RowsInitializer([[0.2, 0.3], [0.7, 0.8]]),
         termination=max_gen(2),
     )
@@ -236,7 +235,7 @@ def test_archive_view_extract_keeps_captured_schema_after_column_changes(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Capture()),
+        strategy=Direct(1, algorithm=Capture()),
         initializer=_RowsInitializer(
             [[0.2, 0.3]], marker=np.array([11], dtype=np.int64)
         ),
@@ -269,7 +268,7 @@ def test_observation_views_expose_get_columns_and_repr(
 ) -> None:
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=_Steady()),
+        strategy=Direct(1, algorithm=_Steady()),
         initializer=_RowsInitializer([[0.2, 0.3], [0.7, 0.8]]),
         termination=max_gen(1),
     )
@@ -365,7 +364,7 @@ def test_uncopyable_object_cells_are_refused_when_copied(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Probe()),
+        strategy=Direct(1, algorithm=Probe()),
         initializer=_StoredLabels(
             [[0.2, 0.3], [0.7, 0.8]],
             label=np.array([_ConditionalCopy(), _ConditionalCopy()], dtype=object),
@@ -405,8 +404,8 @@ def test_published_view_extract_keeps_permutation_genomes(
     problem = weighted_permutation_problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=genome_ga()),
-        initializer=GenomeInitializer(4, 3),
+        strategy=Direct(1, algorithm=genome_ga()),
+        initializer=Genome(4, 3),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -429,7 +428,7 @@ def test_role_event_outside_a_trial_lists_published_named_archives(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=EventSteady()),
+        strategy=Direct(1, algorithm=EventSteady()),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
@@ -500,7 +499,7 @@ def test_archive_view_keeps_schema_after_live_columns_change(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=SchemaChanging()),
+        strategy=Direct(1, algorithm=SchemaChanging()),
         initializer=_RowsInitializer(
             [[0.2, 0.3]], marker=np.array([5], dtype=np.int64)
         ),
@@ -517,7 +516,7 @@ def test_extending_from_published_views_points_to_extract(
 ) -> None:
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=_Steady()),
+        strategy=Direct(1, algorithm=_Steady()),
         initializer=_RowsInitializer([[0.2, 0.3], [0.7, 0.8]]),
         termination=max_gen(1),
     )

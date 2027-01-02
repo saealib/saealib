@@ -55,29 +55,28 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.crossover.crossover import Crossover
+from saealib.crossover import Crossover
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution._driver import _Runtime
-from saealib.execution._events import (
-    register_role_event,
-    unregister_role_event,
-)
-from saealib.execution.driving import (
+from saealib.execution._event_delivery import register_role_event, unregister_role_event
+from saealib.execution._step_execution import _Runtime
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.initializers import (
-    GenomeInitializer,
-    RandomInitializer,
+from saealib.initializer import (
+    Genome,
+    Random,
 )
-from saealib.mutation.mutation import Mutation
-from saealib.surrogate import (
-    CompositeSurrogateManager,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    RBFSurrogate,
+from saealib.mutation import Mutation
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import (
+    Composite,
+    Global,
+    Local,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.termination import max_gen
 
 
@@ -91,7 +90,7 @@ class CustomEvent(Event):
 def _initialized_runtime() -> _Runtime:
     root = Optimizer(
         strategy=ScriptedStrategy(),
-        initializer=RandomInitializer(6, 4, seed=5),
+        initializer=Random(6, 4, seed=5),
         termination=max_gen(2),
     )
     return _runtime_configured(
@@ -135,7 +134,7 @@ def test_step_zero_translated_events_and_run_start_order() -> None:
 
 def test_initial_evaluation_start_is_skipped_without_an_x_column() -> None:
     _, runtime = recording_initializer_runtime(
-        GenomeInitializer(6, 3, seed=5), unweighted_permutation_problem()
+        Genome(6, 3, seed=5), unweighted_permutation_problem()
     )
     starts: list[InitialEvaluationStartEvent] = []
     ends: list[InitialEvaluationEndEvent] = []
@@ -389,7 +388,7 @@ def test_a_request_handler_registered_late_gets_no_stale_initial_request() -> No
 
 def test_local_manager_translates_one_fit_event_per_step() -> None:
     problem = _ib_problem()
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Local(RBF(Gaussian()))
     events: list[Any] = []
     with _ib_runtime(problem, individual_strategy(problem, manager=manager)) as runtime:
         for event_type in (
@@ -418,7 +417,7 @@ def test_local_manager_translates_one_fit_event_per_step() -> None:
 
 def test_local_manager_fit_event_fires_after_the_surrogate_is_fitted() -> None:
     problem = _ib_problem()
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    manager = Local(RBF(Gaussian()))
     predictions: list[Any] = []
     fit_calls: list[list[str]] = []
 
@@ -450,10 +449,10 @@ def test_local_manager_fit_event_fires_after_the_surrogate_is_fitted() -> None:
 
 def test_composite_manager_emits_one_fit_event() -> None:
     problem = _ib_problem()
-    manager = CompositeSurrogateManager(
+    manager = Composite(
         {
-            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "aux": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "objective": Global(RBF(Gaussian())),
+            "aux": Global(RBF(Gaussian())),
         }
     )
     events: list[Any] = []
@@ -805,7 +804,7 @@ def test_genome_ga_ask_emits_no_post_ask_event() -> None:
             n_offspring=2,
             algorithm=genome_algorithm(problem),
         ),
-        initializer=GenomeInitializer(6, 3, seed=5),
+        initializer=Genome(6, 3, seed=5),
     )
     asked: list[Any] = []
     events: list[PostAskEvent] = []

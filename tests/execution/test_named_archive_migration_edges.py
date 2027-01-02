@@ -16,19 +16,19 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    DirectStrategy,
-    Initializer,
     Optimizer,
     Problem,
     ReplaceComponent,
-    SerialEvaluator,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import Component
+from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
+from saealib.strategy import Direct
 
 
 def _problem() -> Problem:
@@ -81,7 +81,7 @@ def test_changed_declaration_cannot_use_an_evaluation_column_name(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=_Steady()),
+        strategy=Direct(1, algorithm=_Steady()),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
@@ -120,7 +120,7 @@ def test_structured_dtype_columns_with_object_fields_are_recorded(
     strategy.columns = StructuredColumns()
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=strategy),
+        strategy=Direct(1, algorithm=strategy),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(1),
     )
@@ -161,7 +161,7 @@ def test_object_columns_with_shape_are_recorded_in_evaluations(
     initial[0, 1] = {"k": 1}
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Shaped()),
+        strategy=Direct(1, algorithm=Shaped()),
         initializer=_RowsInitializer([[0.2, 0.3]], obj=initial),
         termination=max_gen(1),
     )
@@ -201,7 +201,7 @@ def test_uncopyable_initial_object_cell_is_refused(
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(1, algorithm=Labelled()),
+        strategy=Direct(1, algorithm=Labelled()),
         initializer=LockInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
@@ -250,14 +250,14 @@ def test_failed_evaluation_uses_an_array_column_default(
             lb=[0.0, 0.0],
             ub=[1.0, 1.0],
         ),
-        strategy=DirectStrategy(1, algorithm=ArrayDefault()),
+        strategy=Direct(1, algorithm=ArrayDefault()),
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(1),
     )
     with checked_runtime(
         optimizer,
         seed=0,
-        evaluator=SerialEvaluator(on_failure="skip"),
+        evaluator=Serial(on_failure="skip"),
     ) as runtime:
         runtime.run()
         evaluations = runtime.optimizer.observation.archives["evaluations"]

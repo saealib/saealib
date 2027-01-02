@@ -75,6 +75,8 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
+from saealib._component_names import _class_path, _component_name
+from saealib._migration import _check_member, _old_registered_guidance
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
 from saealib.component._transforms import _given_steps, _own_setting, _store_setting
@@ -103,9 +105,7 @@ _REQUIRED_IMPORTABLE_ATTRIBUTE: Final = "_required_importable_parameters"
 _EXTERNAL_CONFIGURATION: Final = "_external_configuration"
 _NOT_CAPTURED: Final = "configuration_not_captured"
 _CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
-_CLASS_MODULE: Final = type.__dict__["__module__"]
 _CLASS_MRO: Final = type.__dict__["__mro__"]
-_CLASS_QUALNAME: Final = type.__dict__["__qualname__"]
 _GETSET_DESCRIPTOR: Final = types.GetSetDescriptorType
 _FUNCTION_TYPES: Final = (types.FunctionType, types.BuiltinFunctionType)
 _MISSING: Final = object()
@@ -155,11 +155,7 @@ def _mro_has(cls: type, candidate: type) -> bool:
 
 def _type_name(cls: type) -> str:
     """Return the qualified name of a type, with its module."""
-    module = _CLASS_MODULE.__get__(cls)
-    if type(module) is not str or not module:
-        module = ""
-    qualname = _CLASS_QUALNAME.__get__(cls)
-    return f"{module}.{qualname}"
+    return _class_path(cls)
 
 
 def _namespace_entry(namespace: Mapping[str, Any], name: str) -> Any:
@@ -264,7 +260,7 @@ def _recordable_parameters(
 
 def _is_problem(value: Any) -> bool:
     """Return whether *value* is a Problem kept by reference in a record."""
-    from saealib.problem.problem import Problem
+    from saealib.problem._problem import Problem
 
     return isinstance(value, Problem)
 
@@ -741,20 +737,20 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
     record = _construction_of(component)
     if record is None:
         raise ValidationError(
-            f"{_type_name(type(component))} has no construction record, so its "
+            f"{_component_name(type(component))} has no construction record, so its "
             "arguments cannot be rebuilt"
         )
     cls = type(component)
     signature = _init_signature(cls)
     if signature is None:
         raise ValidationError(
-            f"{_type_name(cls)} has no constructor signature to rebuild from"
+            f"{_component_name(cls)} has no constructor signature to rebuild from"
         )
     parameters = _recordable_parameters(signature)
     recorded = {argument.name: argument for argument in record.arguments}
     if name not in {parameter.name for parameter in parameters} or name not in recorded:
         raise ValidationError(
-            f"{_type_name(cls)} does not take the constructor argument {name!r}"
+            f"{_component_name(cls)} does not take the constructor argument {name!r}"
         )
     arguments: list[Any] = []
     keywords: dict[str, Any] = {}
@@ -765,13 +761,13 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         else:
             if parameter_name not in recorded:
                 raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"{_component_name(cls)} cannot be rebuilt for {name!r}: its "
                     f"constructor parameter {parameter_name!r} was not recorded"
                 )
             found, live = _live_public_argument(component, parameter_name)
             if not found:
                 raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"{_component_name(cls)} cannot be rebuilt for {name!r}: its "
                     f"constructor parameter {parameter_name!r} has no readable "
                     "public attribute, so the construction record cannot be "
                     "mapped to the public configuration"
@@ -789,7 +785,7 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         elif kind is inspect.Parameter.VAR_POSITIONAL:
             if type(supplied) is not list and type(supplied) is not tuple:
                 raise ValidationError(
-                    f"{_type_name(cls)} takes {parameter_name!r} as a sequence"
+                    f"{_component_name(cls)} takes {parameter_name!r} as a sequence"
                 )
             arguments.extend(supplied)
         elif kind is inspect.Parameter.KEYWORD_ONLY:
@@ -797,11 +793,11 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         else:
             if type(supplied) is not dict:
                 raise ValidationError(
-                    f"{_type_name(cls)} takes {parameter_name!r} as a dictionary"
+                    f"{_component_name(cls)} takes {parameter_name!r} as a dictionary"
                 )
             keywords.update(supplied)
     rebuilt = cls(*arguments, **keywords)
-    from saealib.execution.driving import Optimizer
+    from saealib.execution.optimizer import Optimizer
 
     if isinstance(component, Optimizer):
         held = getattr(component, "_shared_values", None)
@@ -810,7 +806,8 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
 
             if not _same_shared_values(getattr(rebuilt, "_shared_values", None), held):
                 raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its shared "
+                    f"{_component_name(cls)} "
+                    f"cannot be rebuilt for {name!r}: its shared "
                     "values would change"
                 )
     _store_setting(rebuilt, _own_setting(component))
@@ -1025,7 +1022,7 @@ def _encode_plain(value: Any) -> bytes:
         pairs.sort()
         return _frame(b"dict", *[part for pair in pairs for part in pair])
     raise ValidationError(
-        f"A spec value of type {_type_name(value_type)} is not plain data"
+        f"A spec value of type {_component_name(value_type)} is not plain data"
     )
 
 
@@ -1205,7 +1202,7 @@ def _external_value(
 ) -> _Value:
     """Return the canonical value of an external value whose hook answered."""
     label = (
-        f"{_type_name(component_type)} at {_position_label(position)} "
+        f"{_component_name(component_type)} at {_position_label(position)} "
         f"argument {parameter!r}"
     )
     if type(configured) is not tuple or len(configured) != 2:
@@ -1622,10 +1619,11 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
     for position in tree:
         component = tree[position]
         class_name = _type_name(type(component))
+        message_name = _component_name(type(component))
         required_importable = _required_importable_parameters(type(component))
         record = _construction_of(component)
         if record is None:
-            diagnostics.append(_uncaptured(position, class_name))
+            diagnostics.append(_uncaptured(position, message_name))
             entries.append(
                 ConfigurationEntry(
                     position=position,
@@ -1793,6 +1791,8 @@ class Configuration:
             value is ``{"opaque": type name}``, an external value is
             ``{"external": descriptor}``, and every other value is one tagged
             mapping such as ``{"int": 1}`` or ``{"dict": [[key, value]]}``.
+            A configuration spec has no schema version and is separate from
+            saved presets: it accepts only current public class paths.
 
         Raises
         ------
@@ -2017,9 +2017,14 @@ def _import_symbol(identity: str) -> Any:
                 found = getattr(found, name)
         except AttributeError as error:
             raise ValidationError(
-                f"{identity!r} does not name an object of its module"
+                f"{identity!r} does not name an object of its module: {error}"
             ) from error
         return found
+    guidance = _old_registered_guidance(identity)
+    if guidance is not None:
+        raise ValidationError(
+            f"{identity!r} does not name an importable module; {guidance}."
+        )
     raise ValidationError(f"{identity!r} does not name an importable module")
 
 
@@ -2167,13 +2172,15 @@ def _call_arguments(
     """Return the call arguments one decoded parameter mapping describes."""
     signature = _init_signature(cls)
     if signature is None:
-        raise ValidationError(f"{_type_name(cls)} has no signature to build from")
+        raise ValidationError(f"{_component_name(cls)} has no signature to build from")
     parameters = _recordable_parameters(signature)
     names = {parameter.name for parameter in parameters}
     unknown = sorted(set(params) - names)
     if unknown:
+        for parameter_name in unknown:
+            _check_member(cls, parameter_name, "parameter")
         raise ValidationError(
-            f"{_type_name(cls)} does not take the parameter {unknown[0]!r}"
+            f"{_component_name(cls)} does not take the parameter {unknown[0]!r}"
         )
     args: list[Any] = []
     kwargs: dict[str, Any] = {}
@@ -2188,7 +2195,9 @@ def _call_arguments(
             elif parameter.default is not inspect.Parameter.empty:
                 args.append(parameter.default)
             else:
-                raise ValidationError(f"{_type_name(cls)} needs the parameter {name!r}")
+                raise ValidationError(
+                    f"{_component_name(cls)} needs the parameter {name!r}"
+                )
             continue
         if name not in params:
             continue
@@ -2234,7 +2243,9 @@ def build_from_spec(spec: Any) -> Component:
     ----------
     spec : dict
         Spec in the shape ``{"type": "module.QualName", "params": {name: value}}``
-        as `Configuration.to_spec` returns it.
+        as `Configuration.to_spec` returns it. A configuration spec has no
+        schema version and is separate from saved presets; it resolves only
+        current public class paths.
 
     Returns
     -------

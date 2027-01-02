@@ -14,46 +14,49 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib import (
-    GA,
-    BoundReinit,
-    CrossoverSBX,
-    DirectStrategy,
-    EHVIAcquisition,
-    MeanPrediction,
-    MutationPolynomial,
-    NSGA3Comparator,
     Optimizer,
-    ParEGOAcquisition,
-    ParetoComparator,
     Population,
     PopulationAttribute,
-    ProbabilityOfFeasibility,
     Problem,
-    RandomInitializer,
-    SingleObjectiveComparator,
-    StochasticRanking,
-    TournamentSelection,
-    TruncationSelection,
     max_fe,
     max_steps,
     runtime_parameters,
     standalone,
 )
+from saealib.acquisition import (
+    EHVI,
+    MeanPrediction,
+    ParEGO,
+    ProbabilityOfFeasibility,
+)
+from saealib.algorithm import GA
+from saealib.comparator import (
+    NSGA3,
+    Pareto,
+    SingleObjective,
+)
+from saealib.comparator.constraint_rule import StochasticRanking
 from saealib.component import Component, updates
+from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import Progress
+from saealib.initializer import Random
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import Archive
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.repair import BoundReinit
+from saealib.strategy import Direct, Progress
+from saealib.surrogate import SurrogatePrediction
+from saealib.survivor_selection import Truncation
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
 
 
 def _ga(mutation: Any = None) -> GA:
     return GA(
-        CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20) if mutation is None else mutation,
-        TournamentSelection(2),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=15),
+        Polynomial(eta=20) if mutation is None else mutation,
+        Tournament(2),
+        Truncation(),
     )
 
 
@@ -175,7 +178,7 @@ class _BoomRoot(Component):
 
 
 def test_progress_cannot_be_assigned_or_deleted() -> None:
-    component = SingleObjectiveComparator()
+    component = SingleObjective()
     for change in (
         lambda: setattr(component, "progress", None),
         lambda: delattr(component, "progress"),
@@ -222,7 +225,7 @@ def test_progress_cannot_be_declared_by_an_updates_handler() -> None:
 
 def test_reading_progress_outside_a_run_raises_component_unbound() -> None:
     with pytest.raises(ConfigurationError) as refused:
-        SingleObjectiveComparator().progress
+        SingleObjective().progress
     assert refused.value.code == "component_unbound"
     assert "standalone" in str(refused.value)
 
@@ -235,7 +238,7 @@ def test_reading_progress_while_declaring_columns_is_refused(
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=ScaledStrategy(second=reader),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_steps(1),
     )
     with pytest.raises(ConfigurationError) as refused, checked_runtime(optimizer):
@@ -310,7 +313,7 @@ def test_standalone_unbinds_every_component_when_binding_fails_halfway() -> None
 
 
 def test_standalone_refuses_a_component_another_standalone_bound() -> None:
-    bound = SingleObjectiveComparator()
+    bound = SingleObjective()
     root = _BoomRoot(bound, Component())
     outer_rng = np.random.default_rng(1)
     inner_rng = np.random.default_rng(2)
@@ -345,8 +348,8 @@ def test_standalone_refuses_a_component_another_standalone_bound() -> None:
 def test_standalone_refuses_a_component_a_run_bound(checked_runtime: Any) -> None:
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga()),
+        initializer=Random(2, 2),
         termination=max_steps(1),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -406,12 +409,12 @@ def test_standalone_progress_values_are_built_on_every_read() -> None:
 def test_standalone_explicit_seed_matches_a_direct_call_whatever_the_rng() -> None:
     bounds = (np.full(2, -1.0), np.full(2, 1.0))
     candidates = np.array([[0.1, 0.2], [0.3, -0.4], [0.0, 0.0]])
-    direct = MutationPolynomial(eta=20).mutate_batch(
+    direct = Polynomial(eta=20).mutate_batch(
         candidates, bounds, rng=np.random.default_rng(5)
     )
     results = []
     for rng_seed in (1, 99):
-        mutation = MutationPolynomial(eta=20)
+        mutation = Polynomial(eta=20)
         mutation.seed = 5
         with standalone(mutation, rng=np.random.default_rng(rng_seed)):
             results.append(mutation.mutate_batch(candidates, bounds))
@@ -422,7 +425,7 @@ def test_standalone_explicit_seed_matches_a_direct_call_whatever_the_rng() -> No
 def test_a_mutation_reads_its_progress_inside_a_problem_free_standalone_block() -> None:
     seen: list[tuple[int, int, int, int]] = []
 
-    class RecordingMutation(MutationPolynomial):
+    class RecordingMutation(Polynomial):
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
         ) -> np.ndarray:
@@ -445,10 +448,10 @@ def test_a_mutation_reads_its_progress_inside_a_problem_free_standalone_block() 
         )
 
     ga = GA(
-        CrossoverSBX(prob=0.9, eta=15),
+        SBX(prob=0.9, eta=15),
         RecordingMutation(eta=20),
-        TournamentSelection(2),
-        TruncationSelection(),
+        Tournament(2),
+        Truncation(),
     )
     bounds = (np.full(2, -1.0), np.full(2, 1.0))
     candidates = np.array([[0.1, 0.2], [0.3, -0.4], [0.0, 0.0]])
@@ -461,7 +464,7 @@ def test_a_mutation_reads_its_progress_inside_a_problem_free_standalone_block() 
         decision_count=7,
     ):
         result = ga.mutation.mutate_batch(candidates, bounds)
-    expected = MutationPolynomial(eta=20).mutate_batch(
+    expected = Polynomial(eta=20).mutate_batch(
         candidates, bounds, rng=np.random.default_rng(5)
     )
     np.testing.assert_array_equal(result, expected)
@@ -471,8 +474,8 @@ def test_a_mutation_reads_its_progress_inside_a_problem_free_standalone_block() 
 def test_standalone_restores_remembered_directions(checked_runtime: Any) -> None:
     f = np.array([[1.0], [3.0], [2.0], [4.0]])
     pop = _population(f)
-    direct = SingleObjectiveComparator().sort_population(pop)
-    comparator = SingleObjectiveComparator()
+    direct = SingleObjective().sort_population(pop)
+    comparator = SingleObjective()
     with standalone(comparator, problem=_problem([1.0])):
         inside = comparator.sort_population(pop)
         assert inside.tolist() == direct[::-1].tolist()
@@ -480,7 +483,7 @@ def test_standalone_restores_remembered_directions(checked_runtime: Any) -> None
     assert comparator.direction is None
     assert "_last_direction" not in vars(comparator)
 
-    raised = SingleObjectiveComparator()
+    raised = SingleObjective()
     with (
         pytest.raises(RuntimeError, match="block failed"),
         standalone(raised, problem=_problem([1.0])),
@@ -489,7 +492,7 @@ def test_standalone_restores_remembered_directions(checked_runtime: Any) -> None
     np.testing.assert_array_equal(raised.sort_population(pop), direct)
     assert raised.direction is None
 
-    first = SingleObjectiveComparator()
+    first = SingleObjective()
     failed = _Holder(first, _Undictable())
     with (
         pytest.raises(RuntimeError, match="binding failed"),
@@ -501,9 +504,9 @@ def test_standalone_restores_remembered_directions(checked_runtime: Any) -> None
 
     optimizer = Optimizer(
         _problem([1.0]),
-        strategy=DirectStrategy(algorithm=_ga()),
-        comparator=SingleObjectiveComparator(),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga()),
+        comparator=SingleObjective(),
+        initializer=Random(2, 2),
         termination=max_steps(1),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -519,7 +522,7 @@ def test_standalone_restores_remembered_directions(checked_runtime: Any) -> None
 
 def test_standalone_validates_seed_and_rng_before_binding() -> None:
     for bad_seed in (-1, True, "bad", []):
-        component = MutationPolynomial(eta=20)
+        component = Polynomial(eta=20)
         component.seed = bad_seed
         with (
             pytest.raises(ConfigurationError) as refused,
@@ -531,7 +534,7 @@ def test_standalone_validates_seed_and_rng_before_binding() -> None:
             component.rng
         assert unbound.value.code == "component_unbound"
 
-    component = MutationPolynomial(eta=20)
+    component = Polynomial(eta=20)
     with (
         pytest.raises(ValidationError, match=r"numpy\.random\.Generator"),
         standalone(component, rng=5),
@@ -544,10 +547,8 @@ def test_standalone_validates_seed_and_rng_before_binding() -> None:
 
 def test_single_objective_comparator_matches_direct_call_without_a_problem() -> None:
     f = np.array([[1.0], [3.0], [2.0]])
-    direct = SingleObjectiveComparator().sort_population(
-        _population(f), direction=[1.0]
-    )
-    comparator = SingleObjectiveComparator()
+    direct = SingleObjective().sort_population(_population(f), direction=[1.0])
+    comparator = SingleObjective()
     with standalone(comparator):
         inside = comparator.sort_population(_population(f), direction=[1.0])
     np.testing.assert_array_equal(inside, direct)
@@ -555,14 +556,14 @@ def test_single_objective_comparator_matches_direct_call_without_a_problem() -> 
 
 def test_comparator_argument_direction_wins_over_the_standalone_problem() -> None:
     f = np.array([[1.0, 2.0], [3.0, 0.5], [2.0, 1.0]])
-    direct = ParetoComparator().sort_population(_population(f), direction=[1.0, -1.0])
-    with standalone(ParetoComparator(), problem=_problem([-1.0, -1.0])) as comparator:
+    direct = Pareto().sort_population(_population(f), direction=[1.0, -1.0])
+    with standalone(Pareto(), problem=_problem([-1.0, -1.0])) as comparator:
         by_argument = comparator.sort_population(_population(f), direction=[1.0, -1.0])
         by_problem = comparator.sort_population(_population(f))
     np.testing.assert_array_equal(by_argument, direct)
     np.testing.assert_array_equal(
         by_problem,
-        ParetoComparator().sort_population(_population(f), direction=[-1.0, -1.0]),
+        Pareto().sort_population(_population(f), direction=[-1.0, -1.0]),
     )
 
 
@@ -579,7 +580,7 @@ def test_nsga3_comparator_draws_from_the_standalone_rng_without_a_problem() -> N
     )
 
     def order(seed: int) -> np.ndarray:
-        comparator = NSGA3Comparator(refs)
+        comparator = NSGA3(refs)
         with standalone(comparator, rng=np.random.default_rng(seed)):
             return comparator.sort_population(_population(f))
 
@@ -598,13 +599,13 @@ def test_nsga3_comparator_seed_wins_over_the_standalone_rng() -> None:
             [0.5, 0.5],
         ]
     )
-    direct = NSGA3Comparator(refs, seed=42).sort_population(_population(f))
+    direct = NSGA3(refs, seed=42).sort_population(_population(f))
     orders = []
     for rng, problem in (
         (np.random.default_rng(1), None),
         (np.random.default_rng(99), _problem([-1.0, -1.0])),
     ):
-        comparator = NSGA3Comparator(refs, seed=42)
+        comparator = NSGA3(refs, seed=42)
         with standalone(comparator, rng=rng, problem=problem):
             orders.append(comparator.sort_population(_population(f)))
     for order in orders:
@@ -616,9 +617,7 @@ def test_stochastic_ranking_draws_from_the_standalone_rng_without_a_problem() ->
     cv = np.array([3.0, 0.0, 2.0, 0.0, 1.0, 0.0])
 
     def order(seed: int) -> np.ndarray:
-        comparator = SingleObjectiveComparator(
-            constraint_rule=StochasticRanking(pf=0.45)
-        )
+        comparator = SingleObjective(constraint_rule=StochasticRanking(pf=0.45))
         with standalone(comparator, rng=np.random.default_rng(seed)):
             return comparator.sort_population(_population(f, cv))
 
@@ -629,7 +628,7 @@ def test_stochastic_ranking_draws_from_the_standalone_rng_without_a_problem() ->
 def test_stochastic_ranking_seed_wins_over_the_standalone_rng() -> None:
     f = np.array([[0.0], [1.0], [2.0], [3.0], [4.0], [5.0]])
     cv = np.array([3.0, 0.0, 2.0, 0.0, 1.0, 0.0])
-    direct = SingleObjectiveComparator(
+    direct = SingleObjective(
         constraint_rule=StochasticRanking(pf=0.45, seed=3)
     ).sort_population(_population(f, cv))
     orders = []
@@ -637,9 +636,7 @@ def test_stochastic_ranking_seed_wins_over_the_standalone_rng() -> None:
         (np.random.default_rng(1), None),
         (np.random.default_rng(99), _problem([-1.0])),
     ):
-        comparator = SingleObjectiveComparator(
-            constraint_rule=StochasticRanking(pf=0.45, seed=3)
-        )
+        comparator = SingleObjective(constraint_rule=StochasticRanking(pf=0.45, seed=3))
         with standalone(comparator, rng=rng, problem=problem):
             orders.append(comparator.sort_population(_population(f, cv)))
     for order in orders:
@@ -668,11 +665,11 @@ def test_probability_of_feasibility_matches_direct_call_without_a_problem() -> N
     "build",
     [
         pytest.param(
-            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+            lambda: ParEGO(alpha=0.1, rng=np.random.default_rng(3)),
             id="parego",
         ),
         pytest.param(
-            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+            lambda: EHVI(n_samples=8, rng=np.random.default_rng(3)),
             id="ehvi",
         ),
     ],
@@ -684,7 +681,7 @@ def test_constructor_rng_acquisitions_match_direct_calls_without_a_problem(
     prediction = _prediction(2, std=True)
 
     def run(acquisition: Any) -> Any:
-        if isinstance(acquisition, ParEGOAcquisition):
+        if isinstance(acquisition, ParEGO):
             return acquisition.compute_reference(archive)
         reference = acquisition.compute_reference(archive)
         return acquisition.score(prediction, reference)
@@ -709,8 +706,8 @@ def test_parego_evaluate_matches_direct_call_without_a_problem() -> None:
             rng=np.random.default_rng(0),
         ).scores
 
-    direct = evaluate(ParEGOAcquisition(alpha=0.1))
-    acquisition = ParEGOAcquisition(alpha=0.1)
+    direct = evaluate(ParEGO(alpha=0.1))
+    acquisition = ParEGO(alpha=0.1)
     with standalone(acquisition):
         inside = evaluate(acquisition)
     np.testing.assert_array_equal(inside, direct)
@@ -762,9 +759,9 @@ def test_comparator_keeps_the_last_direction_inside_a_problem_free_block(
     f = np.array([[1.0, 3.0], [2.0, 1.0], [0.0, 2.0]])
     optimizer = Optimizer(
         _problem([1.0, -1.0]),
-        strategy=DirectStrategy(algorithm=_ga()),
-        comparator=ParetoComparator(),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(algorithm=_ga()),
+        comparator=Pareto(),
+        initializer=Random(2, 2),
         termination=max_steps(1),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -776,9 +773,7 @@ def test_comparator_keeps_the_last_direction_inside_a_problem_free_block(
     np.testing.assert_array_equal(inside, direct)
     assert (
         inside.tolist()
-        == ParetoComparator()
-        .sort_population(_population(f), direction=[1.0, -1.0])
-        .tolist()
+        == Pareto().sort_population(_population(f), direction=[1.0, -1.0]).tolist()
     )
 
 
@@ -795,9 +790,9 @@ def test_acquisition_argument_direction_wins_over_the_standalone_problem() -> No
             direction=direction,
         ).scores
 
-    direct = scores(ParEGOAcquisition(alpha=0.1), [1.0, 1.0])
-    problem_direct = scores(ParEGOAcquisition(alpha=0.1), [-1.0, -1.0])
-    acquisition = ParEGOAcquisition(alpha=0.1)
+    direct = scores(ParEGO(alpha=0.1), [1.0, 1.0])
+    problem_direct = scores(ParEGO(alpha=0.1), [-1.0, -1.0])
+    acquisition = ParEGO(alpha=0.1)
     with standalone(acquisition, problem=_problem([-1.0, -1.0])):
         by_argument = scores(acquisition, [1.0, 1.0])
         by_problem = scores(acquisition, None)
@@ -806,7 +801,7 @@ def test_acquisition_argument_direction_wins_over_the_standalone_problem() -> No
 
 
 def test_with_transform_is_available_inside_a_problem_free_block() -> None:
-    mutation = MutationPolynomial(eta=20)
+    mutation = Polynomial(eta=20)
     with standalone(mutation, rng=np.random.default_rng(0)):
         assert mutation.with_transform(x=None) is mutation
 
@@ -828,7 +823,7 @@ def test_problem_free_standalone_call_warns_for_with_transform_like_direct() -> 
 
 
 def test_progress_ratio_is_capped_at_one_and_is_one_without_budget() -> None:
-    class RatioMutation(MutationPolynomial):
+    class RatioMutation(Polynomial):
         reads = ("progress.max_fe", "progress.ratio")
 
     mutation = RatioMutation(eta=20)
@@ -849,7 +844,7 @@ def test_progress_ratio_is_capped_at_one_and_is_one_without_budget() -> None:
 
 
 def test_unknown_progress_refuses_reads_but_repr_equality_and_copies_work() -> None:
-    class ProgressReading(MutationPolynomial):
+    class ProgressReading(Polynomial):
         reads = ("progress.max_fe", "progress.ratio")
 
     mutation = ProgressReading(eta=20)
@@ -888,14 +883,14 @@ def test_retired_reads_max_fe_is_refused_with_its_replacement() -> None:
 def test_reads_property_is_checked_before_the_run(
     checked_runtime: Any,
 ) -> None:
-    class PropertyReads(MutationPolynomial):
+    class PropertyReads(Polynomial):
         enabled = True
 
         @property
         def reads(self) -> tuple[str, ...]:
             return ("progress.max_fe",) if self.enabled else ()
 
-    class NonTuplePropertyReads(MutationPolynomial):
+    class NonTuplePropertyReads(Polynomial):
         @property
         def reads(self) -> Any:
             return 1
@@ -903,8 +898,8 @@ def test_reads_property_is_checked_before_the_run(
     def optimizer(mutation: Any, termination: Any) -> Optimizer:
         return Optimizer(
             _problem([-1.0]),
-            strategy=DirectStrategy(algorithm=_ga(mutation)),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_ga(mutation)),
+            initializer=Random(2, 2),
             termination=termination,
         )
 
@@ -927,12 +922,12 @@ def test_reads_property_is_checked_before_the_run(
         pass
     assert refused_non_tuple.value.code == "unknown_declared_value"
 
-    with checked_runtime(optimizer(MutationPolynomial(eta=20), max_steps(1)), seed=0):
+    with checked_runtime(optimizer(Polynomial(eta=20), max_steps(1)), seed=0):
         pass
 
 
 def test_standalone_max_fe_sets_the_bound_and_omitted_refuses_with_hint() -> None:
-    class ReadsMaxFe(MutationPolynomial):
+    class ReadsMaxFe(Polynomial):
         reads = ("progress.max_fe", "progress.ratio")
 
     mutation = ReadsMaxFe(eta=20)
@@ -957,7 +952,7 @@ def test_standalone_max_fe_sets_the_bound_and_omitted_refuses_with_hint() -> Non
 
 
 def test_standalone_validates_max_fe_like_a_problem_budget() -> None:
-    class BudgetMutation(MutationPolynomial):
+    class BudgetMutation(Polynomial):
         reads = ("progress.max_fe",)
 
     mutation = BudgetMutation(eta=20)

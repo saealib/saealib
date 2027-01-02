@@ -20,15 +20,10 @@ from _support.strategy_builders import baseline_ga, individual_strategy
 from _support.strategy_nodes import RefillingStrategy, ScaledStrategy
 
 from saealib import (
-    DirectStrategy,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
-    RandomInitializer,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
@@ -36,7 +31,7 @@ from saealib.callback import (
     RunStartEvent,
 )
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import (
     ConfigurationError,
@@ -44,16 +39,23 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import (
+    LHS,
+    Random,
+)
+from saealib.mutation import Uniform
+from saealib.strategy import (
+    Direct,
+    IndividualBased,
+)
 
 
 def _optimizer(strategy: Any = None, generations: int = 4) -> Optimizer:
     return Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=(
-            DirectStrategy(3, algorithm=baseline_ga()) if strategy is None else strategy
-        ),
-        initializer=RandomInitializer(6, 4),
+        strategy=(Direct(3, algorithm=baseline_ga()) if strategy is None else strategy),
+        initializer=Random(6, 4),
         termination=max_gen(generations),
     )
 
@@ -170,7 +172,7 @@ def test_the_commands_are_corrected_and_asked_for_again() -> None:
         assert set(committed) >= {"strategy.algorithm", "strategy.acquisition"}
         placed = _strategy(runtime)
         assert placed.evaluation_ratio == 0.5
-        assert isinstance(placed.algorithm.mutation, MutationUniform)
+        assert isinstance(placed.algorithm.mutation, Uniform)
 
 
 def test_a_parameter_that_rebuilds_its_component_is_asked_for_again() -> None:
@@ -185,9 +187,7 @@ def test_a_parameter_that_rebuilds_its_component_is_asked_for_again() -> None:
         parameter, replacement = refused.value.commands
         assert parameter == SetParameter("strategy", "n_offspring", 2)
         runtime.request(parameter)
-        runtime.request(
-            ReplaceComponent(replacement.position, MutationUniform(prob_var=0.1))
-        )
+        runtime.request(ReplaceComponent(replacement.position, Uniform(prob_var=0.1)))
         runtime.step()
         assert _strategy(runtime).n_offspring == 2
         assert _strategy(runtime).algorithm.mutation.prob_var == 0.1
@@ -219,7 +219,7 @@ def test_two_wrong_commands_are_both_corrected_before_the_next_step() -> None:
 
 def test_a_reason_below_the_requested_place_leads_to_its_command() -> None:
     problem = sphere_problem_bounded_by_five()
-    incomplete = IndividualBasedStrategy(
+    incomplete = IndividualBased(
         0.5, algorithm=baseline_ga(), acquisition=MeanPrediction()
     )
     with _optimizer().create_runtime(seed=1, on_rejection="stop") as runtime:
@@ -241,7 +241,7 @@ def test_a_reason_below_the_requested_place_leads_to_its_command() -> None:
                 command = ReplaceComponent("strategy", individual_strategy(problem))
             runtime.request(command)
         assert runtime.step() is StepStatus.ADVANCED
-        assert isinstance(_strategy(runtime), IndividualBasedStrategy)
+        assert isinstance(_strategy(runtime), IndividualBased)
         runtime.run()
         assert runtime.result().gen == 3
 
@@ -419,7 +419,7 @@ def test_an_initializer_change_after_the_first_step_is_refused(path: str) -> Non
         runtime.step()
         with pytest.raises(ConfigurationError) as refused:
             if path == "request":
-                runtime.request(ReplaceComponent("initializer", LHSInitializer(6, 4)))
+                runtime.request(ReplaceComponent("initializer", LHS(6, 4)))
             elif path == "parameter":
                 runtime.request(SetParameter("initializer", "n_init_archive", 9))
             else:
@@ -439,7 +439,7 @@ def test_an_initializer_change_before_the_first_step_takes_effect() -> None:
 
 def test_an_initializer_change_during_the_first_step_is_refused() -> None:
     with _optimizer().create_runtime(seed=1, on_rejection="stop") as runtime:
-        command = ReplaceComponent("initializer", LHSInitializer(6, 4))
+        command = ReplaceComponent("initializer", LHS(6, 4))
         runtime.callbacks.register(
             RunStartEvent, lambda event: runtime.request(command)
         )
@@ -608,7 +608,7 @@ def test_removing_a_child_runs_the_checks_of_its_parent(
 ) -> None:
     algorithm = baseline_ga()
     algorithm.guard = _NeedsItsTool([SlotComponent()])
-    optimizer = _optimizer(DirectStrategy(3, algorithm=algorithm))
+    optimizer = _optimizer(Direct(3, algorithm=algorithm))
     with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         guard = _strategy(runtime).algorithm.guard
@@ -625,7 +625,7 @@ def test_removing_a_child_runs_the_checks_of_its_parent(
 
 
 @runtime_parameters("limit")
-class _LimitedMutation(MutationUniform):
+class _LimitedMutation(Uniform):
     """Refuse the problem for one value of its parameter, and count the checks."""
 
     def __init__(self, limit: int = 1) -> None:
@@ -644,7 +644,7 @@ def test_a_problem_check_reads_the_values_in_effect_and_runs_once() -> None:
     place = "strategy.algorithm.mutation"
     algorithm = baseline_ga()
     algorithm.mutation = _LimitedMutation()
-    optimizer = _optimizer(DirectStrategy(3, algorithm=algorithm))
+    optimizer = _optimizer(Direct(3, algorithm=algorithm))
     with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         placed = _strategy(runtime).algorithm.mutation

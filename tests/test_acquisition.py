@@ -29,7 +29,6 @@ from scipy.stats import norm
 
 from saealib import (
     EqualityConstraint,
-    GradientRepair,
     InequalityConstraint,
     Problem,
     standalone,
@@ -37,7 +36,8 @@ from saealib import (
 from saealib.acquisition import (
     AcquisitionFunction,
     BatchExpectedImprovement,
-    CompositeAcquisition,
+    Composite,
+    CORSDistance,
     CORSReference,
     ExpectedImprovement,
     LowerConfidenceBound,
@@ -47,13 +47,14 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     gp_ucb_beta_schedule,
 )
-from saealib.acquisition.mean import CORSDistance
-from saealib.comparators import FeasibilityFirst, SingleObjectiveComparator
+from saealib.comparator import SingleObjective
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
+from saealib.repair import Gradient
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.manager import product_combine
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -550,7 +551,7 @@ def test_batch_ei_without_feasible_rows_preserves_validation_and_rng() -> None:
             )
         malformed = SurrogatePrediction(
             {
-                "objective": PredictionChannel(
+                "objective": PredictedQuantity(
                     np.zeros((2, 1)),
                     np.ones((2, 1)),
                     covariance=np.ones((2, 3)),
@@ -581,7 +582,7 @@ def test_ei_reference_ignores_comparator_eps_cv_relaxation() -> None:
     constraint = InequalityConstraint(lambda x: 0.0)
     problem = _constrained_problem([constraint])
     archive = _constrained_archive([([2.0], [-1.0], 0.0), ([0.0], [0.1], 0.1)])
-    comparator = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
+    comparator = SingleObjective(constraint_rule=FeasibilityFirst(eps_cv=1.0))
     assert comparator.sort_population(archive).tolist() == [1, 0]
     ei = ExpectedImprovement(xi=0.0)
     with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
@@ -594,13 +595,13 @@ def test_ei_times_pof_order_matches_pof_without_feasible_rows() -> None:
     problem = _constrained_problem([constraint])
     archive = _constrained_archive([([1.0], [1.0], 1.0), ([0.0], [2.0], 2.0)])
     prediction = SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(
+        quantities={
+            "objective": PredictedQuantity(
                 value=np.array([[1.0], [2.0], [3.0], [1.5]]),
                 std=np.array([[0.5], [0.5], [0.5], [0.5]]),
                 kind="objective",
             ),
-            "constraint": PredictionChannel(
+            "constraint": PredictedQuantity(
                 value=np.array([[-0.5], [0.5], [1.0], [0.0]]),
                 std=np.array([[0.4], [0.4], [0.4], [0.4]]),
                 kind="constraint",
@@ -608,7 +609,7 @@ def test_ei_times_pof_order_matches_pof_without_feasible_rows() -> None:
         }
     )
     candidates = np.zeros((4, 1))
-    composite = CompositeAcquisition(
+    composite = Composite(
         {
             "objective": ExpectedImprovement(xi=0.0),
             "constraint": ProbabilityOfFeasibility(),
@@ -622,7 +623,7 @@ def test_ei_times_pof_order_matches_pof_without_feasible_rows() -> None:
         pof = bound.acquisitions["constraint"]
         pof_scores = pof.evaluate(
             candidates,
-            prediction.select_channel("constraint"),
+            prediction.select_quantity("constraint"),
             archive,
             np.random.default_rng(0),
         ).scores
@@ -1929,7 +1930,7 @@ def test_components_refuse_violation_override_without_feasible_intervals(
 
     constraint = Custom(lambda x: float(x[0]))
     if component == "repair":
-        action = lambda: GradientRepair().repair(  # noqa: E731
+        action = lambda: Gradient().repair(  # noqa: E731
             np.array([1.0, 0.0]),
             constraints=[constraint],
             lb=np.full(2, -2.0),
@@ -1979,7 +1980,7 @@ def test_components_refuse_intervals_that_disagree_with_violation(
 
     constraint = Declared(lambda x: float(x[0]))
     if component == "repair":
-        action = lambda: GradientRepair().repair(  # noqa: E731
+        action = lambda: Gradient().repair(  # noqa: E731
             np.array([1.0, 0.0]),
             constraints=[constraint],
             lb=np.full(2, -2.0),
@@ -2055,8 +2056,8 @@ def test_feasibility_component_reads_intervals_once_per_score_call() -> None:
 
 def _prediction_with_kind(kind, value, std):
     return SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(
+        quantities={
+            "objective": PredictedQuantity(
                 value=np.asarray(value, dtype=float),
                 std=np.asarray(std, dtype=float),
                 kind=kind,

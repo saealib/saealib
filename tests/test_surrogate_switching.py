@@ -4,12 +4,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from saealib.surrogate.accuracy import SurrogateAccuracy
-from saealib.surrogate.switching import (
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
+from saealib.surrogate.switcher import (
     AccuracyBasedSurrogateSwitcher,
-    GenCtrlSwitcher,
-    ManagerSwitcher,
-    StrategySwitcher,
+    GenCtrl,
+    Manager,
+    Strategy,
 )
 
 # ---------------------------------------------------------------------------
@@ -32,14 +32,14 @@ def test_abc_is_abstract() -> None:
 
 
 # ---------------------------------------------------------------------------
-# ManagerSwitcher
+# Manager
 # ---------------------------------------------------------------------------
 
 
 class TestManagerSwitcher:
     def _make(self, threshold=0.5):
         primary, fallback = MagicMock(name="primary"), MagicMock(name="fallback")
-        sw = ManagerSwitcher(primary, fallback, threshold=threshold)
+        sw = Manager(primary, fallback, threshold=threshold)
         return primary, fallback, sw
 
     def test_returns_primary_above_threshold(self) -> None:
@@ -65,14 +65,14 @@ class TestManagerSwitcher:
 
     def test_custom_metric(self) -> None:
         primary, fallback = MagicMock(), MagicMock()
-        sw = ManagerSwitcher(primary, fallback, metric="r2", threshold=0.7)
+        sw = Manager(primary, fallback, metric="r2", threshold=0.7)
         high = SurrogateAccuracy(metrics={"r2": 0.9}, n_samples=5)
         low = SurrogateAccuracy(metrics={"r2": 0.5}, n_samples=5)
         assert sw.switch(high) is primary
         assert sw.switch(low) is fallback
 
     def test_defaults(self) -> None:
-        sw = ManagerSwitcher(MagicMock(), MagicMock())
+        sw = Manager(MagicMock(), MagicMock())
         assert sw.metric == "spearman"
         assert sw.threshold == 0.5
 
@@ -85,14 +85,14 @@ class TestManagerSwitcher:
 
 
 # ---------------------------------------------------------------------------
-# StrategySwitcher
+# Strategy
 # ---------------------------------------------------------------------------
 
 
 class TestStrategySwitcher:
     def _make(self, threshold=0.56):
         primary, fallback = MagicMock(name="ps"), MagicMock(name="ib")
-        sw = StrategySwitcher(primary, fallback, threshold=threshold)
+        sw = Strategy(primary, fallback, threshold=threshold)
         return primary, fallback, sw
 
     def test_returns_primary_above_threshold(self) -> None:
@@ -108,15 +108,15 @@ class TestStrategySwitcher:
         assert sw.switch(None) is fallback
 
     def test_default_threshold_is_056(self) -> None:
-        sw = StrategySwitcher(MagicMock(), MagicMock())
+        sw = Strategy(MagicMock(), MagicMock())
         assert sw.threshold == 0.56
 
     def test_default_metric_is_spearman(self) -> None:
-        sw = StrategySwitcher(MagicMock(), MagicMock())
+        sw = Strategy(MagicMock(), MagicMock())
         assert sw.metric == "spearman"
 
     def test_default_mid_is_none(self) -> None:
-        sw = StrategySwitcher(MagicMock(), MagicMock())
+        sw = Strategy(MagicMock(), MagicMock())
         assert sw.mid is None
         assert sw.mid_threshold is None
 
@@ -148,7 +148,7 @@ class TestStrategySwitcherThreeWay:
         primary = MagicMock(name="ps")
         fallback = MagicMock(name="ib")
         mid = MagicMock(name="gb")
-        sw = StrategySwitcher(
+        sw = Strategy(
             primary,
             fallback,
             threshold=threshold,
@@ -159,11 +159,11 @@ class TestStrategySwitcherThreeWay:
 
     def test_mid_without_mid_threshold_raises(self) -> None:
         with pytest.raises(ValueError):
-            StrategySwitcher(MagicMock(), MagicMock(), mid=MagicMock())
+            Strategy(MagicMock(), MagicMock(), mid=MagicMock())
 
     def test_mid_threshold_without_mid_raises(self) -> None:
         with pytest.raises(ValueError):
-            StrategySwitcher(MagicMock(), MagicMock(), mid_threshold=1.0)
+            Strategy(MagicMock(), MagicMock(), mid_threshold=1.0)
 
     def test_routes_to_fallback_below_threshold(self) -> None:
         _, fallback, _, sw = self._make()
@@ -199,64 +199,64 @@ class TestStrategySwitcherThreeWay:
 
 
 # ---------------------------------------------------------------------------
-# GenCtrlSwitcher
+# GenCtrl
 # ---------------------------------------------------------------------------
 
 
 class TestGenCtrlSwitcherInit:
     def test_invalid_update_rate_zero(self) -> None:
         with pytest.raises(ValueError):
-            GenCtrlSwitcher(update_rate=0.0)
+            GenCtrl(update_rate=0.0)
 
     def test_invalid_update_rate_above_one(self) -> None:
         with pytest.raises(ValueError):
-            GenCtrlSwitcher(update_rate=1.1)
+            GenCtrl(update_rate=1.1)
 
     def test_invalid_gm_min_negative(self) -> None:
         with pytest.raises(ValueError):
-            GenCtrlSwitcher(gm_min=-1)
+            GenCtrl(gm_min=-1)
 
     def test_invalid_gm_max_less_than_min(self) -> None:
         with pytest.raises(ValueError):
-            GenCtrlSwitcher(gm_max=2, gm_min=5)
+            GenCtrl(gm_max=2, gm_min=5)
 
 
 class TestGenCtrlSwitcherSwitch:
     def test_perfect_accuracy_returns_gm_max(self) -> None:
-        sw = GenCtrlSwitcher(gm_max=5, update_rate=1.0)
+        sw = GenCtrl(gm_max=5, update_rate=1.0)
         assert sw.switch(_acc(1.0)) == 5
 
     def test_worst_accuracy_returns_gm_min(self) -> None:
-        sw = GenCtrlSwitcher(gm_max=5, gm_min=0, update_rate=1.0)
+        sw = GenCtrl(gm_max=5, gm_min=0, update_rate=1.0)
         assert sw.switch(_acc(-1.0)) == 0
 
     def test_medium_accuracy_intermediate(self) -> None:
         # spearman=0.0 -> eps=0.5 -> quality=0.5 -> gm=5
-        sw = GenCtrlSwitcher(gm_max=10, update_rate=1.0)
+        sw = GenCtrl(gm_max=10, update_rate=1.0)
         assert sw.switch(_acc(0.0)) == 5
 
     def test_none_accuracy_does_not_change_state(self) -> None:
-        sw = GenCtrlSwitcher(gm_max=10, update_rate=1.0, initial_error=0.5)
+        sw = GenCtrl(gm_max=10, update_rate=1.0, initial_error=0.5)
         before = sw.smoothed_error
         sw.switch(None)
         assert sw.smoothed_error == before
 
     def test_smoothing_converges_to_gm_max(self) -> None:
-        sw = GenCtrlSwitcher(gm_max=10, update_rate=0.5)
+        sw = GenCtrl(gm_max=10, update_rate=0.5)
         for _ in range(30):
             result = sw.switch(_acc(1.0))
         assert result == 10
 
     def test_gm_min_clamp(self) -> None:
-        sw = GenCtrlSwitcher(gm_max=5, gm_min=2, update_rate=1.0)
+        sw = GenCtrl(gm_max=5, gm_min=2, update_rate=1.0)
         assert sw.switch(_acc(-1.0)) >= 2
 
     def test_gm_max_clamp(self) -> None:
-        sw = GenCtrlSwitcher(gm_max=3, update_rate=1.0)
+        sw = GenCtrl(gm_max=3, update_rate=1.0)
         assert sw.switch(_acc(1.0)) <= 3
 
     def test_smoothed_error_is_public(self) -> None:
-        sw = GenCtrlSwitcher(initial_error=0.3)
+        sw = GenCtrl(initial_error=0.3)
         assert sw.smoothed_error == 0.3
 
 
@@ -268,20 +268,21 @@ class TestGenCtrlSwitcherSwitch:
 @pytest.mark.parametrize(
     ("constructor", "replacement"),
     [
-        (lambda: ManagerSwitcher(MagicMock(), MagicMock()), "ThresholdController"),
+        (lambda: Manager(MagicMock(), MagicMock()), "controller.Threshold"),
         (
-            lambda: StrategySwitcher(MagicMock(), MagicMock()),
-            "ThresholdController",
+            lambda: Strategy(MagicMock(), MagicMock()),
+            "controller.Threshold",
         ),
-        (lambda: GenCtrlSwitcher(), "SmoothedController"),
+        (lambda: GenCtrl(), "controller.Smoothed"),
     ],
     ids=["manager", "strategy", "gen-ctrl"],
 )
 def test_the_concrete_switchers_name_their_controller_replacement(
     constructor, replacement: str
 ) -> None:
-    with pytest.warns(DeprecationWarning, match=replacement):
+    with pytest.warns(DeprecationWarning) as caught:
         constructor()
+    assert replacement in str(caught[0].message)
 
 
 @pytest.mark.parametrize(
@@ -304,7 +305,7 @@ def test_gen_ctrl_switcher_refuses_invalid_thresholds(options) -> None:
     from saealib.exceptions import ValidationError
 
     with pytest.raises(ValidationError):
-        GenCtrlSwitcher(**options)
+        GenCtrl(**options)
 
 
 def test_gen_ctrl_switcher_update_rate_message_names_its_range() -> None:
@@ -312,7 +313,7 @@ def test_gen_ctrl_switcher_update_rate_message_names_its_range() -> None:
 
     for bad in (0.0, -0.1, 1.1, float("nan"), float("inf"), True):
         with pytest.raises(ValidationError) as raised:
-            GenCtrlSwitcher(update_rate=bad)
+            GenCtrl(update_rate=bad)
         message = str(raised.value)
         assert "update_rate" in message
         assert "(0, 1]" in message

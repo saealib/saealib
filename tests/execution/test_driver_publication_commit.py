@@ -31,7 +31,7 @@ from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib.callback import (
     GenerationEndEvent,
     PostEvaluationEvent,
@@ -39,15 +39,14 @@ from saealib.callback import (
     RunEndEvent,
     RunStartEvent,
 )
-from saealib.evaluators import (
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationStatus,
 )
 from saealib.exceptions import EvaluationError, EvaluationFatalError
-from saealib.execution._driver import _Plan, _Publication, _Runtime
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
+from saealib.execution._step_execution import _Plan, _Publication, _Runtime
+from saealib.execution._true_evaluations import (
     _ClosingReason,
     _EvaluationLedger,
     _PlanTicket,
@@ -55,7 +54,7 @@ from saealib.execution._ledger import (
     _RetryFailure,
     _TicketState,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 class DistinctPlans(ScriptedStrategy):
@@ -1706,7 +1705,7 @@ def test_the_commit_stage_reraises_an_interrupt_with_its_own_type(
 
 
 def test_arrivals_and_suspended_failures_serialize_error_details_the_same() -> None:
-    from saealib.execution._ledger import (
+    from saealib.execution._true_evaluations import (
         _export_error_info,
         _export_retry_failure,
     )

@@ -13,9 +13,16 @@ from _support.run_components import (
     Script,
     Source,
 )
-from saealib import EvaluateRequest, ReplaceComponent, SetParameter, Transition
+from saealib import (
+    ReplaceComponent,
+    SetParameter,
+)
 from saealib.exceptions import EvaluationFatalError, ReplacementRejectedError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
+from saealib.transition import (
+    EvaluateRows,
+    Transition,
+)
 
 SOURCE = "strategy.source"
 PART = "strategy.source.part"
@@ -63,7 +70,7 @@ class Change:
             if self.fail == "before":
                 raise InjectedError("the transition failed before evaluating")
             ids = np.asarray(tctx.observation.population.get_array("id"))
-            script.outcomes.append((yield EvaluateRequest(ids)))
+            script.outcomes.append((yield EvaluateRows(ids)))
             if self.fail == "after":
                 raise InjectedError("the transition failed after evaluating")
 

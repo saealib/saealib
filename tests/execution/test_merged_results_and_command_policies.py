@@ -16,27 +16,27 @@ from saealib import (
     Islands,
     Optimizer,
     Problem,
-    RandomInitializer,
     ReplaceComponent,
     ReplaceInPopulation,
     ReplacementRejectedError,
-    SerialEvaluator,
     SetParameter,
-    Transition,
     ValidationError,
     max_gen,
     minimize,
     save_preset,
 )
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.comparators import SingleObjectiveComparator
-from saealib.component.position import Position
-from saealib.execution import same_evaluated_problem
+from saealib.comparator import SingleObjective
+from saealib.core import Position, same_evaluated_problem
+from saealib.evaluator import Serial
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driving import Proposal
-from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
+from saealib.experiment import AlgorithmEntry, ExperimentConfig, TrialSpec
+from saealib.initializer import Random
 from saealib.population import DenseVectorBatch, Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
+from saealib.transition import (
+    Transition,
+)
 
 
 def _sphere(x: np.ndarray) -> float:
@@ -90,7 +90,7 @@ def _make_island(problem: Problem, *, n_gen: int = 2) -> Optimizer:
     return Optimizer(
         problem,
         strategy=_DirectStrategy(),
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(n_gen),
     )
 
@@ -113,9 +113,7 @@ def test_empty_merged_children_chain_the_first_skipped_failure(
         problem=problem,
         migration_interval=0,
     )
-    with checked_runtime(
-        root, seed=1, evaluator=SerialEvaluator(on_failure="skip")
-    ) as runtime:
+    with checked_runtime(root, seed=1, evaluator=Serial(on_failure="skip")) as runtime:
         runtime.run()
         with pytest.warns(RuntimeWarning, match="no true answer") as recorded:
             result = runtime.result()
@@ -176,7 +174,7 @@ def test_result_enumeration_does_not_materialize_unused_template_or_history() ->
     problem = _make_problem()
     for unused_problem in (problem.derive(), _make_problem(_shifted_sphere)):
         with Container(problem, unused_problem).create_runtime(
-            seed=1, history_channels={re.compile(".*"): ("summary",)}
+            seed=1, record={re.compile(".*"): ("summary",)}
         ) as runtime:
             runtime.run()
             before_positions = set(runtime._runtime._tables.optimizations)
@@ -225,7 +223,7 @@ def test_replaced_island_does_not_inherit_original_object_or_duplicate_history()
     with root.create_runtime(
         seed=1,
         on_rejection="stop",
-        history_channels={re.compile(".*"): ("summary",)},
+        record={re.compile(".*"): ("summary",)},
     ) as runtime:
         _ = runtime.optimizer.islands[0].observation.step
         assert runtime.histories == ()
@@ -257,7 +255,7 @@ def test_rejected_transition_on_unused_child_leaves_no_history() -> None:
     with Container(problem).create_runtime(
         seed=1,
         on_rejection="stop",
-        history_channels={re.compile(".*"): ("summary",)},
+        record={re.compile(".*"): ("summary",)},
     ) as runtime:
         runtime.step()
         before = [str(entry.position) for entry in runtime.histories]
@@ -290,7 +288,7 @@ def test_ancestor_observation_tree_is_updated_before_commit_event() -> None:
         runtime.step()
         position = Position.parse("islands[0].comparator")
         old_comparator = runtime.optimizer.observation.tree[position]
-        replacement = SingleObjectiveComparator()
+        replacement = SingleObjective()
         seen: list[bool] = []
 
         def check(event: Any) -> None:
@@ -335,7 +333,7 @@ def test_replace_in_population_rejects_nan_evaluated_values_before_write() -> No
         [
             Optimizer(
                 problem.derive(),
-                initializer=RandomInitializer(6, 6),
+                initializer=Random(6, 6),
                 termination=max_gen(3),
             )
             for _ in range(2)
@@ -459,7 +457,7 @@ def test_optimizer_form_preset_runs_and_refuses_overlaps(tmp_path: Path) -> None
     root = Islands(
         [
             Optimizer(
-                initializer=RandomInitializer(6, 6),
+                initializer=Random(6, 6),
                 termination=max_gen(2),
             )
             for _ in range(2)

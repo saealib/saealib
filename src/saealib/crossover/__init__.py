@@ -1,29 +1,35 @@
-from saealib.crossover.crossover import (
+from saealib.crossover._crossover import (
+    SBX,
+    BLXAlpha,
+    Categorical,
     Crossover,
-    CrossoverBLXAlpha,
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
-    CrossoverOnePoint,
-    CrossoverSBX,
-    CrossoverTwoPoint,
-    CrossoverUniform,
-    PostCrossover,
+    IntegerSBX,
+    OnePoint,
+    Post,
+    TwoPoint,
+    Uniform,
 )
-from saealib.crossover.deap_crossover import DeapCrossover
-from saealib.crossover.order import OrderCrossover
-from saealib.crossover.pymoo_crossover import PymooCrossover
+from saealib.crossover._deap_crossover import Deap
+from saealib.crossover._order import Order
+from saealib.crossover._pymoo_crossover import Pymoo
 
 __all__ = [
+    "SBX",
+    "BLXAlpha",
+    "Categorical",
     "Crossover",
-    "CrossoverBLXAlpha",
-    "CrossoverCategorical",
-    "CrossoverIntegerSBX",
-    "CrossoverOnePoint",
-    "CrossoverSBX",
-    "CrossoverTwoPoint",
-    "CrossoverUniform",
-    "DeapCrossover",
-    "OrderCrossover",
-    "PostCrossover",
-    "PymooCrossover",
+    "Deap",
+    "IntegerSBX",
+    "OnePoint",
+    "Order",
+    "Post",
+    "Pymoo",
+    "TwoPoint",
+    "Uniform",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

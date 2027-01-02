@@ -27,7 +27,11 @@ from _support.population_builders import (
     typed_population,
 )
 
-from saealib.comparators import Dominator, EpsilonDominator, ParetoDominator
+from saealib.comparator.dominator import (
+    Dominator,
+    Epsilon,
+    Pareto,
+)
 from saealib.exceptions import ValidationError
 from saealib.population import (
     Archive,
@@ -1233,7 +1237,7 @@ class TestParetoMixinFastPathEquivalence:
 
     # -----------------------------------------------------------------------
     # 1. Randomized battery: both feasible/infeasible mixes, ties, boundary
-    #    cv==eps_cv, direction combinations, ParetoDominator/EpsilonDominator.
+    #    cv==eps_cv, direction combinations, Pareto/Epsilon.
     # -----------------------------------------------------------------------
     @pytest.mark.parametrize("n", [1, 2, 5, 20])
     @pytest.mark.parametrize("eps_cv", [0.0, 0.5])
@@ -1256,9 +1260,7 @@ class TestParetoMixinFastPathEquivalence:
             direction = np.ones(m)
         else:
             direction = np.array([1.0, -1.0, 1.0])
-        dominator: Dominator = (
-            ParetoDominator() if dominator_kind == "pareto" else EpsilonDominator(0.3)
-        )
+        dominator: Dominator = Pareto() if dominator_kind == "pareto" else Epsilon(0.3)
 
         # Fixed (not hash()-based) per-case seed: Python's hash() on str/tuple
         # is salted per-process (PYTHONHASHSEED), which would make a failing
@@ -1296,13 +1298,13 @@ class TestParetoMixinFastPathEquivalence:
         """Empty archive: comparison block is skipped entirely by both paths."""
         f_arr = np.zeros((0, 2))
         cv_arr = np.zeros(0)
-        _check_scenario(0, f_arr, cv_arr, np.array([1.0, 1.0]), 0.0, ParetoDominator())
+        _check_scenario(0, f_arr, cv_arr, np.array([1.0, 1.0]), 0.0, Pareto())
 
     def test_size_one(self) -> None:
         f_arr = np.array([[1.0, 1.0]])
         cv_arr = np.array([0.0])
-        _check_scenario(1, f_arr, cv_arr, np.array([2.0, 2.0]), 0.0, ParetoDominator())
-        _check_scenario(1, f_arr, cv_arr, np.array([0.5, 0.5]), 0.0, ParetoDominator())
+        _check_scenario(1, f_arr, cv_arr, np.array([2.0, 2.0]), 0.0, Pareto())
+        _check_scenario(1, f_arr, cv_arr, np.array([0.5, 0.5]), 0.0, Pareto())
 
     # -----------------------------------------------------------------------
     # 3. Schema without "f" and/or "cv" — fast path preconditions
@@ -1318,7 +1320,7 @@ class TestParetoMixinFastPathEquivalence:
         """
         n = 3
         cv_arr = np.zeros(n)
-        archive = _build_raw_archive(n, None, cv_arr, dominator=ParetoDominator())
+        archive = _build_raw_archive(n, None, cv_arr, dominator=Pareto())
         idx = archive.add(x=np.array([999.0]), f=np.array([1.0, 1.0]), cv=0.0)
         assert idx == 0  # every existing row wiped, single survivor at index 0
         assert len(archive) == 1
@@ -1326,7 +1328,7 @@ class TestParetoMixinFastPathEquivalence:
     def test_no_f_and_no_cv_attribute(self) -> None:
         """Neither "f" nor "cv" in schema -> loop fallback, same wipe behavior."""
         n = 3
-        archive = _build_raw_archive(n, None, None, dominator=ParetoDominator())
+        archive = _build_raw_archive(n, None, None, dominator=Pareto())
         idx = archive.add(x=np.array([999.0]), f=np.array([1.0, 1.0]), cv=0.0)
         assert idx == 0
         assert len(archive) == 1
@@ -1335,7 +1337,7 @@ class TestParetoMixinFastPathEquivalence:
         """ "f" present but "cv" absent from schema: fast path still engages."""
         n = 5
         f_arr = np.array([[3.0, 3.0], [4.0, 2.0], [2.0, 4.0], [1.0, 1.0], [5.0, 5.0]])
-        dominator = ParetoDominator()
+        dominator = Pareto()
         counting = _CountingDominator(dominator)
         archive = _build_raw_archive(n, f_arr, None, dominator=counting)
         f_new = np.array([0.5, 0.5])
@@ -1355,7 +1357,7 @@ class TestParetoMixinFastPathEquivalence:
         n = 4
         f_arr = np.array([[3.0, 3.0], [4.0, 2.0], [2.0, 4.0], [1.0, 1.0]])
         cv_arr = np.full(n, 1.0)  # all infeasible (eps_cv=0.0)
-        dominator = ParetoDominator()
+        dominator = Pareto()
         counting = _CountingDominator(dominator)
         archive = _build_raw_archive(n, f_arr, cv_arr, dominator=counting)
         f_new = np.array([0.5, 0.5])
@@ -1373,7 +1375,7 @@ class TestParetoMixinFastPathEquivalence:
         n = 4
         f_arr = np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [0.5, 0.5]])
         cv_arr = np.zeros(n)
-        dominator = ParetoDominator()
+        dominator = Pareto()
         counting = _CountingDominator(dominator)
         archive = _build_raw_archive(n, f_arr, cv_arr, dominator=counting)
         idx = archive.add(x=np.array([999.0]), f=np.array([np.nan, np.nan]), cv=0.0)
@@ -1396,7 +1398,7 @@ class TestParetoMixinFastPathEquivalence:
         f_arr = np.array([[3.0, 3.0], [1.0, 1.0], [5.0, 5.0]])
         cv_arr = np.zeros(n)
         f_new = np.array([1.0, np.nan])  # not all-NaN -> _extract_fv keeps it
-        dominator = ParetoDominator()
+        dominator = Pareto()
         counting = _CountingDominator(dominator)
 
         has_nan = np.any(np.isnan(f_new)) or np.any(np.isnan(f_arr))
@@ -1422,7 +1424,7 @@ class TestParetoMixinFastPathEquivalence:
         f_arr = np.array([[3.0, np.nan], [1.0, 1.0], [5.0, 5.0]])
         cv_arr = np.zeros(n)
         f_new = np.array([0.5, 0.5])
-        dominator = ParetoDominator()
+        dominator = Pareto()
         counting = _CountingDominator(dominator)
 
         has_nan = np.any(np.isnan(f_new)) or np.any(np.isnan(f_arr))
@@ -1451,7 +1453,7 @@ class TestParetoMixinFastPathEquivalence:
 
         class MinimalDominator(Dominator):
             def dominance_matrix(self, f, direction=None):
-                return ParetoDominator().dominance_matrix(f, direction)
+                return Pareto().dominance_matrix(f, direction)
 
             @staticmethod
             def _dominates_pair(fa, fb, direction):
@@ -1509,9 +1511,7 @@ class TestParetoMixinFastPathEquivalence:
         n = 2
         f_arr = np.array([[1.0, 1.0], [2.0, 2.0]])
         cv_arr = np.array([0.0, 1.0])
-        _check_scenario(
-            n, f_arr, cv_arr, np.array([1.5, 1.5]), cv_new, ParetoDominator()
-        )
+        _check_scenario(n, f_arr, cv_arr, np.array([1.5, 1.5]), cv_new, Pareto())
 
     # -----------------------------------------------------------------------
     # 8. both_feasible fast path must not see unmasked (infeasible-row) f
@@ -1534,7 +1534,7 @@ class TestParetoMixinFastPathEquivalence:
         cv_arr = np.array([0.0, 2.0])  # row 0 feasible, row 1 infeasible
         f_new = np.array([0.5, 0.5])
         cv_new = 0.0
-        dominator = EpsilonDominator(0.1, mode="multiplicative")
+        dominator = Epsilon(0.1, mode="multiplicative")
 
         # Differential check against the untouched scalar loop (also
         # confirms _fast_masks's standalone transcription agrees).
@@ -1555,14 +1555,14 @@ class TestParetoMixinFastPathEquivalence:
         self, n: int
     ) -> None:
         """
-        Randomized battery for ``EpsilonDominator(mode="multiplicative")``
+        Randomized battery for ``Epsilon(mode="multiplicative")``
         with infeasible rows whose objective values are non-positive
         (garbage-but-valid for infeasible individuals, per the multiplicative
         mode's f > 0 requirement) -- the exact combination that crashed the
         pre-fix fast path, since infeasible rows are excluded from ever
         reaching ``dominates_many`` only via the ``both_feasible`` mask.
         """
-        dominator = EpsilonDominator(0.3, mode="multiplicative")
+        dominator = Epsilon(0.3, mode="multiplicative")
         eps_cv = 0.0
         m = 2
         rng = np.random.default_rng(seed=6000 + n)

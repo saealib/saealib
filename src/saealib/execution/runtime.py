@@ -11,14 +11,15 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._deprecation import _warn_outside_package
 from saealib.callback import CallbackManager, GenerationStartEvent, logging_generation
 from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._bindings import _fill_defaults
+from saealib.execution._composition_defaults import _fill_defaults
 from saealib.execution._optimization_parts import (
     _carries_optimization_role,
     _explicit_problem,
@@ -35,15 +36,17 @@ from saealib.result import Result, _result_from_observation
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
-    from saealib.execution._driver import (
+    from saealib.execution._step_execution import (
         _HistoryEntry,
         _Runtime,
     )
-    from saealib.execution.driving import (
+    from saealib.execution.observation import OptimizationState
+    from saealib.execution.optimizer import (
         Optimizer,
+    )
+    from saealib.execution.step_status import (
         StepStatus,
     )
-    from saealib.execution.observation import OptimizationState
 
 __all__ = ["Runtime"]
 
@@ -68,10 +71,10 @@ _LEAF = (*_ATOMIC, np.ndarray)
 class Runtime:
     """One run prepared from an optimizer.
 
-    A runtime drives the run's copy of the optimizer.  It evaluates nothing
+    A runtime advances the run's copy of the optimizer.  It evaluates nothing
     until :meth:`step`, :meth:`iterate`, or :meth:`run` asks the run to
     advance, and it exposes the run's callback manager and optimizer copy.
-    Create it with :meth:`saealib.execution.driving.Optimizer.create_runtime`;
+    Create it with :meth:`saealib.execution.optimizer.Optimizer.create_runtime`;
     users do not construct it directly.
 
     Attributes
@@ -106,7 +109,7 @@ class Runtime:
         return self._runtime.iterate()
 
     def run(self) -> OptimizationState:
-        """Drive the run to its end and return its last observation."""
+        """Run to its end and return its last observation."""
         return self._runtime.run()
 
     def result(self, optimizer: Any = None) -> Result:
@@ -260,8 +263,8 @@ class Runtime:
             getattr(child.root, "violation_aggregator", None) for child in children
         ]
         if not all(_same_aggregator(aggregators[0], item) for item in aggregators[1:]):
-            from saealib.execution._derivation import rederive_collection_cv
-            from saealib.problem.view import _unwrap_problem
+            from saealib.execution._violation_values import rederive_collection_cv
+            from saealib.problem._view import _unwrap_problem
 
             warnings.warn(
                 "island aggregators differ; merged archive cv uses the default sum",
@@ -322,7 +325,8 @@ class Runtime:
             "runtime.result(optimizer) needs an optimization of this run that "
             "lives for the whole run: pass runtime.optimizer, one of its islands "
             "or component-held optimizations, or the optimizer passed to "
-            "create_runtime; a branch()/solve() copy is not part of the run",
+            "create_runtime; a nested optimization copy made by branch()/solve() "
+            "is not part of the run",
             code="component_unbound",
         )
 
@@ -409,10 +413,9 @@ def _warn_preparation(diagnostics: Any) -> None:
         if key in seen:
             continue
         seen.add(key)
-        warnings.warn(
+        _warn_outside_package(
             f"{diagnostic.path}: {diagnostic.code}: {diagnostic.message}",
             RuntimeWarning,
-            stacklevel=4,
         )
 
 
@@ -421,7 +424,7 @@ def _create_runtime(
     *,
     seed: Any = None,
     evaluator: Any = None,
-    history_channels: Any = None,
+    record: Any = None,
     on_rejection: str = "continue",
 ) -> Runtime:
     """Return a run over a prepared copy of ``optimizer``."""
@@ -432,7 +435,7 @@ def _create_runtime(
             "Optimizer(problem, ...)"
         )
     if evaluator is None:
-        evaluator = SerialEvaluator()
+        evaluator = Serial()
     copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
     warnable: list[Any] = []
     tree, diagnostics = _preparation_diagnostics(
@@ -442,10 +445,10 @@ def _create_runtime(
     if refusal is not None:
         raise refusal
     originals = _original_optimizations(optimizer, tree)
-    channels = ("summary",) if history_channels is None else history_channels
+    tables = ("summary",) if record is None else record
     callbacks = CallbackManager()
     callbacks.register(GenerationStartEvent, logging_generation)
-    from saealib.execution._driver import _Runtime
+    from saealib.execution._step_execution import _Runtime
 
     runtime = _Runtime(
         copied,
@@ -454,7 +457,7 @@ def _create_runtime(
         seed=seed,
         on_rejection=on_rejection,
         callbacks=callbacks,
-        history_channels=channels,
+        record=tables,
         original_optimizations=originals,
         preparation_warnings=warnable,
     )
@@ -641,7 +644,7 @@ def _inspect_diagnostics(
             ),
         )
     if evaluator is None:
-        evaluator = SerialEvaluator()
+        evaluator = Serial()
     try:
         copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
         _, diagnostics = preparation_diagnostics(copied, problem, evaluator=evaluator)

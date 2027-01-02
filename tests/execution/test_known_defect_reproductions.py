@@ -18,12 +18,12 @@ from _support.component_catalog import (
 from _support.values import recorded_problem
 
 from saealib import (
-    Initializer,
     Optimizer,
     Problem,
-    SerialEvaluator,
     max_steps,
 )
+from saealib.evaluator import Serial
+from saealib.initializer import Initializer
 
 
 def _base(**kw: Any) -> CaseConfig:
@@ -88,7 +88,7 @@ def _root(
         initializer = build_initializer(case.initializer)
     options: dict[str, Any] = {
         "seed": case.seed,
-        "history_channels": ("summary", "front"),
+        "record": ("summary", "front"),
         "recorder": recorder,
     }
     with checked_runtime(_optimizer(case, wrapped, initializer), **options) as runtime:
@@ -111,7 +111,7 @@ def test_pso_generation_with_missing_row_updates_swarm(checked_runtime: Any) -> 
     with (
         pytest.warns(RuntimeWarning, match="row exploded"),
         checked_runtime(
-            optimizer, seed=1, evaluator=SerialEvaluator(on_failure="skip")
+            optimizer, seed=1, evaluator=Serial(on_failure="skip")
         ) as runtime,
     ):
         initial, moved = list(runtime.iterate())

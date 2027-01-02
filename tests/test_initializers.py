@@ -1,4 +1,4 @@
-"""Tests for RandomInitializer and SobolInitializer."""
+"""Tests for Random and Sobol."""
 
 from __future__ import annotations
 
@@ -7,30 +7,29 @@ import pickle
 import numpy as np
 import pytest
 
-import saealib.initializers.initializer as initializer_module
+import saealib.initializer._initializer as initializer_module
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
     max_gen,
     registry,
 )
+from saealib.algorithm import GA
+from saealib.crossover import BLXAlpha
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Proposal
-from saealib.initializers import (
-    GenomeInitializer,
+from saealib.initializer import (
+    LHS,
+    Genome,
     Initializer,
-    RandomInitializer,
-    SobolInitializer,
+    Random,
+    Sobol,
 )
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategy import Direct, Proposal
+from saealib.survivor_selection import Truncation
 
 DIM = 3
 N_ARCHIVE = 8
@@ -53,7 +52,7 @@ def _make_problem() -> Problem:
 
 @pytest.mark.parametrize(
     "initializer_class",
-    [GenomeInitializer, RandomInitializer, SobolInitializer, LHSInitializer],
+    [Genome, Random, Sobol, LHS],
     ids=["genome", "random", "sobol", "lhs"],
 )
 class TestInitializerSizeValidation:
@@ -121,30 +120,30 @@ def test_sobol_samples_use_managed_qmc_entry(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_random_initializer_importable_from_top_level():
+def test_random_initializer_not_exported_from_top_level():
     import saealib
 
-    assert hasattr(saealib, "RandomInitializer")
-    assert saealib.RandomInitializer is RandomInitializer  # type: ignore[attr-defined]
+    assert not hasattr(saealib, "Random")
+    assert "Random" not in saealib.__all__
 
 
-def test_sobol_initializer_importable_from_top_level():
+def test_sobol_initializer_not_exported_from_top_level():
     import saealib
 
-    assert hasattr(saealib, "SobolInitializer")
-    assert saealib.SobolInitializer is SobolInitializer  # type: ignore[attr-defined]
+    assert not hasattr(saealib, "Sobol")
+    assert "Sobol" not in saealib.__all__
 
 
 def test_random_initializer_importable_from_initializers():
-    import saealib.initializers as m
+    import saealib.initializer as m
 
-    assert m.RandomInitializer is RandomInitializer
+    assert m.Random is Random
 
 
 def test_sobol_initializer_importable_from_initializers():
-    import saealib.initializers as m
+    import saealib.initializer as m
 
-    assert m.SobolInitializer is SobolInitializer
+    assert m.Sobol is Sobol
 
 
 # ---------------------------------------------------------------------------
@@ -155,10 +154,10 @@ def test_sobol_initializer_importable_from_initializers():
 @pytest.mark.parametrize(
     "initializer",
     [
-        RandomInitializer(N_ARCHIVE, N_POP, seed=0),
-        SobolInitializer(N_ARCHIVE, N_POP, seed=0),
-        LHSInitializer(N_ARCHIVE, N_POP, seed=0),
-        GenomeInitializer(N_ARCHIVE, N_POP, seed=0),
+        Random(N_ARCHIVE, N_POP, seed=0),
+        Sobol(N_ARCHIVE, N_POP, seed=0),
+        LHS(N_ARCHIVE, N_POP, seed=0),
+        Genome(N_ARCHIVE, N_POP, seed=0),
     ],
     ids=["random", "sobol", "lhs", "genome"],
 )
@@ -174,7 +173,7 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
     )
     payload = pickle.dumps(initializer)
     restored = pickle.loads(payload)
-    assert b"saealib.initializers" in payload
+    assert b"saealib.initializer" in payload
     assert type(initializer).__name__.encode() in payload
     assert type(restored) is type(initializer)
     assert (restored.n_init_archive, restored.n_init_population, restored.seed) == (
@@ -184,22 +183,20 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
     )
 
 
-@pytest.mark.parametrize(
-    "initializer_type", [RandomInitializer, SobolInitializer, LHSInitializer]
-)
+@pytest.mark.parametrize("initializer_type", [Random, Sobol, LHS])
 def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
-    from saealib.execution.driving import Optimizer
-    from saealib.strategies import IndividualBasedStrategy
+    from saealib.execution.optimizer import Optimizer
+    from saealib.strategy import IndividualBased
 
     algorithm = GA(
-        CrossoverBLXAlpha(0.9, 0.4),
-        MutationUniform(prob=0.1),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(0.9, 0.4),
+        Uniform(prob=0.1),
+        Sequential(),
+        Truncation(),
     )
     optimizer = Optimizer(
         _make_problem(),
-        strategy=IndividualBasedStrategy(0.1, algorithm=algorithm),
+        strategy=IndividualBased(0.1, algorithm=algorithm),
         initializer=initializer_type(N_ARCHIVE, N_POP, seed=0),
         termination=max_gen(0),
     )
@@ -214,20 +211,20 @@ def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
 
 
 def test_driven_initializer_seed_reproducibility(checked_runtime):
-    from saealib.execution.driving import Optimizer
-    from saealib.strategies import IndividualBasedStrategy
+    from saealib.execution.optimizer import Optimizer
+    from saealib.strategy import IndividualBased
 
     def run_once():
         algorithm = GA(
-            CrossoverBLXAlpha(0.9, 0.4),
-            MutationUniform(prob=0.1),
-            SequentialSelection(),
-            TruncationSelection(),
+            BLXAlpha(0.9, 0.4),
+            Uniform(prob=0.1),
+            Sequential(),
+            Truncation(),
         )
         optimizer = Optimizer(
             _make_problem(),
-            strategy=IndividualBasedStrategy(0.1, algorithm=algorithm),
-            initializer=RandomInitializer(N_ARCHIVE, N_POP, seed=0),
+            strategy=IndividualBased(0.1, algorithm=algorithm),
+            initializer=Random(N_ARCHIVE, N_POP, seed=0),
             termination=max_gen(0),
         )
         with checked_runtime(optimizer, seed=0) as runtime:
@@ -275,20 +272,20 @@ def _unbounded_problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        MutationUniform(prob_var=0.1),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        Uniform(prob_var=0.1),
+        Sequential(),
+        Truncation(),
     )
 
 
 @pytest.mark.parametrize(
     "initializer",
     [
-        RandomInitializer(2, 2, seed=0),
-        LHSInitializer(2, 2, seed=0),
-        SobolInitializer(2, 2, seed=0),
-        GenomeInitializer(2, 2, seed=0),
+        Random(2, 2, seed=0),
+        LHS(2, 2, seed=0),
+        Sobol(2, 2, seed=0),
+        Genome(2, 2, seed=0),
     ],
     ids=["random", "lhs", "sobol", "genome"],
 )
@@ -311,7 +308,7 @@ def test_bundled_initializers_refuse_infinite_bounds_before_evaluation(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(2, algorithm=_ga()),
+        strategy=Direct(2, algorithm=_ga()),
         initializer=initializer,
         termination=max_fe(4),
     )
@@ -329,10 +326,10 @@ def test_bundled_initializers_refuse_infinite_bounds_before_evaluation(
 @pytest.mark.parametrize(
     "initializer",
     [
-        RandomInitializer(2, 2, seed=0),
-        LHSInitializer(2, 2, seed=0),
-        SobolInitializer(2, 2, seed=0),
-        GenomeInitializer(2, 2, seed=0),
+        Random(2, 2, seed=0),
+        LHS(2, 2, seed=0),
+        Sobol(2, 2, seed=0),
+        Genome(2, 2, seed=0),
     ],
     ids=["random", "lhs", "sobol", "genome"],
 )
@@ -355,7 +352,7 @@ def test_bundled_initializers_name_the_one_sided_infinite_variable(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(2, algorithm=_ga()),
+        strategy=Direct(2, algorithm=_ga()),
         initializer=initializer,
         termination=max_fe(4),
     )
@@ -369,7 +366,7 @@ def test_bundled_initializers_name_the_one_sided_infinite_variable(
 
 def test_genome_initializer_accepts_a_space_with_its_own_sampling(checked_runtime):
     from saealib.population.genome import DenseVectorBatch
-    from saealib.space.vector import VectorSpace
+    from saealib.space import VectorSpace
 
     class NormalSpace(VectorSpace):
         def sample(self, n, rng=None):
@@ -389,8 +386,8 @@ def test_genome_initializer_accepts_a_space_with_its_own_sampling(checked_runtim
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(2, algorithm=_ga()),
-        initializer=GenomeInitializer(4, 4, seed=0),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=Genome(4, 4, seed=0),
         termination=max_fe(6),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -414,12 +411,12 @@ def test_an_unused_unbounded_template_in_the_tree_keeps_working(checked_runtime)
     )
     template = Optimizer(
         unbounded,
-        strategy=DirectStrategy(2, algorithm=_ga()),
-        initializer=RandomInitializer(4, 4, seed=0),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=Random(4, 4, seed=0),
         termination=max_gen(2),
     )
 
-    class Holder(DirectStrategy):
+    class Holder(Direct):
         def __init__(self, algorithm, held):
             super().__init__(2, algorithm=algorithm)
             self.template = held
@@ -427,7 +424,7 @@ def test_an_unused_unbounded_template_in_the_tree_keeps_working(checked_runtime)
     optimizer = Optimizer(
         bounded,
         strategy=Holder(_ga(), template),
-        initializer=RandomInitializer(4, 4, seed=0),
+        initializer=Random(4, 4, seed=0),
         termination=max_fe(6),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -451,12 +448,12 @@ def test_solving_an_unbounded_template_with_a_finite_problem_keeps_working(
     inner_problem = Problem(other, 2, 1, direction, lb=[0.0, 0.0], ub=[1.0, 1.0])
     template = Optimizer(
         Problem(other, 2, 1, direction, lb=[-np.inf, -np.inf], ub=[np.inf, np.inf]),
-        strategy=DirectStrategy(2, algorithm=_ga()),
-        initializer=RandomInitializer(4, 4, seed=0),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=Random(4, 4, seed=0),
         termination=max_gen(2),
     )
 
-    class Solver(DirectStrategy):
+    class Solver(Direct):
         def __init__(self, algorithm, held, inner):
             super().__init__(2, algorithm=algorithm)
             self.template = held
@@ -476,7 +473,7 @@ def test_solving_an_unbounded_template_with_a_finite_problem_keeps_working(
     optimizer = Optimizer(
         bounded,
         strategy=Solver(_ga(), template, inner_problem),
-        initializer=RandomInitializer(4, 4, seed=0),
+        initializer=Random(4, 4, seed=0),
         termination=max_fe(6),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -511,12 +508,12 @@ def test_solving_an_unbounded_template_from_a_population_keeps_working(
         objective, 2, 1, direction, lb=[-np.inf, -np.inf], ub=[np.inf, np.inf]
     )
     template = Optimizer(
-        strategy=DirectStrategy(2, algorithm=_ga()),
-        initializer=RandomInitializer(4, 4, seed=0),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=Random(4, 4, seed=0),
         termination=max_gen(2),
     )
 
-    class Solver(DirectStrategy):
+    class Solver(Direct):
         def __init__(self, algorithm, held):
             super().__init__(2, algorithm=algorithm)
             self.template = held
@@ -562,7 +559,7 @@ def test_a_custom_initializer_that_does_not_sample_bounds_keeps_working(
 
     optimizer = Optimizer(
         _unbounded_problem(),
-        strategy=DirectStrategy(2, algorithm=_ga()),
+        strategy=Direct(2, algorithm=_ga()),
         initializer=FixedRows(),
         termination=max_fe(2),
     )
@@ -585,7 +582,7 @@ def test_a_space_sampling_initializer_refuses_infinite_bounds_before_evaluation(
 
     optimizer = Optimizer(
         _unbounded_problem(),
-        strategy=DirectStrategy(2, algorithm=_ga()),
+        strategy=Direct(2, algorithm=_ga()),
         initializer=SpaceSampling(),
         termination=max_fe(2),
     )
@@ -598,7 +595,7 @@ def test_a_space_sampling_initializer_refuses_infinite_bounds_before_evaluation(
 
 @pytest.mark.parametrize(
     "initializer_class",
-    [GenomeInitializer, RandomInitializer, SobolInitializer, LHSInitializer],
+    [Genome, Random, Sobol, LHS],
     ids=["genome", "random", "sobol", "lhs"],
 )
 def test_initializer_sizes_accept_integral_floats_and_store_ints(

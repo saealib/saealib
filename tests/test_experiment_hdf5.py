@@ -12,9 +12,10 @@ from saealib.experiment import (
     AlgorithmEntry,
     ExperimentConfig,
     ExperimentRunner,
+    read_hdf5_trial,
     run_trial,
 )
-from saealib.experiment._hdf5 import _require_h5py, read_hdf5_trial, write_trial
+from saealib.experiment._hdf5 import write_trial
 from saealib.space import PermutationSpace
 from saealib.termination import Termination, max_fe
 
@@ -71,7 +72,7 @@ def test_hdf5_trial_records_the_seed_passed_to_run_trial(tmp_path):
 
 
 @requires_h5py
-def test_config_history_channels_reach_hdf5_history_and_meta(tmp_path):
+def test_config_record_reach_hdf5_history_and_meta(tmp_path):
     problem_path = tmp_path / "sphere.py"
     problem_path.write_text(
         "import numpy as np\n"
@@ -87,7 +88,7 @@ def test_config_history_channels_reach_hdf5_history_and_meta(tmp_path):
         seeds=(0,),
         output_dir=tmp_path / "results",
         termination={"max_fe": 20},
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         result_format="hdf5",
     )
 
@@ -95,10 +96,10 @@ def test_config_history_channels_reach_hdf5_history_and_meta(tmp_path):
 
     trial_dir = config.output_dir / config.trials()[0].relative_dir
     meta = json.loads((trial_dir / "meta.json").read_text(encoding="utf-8"))
-    assert meta["history_channels"] == ["front", "summary"]
+    assert meta["record"] == ["front", "summary"]
     loaded = read_hdf5_trial(trial_dir / "trial.h5")
     assert set(loaded["history"]) == {"summary", "front"}
-    assert list(loaded["meta"]["history_channels"]) == ["front", "summary"]
+    assert list(loaded["meta"]["record"]) == ["front", "summary"]
 
 
 @requires_h5py
@@ -106,15 +107,15 @@ def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
     out = tmp_path / "run"
     optimizer = sphere_optimizer()
     with optimizer.create_runtime(
-        seed=3, history_channels=("summary", "front", "population")
+        seed=3, record=("summary", "front", "population")
     ) as runtime:
         runtime.run()
         result = runtime.result()
     write_trial(out / "trial.h5", result, seed=3, wall_time=0.0, labels={})
     loaded = read_hdf5_trial(out / "trial.h5")
-    for channel, column in (("front", "f"), ("population", "x")):
-        expected_blocks = result.history.blocks(channel, column)
-        actual_blocks = loaded["history"][channel][column]
+    for table, column in (("front", "f"), ("population", "x")):
+        expected_blocks = result.history.blocks(table, column)
+        actual_blocks = loaded["history"][table][column]
         assert len(actual_blocks) == len(expected_blocks)
         for expected, actual in zip(
             expected_blocks,
@@ -126,13 +127,13 @@ def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
 @requires_h5py
 def test_hdf5_omits_x_for_non_dense_space(tmp_path):
     space = PermutationSpace(8)
-    from saealib.algorithms import GenomeGA
-    from saealib.crossover import OrderCrossover
-    from saealib.initializers import GenomeInitializer
-    from saealib.mutation import SwapMutation
-    from saealib.selection import SequentialSelection
-    from saealib.selection.selection import TruncationSelection
-    from saealib.strategies import DirectStrategy
+    from saealib.algorithm import GenomeGA
+    from saealib.crossover import Order
+    from saealib.initializer import Genome
+    from saealib.mutation import Swap
+    from saealib.parent_selection import Sequential
+    from saealib.strategy import Direct
+    from saealib.survivor_selection import Truncation
     from saealib.termination import max_gen
 
     problem = Problem(
@@ -144,22 +145,22 @@ def test_hdf5_omits_x_for_non_dense_space(tmp_path):
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Order(),
+                Swap(),
+                Sequential(),
+                Truncation(),
             )
         ),
-        initializer=GenomeInitializer(24, 24),
+        initializer=Genome(24, 24),
         termination=Termination(max_gen(3)),
     )
     run_trial(optimizer, seed=1, output_dir=tmp_path / "run", result_format="hdf5")
     assert "x" not in read_hdf5_trial(tmp_path / "run" / "trial.h5")["archive"]
 
 
-def test_hdf5_missing_dependency_message(monkeypatch):
+def test_hdf5_missing_dependency_message(monkeypatch, tmp_path):
     original_import = builtins.__import__
 
     def fail_h5py(name, *args, **kwargs):
@@ -169,7 +170,7 @@ def test_hdf5_missing_dependency_message(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", fail_h5py)
     with pytest.raises(ImportError, match=r"pip install saealib\[hdf5\]"):
-        _require_h5py()
+        read_hdf5_trial(tmp_path / "missing.h5")
 
 
 def test_invalid_result_format_is_rejected(tmp_path):
@@ -201,12 +202,49 @@ def test_hdf5_metadata_round_trips_as_json_types(tmp_path):
 
     assert attributes["labels"] == {"problem": "sphere", "algorithm": "ga"}
     assert list(attributes["direction"]) == [-1.0]
-    assert list(attributes["history_channels"]) == ["summary"]
+    assert list(attributes["record"]) == ["summary"]
     for name in set(sidecar) - {"finished_at"}:
         value = attributes[name]
         assert (list(value) if isinstance(value, (list, tuple)) else value) == sidecar[
             name
         ], name
+
+
+@requires_h5py
+def test_read_hdf5_trial_converts_saved_history_channels_metadata(tmp_path):
+    import h5py
+
+    path = tmp_path / "old_trial.h5"
+    with h5py.File(path, "w") as handle:
+        handle.create_group("archive")
+        handle.create_group("history")
+        handle.attrs["history_channels"] = json.dumps(["front", "summary"])
+        handle.attrs["_json_attrs"] = json.dumps(["history_channels"])
+
+    loaded = read_hdf5_trial(path)
+
+    assert loaded["meta"]["record"] == ["front", "summary"]
+    assert "history_channels" not in loaded["meta"]
+
+
+@requires_h5py
+def test_read_hdf5_trial_refuses_both_history_channels_and_record(tmp_path):
+    import h5py
+
+    path = tmp_path / "both.h5"
+    with h5py.File(path, "w") as handle:
+        handle.create_group("archive")
+        handle.create_group("history")
+        handle.attrs["history_channels"] = json.dumps(["front"])
+        handle.attrs["record"] = json.dumps(["summary"])
+        handle.attrs["_json_attrs"] = json.dumps(["history_channels", "record"])
+
+    with pytest.raises(ValidationError) as raised:
+        read_hdf5_trial(path)
+
+    message = str(raised.value)
+    assert "history_channels" in message
+    assert "record" in message
 
 
 def test_run_trial_rejects_an_unknown_result_format_before_running(tmp_path):

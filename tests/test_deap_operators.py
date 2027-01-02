@@ -10,14 +10,18 @@ from typing import Any
 import numpy as np
 import pytest
 
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
+
 deap = pytest.importorskip("deap")
 base = import_module("deap.base")
 tools = import_module("deap.tools")
 
-from saealib import GA, TournamentSelection, TruncationSelection, minimize  # noqa: E402
+from saealib import minimize  # noqa: E402
 from saealib._rng import seeded_global_random  # noqa: E402
-from saealib.crossover import DeapCrossover  # noqa: E402
-from saealib.mutation import DeapMutation  # noqa: E402
+from saealib.algorithm import GA  # noqa: E402
+from saealib.parent_selection import Tournament  # noqa: E402
+from saealib.survivor_selection import Truncation  # noqa: E402
 
 
 def _operators(dim: int, calls: dict[str, int] | None = None):
@@ -40,7 +44,7 @@ def _operators(dim: int, calls: dict[str, int] | None = None):
         indpb=1.0 / dim,
     )
     if calls is None:
-        return DeapCrossover(getattr(toolbox, "mate")), DeapMutation(
+        return _sl_crossover.Deap(getattr(toolbox, "mate")), _sl_mutation.Deap(
             getattr(toolbox, "mutate")
         )
 
@@ -52,7 +56,7 @@ def _operators(dim: int, calls: dict[str, int] | None = None):
         calls["mutate"] += 1
         return getattr(toolbox, "mutate")(individual)
 
-    return DeapCrossover(mate), DeapMutation(mutate)
+    return _sl_crossover.Deap(mate), _sl_mutation.Deap(mutate)
 
 
 def test_adapters_run_and_preserve_bounds():
@@ -109,7 +113,7 @@ def test_adapters_restore_global_random_state_when_operator_raises():
     random.seed(456)
     before = random.getstate()
     with pytest.raises(RuntimeError, match="crossover failure"):
-        DeapCrossover(fail_crossover).crossover_batch(
+        _sl_crossover.Deap(fail_crossover).crossover_batch(
             parents, rng=np.random.default_rng(1)
         )
     assert random.getstate() == before
@@ -117,7 +121,7 @@ def test_adapters_restore_global_random_state_when_operator_raises():
     random.seed(789)
     before = random.getstate()
     with pytest.raises(RuntimeError, match="mutation failure"):
-        DeapMutation(fail_mutation).mutate_batch(
+        _sl_mutation.Deap(fail_mutation).mutate_batch(
             parents[:, 0],
             (np.full(3, -1.0), np.full(3, 1.0)),
             rng=np.random.default_rng(2),
@@ -136,8 +140,8 @@ def test_missing_deap_has_install_command(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(builtins, "__import__", blocked)
     for factory in (
-        lambda: DeapCrossover(lambda ind1, ind2: (ind1, ind2)),
-        lambda: DeapMutation(lambda individual: (individual,)),
+        lambda: _sl_crossover.Deap(lambda ind1, ind2: (ind1, ind2)),
+        lambda: _sl_mutation.Deap(lambda individual: (individual,)),
     ):
         with pytest.raises(ImportError, match=r"pip install.*saealib\[deap\]"):
             factory()
@@ -154,8 +158,8 @@ def test_ga_uses_deap_adapters():
         algorithm=GA(
             crossover=crossover,
             mutation=mutation,
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Tournament(2),
+            survivor_selection=Truncation(),
         ),
         surrogate="rbf",
         max_fe=80,
@@ -181,7 +185,7 @@ def test_deap_crossover_clips_parents_and_returns_operator_children() -> None:
 
     parents = np.array([[[2.0, -2.0], [-3.0, 4.0]]])
     bounds = (np.array([-1.0, -1.0]), np.array([1.0, 1.0]))
-    children = DeapCrossover(shift).crossover_batch(
+    children = _sl_crossover.Deap(shift).crossover_batch(
         parents, bounds, rng=np.random.default_rng(0)
     )
     assert seen == [([1.0, -1.0], [-1.0, 1.0])]
@@ -199,7 +203,7 @@ def test_deap_mutation_clips_gated_inputs_and_returns_operator_children() -> Non
     bounds = (np.array([-1.0, -1.0]), np.array([1.0, 1.0]))
     gate = np.random.default_rng(11).random(2) < 0.3
     assert gate.any() and not gate.all()
-    result = DeapMutation(shift, prob=0.3).mutate_batch(
+    result = _sl_mutation.Deap(shift, prob=0.3).mutate_batch(
         values, bounds, rng=np.random.default_rng(11)
     )
     np.testing.assert_array_equal(result[~gate], values[~gate])
@@ -224,8 +228,8 @@ def test_deap_adapters_handle_out_of_bounds_and_fractional_eta() -> None:
         up=upper,
         indpb=1.0,
     )
-    crossover = DeapCrossover(getattr(toolbox, "mate"))
-    mutation = DeapMutation(getattr(toolbox, "mutate"))
+    crossover = _sl_crossover.Deap(getattr(toolbox, "mate"))
+    mutation = _sl_mutation.Deap(getattr(toolbox, "mutate"))
     bounds = (np.full(4, -5.0), np.full(4, 5.0))
     parents = np.random.default_rng(0).uniform(-8.0, 8.0, size=(32, 2, 4))
     try:

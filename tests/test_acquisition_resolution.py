@@ -5,11 +5,9 @@ from __future__ import annotations
 import numpy as np
 
 import saealib
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.manager import (
-    PairwiseSurrogateManager,
-)
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.manager import Pairwise
 
 DIM = 2
 
@@ -23,8 +21,8 @@ class QuietComparisonSurrogate(ComparisonSurrogate):
     def predict_proba(self, test_x) -> SurrogatePrediction:
         n = len(test_x)
         return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(
+            quantities={
+                "objective": PredictedQuantity(
                     value=np.linspace(0.2, 0.8, n).reshape(n, 1)
                 )
             }
@@ -36,8 +34,8 @@ def _sphere(x) -> np.ndarray:
 
 
 def _pairwise(
-    manager_type: type[PairwiseSurrogateManager] = PairwiseSurrogateManager,
-) -> PairwiseSurrogateManager:
+    manager_type: type[Pairwise] = Pairwise,
+) -> Pairwise:
     return manager_type(surrogate=QuietComparisonSurrogate(), n_ref=3)
 
 

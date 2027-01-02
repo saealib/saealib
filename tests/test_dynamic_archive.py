@@ -6,11 +6,16 @@ import logging
 
 import numpy as np
 
-from saealib import DirectStrategy, Problem, max_fe, max_gen
-from saealib.algorithms.pso import PSO
+from saealib import (
+    Problem,
+    max_fe,
+    max_gen,
+)
+from saealib.algorithm import PSO
 from saealib.callback import GenerationStartEvent, logging_generation
-from saealib.execution.driving import Optimizer
-from saealib.initializers import RandomInitializer
+from saealib.execution.optimizer import Optimizer
+from saealib.initializer import Random
+from saealib.strategy import Direct
 
 
 def _environment_optimizer(shift: float) -> Optimizer:
@@ -26,8 +31,8 @@ def _environment_optimizer(shift: float) -> Optimizer:
     )
     return Optimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
-        initializer=RandomInitializer(4, 2),
+        strategy=Direct(n_offspring=2, algorithm=PSO()),
+        initializer=Random(4, 2),
         termination=max_fe(20),
     )
 
@@ -118,8 +123,8 @@ def test_logging_generation_allows_an_empty_single_objective_archive(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=PSO()),
-        initializer=RandomInitializer(0, 0),
+        strategy=Direct(algorithm=PSO()),
+        initializer=Random(0, 0),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=1) as runtime:

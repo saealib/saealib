@@ -18,62 +18,79 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.values import recorded_problem
 
 from saealib import (
-    GA,
-    ArchiveObjectiveSet,
-    AsyncEvaluator,
-    BatchExpectedImprovement,
-    BoundReinit,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    EHVIAcquisition,
-    ExpectedImprovement,
-    GenomeInitializer,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    Initializer,
     Islands,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MeanPrediction,
-    MutationUniform,
-    NSGA2Comparator,
     Optimizer,
-    ParEGOAcquisition,
     PopulationAttribute,
     Problem,
-    PymooAlgorithm,
-    RandomInitializer,
-    RBFSurrogate,
-    Repair,
-    RepeatedEvaluation,
-    SequentialSelection,
-    SerialEvaluator,
     SetParameter,
-    SingleObjectiveComparator,
-    SklearnGPRSurrogate,
-    SMSEGOAcquisition,
-    SobolInitializer,
-    TruncationSelection,
-    ViolationAggregator,
-    WeightedSumComparator,
     f_target,
     max_fe,
     max_gen,
     runtime_parameters,
 )
+from saealib.acquisition import (
+    EHVI,
+    SMSEGO,
+    BatchExpectedImprovement,
+    ExpectedImprovement,
+    MeanPrediction,
+    ParEGO,
+)
+from saealib.algorithm import GA, Pymoo
 from saealib.callback import (
     GenerationStartEvent,
     InitialEvaluationStartEvent,
     logging_generation,
     logging_generation_hv,
 )
+from saealib.comparator import (
+    NSGA2,
+    SingleObjective,
+    WeightedSum,
+)
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import Repeated
+from saealib.evaluator import (
+    Async,
+    Serial,
+)
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.experiment import read_hdf5_trial, run_trial
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.initializer import (
+    LHS,
+    Genome,
+    Initializer,
+    Random,
+    Sobol,
+)
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.problem import ViolationAggregator
+from saealib.repair import (
+    BoundReinit,
+    Repair,
+)
+from saealib.strategy import (
+    Direct,
+    IndividualBased,
+)
+from saealib.surrogate import (
+    RBF,
+    SklearnGPR,
+    SurrogatePrediction,
+)
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    KNNObjective,
+)
+from saealib.survivor_selection import Truncation
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -137,15 +154,15 @@ def _problem(func: Any = _distance, *, direction: Any = (-1.0,), **options) -> P
 
 def _ga() -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
 
 
-def _direct(**options: Any) -> DirectStrategy:
-    return DirectStrategy(4, algorithm=_ga(), **options)
+def _direct(**options: Any) -> Direct:
+    return Direct(4, algorithm=_ga(), **options)
 
 
 INSIDE_X = np.array([[0.5, 0.5], [-0.5, 0.2], [0.9, -0.3], [0.1, 0.0]])
@@ -216,7 +233,7 @@ def test_initial_candidates_are_repaired_once_and_then_fit_the_problem() -> None
 
 @pytest.mark.parametrize(
     "initializer",
-    [RandomInitializer, LHSInitializer, SobolInitializer, GenomeInitializer],
+    [Random, LHS, Sobol, Genome],
 )
 def test_bundled_initial_designs_fit_the_variable_types(
     checked_runtime, initializer
@@ -288,7 +305,7 @@ def test_a_stored_row_outside_the_bounds_is_learned_from_but_never_the_answer(
         termination=max_gen(3),
     )
     with checked_runtime(
-        optimizer, seed=1, recorder=recorder, history_channels=("summary", "front")
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
     ) as runtime:
         with pytest.warns(RuntimeWarning, match=f"^3 {OUTSIDE}") as caught:
             runtime.step()
@@ -319,7 +336,7 @@ def test_a_stored_row_outside_the_bounds_is_learned_from_but_never_the_answer(
         assert float((f * direction).max() * direction) != best
         assert np.all(np.abs(result.x) <= 1.0)
         assert float(result.f[0]) == best
-        history = runtime.histories[0].history.channel("summary")
+        history = runtime.histories[0].history.table("summary")
         assert history["best_f"][-1] == best
         assert history["best_f"][0] == _best_of(values, STORED_INSIDE, direction)
 
@@ -358,7 +375,7 @@ def test_the_front_of_two_objectives_holds_no_row_outside_the_bounds(
         termination=max_gen(2),
     )
     with checked_runtime(
-        optimizer, seed=1, recorder=recorder, history_channels=("summary", "front")
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
     ) as runtime:
         with pytest.warns(RuntimeWarning, match=OUTSIDE):
             runtime.run()
@@ -366,9 +383,9 @@ def test_the_front_of_two_objectives_holds_no_row_outside_the_bounds(
         everything = runtime.optimizer.observation
         assert np.all(np.abs(result.x) <= 1.0)
         assert np.all(np.abs(everything.pareto_archive.get_array("x")) <= 1.0)
-        x, _ = result.front(criterion=NSGA2Comparator())
+        x, _ = result.front(criterion=NSGA2())
         assert np.all(np.abs(x) <= 1.0)
-        x, _ = result.best(criterion=WeightedSumComparator())
+        x, _ = result.best(criterion=WeightedSum())
         assert np.all(np.abs(x) <= 1.0)
 
 
@@ -390,14 +407,14 @@ def test_a_feasible_row_outside_the_bounds_does_not_make_the_result_feasible(
         termination=max_gen(1),
     )
     with checked_runtime(
-        optimizer, seed=1, recorder=recorder, history_channels=("summary", "front")
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
     ) as runtime:
         with pytest.warns(RuntimeWarning, match=OUTSIDE):
             runtime.step()
         first = runtime.result()
         assert first.feasible is False
         assert first.x.tolist() == [0.5, 0.5]
-        summary = runtime.histories[0].history.channel("summary")
+        summary = runtime.histories[0].history.table("summary")
         assert summary["best_f"][0] == _distance([0.5, 0.5])
         assert collection_ids(runtime.optimizer.observation.pareto_archive) == [2]
         runtime.run()
@@ -458,9 +475,9 @@ def _split(archive: Any) -> tuple[Any, Any]:
     [
         (ExpectedImprovement(), _distance, (-1.0,)),
         (ExpectedImprovement(), lambda x: -_distance(x), (1.0,)),
-        (EHVIAcquisition(), _two_distances, (-1.0, -1.0)),
-        (SMSEGOAcquisition(), _two_distances, (-1.0, -1.0)),
-        (ParEGOAcquisition(), _two_distances, (-1.0, -1.0)),
+        (EHVI(), _two_distances, (-1.0, -1.0)),
+        (SMSEGO(), _two_distances, (-1.0, -1.0)),
+        (ParEGO(), _two_distances, (-1.0, -1.0)),
         (BatchExpectedImprovement(n_draws=64), _distance, (-1.0,)),
     ],
     ids=["ei", "ei-max", "ehvi", "smsego", "parego", "qei"],
@@ -500,7 +517,7 @@ def test_logged_values_come_from_the_rows_inside_the_bounds(caplog) -> None:
         ctx: Any = SimpleNamespace(
             archive=single.extract(np.arange(len(single))),
             n_obj=1,
-            comparator=SingleObjectiveComparator(),
+            comparator=SingleObjective(),
             problem=_problem(_distance, direction=(-1.0,)),
             **common,
         )
@@ -549,7 +566,7 @@ def test_the_archive_table_of_an_experiment_names_the_outside_rows(
 
 
 def test_a_row_entering_outside_during_the_run_warns_once() -> None:
-    class Leaving(DirectStrategy):
+    class Leaving(Direct):
         def propose(self, population, archive, *, limit, comparator=None):
             proposal = super().propose(
                 population, archive, limit=limit, comparator=comparator
@@ -564,15 +581,15 @@ def test_a_row_entering_outside_during_the_run_warns_once() -> None:
 
     calls: list[int] = []
     algorithm = GA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
     optimizer = Optimizer(
         _problem(),
         strategy=Leaving(4, algorithm=algorithm),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_gen(3),
     )
     with optimizer.create_runtime(seed=0) as runtime:
@@ -657,7 +674,7 @@ def test_every_way_an_initializer_writes_the_archive_gives_the_column(write) -> 
 def test_a_strategy_writing_the_archive_cannot_make_an_outside_row_the_answer(
     write, method
 ) -> None:
-    class Strategy(DirectStrategy):
+    class Strategy(Direct):
         def propose(self, population, archive, *, limit, comparator=None):
             if method == "propose":
                 write(archive)
@@ -762,7 +779,7 @@ def test_the_joined_result_of_islands_keeps_the_column() -> None:
             initializer=initializer,
             termination=max_gen(1),
         )
-        for initializer in (_stored(), LHSInitializer(6, 6))
+        for initializer in (_stored(), LHS(6, 6))
     ]
     root = Islands(islands, problem=problem, migration_interval=1, migration_size=1)
     with (
@@ -830,7 +847,7 @@ def test_a_copy_treats_stored_rows_outside_the_bounds_the_same_way(name) -> None
     root = Optimizer(
         problem,
         strategy=caller,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     with (
@@ -849,13 +866,9 @@ def test_a_copy_treats_stored_rows_outside_the_bounds_the_same_way(name) -> None
 @pytest.mark.parametrize(
     "manager",
     [
-        lambda: GlobalSurrogateManager(
-            RBFSurrogate(kernel=GaussianKernel()), ArchiveObjectiveSet()
-        ),
-        lambda: GlobalSurrogateManager(SklearnGPRSurrogate(), ArchiveObjectiveSet()),
-        lambda: LocalSurrogateManager(
-            RBFSurrogate(kernel=GaussianKernel()), KNNObjectiveSet(15)
-        ),
+        lambda: Global(RBF(kernel=Gaussian()), ArchiveObjective()),
+        lambda: Global(SklearnGPR(), ArchiveObjective()),
+        lambda: Local(RBF(kernel=Gaussian()), KNNObjective(15)),
     ],
     ids=["rbf", "gp", "local"],
 )
@@ -886,7 +899,7 @@ def test_surrogates_learn_from_an_archive_half_outside_the_bounds(
     problem, recorder = recorded_problem(_problem())
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             algorithm=_ga(),
             surrogate_manager=watch(manager()),
             acquisition=MeanPrediction(),
@@ -930,7 +943,7 @@ def test_only_stored_rows_outside_the_bounds_finish_without_evaluating() -> None
     assert calls == []
 
 
-class _NeverEmpty(SingleObjectiveComparator):
+class _NeverEmpty(SingleObjective):
     """Refuse to rank nothing."""
 
     def rank_population(self, population):  # ty: ignore[incompatible-method-override]
@@ -1055,7 +1068,7 @@ def test_a_rebuilt_pareto_archive_matches_the_running_archive(checked_runtime) -
         optimizer,
         seed=1,
         recorder=recorder,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         before = runtime.optimizer.observation
@@ -1314,7 +1327,7 @@ def test_rounded_duplicates_keep_the_initial_population_size(
     optimizer = Optimizer(
         problem,
         strategy=_direct(),
-        initializer=RandomInitializer(20, 20),
+        initializer=Random(20, 20),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=0, recorder=recorder) as runtime:
@@ -1429,7 +1442,7 @@ def test_the_pymoo_size_error_names_the_rows_left_out_and_its_remedy_works() -> 
     def build(size: int) -> Optimizer:
         return Optimizer(
             _problem(),
-            strategy=DirectStrategy(algorithm=PymooAlgorithm(ga(pop_size=size))),
+            strategy=Direct(algorithm=Pymoo(ga(pop_size=size))),
             initializer=Rows(x, _values(_distance, x), size=size),
             termination=max_gen(1),
         )
@@ -1453,14 +1466,14 @@ def test_the_pymoo_size_error_names_the_rows_left_out_and_its_remedy_works() -> 
 
 
 def test_the_runtime_alone_sets_the_column() -> None:
-    class Declaring(DirectStrategy):
+    class Declaring(Direct):
         def get_required_attrs(self, problem):
             return [PopulationAttribute("in_bounds", np.bool_, (), default=True)]
 
     optimizer = Optimizer(
         _problem(),
         strategy=Declaring(4, algorithm=_ga()),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(1),
     )
     with pytest.raises(ConfigurationError, match="'in_bounds'"):
@@ -1481,7 +1494,7 @@ def _repeated(rows: int, replicates: int, func: Any = _distance, **options: Any)
         problem = problem.derive(hard_max_fe=hard)
     optimizer = Optimizer(
         problem,
-        strategy=_direct(evaluation_planner=RepeatedEvaluation(replicates)),
+        strategy=_direct(evaluation_planner=Repeated(replicates)),
         initializer=initializer,
         **options,
     )
@@ -1496,7 +1509,7 @@ def test_repeated_initial_rows_average_and_charge_every_replicate() -> None:
         return calls[-1]
 
     optimizer = _repeated(4, 3, noisy, termination=max_gen(0))
-    with optimizer.create_runtime(seed=0, evaluator=SerialEvaluator()) as runtime:
+    with optimizer.create_runtime(seed=0, evaluator=Serial()) as runtime:
         runtime.run()
         archive = runtime.optimizer.observation.archive
         assert runtime.optimizer.observation.fe == len(calls) == 12
@@ -1538,7 +1551,7 @@ def test_replicated_initial_rows_are_split_over_rows_and_averaged(limits) -> Non
         return value
 
     optimizer = _repeated(8, 3, noisy, termination=max_gen(0))
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1, **limits)
+    evaluator = Async(Serial(), max_workers=1, **limits)
     with optimizer.create_runtime(seed=0, evaluator=evaluator) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
@@ -1555,9 +1568,9 @@ def test_replicated_initial_rows_use_every_free_evaluation_slot() -> None:
     evaluator.hold_new = True
     with strategy_runtime_context(
         _problem(),
-        _direct(evaluation_planner=RepeatedEvaluation(2)),
+        _direct(evaluation_planner=Repeated(2)),
         evaluator,
-        initializer=RandomInitializer(8, 8),
+        initializer=Random(8, 8),
         max_pending=4,
     ) as run:
         run.step()
@@ -1571,7 +1584,7 @@ def test_a_hard_budget_below_the_replicates_is_refused_without_a_declared_size()
     for replicates in (3, 2):
         optimizer = Optimizer(
             problem,
-            strategy=_direct(evaluation_planner=RepeatedEvaluation(replicates)),
+            strategy=_direct(evaluation_planner=Repeated(replicates)),
             initializer=Rows([[0.5, 0.0]]),
             termination=max_gen(5),
         )

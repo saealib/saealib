@@ -19,8 +19,12 @@ from _support.run_components import (
 )
 from _support.run_model import same
 from _support.values import check_publication, recorded_problem
-from saealib import AsyncEvaluator, GenerationEndEvent, Islands
-from saealib.execution.driving import StepStatus
+from saealib import (
+    GenerationEndEvent,
+    Islands,
+)
+from saealib.evaluator import Async
+from saealib.execution.step_status import StepStatus
 
 GENERATIONS = 2
 
@@ -148,11 +152,11 @@ class NestedRun:
                 self.script, shared, generations=GENERATIONS, strategy=strategy
             )
         scoped = ScopedEvaluator(self.script)
-        evaluator = AsyncEvaluator(scoped, max_workers=1) if asynchronous else scoped
+        evaluator = Async(scoped, max_workers=1) if asynchronous else scoped
         self.runtime = root.create_runtime(
             seed=1,
             evaluator=evaluator,
-            history_channels={re.compile(".*"): ("summary",)},
+            record={re.compile(".*"): ("summary",)},
         )
         live: Any = self.runtime.optimizer
         if shape == "islands":
@@ -437,4 +441,4 @@ def _generations(entry: Any) -> list[int]:
     history = entry.history
     if not history.is_enabled("summary"):
         return []
-    return np.asarray(history.channel("summary")["gen"]).tolist()
+    return np.asarray(history.table("summary")["gen"]).tolist()

@@ -15,20 +15,22 @@ from _support.strategy_builders import (
     strategy_of_kind,
 )
 
-from saealib.algorithms.base import Algorithm
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm import Pymoo
+from saealib.algorithm.base import Algorithm
 from saealib.component.base import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Severity
-from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.planning import (
+from saealib.evaluation_planner import (
     EvaluationPlanner,
-    RepeatedEvaluation,
+    Repeated,
 )
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import PostFitSurrogate, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.strategy import Direct, OptimizationStrategy
+from saealib.surrogate import (
+    RBF,
+    PostFitSurrogate,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
 
 _CODES = frozenset(
     {
@@ -45,7 +47,7 @@ class _CompleteBatchAlgorithm(Algorithm):
     _requires_complete_batch = True
 
 
-class _CompleteBatchSurrogate(RBFSurrogate):
+class _CompleteBatchSurrogate(RBF):
     _requires_complete_batch = True
 
 
@@ -110,7 +112,7 @@ def _rooted(
     completion: str = "complete_batch",
     planner: Any = None,
 ) -> Any:
-    strategy = DirectStrategy(
+    strategy = Direct(
         n_offspring=3,
         algorithm=algorithm,
         evaluation_planner=planner,
@@ -122,7 +124,7 @@ def _rooted(
 def _pymoo(problem: Any, *, allow_partial_tell: bool = False) -> Any:
     from pymoo.algorithms.soo.nonconvex.ga import GA
 
-    return PymooAlgorithm(GA(pop_size=4), allow_partial_tell=allow_partial_tell)
+    return Pymoo(GA(pop_size=4), allow_partial_tell=allow_partial_tell)
 
 
 def _single(root: Any, problem: Any, code: str) -> Any:
@@ -168,9 +170,7 @@ def test_missing_runtime_capability_error_and_valid_root_has_none() -> None:
 
 def test_component_offer_does_not_satisfy_runtime_delivery() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = DirectStrategy(
-        n_offspring=3, algorithm=PartialFeedbackRequiringAlgorithm()
-    )
+    strategy = Direct(n_offspring=3, algorithm=PartialFeedbackRequiringAlgorithm())
     strategy.extra = _OfferingComponent()
     root = diagnostics_root(strategy)
     diagnostic = _single(root, problem, "missing_runtime_capability")
@@ -286,9 +286,9 @@ def test_complete_batch_consumer_warns_when_delivery_is_unreadable() -> None:
 
 def test_wrapped_complete_batch_declaration_reports_once_at_wrapper() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = DirectStrategy(n_offspring=3, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=3, algorithm=baseline_ga(problem))
     strategy.completion = "partial_allowed"
-    strategy.extra = PostFitSurrogate(_CompleteBatchSurrogate(GaussianKernel()))
+    strategy.extra = PostFitSurrogate(_CompleteBatchSurrogate(Gaussian()))
     root = diagnostics_root(strategy)
 
     diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")
@@ -357,7 +357,7 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
     "planner",
     (
         FidelityPlanPlanner(0, next_fidelity=1),
-        RepeatedEvaluation(2),
+        Repeated(2),
     ),
     ids=("fidelity", "repeated"),
 )
@@ -381,7 +381,7 @@ def test_promotion_or_repeated_planner_suppresses_partial_delivery(
     "planner",
     (
         FidelityPlanPlanner(0, next_fidelity=1),
-        RepeatedEvaluation(2),
+        Repeated(2),
     ),
     ids=("fidelity", "repeated"),
 )
@@ -404,7 +404,7 @@ def test_replicated_single_row_planner_allows_partial_delivery() -> None:
     root = _rooted(
         PartialFeedbackRequiringAlgorithm(),
         completion="partial_allowed",
-        planner=RepeatedEvaluation(1),
+        planner=Repeated(1),
     )
     assert _delivery_diagnostics(root, problem) == []
     assert validate_preparation(root, problem) == []

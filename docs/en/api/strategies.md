@@ -7,7 +7,7 @@ page_type: reference
 # Optimization Strategies
 
 Built-in Strategies compose candidate generation, evaluation planning, Feedback, and Population updates.
-A custom Strategy subclasses `OptimizationStrategy` and implements `propose()` and `apply_results()`, which return and consume the runtime's proposal types.
+A custom Strategy subclasses `sl.strategy.OptimizationStrategy` and implements `propose()` and `apply_results()`, which return and consume the runtime's proposal types.
 
 ## Base
 
@@ -16,7 +16,7 @@ A custom Strategy subclasses `OptimizationStrategy` and implements `propose()` a
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.OptimizationStrategy
+   saealib.strategy.OptimizationStrategy
 ```
 
 ## Implementations
@@ -26,11 +26,11 @@ A custom Strategy subclasses `OptimizationStrategy` and implements `propose()` a
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.GenerationBasedStrategy
-   saealib.IndividualBasedStrategy
-   saealib.PreSelectionStrategy
-   saealib.DirectStrategy
-   saealib.SteadyStateStrategy
+   saealib.strategy.GenerationBased
+   saealib.strategy.IndividualBased
+   saealib.strategy.PreSelection
+   saealib.strategy.Direct
+   saealib.strategy.SteadyState
 ```
 
 ## Island execution
@@ -41,4 +41,16 @@ A custom Strategy subclasses `OptimizationStrategy` and implements `propose()` a
    :nosignatures:
 
    saealib.Islands
+```
+
+## Proposal types
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.strategy.Progress
+   saealib.strategy.Proposal
+   saealib.strategy.ProposalResults
 ```

@@ -7,12 +7,15 @@ from collections.abc import Iterator, Mapping
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import Position
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _OptimizationPart
 
 __all__ = ["_fidelity_checks"]
+
+_PROBLEM_TYPES: tuple[type, ...] | None = None
 
 _LEAVES = (
     str,
@@ -33,6 +36,30 @@ _LEAVES = (
 )
 
 
+def _problem_types() -> tuple[type, ...]:
+    """Return the problem and constraint classes skipped as configuration leaves."""
+    global _PROBLEM_TYPES
+    if _PROBLEM_TYPES is None:
+        from saealib.problem import (
+            EqualityConstraint,
+            InequalityConstraint,
+            Problem,
+            PymooProblem,
+            ViolationAggregator,
+        )
+        from saealib.problem._view import ProblemView
+
+        _PROBLEM_TYPES = (
+            Problem,
+            PymooProblem,
+            ProblemView,
+            EqualityConstraint,
+            InequalityConstraint,
+            ViolationAggregator,
+        )
+    return _PROBLEM_TYPES
+
+
 def _child_attr(path: Position, name: object) -> Position:
     if isinstance(name, str):
         if name.isidentifier():
@@ -47,7 +74,7 @@ def _iter_configured(
     value: object, path: Position, seen: set[int]
 ) -> Iterator[tuple[object, Position]]:
     """Yield reachable configured values with their positions."""
-    from saealib.planning import _fidelity_planner_name
+    from saealib.evaluation_planner import _fidelity_planner_name
 
     if value is None or isinstance(value, _LEAVES):
         return
@@ -58,7 +85,7 @@ def _iter_configured(
     if identity in seen:
         return
     seen.add(identity)
-    if type(value).__module__.startswith("saealib.problem"):
+    if isinstance(value, _problem_types()):
         return
     if isinstance(value, Mapping):
         for key, item in value.items():
@@ -85,7 +112,10 @@ def _iter_configured(
 
 def _fidelity_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     """Refuse configurations that contain a fidelity planner unavailable in beta."""
-    from saealib.planning import _fidelity_planner_message, _fidelity_planner_name
+    from saealib.evaluation_planner import (
+        _fidelity_planner_message,
+        _fidelity_planner_name,
+    )
 
     root = part.tree[part.root]
     seen: set[int] = set()
@@ -95,7 +125,7 @@ def _fidelity_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
         if id(value) in reported:
             continue
         reported.add(id(value))
-        name = _fidelity_planner_name(value) or type(value).__name__
+        name = _fidelity_planner_name(value) or _component_name(value)
         diagnostics.append(
             Diagnostic(
                 severity=Severity.ERROR,
@@ -103,8 +133,8 @@ def _fidelity_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                 message=_fidelity_planner_message(name),
                 path=path,
                 resolutions=(
-                    "Use a custom EvaluationPlanner until the new way to name "
-                    "evaluation functions is available.",
+                    "Use a custom evaluation_planner.EvaluationPlanner until the "
+                    "new way to name evaluation functions is available.",
                 ),
             )
         )

@@ -14,20 +14,22 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import CallbackStrategy
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    LHSInitializer,
-    MutationUniform,
     Optimizer,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
     standalone,
 )
+from saealib.algorithm import GA
+from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError
+from saealib.initializer import LHS
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+)
+from saealib.survivor_selection import Truncation
 
 
 class _ValueBox:
@@ -242,10 +244,10 @@ def _list_state_ga(
             return super().tell(population, offspring, feedback, comparator=comparator)
 
     return ListStateGA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.3),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
@@ -254,8 +256,8 @@ def test_generation_based_algorithm_can_replace_none_with_array_in_plain_list(
 ) -> None:
     optimizer = Optimizer(
         _list_state_problem(),
-        strategy=GenerationBasedStrategy(3, algorithm=_list_state_ga()),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=GenerationBased(3, algorithm=_list_state_ga()),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(40),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -271,14 +273,14 @@ def test_failed_algorithm_restores_plain_list_with_array_and_retries(
 ) -> None:
     ga = _list_state_ga(failures=1)
     strategy = (
-        DirectStrategy(algorithm=ga)
+        Direct(algorithm=ga)
         if strategy_kind == "direct"
-        else GenerationBasedStrategy(3, algorithm=ga)
+        else GenerationBased(3, algorithm=ga)
     )
     optimizer = Optimizer(
         _list_state_problem(),
         strategy=strategy,
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(40),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -307,8 +309,8 @@ def test_failed_algorithm_restores_plain_list_with_tensor_and_retries(
     )
     optimizer = Optimizer(
         _list_state_problem(),
-        strategy=DirectStrategy(algorithm=ga),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=Direct(algorithm=ga),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(40),
     )
     expected = [None, None] if initial is None else [0.0, 0.0]
@@ -338,15 +340,15 @@ def test_generation_based_algorithm_can_replace_plain_dict_key(
             return super().tell(population, offspring, feedback, comparator=comparator)
 
     ga = DictStateGA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=0.9, alpha=0.4),
+        mutation=Uniform(prob_var=0.3),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
     optimizer = Optimizer(
         _list_state_problem(),
-        strategy=GenerationBasedStrategy(3, algorithm=ga),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=GenerationBased(3, algorithm=ga),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(40),
     )
     with checked_runtime(optimizer, seed=1) as runtime:

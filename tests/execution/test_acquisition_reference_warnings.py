@@ -13,11 +13,9 @@ from _support.component_fakes import TwoCandidatesAlgorithm
 from _support.component_fixtures import FixedRows
 
 from saealib import (
-    IndividualBasedStrategy,
     InequalityConstraint,
     Optimizer,
     Problem,
-    SerialEvaluator,
     max_gen,
     standalone,
 )
@@ -26,17 +24,20 @@ from saealib.acquisition import (
     AcquisitionResult,
     ExpectedImprovement,
 )
-from saealib.execution.driving import StepStatus
+from saealib.evaluator import Serial
 from saealib.execution.islands import Islands
-from saealib.feedback import MixedFeedback
+from saealib.execution.step_status import StepStatus
+from saealib.feedback import Mixed
 from saealib.population import Archive, PopulationAttribute
+from saealib.strategy import IndividualBased
 from saealib.surrogate import (
-    PredictionChannel,
+    PredictedQuantity,
     RegressionSurrogate,
-    SurrogateManager,
     SurrogatePrediction,
 )
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import SurrogateManager
+from saealib.surrogate.metric import RMSE
 
 
 class _FixedObjectiveManager(SurrogateManager):
@@ -50,8 +51,8 @@ class _FixedObjectiveManager(SurrogateManager):
         del archive, options
         count = len(candidates_x)
         return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(np.zeros((count, 1)), kind="objective")
+            quantities={
+                "objective": PredictedQuantity(np.zeros((count, 1)), kind="objective")
             }
         )
 
@@ -131,13 +132,13 @@ def _constrained_problem() -> Problem:
     )
 
 
-def _inner_strategy(*, local: bool) -> IndividualBasedStrategy:
-    return IndividualBasedStrategy(
+def _inner_strategy(*, local: bool) -> IndividualBased:
+    return IndividualBased(
         0.5,
         algorithm=TwoCandidatesAlgorithm([[0.25, 0.25], [-0.25, 0.25], [0.1, -0.3]]),
         surrogate_manager=_FixedObjectiveManager(),
         acquisition=_InnerReferenceAcquisition(local=local),
-        feedback_builder=MixedFeedback(),
+        feedback=Mixed(),
     )
 
 
@@ -265,14 +266,14 @@ def test_reference_warning_for_acquisition_held_or_created_inside_solve_or_branc
                 caller.inner,
                 key="child",
                 problem=inner_problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         else:
             child = caller.branch(
                 caller.inner,
                 key="child",
                 problem=inner_problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             while child.step_once() is not StepStatus.FINISHED:
                 pass
@@ -291,7 +292,7 @@ def test_reference_warning_for_acquisition_held_or_created_inside_solve_or_branc
     )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RuntimeWarning)
-        runtime = _runtime_configured(optimizer, problem, SerialEvaluator(), seed=3)
+        runtime = _runtime_configured(optimizer, problem, Serial(), seed=3)
         try:
             runtime.run()
         finally:
@@ -375,9 +376,7 @@ def test_reference_warning_for_acquisition_held_or_created_inside_predict(
         warnings.catch_warnings(record=True) as caught,
     ):
         warnings.simplefilter("always", RuntimeWarning)
-        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2).evaluate(
-            surrogate, train_x, train_y
-        )
+        KFold(metrics=[RMSE()], n_splits=2).evaluate(surrogate, train_x, train_y)
     assert _ProbeSurrogate.calls > 0
     assert _PROBE_REFERENCES
     assert len(_PROBE_REFERENCES) == _ProbeSurrogate.calls

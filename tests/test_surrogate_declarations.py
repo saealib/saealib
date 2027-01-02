@@ -11,18 +11,18 @@ import pytest
 from saealib.acquisition import PointwiseAcquisition
 from saealib.exceptions import ConfigurationError
 from saealib.surrogate import (
+    RBF,
     ComparisonSurrogate,
-    Data,
-    GaussianKernel,
-    PerObjectiveSurrogate,
+    PerObjective,
     PostFitSurrogate,
-    RBFSurrogate,
     RegressionSurrogate,
     SklearnClassificationSurrogate,
-    SklearnGPRSurrogate,
+    SklearnGPR,
     SurrogatePrediction,
-    TorchSurrogate,
+    Torch,
 )
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import Data
 
 
 def _target(name: str = "f[0]", levels: Any = None) -> SimpleNamespace:
@@ -50,7 +50,7 @@ def test_default_check_fit_is_unknown_and_accepts_data() -> None:
 
 
 def test_rbf_check_fit_accepts_real_targets_and_reports_labels() -> None:
-    model = RBFSurrogate(GaussianKernel())
+    model = RBF(Gaussian())
     assert model.check_fit(_data((_target("f[0]"), _target("g[0]")))) is True
     reason = model.check_fit(_data((_target("f[0]", (0, 1)),)))
     assert isinstance(reason, str) and reason
@@ -58,7 +58,7 @@ def test_rbf_check_fit_accepts_real_targets_and_reports_labels() -> None:
 
 def test_sklearn_regression_check_fit_accepts_real_targets_and_reports_labels() -> None:
     pytest.importorskip("sklearn")
-    model = SklearnGPRSurrogate()
+    model = SklearnGPR()
     assert model.check_fit(_data((_target("f[0]"),))) is True
     reason = model.check_fit(_data((_target("f[0]", (0, 1)),)))
     assert isinstance(reason, str) and reason
@@ -80,9 +80,7 @@ def test_classification_check_fit_accepts_one_label_column() -> None:
 
 
 def test_per_objective_check_fit_counts_the_children() -> None:
-    model = PerObjectiveSurrogate(
-        [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-    )
+    model = PerObjective([RBF(Gaussian()), RBF(Gaussian())])
     assert model.check_fit(_data((_target("f[0]"), _target("f[1]")))) is True
     reason = model.check_fit(_data((_target("f[0]"),)))
     assert isinstance(reason, str) and "1" in reason
@@ -94,18 +92,18 @@ def test_torch_check_fit_is_unknown_and_post_fit_forwards_inner() -> None:
     pytest.importorskip("torch")
     import torch
 
-    torch_model = TorchSurrogate(torch.nn.Linear(2, 1))
+    torch_model = Torch(torch.nn.Linear(2, 1))
     assert torch_model.check_fit(_data((_target(),))) is None
     assert torch_model.check_fit(_data((_target("label", (0, 1)),))) is None
     assert isinstance(torch_model.check_fit(_data((_target(), _target()))), str)
-    two = TorchSurrogate(
+    two = Torch(
         torch.nn.Sequential(
             torch.nn.Linear(2, 4), torch.nn.ReLU(), torch.nn.Linear(4, 2)
         )
     )
     assert two.check_fit(_data((_target(), _target()))) is None
     assert isinstance(two.check_fit(_data((_target(),))), str)
-    inner = RBFSurrogate(GaussianKernel())
+    inner = RBF(Gaussian())
     wrapped = PostFitSurrogate(inner)
     data = _data((_target(),))
     assert wrapped.check_fit(data) is True
@@ -113,10 +111,10 @@ def test_torch_check_fit_is_unknown_and_post_fit_forwards_inner() -> None:
 
 
 def test_fit_override_drops_bundled_check_fit_answers() -> None:
-    class Keeps(RBFSurrogate):
+    class Keeps(RBF):
         pass
 
-    class Overrides(RBFSurrogate):
+    class Overrides(RBF):
         def fit(self, train_x: Any, train_y: Any) -> None:
             return super().fit(train_x, train_y)
 
@@ -129,21 +127,18 @@ def test_fit_override_drops_bundled_check_fit_answers() -> None:
             return super().check_fit(data)
 
     data = _data((_target(),))
-    assert Keeps(GaussianKernel()).check_fit(data) is True
-    assert Overrides(GaussianKernel()).check_fit(data) is None
-    assert Grandchild(GaussianKernel()).check_fit(data) is None
-    assert AnswersAgain(GaussianKernel()).check_fit(data) is True
+    assert Keeps(Gaussian()).check_fit(data) is True
+    assert Overrides(Gaussian()).check_fit(data) is None
+    assert Grandchild(Gaussian()).check_fit(data) is None
+    assert AnswersAgain(Gaussian()).check_fit(data) is True
 
-    class OverridesPerObjective(PerObjectiveSurrogate):
+    class OverridesPerObjective(PerObjective):
         def fit(self, train_x: Any, train_y: Any) -> None:
             return super().fit(train_x, train_y)
 
     two = _data((_target(), _target()))
     assert (
-        OverridesPerObjective(
-            [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
-        ).check_fit(two)
-        is None
+        OverridesPerObjective([RBF(Gaussian()), RBF(Gaussian())]).check_fit(two) is None
     )
 
 
@@ -172,30 +167,24 @@ def test_torch_check_fit_reads_only_linear_or_sequential_ending_in_linear() -> N
 
     two = _data((_target(), _target()))
     one = _data((_target(),))
-    assert isinstance(TorchSurrogate(nn.Linear(2, 1)).check_fit(two), str)
-    assert (
-        TorchSurrogate(nn.Sequential(nn.Linear(2, 4), nn.Linear(4, 2))).check_fit(two)
-        is None
-    )
+    assert isinstance(Torch(nn.Linear(2, 1)).check_fit(two), str)
+    assert Torch(nn.Sequential(nn.Linear(2, 4), nn.Linear(4, 2))).check_fit(two) is None
     assert isinstance(
-        TorchSurrogate(nn.Sequential(nn.Linear(2, 4), nn.Linear(4, 2))).check_fit(one),
+        Torch(nn.Sequential(nn.Linear(2, 4), nn.Linear(4, 2))).check_fit(one),
         str,
     )
-    assert TorchSurrogate(RegisteredFirst()).check_fit(two) is None
-    assert TorchSurrogate(RegisteredFirst()).check_fit(one) is None
-    assert (
-        TorchSurrogate(nn.Sequential(nn.Linear(2, 8), ColumnMean())).check_fit(two)
-        is None
-    )
-    assert TorchSurrogate(DerivedLinear(2, 1)).check_fit(two) is None
-    assert TorchSurrogate(DerivedSequential(nn.Linear(2, 1))).check_fit(two) is None
+    assert Torch(RegisteredFirst()).check_fit(two) is None
+    assert Torch(RegisteredFirst()).check_fit(one) is None
+    assert Torch(nn.Sequential(nn.Linear(2, 8), ColumnMean())).check_fit(two) is None
+    assert Torch(DerivedLinear(2, 1)).check_fit(two) is None
+    assert Torch(DerivedSequential(nn.Linear(2, 1))).check_fit(two) is None
 
 
 def test_torch_check_fit_drops_width_when_predict_is_overridden() -> None:
     pytest.importorskip("torch")
     import torch.nn as nn
 
-    class OverridesPredict(TorchSurrogate):
+    class OverridesPredict(Torch):
         def predict(self, test_x: Any) -> SurrogatePrediction:
             rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
             return SurrogatePrediction.objective(
@@ -205,8 +194,8 @@ def test_torch_check_fit_drops_width_when_predict_is_overridden() -> None:
     model = nn.Sequential(nn.Linear(2, 8), nn.Linear(8, 2))
     one = _data((_target(),))
     two = _data((_target(), _target()))
-    assert isinstance(TorchSurrogate(model).check_fit(one), str)
-    assert TorchSurrogate(model).check_fit(two) is None
+    assert isinstance(Torch(model).check_fit(one), str)
+    assert Torch(model).check_fit(two) is None
     overridden = OverridesPredict(model)
     assert overridden.check_fit(one) is None
     assert overridden.check_fit(two) is None
@@ -216,7 +205,7 @@ def test_sklearn_fit_override_drops_check_fit_answers() -> None:
     pytest.importorskip("sklearn")
     from sklearn.linear_model import LogisticRegression
 
-    class RegressionOverride(SklearnGPRSurrogate):
+    class RegressionOverride(SklearnGPR):
         def fit(self, train_x: Any, train_y: Any) -> None:
             return super().fit(train_x, train_y)
 
@@ -224,7 +213,7 @@ def test_sklearn_fit_override_drops_check_fit_answers() -> None:
         def fit(self, train_x: Any, train_y: Any) -> None:
             return super().fit(train_x, train_y)
 
-    assert SklearnGPRSurrogate().check_fit(_data((_target(),))) is True
+    assert SklearnGPR().check_fit(_data((_target(),))) is True
     assert RegressionOverride().check_fit(_data((_target(),))) is None
     label = _data((_target("label", (0, 1)),))
     assert SklearnClassificationSurrogate(LogisticRegression()).check_fit(label) is True
@@ -240,9 +229,9 @@ def _methods() -> dict[str, Any]:
     }
 
 
-def test_accepts_and_channels_declare_the_prediction_contract() -> None:
-    class TwoChannels(PointwiseAcquisition):
-        channels = ("objective", "constraint")
+def test_accepts_and_quantities_declare_the_prediction_contract() -> None:
+    class TwoQuantities(PointwiseAcquisition):
+        quantities = ("objective", "constraint")
         accepts = cast(
             Any,
             {
@@ -254,16 +243,16 @@ def test_accepts_and_channels_declare_the_prediction_contract() -> None:
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
 
-    two = TwoChannels()
+    two = TwoQuantities()
     assert two.accepts == {
         "objective": ("objective",),
         "constraint": ("constraint",),
     }
-    assert two.channels == ("objective", "constraint")
+    assert two.quantities == ("objective", "constraint")
     assert two.requires_uncertainty == ("objective",)
 
     class ConstraintOnly(PointwiseAcquisition):
-        channels = ("constraint",)
+        quantities = ("constraint",)
         accepts = ("constraint",)
         requires_uncertainty = True
         compute_reference = _methods()["compute_reference"]
@@ -271,7 +260,7 @@ def test_accepts_and_channels_declare_the_prediction_contract() -> None:
 
     constraint = ConstraintOnly()
     assert constraint.accepts == ("constraint",)
-    assert constraint.channels == ("constraint",)
+    assert constraint.quantities == ("constraint",)
     assert constraint.requires_uncertainty is True
 
 
@@ -363,21 +352,21 @@ def test_invalid_accepts_are_refused(value: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    ("channels", "accepts"),
+    ("quantities", "accepts"),
     [
         (("objective",), {"objective": ("objective",), "other": ("score",)}),
         (("objective", "constraint"), {"objective": ("objective",)}),
     ],
 )
-def test_accepts_mapping_must_match_channels(
-    channels: tuple[str, ...], accepts: dict[str, tuple[str, ...]]
+def test_accepts_mapping_must_match_quantities(
+    quantities: tuple[str, ...], accepts: dict[str, tuple[str, ...]]
 ) -> None:
     with pytest.raises(ConfigurationError, match="accepts"):
         type(
             "Mismatched",
             (PointwiseAcquisition,),
             {
-                "channels": channels,
+                "quantities": quantities,
                 "accepts": accepts,
                 "requires_uncertainty": False,
                 **_methods(),
@@ -386,7 +375,7 @@ def test_accepts_mapping_must_match_channels(
 
 
 @pytest.mark.parametrize(
-    "channels",
+    "quantities",
     [
         (),
         ("objective", "objective"),
@@ -396,13 +385,13 @@ def test_accepts_mapping_must_match_channels(
         ["objective"],
     ],
 )
-def test_invalid_channels_are_refused(channels: Any) -> None:
-    with pytest.raises(ConfigurationError, match="channels"):
+def test_invalid_quantities_are_refused(quantities: Any) -> None:
+    with pytest.raises(ConfigurationError, match="quantities"):
         type(
-            "BadChannels",
+            "BadQuantities",
             (PointwiseAcquisition,),
             {
-                "channels": channels,
+                "quantities": quantities,
                 "accepts": ("objective",),
                 "requires_uncertainty": False,
                 **_methods(),

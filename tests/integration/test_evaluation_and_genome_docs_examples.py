@@ -10,18 +10,18 @@ import numpy as np
 import pytest
 
 from saealib import (
-    Crossover,
-    DirectStrategy,
-    GenomeGA,
-    GenomeInitializer,
-    Mutation,
     Optimizer,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_fe,
 )
+from saealib.algorithm import GenomeGA
+from saealib.crossover import Crossover
+from saealib.initializer import Genome
+from saealib.mutation import Mutation
+from saealib.parent_selection import Sequential
 from saealib.space import PermutationSpace
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 _DOCS = Path(__file__).parents[2] / "docs"
 _BLOCK = re.compile(r"```python\n(.*?)```", re.DOTALL)
@@ -102,15 +102,15 @@ def test_the_documented_genome_operators_run_in_genome_ga(checked_runtime: Any) 
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
                 crossover(),
                 mutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Sequential(),
+                Truncation(),
             )
         ),
-        initializer=GenomeInitializer(2, 2),
+        initializer=Genome(2, 2),
         termination=max_fe(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:

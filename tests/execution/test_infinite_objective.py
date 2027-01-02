@@ -13,28 +13,29 @@ from _support.state_checks import mark_predicted_rows
 from _support.strategy_builders import baseline_ga, preselection_strategy
 
 from saealib import (
-    GA,
-    DirectStrategy,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    MeanPrediction,
     Optimizer,
     Problem,
     ReplaceComponent,
     max_fe,
     max_gen,
 )
-from saealib.execution.driving import Proposal, StepStatus
-from saealib.execution.transition import EvaluateRequest, Transition
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import ComparatorWorstFallback
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer
 from saealib.population import Population
-from saealib.surrogate import (
-    GlobalSurrogateManager,
-    RBFSurrogate,
-    TopKBipartitionSet,
+from saealib.strategy import (
+    Direct,
+    IndividualBased,
+    Proposal,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import TopKBipartition
+from saealib.transition import EvaluateRows, Transition
 
 
 def _best_side_infinity_problem() -> Problem:
@@ -54,7 +55,7 @@ def test_best_side_infinity_warns_once_and_stays_in_archive_and_result(
     problem = _best_side_infinity_problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=baseline_ga(problem)),
+        strategy=Direct(algorithm=baseline_ga(problem)),
         initializer=FixedRows([[0.1, 0.1], [0.8, 0.2], [0.2, 0.8], [0.9, 0.9]]),
         termination=max_gen(2),
     )
@@ -98,7 +99,7 @@ def test_rows_excluded_from_learning_warn_once_with_count_and_advice(
         problem,
         n_candidates=4,
         n_select=2,
-        manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        manager=Global(RBF(Gaussian())),
     )
     optimizer = Optimizer(
         problem,
@@ -153,14 +154,12 @@ def test_ib_worst_fallback_tells_every_row_when_population_holds_infinity(
         ub=[1.0, 1.0],
     )
     rows = [[0.05, 0.05], *[[0.2 + i * 0.07, 0.5] for i in range(9)]]
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.3,
         algorithm=baseline_ga(problem, cls=NeedsAll),
-        surrogate_manager=GlobalSurrogateManager(
-            RBFSurrogate(GaussianKernel()), TopKBipartitionSet()
-        ),
+        surrogate_manager=Global(RBF(Gaussian()), TopKBipartition()),
         acquisition=MeanPrediction(),
-        feedback_builder=ComparatorWorstFallback(),
+        feedback=ComparatorWorstFallback(),
     )
     optimizer = Optimizer(
         problem,
@@ -189,7 +188,7 @@ def test_best_side_warning_follows_the_maximized_direction(
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=baseline_ga(problem)),
+        strategy=Direct(algorithm=baseline_ga(problem)),
         initializer=FixedRows([[0.2], [0.8]]),
         termination=max_gen(0),
     )
@@ -207,7 +206,7 @@ def test_best_side_warning_follows_the_maximized_direction(
     assert result.f[0] == value
 
 
-class _RunAuxiliary(DirectStrategy):
+class _RunAuxiliary(Direct):
     def __init__(self, algorithm, template, auxiliary) -> None:
         super().__init__(2, algorithm=algorithm)
         self.template = template
@@ -233,7 +232,7 @@ def _auxiliary_setup():
         ub=[1.0],
     )
     template = Optimizer(
-        strategy=DirectStrategy(2, algorithm=baseline_ga(auxiliary)),
+        strategy=Direct(2, algorithm=baseline_ga(auxiliary)),
         initializer=FixedRows([[0.1], [0.2]]),
         termination=max_gen(1),
     )
@@ -333,7 +332,7 @@ def test_infeasible_infinity_warns_with_the_constraint_phrase(checked_runtime) -
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=baseline_ga(problem)),
+        strategy=Direct(algorithm=baseline_ga(problem)),
         initializer=FixedRows([[0.2], [0.8], [0.9]]),
         termination=max_gen(0),
     )
@@ -377,7 +376,7 @@ def test_archive_rows_written_by_an_initializer_warn_best_side(checked_runtime) 
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=baseline_ga(problem)),
+        strategy=Direct(algorithm=baseline_ga(problem)),
         initializer=ArchiveWriter(),
         termination=max_gen(0),
     )
@@ -421,7 +420,7 @@ def test_stored_initial_candidates_warn_best_side(checked_runtime) -> None:
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(algorithm=baseline_ga(problem)),
+        strategy=Direct(algorithm=baseline_ga(problem)),
         initializer=StoredCandidates(),
         termination=max_gen(0),
     )
@@ -456,14 +455,14 @@ def test_take_rows_warn_best_side(checked_runtime) -> None:
         ub=[1.0],
     )
     template = Optimizer(
-        strategy=DirectStrategy(2, algorithm=baseline_ga(problem)),
+        strategy=Direct(2, algorithm=baseline_ga(problem)),
         initializer=FixedRows([[0.1], [0.2], [0.3]]),
         termination=max_gen(0),
     )
 
     holder: dict[str, Any] = {"runtime": None}
 
-    class Taker(DirectStrategy):
+    class Taker(Direct):
         def __init__(self, algorithm, template) -> None:
             super().__init__(2, algorithm=algorithm)
             self.template = template
@@ -512,7 +511,7 @@ def test_appended_evaluated_rows_warn_best_side(checked_runtime) -> None:
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedRows([[0.2, 0.2], [0.4, 0.4]]),
         termination=max_gen(2),
     )
@@ -535,7 +534,7 @@ class _EvaluateAllTransition(Transition):
     def apply(self, tctx):
         population = tctx.observation.population
         ids = np.asarray(population.get_array("id")[: len(population)], dtype=np.int64)
-        yield EvaluateRequest(ids)
+        yield EvaluateRows(ids)
 
 
 def test_transition_arrival_warns_best_side(checked_runtime) -> None:
@@ -555,7 +554,7 @@ def test_transition_arrival_warns_best_side(checked_runtime) -> None:
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        strategy=Direct(1, algorithm=baseline_ga(problem)),
         initializer=FixedRows([[0.2], [0.8]]),
         termination=max_gen(1),
     )

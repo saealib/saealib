@@ -12,22 +12,21 @@ import numpy as np
 from _support.sticky import StickyDefaultDict, StickyList
 from saealib import (
     ConfigurationError,
-    Controller,
-    LHSInitializer,
     Optimizer,
     Problem,
-    SerialEvaluator,
     ValidationError,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
-from saealib.execution.driving import Proposal
-from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES
-from saealib.planning import EvaluationPlan
+from saealib.controller import Controller
+from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import Serial
+from saealib.feedback import OBJECTIVE_SOURCE_CODES
+from saealib.initializer import LHS
 from saealib.problem import InequalityConstraint
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 GUESS = 9.0
 
@@ -151,7 +150,7 @@ class AppendingStrategy(OptimizationStrategy):
             guessed = np.arange(count) >= count - self.guesses
             f = np.array(rows.get_array("f"))
             source = np.array(rows.get_array("objective_source"))
-            f[guessed], source[guessed] = GUESS, OBJECTIVE_SOURCE_CODES[IMPUTED]
+            f[guessed], source[guessed] = GUESS, OBJECTIVE_SOURCE_CODES["imputed"]
             rows.update_array("f", f)
             rows.update_array("objective_source", source)
             cv = np.array(rows.get_array("cv"))
@@ -168,7 +167,7 @@ class AppendingStrategy(OptimizationStrategy):
         return next_population
 
 
-class ScriptedInitializer(LHSInitializer):
+class ScriptedInitializer(LHS):
     """Draw three rows for step 0 and keep the best two."""
 
     def __init__(self, script: Script) -> None:
@@ -182,7 +181,7 @@ class ScriptedInitializer(LHSInitializer):
         return rows
 
 
-class ScopedEvaluator(SerialEvaluator):
+class ScopedEvaluator(Serial):
     """Mark the evaluating thread, so that checks never reach a scripted failure."""
 
     def __init__(self, script: Script, **options: Any) -> None:

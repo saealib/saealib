@@ -8,9 +8,14 @@ import numpy as np
 import pytest
 from _support.problems import sphere_problem_bounded_by_five
 
-from saealib import MutationPolynomial, OptimizationStrategy, Population, standalone
+from saealib import (
+    Population,
+    standalone,
+)
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError
+from saealib.mutation import Polynomial
+from saealib.strategy import OptimizationStrategy
 
 
 def test_dotted_access_declarations_reject_bad_names_at_class_definition() -> None:
@@ -137,7 +142,7 @@ def test_dynamic_access_declarations_are_recomputed_after_class_changes() -> Non
 
 
 def test_builtin_bases_keep_their_declarations_when_a_subclass_repeats_theirs() -> None:
-    class Derived(MutationPolynomial):
+    class Derived(Polynomial):
         reads = ("progress.fe", "progress.step")
         writes = ("progress.step", "progress.gen")
 

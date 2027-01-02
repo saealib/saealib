@@ -35,23 +35,24 @@ from _support.strategy_builders import (
 )
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
-from saealib import GenerationBasedStrategy, MeanPrediction, RandomInitializer
+import saealib.execution._step_execution as driver_module
+from saealib.acquisition import MeanPrediction
 from saealib.callback import GenerationEndEvent
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluation_planner import Repeated
+from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError
-from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
-    EvaluateRequest,
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Random
+from saealib.result import _result_from_observation
+from saealib.strategy import GenerationBased, SteadyState
+from saealib.termination import max_gen
+from saealib.transition import (
+    EvaluateRows,
     Transition,
     TransitionContext,
 )
-from saealib.planning import RepeatedEvaluation
-from saealib.result import _result_from_observation
-from saealib.strategies.direct import SteadyStateStrategy
-from saealib.termination import max_gen
 
-_ALL_CHANNELS = (
+_ALL_TABLES = (
     "summary",
     "front",
     "population",
@@ -78,18 +79,18 @@ class RaisesAfterEvaluation(Transition):
 
     def apply(self, tctx: TransitionContext) -> Any:
         del tctx
-        self.outcome = yield EvaluateRequest(self.ids)
+        self.outcome = yield EvaluateRows(self.ids)
         raise RuntimeError("the transition refused after evaluating")
 
 
-def test_direct_run_records_all_channels_and_result_history() -> None:
+def test_direct_run_records_all_tables_and_result_history() -> None:
     problem = optional_constraint_sphere_problem()
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         driven_direct_strategy(problem, n_offspring=2),
-        initializer=RandomInitializer(8, 5),
-        history_channels=_ALL_CHANNELS,
+        initializer=Random(8, 5),
+        record=_ALL_TABLES,
     )
     seen: list[int] = []
     try:
@@ -97,7 +98,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
         assert history is not None
 
         def on_generation(event: Any) -> None:
-            summary = history.channel("summary")
+            summary = history.table("summary")
             assert int(event.ctx.gen) in summary["gen"].tolist()
             seen.append(int(event.ctx.gen))
 
@@ -110,7 +111,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
                 break
         assert statuses[-1] is StepStatus.FINISHED
         assert seen == [1, 2]
-        summary = history.channel("summary")
+        summary = history.table("summary")
         assert summary["gen"].tolist() == [0, 1, 2]
         assert summary["fe"].tolist() == [8, 10, 12]
         assert len(history.blocks("front", "f")) == 3
@@ -119,7 +120,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
         assert [block.shape for block in population_f] == [(5, 1)] * 3
         assert [block.shape for block in population_x] == [(5, 2)] * 3
 
-        decisions = history.channel("decision_candidates")
+        decisions = history.table("decision_candidates")
         assert decisions["decision_count"].tolist() == [1, 2]
         assert decisions["gen"].tolist() == [1, 2]
         assert decisions["fe"].tolist() == [8, 10]
@@ -131,7 +132,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
         for mean in history.blocks("decision_candidates", "prediction_mean"):
             assert np.all(np.isnan(mean))
 
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         assert evaluation["request_id"].tolist() == [1, 2, 3]
         assert evaluation["status_code"].tolist() == [3, 3, 3]
         assert evaluation["gen"].tolist() == [0, 1, 2]
@@ -153,7 +154,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
             2,
             2,
         ]
-        accuracy = history.channel("surrogate_accuracy")
+        accuracy = history.table("surrogate_accuracy")
         assert accuracy["request_id"].tolist() == [2, 3]
         assert accuracy["size"].tolist() == [0, 0]
         assert all(
@@ -204,11 +205,11 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
     runtime = _steady_runtime(
         problem,
         HeldEvaluator(delay=1),
-        SteadyStateStrategy(algorithm=recording_ga(problem)),
-        initializer=RandomInitializer(8, 5),
+        SteadyState(algorithm=recording_ga(problem)),
+        initializer=Random(8, 5),
         termination=max_gen(2),
         max_pending=2,
-        history_channels=_ALL_CHANNELS,
+        record=_ALL_TABLES,
     )
     try:
         loop = []
@@ -222,10 +223,10 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
         assert epoch is not None
         assert any(not advances for advances, _, _ in calls)
         assert any(not advances and count > 0 for advances, _, count in calls)
-        summary_gens = epoch.channel("summary")["gen"].tolist()
+        summary_gens = epoch.table("summary")["gen"].tolist()
         assert summary_gens == [gen for advances, gen, _ in calls if advances]
-        assert len(epoch.channel("evaluation")["request_id"]) > 0
-        assert len(epoch.channel("decision_candidates")["decision_count"]) == (
+        assert len(epoch.table("evaluation")["request_id"]) > 0
+        assert len(epoch.table("decision_candidates")["decision_count"]) == (
             runtime.optimization.decision_count
         )
     finally:
@@ -233,7 +234,7 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
 
 
 def test_transition_commit_point_records_evaluation_immediately_and_once() -> None:
-    runtime = scripted_runtime(HistoryStrategy(n=6), history_channels=_ALL_CHANNELS)
+    runtime = scripted_runtime(HistoryStrategy(n=6), record=_ALL_TABLES)
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert runtime.optimization.history is not None
@@ -241,7 +242,7 @@ def test_transition_commit_point_records_evaluation_immediately_and_once() -> No
         request_transition_replacement(runtime, MetadataAskingTransition(ids))
         runtime._commit_point()
         history = runtime.optimization.history
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         rows = np.flatnonzero(evaluation["origin_kind"] == 1)
         assert len(rows) == 1
         request_id = int(evaluation["request_id"][rows[0]])
@@ -253,17 +254,17 @@ def test_transition_commit_point_records_evaluation_immediately_and_once() -> No
         assert int(evaluation["origin_decision_count"][rows[0]]) == -1
         assert int(evaluation["origin_gen"][rows[0]]) == -1
         assert int(evaluation["fe_after"][rows[0]]) == runtime.ledger.charged
-        assert len(history.channel("summary")["gen"]) == 1
+        assert len(history.table("summary")["gen"]) == 1
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert (
             int(
                 np.count_nonzero(
-                    history.channel("evaluation")["request_id"] == request_id
+                    history.table("evaluation")["request_id"] == request_id
                 )
             )
             == 1
         )
-        assert len(history.channel("summary")["gen"]) == 2
+        assert len(history.table("summary")["gen"]) == 2
     finally:
         runtime.close()
 
@@ -271,7 +272,7 @@ def test_transition_commit_point_records_evaluation_immediately_and_once() -> No
 def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
     runtime = scripted_runtime(
         HistoryStrategy(n=2),
-        history_channels=["summary", "evaluation", "surrogate_accuracy"],
+        record=["summary", "evaluation", "surrogate_accuracy"],
     )
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
@@ -279,7 +280,7 @@ def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
         runtime._commit_point()
         history = runtime.optimization.history
         assert history is not None
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         rows = np.flatnonzero(evaluation["origin_kind"] == 2)
         assert len(rows) == 1
         request_id = int(evaluation["request_id"][rows[0]])
@@ -289,14 +290,14 @@ def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
         assert int(evaluation["charged"][rows[0]]) == 1
         assert int(evaluation["origin_decision_count"][rows[0]]) == -1
         assert int(evaluation["origin_gen"][rows[0]]) == -1
-        assert len(history.channel("summary")["gen"]) == 1
-        accuracy = history.channel("surrogate_accuracy")
+        assert len(history.table("summary")["gen"]) == 1
+        accuracy = history.table("surrogate_accuracy")
         accuracy_row = np.flatnonzero(accuracy["request_id"] == request_id)
         assert accuracy_row.tolist() == [0]
         assert int(accuracy["size"][accuracy_row[0]]) == 0
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert int(np.count_nonzero(evaluation["request_id"] == request_id)) == 1
-        assert len(history.channel("summary")["gen"]) == 2
+        assert len(history.table("summary")["gen"]) == 2
     finally:
         runtime.close()
 
@@ -308,28 +309,28 @@ def test_failed_attempt_and_retry_record_both_arrivals_once() -> None:
         HistoryStrategy(n=2),
         evaluator=evaluator,
         retry_limit=1,
-        history_channels=["evaluation"],
+        record=["evaluation"],
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         history = runtime.optimization.history
         assert history is not None
-        channel = history.channel("evaluation")
-        assert channel["request_id"].tolist() == [1, 1]
-        assert channel["status_code"].tolist() == [4, 3]
-        assert channel["attempt"].tolist() == [0, 1]
-        assert channel["charged"].tolist() == [2, 2]
-        assert channel["confirmed"].tolist() == [0, 2]
-        assert channel["fe_before"].tolist() == [0, 2]
-        assert channel["fe_after"].tolist() == [2, 4]
-        assert channel["size"].tolist() == [2, 2]
-        assert channel["origin_kind"].tolist() == [0, 0]
+        table = history.table("evaluation")
+        assert table["request_id"].tolist() == [1, 1]
+        assert table["status_code"].tolist() == [4, 3]
+        assert table["attempt"].tolist() == [0, 1]
+        assert table["charged"].tolist() == [2, 2]
+        assert table["confirmed"].tolist() == [0, 2]
+        assert table["fe_before"].tolist() == [0, 2]
+        assert table["fe_after"].tolist() == [2, 4]
+        assert table["size"].tolist() == [2, 2]
+        assert table["origin_kind"].tolist() == [0, 0]
         ids_blocks = history.blocks("evaluation", "candidate_ids")
         np.testing.assert_array_equal(ids_blocks[0], ids_blocks[1])
         f_blocks = history.blocks("evaluation", "f")
         assert np.all(np.isnan(f_blocks[0]))
         assert np.all(np.isfinite(f_blocks[1]))
-        assert int(channel["charged"].sum()) == runtime.ledger.charged == 4
+        assert int(table["charged"].sum()) == runtime.ledger.charged == 4
     finally:
         runtime.close()
 
@@ -340,7 +341,7 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem, deterministic=True),
-        evaluation_planner=RepeatedEvaluation(2),
+        evaluation_planner=Repeated(2),
     )
     with _ib_runtime(
         problem,
@@ -348,12 +349,12 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
         evaluator,
         termination=max_gen(1),
         seed=11,
-        history_channels=["decision_candidates", "evaluation", "surrogate_accuracy"],
+        record=["decision_candidates", "evaluation", "surrogate_accuracy"],
     ) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         history = run.optimization.history
         assert history is not None
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         assert len(evaluation["request_id"]) == len(evaluator.submitted) == 4
         assert evaluation["charged"].tolist() == [8, 8, 5, 5]
         assert evaluation["confirmed"].tolist() == [8, 8, 5, 5]
@@ -362,10 +363,10 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
         assert evaluation["origin_decision_count"].tolist() == [0, 0, 1, 1]
         assert int(evaluation["charged"].sum()) == run.ledger.charged == 26
         assert len(set(evaluation["request_id"][2:].tolist())) == 2
-        decisions = history.channel("decision_candidates")
+        decisions = history.table("decision_candidates")
         assert decisions["decision_count"].tolist() == [1]
         assert decisions["size"].tolist() == [5]
-        accuracy = history.channel("surrogate_accuracy")
+        accuracy = history.table("surrogate_accuracy")
         assert accuracy["request_id"].tolist() == [3, 4]
         assert accuracy["size"].tolist() == [5, 5]
         predicted = history.blocks("surrogate_accuracy", "predicted")
@@ -389,12 +390,12 @@ def test_multi_request_arrivals_are_both_recorded() -> None:
         evaluator,
         termination=max_gen(1),
         seed=11,
-        history_channels=["decision_candidates", "evaluation", "surrogate_accuracy"],
+        record=["decision_candidates", "evaluation", "surrogate_accuracy"],
     ) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         history = run.optimization.history
         assert history is not None
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         assert len(evaluation["request_id"]) == len(evaluator.submitted) == 3
         assert evaluation["charged"].tolist() == [8, 3, 2]
         assert evaluation["confirmed"].tolist() == [8, 3, 2]
@@ -409,16 +410,16 @@ def test_multi_request_arrivals_are_both_recorded() -> None:
         assert first_row.tolist() == [1]
         assert second_row.tolist() == [2]
         assert int(evaluation["charged"].sum()) == run.ledger.charged == 13
-        decisions = history.channel("decision_candidates")
+        decisions = history.table("decision_candidates")
         assert decisions["decision_count"].tolist() == [1]
         assert decisions["size"].tolist() == [5]
-        accuracy = history.channel("surrogate_accuracy")
+        accuracy = history.table("surrogate_accuracy")
         assert accuracy["request_id"].tolist() == [2, 3]
 
 
 def test_generation_based_decision_has_no_surrogate_prediction() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = GenerationBasedStrategy(
+    strategy = GenerationBased(
         1,
         algorithm=baseline_ga(problem, deterministic=True),
         surrogate_manager=rbf_surrogate_manager(),
@@ -430,7 +431,7 @@ def test_generation_based_decision_has_no_surrogate_prediction() -> None:
         ScriptedEvaluator(),
         termination=max_gen(1),
         seed=11,
-        history_channels=["decision_candidates"],
+        record=["decision_candidates"],
     ) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         history = run.optimization.history
@@ -448,19 +449,19 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
     runtime = scripted_runtime(
         HistoryStrategy(n=6),
         on_rejection="stop",
-        history_channels=["summary", "evaluation", "surrogate_accuracy"],
+        record=["summary", "evaluation", "surrogate_accuracy"],
     )
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         history = runtime.optimization.history
         assert history is not None
-        assert len(history.channel("summary")["gen"]) == 1
+        assert len(history.table("summary")["gen"]) == 1
         ids = mark_predicted_rows(runtime)
         transition = RaisesAfterEvaluation(ids)
         request_transition_replacement(runtime, transition)
         with pytest.raises(ReplacementRejectedError):
             settle_runtime(runtime)
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         rows = np.flatnonzero(evaluation["origin_kind"] == 1)
         assert len(rows) == 1
         assert transition.outcome is not None
@@ -468,28 +469,28 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
         assert int(evaluation["confirmed"][rows[0]]) == len(ids)
         assert int(evaluation["size"][rows[0]]) == len(ids)
         assert int(evaluation["fe_after"][rows[0]]) == runtime.ledger.charged
-        assert len(history.channel("summary")["gen"]) == 1
+        assert len(history.table("summary")["gen"]) == 1
     finally:
         runtime.close()
 
     rejected = scripted_runtime(
         HistoryStrategy(n=2),
         on_rejection="stop",
-        history_channels=["summary", "evaluation", "surrogate_accuracy"],
+        record=["summary", "evaluation", "surrogate_accuracy"],
     )
     try:
         assert settle_runtime(rejected) is StepStatus.ADVANCED
         history = rejected.optimization.history
         assert history is not None
-        evaluation_before = len(history.channel("evaluation")["request_id"])
-        summary_before = history.channel("summary")["gen"].tolist()
+        evaluation_before = len(history.table("evaluation")["request_id"])
+        summary_before = history.table("summary")["gen"].tolist()
         request_transition_replacement(
             rejected, MetadataAskingTransition(np.asarray([999], dtype=np.int64))
         )
         with pytest.raises(ReplacementRejectedError):
             settle_runtime(rejected)
-        assert len(history.channel("evaluation")["request_id"]) == evaluation_before
-        assert history.channel("summary")["gen"].tolist() == summary_before
+        assert len(history.table("evaluation")["request_id"]) == evaluation_before
+        assert history.table("summary")["gen"].tolist() == summary_before
     finally:
         rejected.close()
 
@@ -497,7 +498,7 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
 def test_publication_failures_before_commit_leave_history_unchanged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    prepared = scripted_runtime(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
+    prepared = scripted_runtime(HistoryStrategy(n=2), record=_ALL_TABLES)
     try:
 
         def fail_prepare(*args: Any, **kwargs: Any) -> Any:
@@ -507,12 +508,12 @@ def test_publication_failures_before_commit_leave_history_unchanged(
         with pytest.raises(RuntimeError, match="prepare failed"):
             prepared.step()
         assert prepared.optimization.history is not None
-        for channel in _ALL_CHANNELS:
-            assert prepared.optimization.history.channel(channel) == {}
+        for table in _ALL_TABLES:
+            assert prepared.optimization.history.table(table) == {}
     finally:
         prepared.close()
 
-    applied = scripted_runtime(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
+    applied = scripted_runtime(HistoryStrategy(n=2), record=_ALL_TABLES)
     try:
 
         def fail_apply(*args: Any, **kwargs: Any) -> Any:
@@ -522,16 +523,16 @@ def test_publication_failures_before_commit_leave_history_unchanged(
         with pytest.raises(RuntimeError, match="apply failed"):
             applied.step()
         assert applied.optimization.history is not None
-        for channel in _ALL_CHANNELS:
-            assert applied.optimization.history.channel(channel) == {}
+        for table in _ALL_TABLES:
+            assert applied.optimization.history.table(table) == {}
     finally:
         applied.close()
 
 
 def test_history_off_keeps_runtime_values_equal_to_a_recorded_run() -> None:
-    off = scripted_runtime(HistoryStrategy(n=2), history_channels=None)
+    off = scripted_runtime(HistoryStrategy(n=2), record=None)
     default = scripted_runtime(HistoryStrategy(n=2))
-    recording = scripted_runtime(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
+    recording = scripted_runtime(HistoryStrategy(n=2), record=_ALL_TABLES)
     try:
         assert off.optimization.history is None
         assert default.optimization.history is None

@@ -23,19 +23,18 @@ from _support.strategy_builders import (
     rbf_surrogate_manager,
 )
 
-from saealib import SwapMutation
 from saealib.acquisition import MeanPrediction
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree
 from saealib.diagnostics import Severity
-from saealib.evaluators import SerialEvaluator
-from saealib.execution._driver import _columns
+from saealib.evaluation_planner import Repeated
+from saealib.evaluator import Serial
 from saealib.execution._optimization_parts import _optimization_parts
-from saealib.execution.driving import Optimizer
+from saealib.execution._step_execution import _columns
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import validate_preparation
-from saealib.feedback import PredictedFeedback
-from saealib.planning import RepeatedEvaluation
-from saealib.strategies import OptimizationStrategy
+from saealib.feedback import Predicted
+from saealib.mutation import Swap
+from saealib.strategy import OptimizationStrategy
 
 
 class _ValidStrategy(OptimizationStrategy):
@@ -148,8 +147,8 @@ def test_inner_requirement_fault_uses_the_root_code_at_its_absolute_position() -
 def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() -> None:
     problem = optional_constraint_sphere_problem()
     inner_strategy = _ValidStrategy()
-    inner_strategy.feedback_builder = PredictedFeedback()
-    carrier = PredictedFeedback()
+    inner_strategy.feedback = Predicted()
+    carrier = Predicted()
     carrier.inner = Optimizer(
         strategy=inner_strategy, initializer=None, termination=None
     )
@@ -159,7 +158,7 @@ def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() ->
 
     assert {item.path for item in unresolved} == {
         Position.parse("strategy.extra"),
-        Position.parse("strategy.extra.inner.strategy.feedback_builder"),
+        Position.parse("strategy.extra.inner.strategy.feedback"),
     }
 
 
@@ -168,7 +167,7 @@ def test_outer_delivery_ignores_inner_evaluation_planner() -> None:
     inner_strategy = InnerOptimizationStrategy(
         algorithm=baseline_ga(problem),
     )
-    inner_strategy.evaluation_planner = RepeatedEvaluation(2)
+    inner_strategy.evaluation_planner = Repeated(2)
     root = _nested(
         inner_strategy,
         algorithm=PartialFeedbackRequiringAlgorithm(),
@@ -215,8 +214,8 @@ def test_inner_delivery_fault_uses_its_own_mode_at_its_absolute_position() -> No
 
 def test_inner_problem_dependent_check_waits_for_the_inner_problem() -> None:
     problem = optional_constraint_sphere_problem()
-    control = diagnostics_root(InnerOptimizationStrategy(extra=SwapMutation()))
-    nested = _nested(InnerOptimizationStrategy(extra=SwapMutation()))
+    control = diagnostics_root(InnerOptimizationStrategy(extra=Swap()))
+    nested = _nested(InnerOptimizationStrategy(extra=Swap()))
 
     control_diagnostics = diagnostics_for_code(
         control, problem, "incompatible_representation"
@@ -242,9 +241,7 @@ def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
     outer_strategy.conflict = NamedScoreColumns("score")
     root = diagnostics_root(outer_strategy)
 
-    with closing(
-        _runtime_configured(root, problem, SerialEvaluator(), seed=7)
-    ) as runtime:
+    with closing(_runtime_configured(root, problem, Serial(), seed=7)) as runtime:
         schema = runtime.optimization.published.population.schema
         assert "outer_only" in schema
         assert "nested_only" not in schema

@@ -14,16 +14,17 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import SerialEvaluator, max_gen
+from saealib import max_gen
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
+    Serial,
 )
 from saealib.exceptions import (
     EvaluationError,
@@ -32,18 +33,18 @@ from saealib.exceptions import (
     ReplacementRejectedError,
 )
 from saealib.execution import commit as commit_module
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
-from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
-    EvaluateRequest,
-    EvaluationOutcome,
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
+from saealib.execution.step_status import StepStatus
+from saealib.population.genome import DenseVectorBatch
+from saealib.problem import Problem
+from saealib.transition import (
+    EvaluatedRows,
+    EvaluateRows,
     Transition,
     TransitionContext,
 )
-from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
-from saealib.problem import Problem
 
 
 class LiveEvents:
@@ -67,12 +68,12 @@ class AskThen(Transition):
     def __init__(self, ids: Any, action: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
         self.action = action
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.finished: list[str] = []
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            outcome = yield EvaluateRequest(self.ids)
+            outcome = yield EvaluateRows(self.ids)
             self.outcomes.append(outcome)
             self.action()
         finally:
@@ -84,14 +85,14 @@ class TwoAsks(Transition):
 
     def __init__(self, ids: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.finished: list[str] = []
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            first = yield EvaluateRequest(self.ids[:1])
+            first = yield EvaluateRows(self.ids[:1])
             self.outcomes.append(first)
-            second = yield EvaluateRequest(self.ids[1:2])
+            second = yield EvaluateRows(self.ids[1:2])
             self.outcomes.append(second)
         finally:
             self.finished.append("closed")
@@ -102,12 +103,12 @@ class Asker(Transition):
 
     def __init__(self, ids: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.finished: list[str] = []
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            outcome = yield EvaluateRequest(self.ids)
+            outcome = yield EvaluateRows(self.ids)
             self.outcomes.append(outcome)
         finally:
             self.finished.append("closed")
@@ -534,7 +535,7 @@ def test_a_keyboard_interrupt_while_polling_publishes_the_delivered_rows() -> No
 def test_a_keyboard_interrupt_while_building_a_values_copy_keeps_the_arrivals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from saealib.execution import _driver as driver_module
+    from saealib.execution import _step_execution as driver_module
 
     original = driver_module._copy_collection
     calls: list[int] = []
@@ -1103,7 +1104,7 @@ def test_a_commit_point_evaluation_failure_raises_the_original_error_and_is_fata
     runtime = _Runtime(
         scripted_optimizer_root(ScriptedStrategy(n=4), max_gen(5)),
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=7,
     )
     try:

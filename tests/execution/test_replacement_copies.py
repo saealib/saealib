@@ -30,30 +30,29 @@ from _support.strategy_builders import (
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib import (
-    DirectStrategy,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
-    RandomInitializer,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.comparators import EpsilonDominator, NSGA2Comparator
-from saealib.component.position import Position
+from saealib.comparator import NSGA2
+from saealib.comparator.dominator import Epsilon
+from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.strategy import Direct
+from saealib.surrogate import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
 
 
 def _optimizer(strategy: Any = None) -> Optimizer:
     return Optimizer(
         sphere_problem_bounded_by_five(),
-        strategy=(
-            DirectStrategy(3, algorithm=baseline_ga()) if strategy is None else strategy
-        ),
-        initializer=RandomInitializer(6, 4),
+        strategy=(Direct(3, algorithm=baseline_ga()) if strategy is None else strategy),
+        initializer=Random(6, 4),
         termination=max_gen(4),
     )
 
@@ -287,8 +286,8 @@ class _Backed(SlotComponent):
     ("component", "name", "value"),
     (
         (_Backed(1), "_limit", 5),
-        (RBFSurrogate(GaussianKernel(), alpha=1e-6), "_alpha", 1e-2),
-        (NSGA2Comparator(), "_dominator", EpsilonDominator(eps=0.5)),
+        (RBF(Gaussian(), alpha=1e-6), "_alpha", 1e-2),
+        (NSGA2(), "_dominator", Epsilon(eps=0.5)),
     ),
     ids=("custom", "surrogate", "comparator"),
 )
@@ -336,7 +335,7 @@ def test_a_refused_component_is_copied_from_its_corrected_state() -> None:
         runtime.step()
         placed = run_copy(runtime, algorithm)
         assert _strategy(runtime).algorithm is placed
-        assert isinstance(placed.mutation, MutationUniform)
+        assert isinstance(placed.mutation, Uniform)
 
 
 def test_a_component_that_cannot_be_copied_is_refused_at_its_position() -> None:
@@ -424,9 +423,7 @@ def test_an_undeclared_place_keeps_the_role_it_holds(value: Any) -> None:
         assert diagnostic.path == Position.parse("strategy.first.tool")
         assert "_Tooled.tool" in diagnostic.message
         assert holder.tool is before
-        runtime.request(
-            ReplaceComponent("strategy.first.tool", MutationUniform(prob_var=0.1))
-        )
+        runtime.request(ReplaceComponent("strategy.first.tool", Uniform(prob_var=0.1)))
         runtime.step()
         assert holder.tool.prob_var == 0.1
 
@@ -441,11 +438,11 @@ def test_a_declared_optional_place_can_be_emptied() -> None:
 
 
 def test_the_duplicate_elimination_of_a_ga_can_be_removed() -> None:
-    from saealib import DuplicateElimination
+    from saealib.algorithm import DuplicateElimination
 
     algorithm = baseline_ga()
     algorithm.duplicate_elimination = DuplicateElimination()
-    optimizer = _optimizer(DirectStrategy(3, algorithm=algorithm))
+    optimizer = _optimizer(Direct(3, algorithm=algorithm))
     with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(
@@ -460,7 +457,7 @@ def test_a_change_gets_the_checks_of_a_creation() -> None:
     wrong = baseline_ga()
     wrong.parent_selection = MeanPrediction()
     with pytest.raises(ConfigurationError) as at_creation:
-        _optimizer(DirectStrategy(3, algorithm=wrong)).create_runtime(seed=1)
+        _optimizer(Direct(3, algorithm=wrong)).create_runtime(seed=1)
     with _optimizer().create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(ReplaceComponent("strategy.algorithm", wrong))
@@ -470,12 +467,10 @@ def test_a_change_gets_the_checks_of_a_creation() -> None:
 
 
 def test_scores_a_plan_needs_are_checked_with_the_new_parameters() -> None:
-    from saealib import RatioEvaluation
+    from saealib.evaluation_planner import Ratio
 
     problem = sphere_problem_bounded_by_five()
-    strategy = generation_strategy(
-        problem, gen_ctrl=0, evaluation_planner=RatioEvaluation(0.5)
-    )
+    strategy = generation_strategy(problem, gen_ctrl=0, evaluation_planner=Ratio(0.5))
     with _optimizer(strategy).create_runtime(seed=1, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(ReplaceComponent("strategy.surrogate_manager", None))
@@ -801,7 +796,7 @@ def test_an_undeclared_place_is_not_emptied(holder: Any, value: Any) -> None:
 
 
 def test_an_undeclared_place_takes_a_container_with_the_role_it_holds() -> None:
-    tools = [MutationUniform(prob_var=0.1), MutationUniform(prob_var=0.2)]
+    tools = [Uniform(prob_var=0.1), Uniform(prob_var=0.2)]
     with closing(commit_runtime(first=_Tooled(baseline_ga().mutation))) as runtime:
         runtime.step()
         _requesting(runtime, ReplaceComponent("strategy.first.tool", tools))
@@ -810,7 +805,7 @@ def test_an_undeclared_place_takes_a_container_with_the_role_it_holds() -> None:
 
 
 def test_a_required_list_cannot_be_emptied_and_another_can() -> None:
-    tools = [MutationUniform(prob_var=0.1)]
+    tools = [Uniform(prob_var=0.1)]
     for holder in (_Tooled, _NeedsTool):
         with closing(
             commit_runtime(first=holder(list(tools)), on_rejection="stop")

@@ -19,32 +19,39 @@ from _support.transform_probes import (
 )
 
 from saealib import (
-    AcquisitionFunction,
     AcquisitionResult,
-    CORSDistance,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    NoveltyAcquisition,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RBFSurrogate,
-    SklearnGPRSurrogate,
     max_fe,
     standalone,
 )
-from saealib.acquisition import CompositeAcquisition, CORSReference
-from saealib.algorithms.base import Algorithm
+from saealib.acquisition import (
+    AcquisitionFunction,
+    Composite,
+    CORSDistance,
+    CORSReference,
+    Novelty,
+)
+from saealib.algorithm.base import Algorithm
 from saealib.exceptions import ValidationError
+from saealib.initializer import LHS
+from saealib.strategy import (
+    IndividualBased,
+    PreSelection,
+)
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GaussianKernel,
-    GlobalSurrogateManager,
-    PredictionChannel,
+    RBF,
+    PredictedQuantity,
+    SklearnGPR,
     SurrogatePrediction,
+)
+from saealib.surrogate.manager import (
+    Global,
     product_combine,
 )
-from saealib.transforms import (
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.transform import (
     BoundsScaling,
     RangeScaling,
 )
@@ -134,7 +141,7 @@ class _Around(AcquisitionFunction):
     [
         (_Around, lambda held: held.inner),
         (
-            lambda held: CompositeAcquisition({"objective": held}, product_combine),
+            lambda held: Composite({"objective": held}, product_combine),
             lambda held: held.acquisitions["objective"],
         ),
     ],
@@ -150,7 +157,7 @@ def test_a_container_passes_values_on_and_its_child_reads_them_once(
     np.testing.assert_allclose(seen["x"], to_unit(x)[: len(seen["x"])])
 
 
-@pytest.mark.parametrize("make", [NoveltyAcquisition, CORSDistance])
+@pytest.mark.parametrize("make", [Novelty, CORSDistance])
 def test_the_points_do_not_depend_on_the_units_of_a_variable(
     make: Any, checked_runtime: Any
 ) -> None:
@@ -165,14 +172,14 @@ def test_the_points_do_not_depend_on_the_units_of_a_variable(
                 lb=[0.0, 0.0],
                 ub=list(size),
             ),
-            strategy=IndividualBasedStrategy(
+            strategy=IndividualBased(
                 0.2,
-                surrogate_manager=GlobalSurrogateManager(
-                    RBFSurrogate(GaussianKernel()).with_transform(x=BoundsScaling())
+                surrogate_manager=Global(
+                    RBF(Gaussian()).with_transform(x=BoundsScaling())
                 ),
                 acquisition=make().with_transform(x=BoundsScaling()),
             ),
-            initializer=LHSInitializer(12, 12, 0),
+            initializer=LHS(12, 12, 0),
             termination=max_fe(30),
         )
         with checked_runtime(optimizer, seed=0) as run:
@@ -182,7 +189,7 @@ def test_the_points_do_not_depend_on_the_units_of_a_variable(
     np.testing.assert_array_equal(points(1.0), points(1024.0))
 
 
-class _GPRWithX(SklearnGPRSurrogate):
+class _GPRWithX(SklearnGPR):
     """GPR that returns the query coordinates on its prediction."""
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
@@ -207,17 +214,17 @@ def _cors_problem() -> Problem:
 
 
 def _run_cors(checked_runtime: Any, surrogate: Any, **options: Any) -> tuple:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         8,
         2,
-        surrogate_manager=GlobalSurrogateManager(surrogate),
+        surrogate_manager=Global(surrogate),
         acquisition=CORSDistance(),
         **options,
     )
     optimizer = Optimizer(
         _cors_problem(),
         strategy=strategy,
-        initializer=LHSInitializer(8, 4),
+        initializer=LHS(8, 4),
         termination=max_fe(18),
     )
     with checked_runtime(optimizer, seed=4) as run:
@@ -234,7 +241,7 @@ def _run_cors(checked_runtime: Any, surrogate: Any, **options: Any) -> tuple:
 def test_cors_distance_with_gpr_runs_and_scores_like_a_prediction_with_x(
     checked_runtime: Any,
 ) -> None:
-    fallback = _run_cors(checked_runtime, SklearnGPRSurrogate())
+    fallback = _run_cors(checked_runtime, SklearnGPR())
     explicit = _run_cors(checked_runtime, _GPRWithX())
     for left, right in zip(fallback, explicit, strict=True):
         np.testing.assert_array_equal(left, right)
@@ -252,17 +259,17 @@ def test_cors_distance_gpr_keeps_coordinates_in_the_same_frame(
         transform = BoundsScaling()
 
     def run(surrogate: Any) -> tuple:
-        strategy = PreSelectionStrategy(
+        strategy = PreSelection(
             8,
             2,
-            surrogate_manager=GlobalSurrogateManager(surrogate),
+            surrogate_manager=Global(surrogate),
             acquisition=CORSDistance(),
             **options,
         )
         optimizer = Optimizer(
             _cors_problem(),
             strategy=strategy,
-            initializer=LHSInitializer(8, 4),
+            initializer=LHS(8, 4),
             termination=max_fe(18),
         )
         if transform is not None:
@@ -277,7 +284,7 @@ def test_cors_distance_gpr_keeps_coordinates_in_the_same_frame(
             result.fe,
         )
 
-    for left, right in zip(run(SklearnGPRSurrogate()), run(_GPRWithX()), strict=True):
+    for left, right in zip(run(SklearnGPR()), run(_GPRWithX()), strict=True):
         np.testing.assert_array_equal(left, right)
 
 
@@ -300,19 +307,19 @@ def test_cors_distance_direct_score_still_requires_prediction_x() -> None:
     assert prediction.x is None
 
 
-class _BothChannels(ProbeSurrogate):
-    """Predict fixed objective and value channels with uncertainty."""
+class _BothQuantities(ProbeSurrogate):
+    """Predict fixed objective and value quantities with uncertainty."""
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         rows = len(test_x)
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(
+                "objective": PredictedQuantity(
                     np.full((rows, 1), 0.5),
                     np.full((rows, 1), 2.0),
                     kind="objective",
                 ),
-                "value": PredictionChannel(
+                "value": PredictedQuantity(
                     np.full((rows, 1), 1.5),
                     np.full((rows, 1), 4.0),
                     kind="objective",
@@ -322,7 +329,7 @@ class _BothChannels(ProbeSurrogate):
         )
 
 
-class _BothChannelManager(GlobalSurrogateManager):
+class _BothQuantityManager(Global):
     predicts = {  # noqa: RUF012
         "objective": "objective",
         "value": "objective",
@@ -333,18 +340,18 @@ class _BothChannelManager(GlobalSurrogateManager):
     }
 
     def __init__(self, surrogate: Any) -> None:
-        super().__init__(surrogate, ArchiveObjectiveSet())
+        super().__init__(surrogate, ArchiveObjective())
 
 
 class _DeclaredProbe(ProbeAcquisition):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
     requires_uncertainty = False
 
     def evaluate(
         self, candidates_x, prediction, archive, rng=None, **options
     ) -> AcquisitionResult:
-        objective = np.array(prediction.channels["objective"].value)
+        objective = np.array(prediction.quantities["objective"].value)
         result = super().evaluate(candidates_x, prediction, archive, rng, **options)
         self.seen[-1]["objective_value"] = objective
         return result
@@ -365,7 +372,7 @@ class _FixedRows(Algorithm):
         return population
 
 
-def test_a_value_transform_keeps_the_declared_channel(checked_runtime: Any) -> None:
+def test_a_value_transform_keeps_the_declared_quantity(checked_runtime: Any) -> None:
     def func(x: Any) -> float:
         return float(np.asarray(x, dtype=float)[0] ** 2)
 
@@ -377,13 +384,13 @@ def test_a_value_transform_keeps_the_declared_channel(checked_runtime: Any) -> N
         lb=[0.0],
         ub=[3.0],
     )
-    surrogate = _BothChannels().with_transform(f=None)
+    surrogate = _BothQuantities().with_transform(f=None)
     acquisition = _DeclaredProbe().with_transform(f=RangeScaling())
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         2,
         1,
         algorithm=_FixedRows([[0.0], [1.0]]),
-        surrogate_manager=_BothChannelManager(surrogate),
+        surrogate_manager=_BothQuantityManager(surrogate),
         acquisition=acquisition,
     )
     root = Optimizer(

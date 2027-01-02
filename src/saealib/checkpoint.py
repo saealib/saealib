@@ -1,4 +1,4 @@
-"""Checkpoint entry point refused by the driven runtime."""
+"""Checkpoint entry point refused by the runtime."""
 
 from saealib.exceptions import ConfigurationError
 

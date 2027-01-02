@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from joblib.externals import cloudpickle
 
+from saealib.acquisition.base import Declared
 from saealib.component import Component
-from saealib.component._declared import Declared
 from saealib.exceptions import ConfigurationError
 
 
@@ -130,7 +130,7 @@ class _Source(Component):
         {"rows": "rows of numbers", "names": "names"},
         about=("give",),
         meaning="what it gives",
-        by_channel=True,
+        by_quantity=True,
         derived=True,
     )
 
@@ -146,7 +146,7 @@ def test_a_derived_value_is_asked_for_only_with_the_method_replaced() -> None:
     message = _refused(lambda: type("Own", (Kept,), {"give": _build}))
     assert message.splitlines() == [
         "Own defines give() but does not declare what it gives. Add one of these "
-        "lines to the class, or a mapping from channel names like "
+        "lines to the class, or a mapping from quantity names like "
         "{'objective': 'rows'}:",
         "    gives = 'rows'  # rows of numbers",
         "    gives = 'names'  # names",
@@ -154,7 +154,7 @@ def test_a_derived_value_is_asked_for_only_with_the_method_replaced() -> None:
 
 
 @pytest.mark.parametrize("value", ["rows", {"a": "rows", "b": "names"}])
-def test_one_value_or_one_per_channel_is_accepted(value: Any) -> None:
+def test_one_value_or_one_per_quantity_is_accepted(value: Any) -> None:
     own: Any = type("Own", (_Source,), {"give": _build, "gives": value})
     assert own().gives == value
 
@@ -162,14 +162,14 @@ def test_one_value_or_one_per_channel_is_accepted(value: Any) -> None:
 @pytest.mark.parametrize(
     "value", ["columns", {}, {"a": "columns"}, {1: "rows"}, {"": "rows"}, None]
 )
-def test_an_unknown_value_or_channel_name_is_refused(value: Any) -> None:
+def test_an_unknown_value_or_quantity_name_is_refused(value: Any) -> None:
     message = _refused(
         lambda: type("Own", (_Source,), {"give": _build, "gives": value}),
         "unknown_declared_value",
     )
     assert message == (
         f"Own.gives is {value!r}; use one of 'rows', 'names', or a mapping from "
-        "channel names to them"
+        "quantity names to them"
     )
 
 

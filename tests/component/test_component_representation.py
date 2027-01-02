@@ -6,11 +6,14 @@ import numpy as np
 import pytest
 from _support.component_fixtures import SlotComponent as _Undeclared
 
-from saealib.algorithms import (
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
+from saealib.algorithm import (
     GA,
     PSO,
-    DeapGenerateUpdateAlgorithm,
-    PymooAlgorithm,
+    DeapGenerateUpdate,
+    DuplicateElimination,
+    Pymoo,
 )
 from saealib.component import Component
 from saealib.component._representation import (
@@ -18,49 +21,43 @@ from saealib.component._representation import (
     _component_representation_requirement,
 )
 from saealib.crossover import (
-    CrossoverBLXAlpha,
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
-    CrossoverOnePoint,
-    CrossoverSBX,
-    CrossoverTwoPoint,
-    CrossoverUniform,
-    OrderCrossover,
-    PostCrossover,
+    SBX,
+    BLXAlpha,
+    IntegerSBX,
+    OnePoint,
+    Order,
+    TwoPoint,
 )
 from saealib.exceptions import ValidationError
-from saealib.initializers import (
-    GenomeInitializer,
-    LHSInitializer,
-    RandomInitializer,
-    SobolInitializer,
+from saealib.initializer import (
+    LHS,
+    Genome,
+    Random,
+    Sobol,
 )
 from saealib.mutation import (
-    MutationCategorical,
-    MutationGaussian,
-    MutationIntegerUniform,
-    MutationPolynomial,
-    MutationUniform,
-    PostMutation,
-    SequenceMutation,
-    SwapMutation,
+    Gaussian,
+    IntegerUniform,
+    Polynomial,
+    Sequence,
+    Swap,
 )
+from saealib.parent_selection import Sequential
 from saealib.problem import Problem
-from saealib.selection import DuplicateElimination
-from saealib.selection.selection import (
-    SequentialSelection,
-    TruncationSelection,
-)
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
-from saealib.space.representation import (
+from saealib.space._representation import (
     Contained,
     Fixed,
     ParameterSpec,
     RepresentationSpec,
 )
-from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate
+from saealib.surrogate import (
+    PostFitComparison,
+    PostFitSurrogate,
+    SurrogatePrediction,
+)
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.survivor_selection import Truncation
 
 
 class _NoneRequirement(Component):
@@ -147,18 +144,18 @@ def test_malformed_requirement_raises_validation_error() -> None:
 @pytest.mark.parametrize(
     "component",
     [
-        CrossoverBLXAlpha(prob=1.0, alpha=0.5),
-        CrossoverSBX(prob=1.0, eta=2.0),
-        CrossoverUniform(prob=1.0),
-        CrossoverOnePoint(prob=1.0),
-        CrossoverTwoPoint(prob=1.0),
-        CrossoverIntegerSBX(prob=1.0, eta=2.0),
-        CrossoverCategorical(prob=1.0),
-        MutationUniform(),
-        MutationPolynomial(eta=20.0),
-        MutationGaussian(sigma=0.5),
-        MutationIntegerUniform(),
-        MutationCategorical(),
+        BLXAlpha(prob=1.0, alpha=0.5),
+        SBX(prob=1.0, eta=2.0),
+        _sl_crossover.Uniform(prob=1.0),
+        OnePoint(prob=1.0),
+        TwoPoint(prob=1.0),
+        IntegerSBX(prob=1.0, eta=2.0),
+        _sl_crossover.Categorical(prob=1.0),
+        _sl_mutation.Uniform(),
+        Polynomial(eta=20.0),
+        Gaussian(sigma=0.5),
+        IntegerUniform(),
+        _sl_mutation.Categorical(),
         DuplicateElimination(),
     ],
     ids=lambda component: type(component).__name__,
@@ -178,10 +175,10 @@ def test_vector_operators_match_vector_spaces_and_reject_other_kinds(
 def test_genetic_and_particle_swarm_components_declare_vector_requirement() -> None:
     components = (
         GA(
-            CrossoverSBX(0.9, 15.0),
-            MutationUniform(),
-            SequentialSelection(),
-            TruncationSelection(),
+            SBX(0.9, 15.0),
+            _sl_mutation.Uniform(),
+            Sequential(),
+            Truncation(),
         ),
         PSO(),
     )
@@ -197,7 +194,7 @@ def test_pymoo_component_declares_vector_requirement() -> None:
     pytest.importorskip("pymoo")
     from pymoo.algorithms.soo.nonconvex import ga as pymoo_ga
 
-    component = PymooAlgorithm(pymoo_ga.GA(pop_size=4))
+    component = Pymoo(pymoo_ga.GA(pop_size=4))
     requirement = _component_representation_requirement(component)
     assert requirement == RepresentationSpec(kind="vector")
     _assert_matches_and_rejects(
@@ -211,9 +208,7 @@ def test_deap_component_declares_vector_requirement() -> None:
     pytest.importorskip("deap")
     from deap import cma
 
-    component = DeapGenerateUpdateAlgorithm(
-        cma.Strategy([0.3, 0.3, 0.3], 1.0, lambda_=4)
-    )
+    component = DeapGenerateUpdate(cma.Strategy([0.3, 0.3, 0.3], 1.0, lambda_=4))
     requirement = _component_representation_requirement(component)
     assert requirement == RepresentationSpec(kind="vector")
     _assert_matches_and_rejects(
@@ -227,15 +222,15 @@ def test_vector_initializers_match_vector_spaces_and_reject_other_kinds() -> Non
     matching = _vector_space().representation
     mismatching = PermutationSpace(3).representation
     initializers = (
-        LHSInitializer(4, 2),
-        RandomInitializer(4, 2),
-        SobolInitializer(4, 2),
+        LHS(4, 2),
+        Random(4, 2),
+        Sobol(4, 2),
     )
     for initializer in initializers:
         requirement = _component_representation_requirement(initializer)
         assert requirement == RepresentationSpec(kind="vector")
         _assert_matches_and_rejects(initializer, matching, mismatching)
-    genome = GenomeInitializer(4, 2)
+    genome = Genome(4, 2)
     assert _component_representation_requirement(genome) is None
     assert _component_representation_match(genome, matching) is None
 
@@ -244,7 +239,7 @@ def test_permutation_operators_match_permutation_and_reject_vector_spaces() -> N
     matching = PermutationSpace(3).representation
     other_length = PermutationSpace(4).representation
     mismatching = _vector_space(3).representation
-    for component in (OrderCrossover(), SwapMutation()):
+    for component in (Order(), Swap()):
         requirement = _component_representation_requirement(component)
         assert requirement == RepresentationSpec(kind="permutation")
         _assert_matches_and_rejects(component, matching, mismatching)
@@ -253,7 +248,7 @@ def test_permutation_operators_match_permutation_and_reject_vector_spaces() -> N
 
 
 def test_sequence_mutation_declares_configured_alphabet_and_lengths() -> None:
-    mutation = SequenceMutation(alphabet=("a", "b"), min_length=1, max_length=3)
+    mutation = Sequence(alphabet=("a", "b"), min_length=1, max_length=3)
     requirement = _component_representation_requirement(mutation)
     assert requirement == RepresentationSpec(
         kind="sequence",
@@ -288,7 +283,7 @@ def test_sequence_mutation_declares_configured_alphabet_and_lengths() -> None:
     assert _single_reason(rejected_max, "fixed_mismatch")
     assert rejected_max.findings[0].variable == "max_length"
 
-    alphabet_only = SequenceMutation(alphabet=("a",), min_length=2)
+    alphabet_only = Sequence(alphabet=("a",), min_length=2)
     assert _component_representation_requirement(alphabet_only) == (
         RepresentationSpec(
             kind="sequence",
@@ -304,7 +299,7 @@ def test_sequence_mutation_declares_configured_alphabet_and_lengths() -> None:
     )
     assert accepted_alphabet is not None and accepted_alphabet.unified
 
-    length_only = SequenceMutation(min_length=2, max_length=3)
+    length_only = Sequence(min_length=2, max_length=3)
     assert _component_representation_requirement(length_only) == RepresentationSpec(
         kind="sequence",
         parameters=(
@@ -324,7 +319,7 @@ def test_sequence_mutation_declares_configured_alphabet_and_lengths() -> None:
     assert rejected_lengths is not None and not rejected_lengths.unified
     assert _single_reason(rejected_lengths, "fixed_mismatch")
 
-    generic = SequenceMutation()
+    generic = Sequence()
     assert _component_representation_requirement(generic) == RepresentationSpec(
         kind="sequence"
     )
@@ -333,11 +328,11 @@ def test_sequence_mutation_declares_configured_alphabet_and_lengths() -> None:
 
 
 def test_wrappers_carry_inner_representation_requirement() -> None:
-    crossover = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.5))
+    crossover = _sl_crossover.Post(BLXAlpha(prob=1.0, alpha=0.5))
     assert _component_representation_requirement(crossover) == RepresentationSpec(
         kind="vector"
     )
-    mutation = PostMutation(MutationUniform())
+    mutation = _sl_mutation.Post(_sl_mutation.Uniform())
     assert _component_representation_requirement(mutation) == RepresentationSpec(
         kind="vector"
     )
@@ -345,7 +340,7 @@ def test_wrappers_carry_inner_representation_requirement() -> None:
     assert _component_representation_requirement(surrogate) == RepresentationSpec(
         kind="permutation"
     )
-    comparison = PostFitComparisonSurrogate(_DeclaringComparison())
+    comparison = PostFitComparison(_DeclaringComparison())
     assert _component_representation_requirement(comparison) == RepresentationSpec(
         kind="permutation"
     )

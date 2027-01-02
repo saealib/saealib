@@ -11,172 +11,196 @@ from typing import Any
 
 import numpy as np
 
+import saealib.algorithm as _sl_algorithm
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
+import saealib.surrogate.rbf_kernel as _sl_surrogate_rbf_kernel
 from saealib import (
-    GA,
-    PSO,
-    ArchiveObjectiveSet,
     CategoricalVariable,
-    ComparatorWorstFallback,
-    ConstraintObjectiveSet,
     ContinuousVariable,
-    CrossoverBLXAlpha,
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
-    CrossoverOnePoint,
-    CrossoverSBX,
-    CrossoverTwoPoint,
-    CrossoverUniform,
-    DecompositionComparator,
-    DirectStrategy,
-    DuplicateElimination,
-    EHVIAcquisition,
     EqualityConstraint,
-    EvaluateAll,
-    ExpectedImprovement,
-    GenerationBasedStrategy,
-    GenomeInitializer,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
     InequalityConstraint,
     IntegerVariable,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LinearRankSelection,
-    LocalSurrogateManager,
+)
+from saealib.acquisition import (
+    EHVI,
+    SMSEGO,
+    ExpectedImprovement,
     LowerConfidenceBound,
     MaxUncertainty,
     MeanPrediction,
-    MixedFeedback,
-    MutationCategorical,
-    MutationGaussian,
-    MutationIntegerUniform,
-    MutationPolynomial,
-    MutationUniform,
-    NSGA2Comparator,
-    NSGA3Comparator,
-    PairwiseSurrogateManager,
-    ParEGOAcquisition,
-    ParetoComparator,
-    PredictedFeedback,
-    PreSelectionStrategy,
-    PymooAlgorithm,
-    PymooCrossover,
-    PymooMutation,
-    RandomInitializer,
-    RatioEvaluation,
-    RBFSurrogate,
-    SequentialSelection,
-    SingleObjectiveComparator,
-    SklearnGPRSurrogate,
-    SklearnRFCClassificationSurrogate,
-    SklearnRFRSurrogate,
-    SMSEGOAcquisition,
-    SobolInitializer,
-    SteadyStateStrategy,
-    TchebycheffDecomposition,
-    TopKEvaluation,
-    TournamentSelection,
-    TrueOnlyFeedback,
-    TruncationSelection,
-    WeightedSumComparator,
-    WinRateAcquisition,
+    ParEGO,
+    WinRate,
 )
-from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
+from saealib.algorithm import (
+    GA,
+    PSO,
+    DeapGenerateUpdate,
+    DuplicateElimination,
+)
+from saealib.comparator import (
+    NSGA2,
+    NSGA3,
+    Decomposition,
+    Pareto,
+    SingleObjective,
+    WeightedSum,
+)
 from saealib.component.roles import roles_of
-from saealib.crossover.deap_crossover import DeapCrossover
-from saealib.mutation.deap_mutation import DeapMutation
+from saealib.crossover import (
+    SBX,
+    BLXAlpha,
+    IntegerSBX,
+    OnePoint,
+    TwoPoint,
+)
+from saealib.decomposition import Tchebycheff
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    Ratio,
+    TopK,
+)
+from saealib.evaluator import (
+    Async,
+    Joblib,
+    Serial,
+)
+from saealib.feedback import (
+    ComparatorWorstFallback,
+    Mixed,
+    Predicted,
+    TrueOnly,
+)
+from saealib.initializer import (
+    LHS,
+    Genome,
+    Random,
+    Sobol,
+)
+from saealib.mutation import (
+    IntegerUniform,
+    Polynomial,
+)
+from saealib.parent_selection import (
+    LinearRank,
+    Sequential,
+    Tournament,
+)
 from saealib.problem import Problem
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+    SteadyState,
+)
+from saealib.surrogate import (
+    RBF,
+    SklearnGPR,
+    SklearnRFCClassification,
+    SklearnRFR,
+)
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+    Pairwise,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    ConstraintObjective,
+    KNNObjective,
+)
+from saealib.survivor_selection import Truncation
 
 CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "acquisition": (
-        "EHVIAcquisition",
+        "EHVI",
         "ExpectedImprovement",
         "LowerConfidenceBound",
         "MaxUncertainty",
         "MeanPrediction",
-        "ParEGOAcquisition",
-        "SMSEGOAcquisition",
-        "WinRateAcquisition",
+        "ParEGO",
+        "SMSEGO",
+        "WinRate",
     ),
-    "algorithm": ("DeapGenerateUpdateAlgorithm", "GA", "PSO", "PymooAlgorithm"),
+    "algorithm": ("DeapGenerateUpdate", "GA", "PSO", "Pymoo"),
     "comparator": (
-        "DecompositionComparator",
-        "NSGA2Comparator",
-        "NSGA3Comparator",
-        "ParetoComparator",
-        "SingleObjectiveComparator",
-        "WeightedSumComparator",
+        "Decomposition",
+        "NSGA2",
+        "NSGA3",
+        "Pareto",
+        "SingleObjective",
+        "WeightedSum",
     ),
-    "comparison_surrogate": ("SklearnRFCClassificationSurrogate",),
+    "comparison_surrogate": ("SklearnRFCClassification",),
     "crossover": (
-        "CrossoverBLXAlpha",
-        "CrossoverCategorical",
-        "CrossoverIntegerSBX",
-        "CrossoverOnePoint",
-        "CrossoverSBX",
-        "CrossoverTwoPoint",
-        "CrossoverUniform",
-        "DeapCrossover",
-        "PymooCrossover",
+        "BLXAlpha",
+        "Categorical",
+        "IntegerSBX",
+        "OnePoint",
+        "SBX",
+        "TwoPoint",
+        "Uniform",
+        "Deap",
+        "Pymoo",
     ),
     "duplicate_elimination": ("DuplicateElimination",),
     "evaluation_planner": (
         "EvaluateAll",
-        "RatioEvaluation",
-        "TopKEvaluation",
+        "Ratio",
+        "TopK",
     ),
     "feedback": (
         "ComparatorWorstFallback",
-        "MixedFeedback",
-        "PredictedFeedback",
-        "TrueOnlyFeedback",
+        "Mixed",
+        "Predicted",
+        "TrueOnly",
     ),
     "initialization": (
-        "GenomeInitializer",
-        "LHSInitializer",
-        "RandomInitializer",
-        "SobolInitializer",
+        "Genome",
+        "LHS",
+        "Random",
+        "Sobol",
     ),
     "mutation": (
-        "DeapMutation",
-        "MutationCategorical",
-        "MutationGaussian",
-        "MutationIntegerUniform",
-        "MutationPolynomial",
-        "MutationUniform",
-        "PymooMutation",
+        "Deap",
+        "Categorical",
+        "Gaussian",
+        "IntegerUniform",
+        "Polynomial",
+        "Uniform",
+        "Pymoo",
     ),
     "parent_selection": (
-        "LinearRankSelection",
-        "SequentialSelection",
-        "TournamentSelection",
+        "LinearRank",
+        "Sequential",
+        "Tournament",
     ),
-    "repair": ("BoundReflect", "BoundReinit", "GradientRepair"),
+    "repair": ("BoundReflect", "BoundReinit", "Gradient"),
     "strategy": (
-        "DirectStrategy",
-        "GenerationBasedStrategy",
-        "IndividualBasedStrategy",
-        "PreSelectionStrategy",
-        "SteadyStateStrategy",
+        "Direct",
+        "GenerationBased",
+        "IndividualBased",
+        "PreSelection",
+        "SteadyState",
     ),
-    "surrogate": ("RBFSurrogate", "SklearnGPRSurrogate", "SklearnRFRSurrogate"),
+    "surrogate": ("RBF", "SklearnGPR", "SklearnRFR"),
     "surrogate_manager": (
-        "GlobalSurrogateManager",
-        "LocalSurrogateManager",
-        "PairwiseSurrogateManager",
-        "SingleSurrogateManager",
+        "Global",
+        "Local",
+        "Pairwise",
+        "Single",
     ),
-    "survivor_selection": ("TruncationSelection",),
+    "survivor_selection": ("Truncation",),
     "training_set": (
-        "ArchiveObjectiveSet",
-        "ConstraintObjectiveSet",
-        "FeasibilityClassificationSet",
-        "KNNObjectiveSet",
-        "LevelBasedSet",
-        "PairwiseComparisonSet",
-        "ReferencePointComparisonSet",
-        "TopKBipartitionSet",
+        "ArchiveObjective",
+        "ConstraintObjective",
+        "FeasibilityClassification",
+        "KNNObjective",
+        "LevelBased",
+        "PairwiseComparison",
+        "ReferencePointComparison",
+        "TopKBipartition",
     ),
 }
 
@@ -184,43 +208,41 @@ EXCLUDED_COMPONENTS: dict[str, str] = {
     "Algorithm": "abstract role base",
     "BatchExpectedImprovement": "batch-only EI is not a factor value",
     "CORSDistance": "CORS acquisition is not a factor value",
-    "CompositeAcquisition": "composite acquisitions need named channels",
-    "CompositeSurrogateManager": "composite managers need named channels",
-    "EpsilonDominanceComparator": "not among the six factor comparators",
+    "Composite": "composite acquisitions and managers need named quantities",
+    "EpsilonDominance": "not among the six factor comparators",
     "EvaluationPlanner": "abstract role base",
-    "FidelityEvaluation": "fidelity evaluation is not a factor planner",
+    "Fidelity": "fidelity evaluation is not a factor planner",
     "FidelityPromotion": "fidelity planners are refused in this beta",
     "GenomeGA": "genome algorithm is outside dense factor problems",
-    "HypervolumeComparator": "not among the six factor comparators",
+    "Hypervolume": "not among the six factor comparators",
     "Initializer": "abstract role base",
-    "InverseDensityAcquisition": "archive-density acquisition not in factors",
-    "KNNConstraintObjectiveSet": "constraint factor uses ConstraintObjectiveSet",
-    "MaximinDistanceAcquisition": "maximin acquisition is not a factor value",
+    "InverseDensity": "archive-density acquisition not in factors",
+    "KNNConstraintObjective": "constraint factor uses ConstraintObjective",
+    "MaximinDistance": "maximin acquisition is not a factor value",
     "NoFeedback": "no-prediction feedback is not a factor value",
-    "NoveltyAcquisition": "novelty acquisition is not a factor value",
+    "Novelty": "novelty acquisition is not a factor value",
     "OptimizationStrategy": "abstract role base",
-    "OrderCrossover": "sequence-order crossover is not a vector operator",
-    "PerObjectiveSurrogate": "per-objective wrapper is not a factor value",
-    "PostCrossover": "post-crossover wrapper is not a factor value",
-    "PostFitComparisonSurrogate": "post-fit wrapper is not a factor value",
+    "Order": "sequence-order crossover is not a vector operator",
+    "PerObjective": "per-objective wrapper is not a factor value",
+    "Post": "post-crossover or post-mutation wrapper is not a factor value",
+    "PostFitComparison": "post-fit wrapper is not a factor value",
     "PostFitSurrogate": "post-fit wrapper is not a factor value",
-    "PostMutation": "post-mutation wrapper is not a factor value",
     "ProbabilityOfFeasibility": "feasibility acquisition is not a factor value",
     "ProductOfFeasibility": "feasibility acquisition is not a factor value",
-    "RNSGA2Comparator": "not among the six factor comparators",
-    "RepeatedEvaluation": "repeated plan is not a factor planner",
-    "SPEA2Comparator": "not among the six factor comparators",
-    "SequenceMutation": "sequence mutation is not a vector operator",
-    "SklearnClassificationSurrogate": "factor uses SklearnRFCClassificationSurrogate",
-    "SklearnLGBMSurrogate": "LightGBM surrogate is not a factor value",
-    "SklearnNNSurrogate": "neural-network surrogate is not a factor value",
-    "SklearnSVCClassificationSurrogate": "factor uses RFC classifier",
-    "SklearnSVMSurrogate": "SVM surrogate is not a factor value",
+    "RNSGA2": "not among the six factor comparators",
+    "Repeated": "repeated plan is not a factor planner",
+    "SPEA2": "not among the six factor comparators",
+    "Sequence": "sequence mutation is not a vector operator",
+    "SklearnClassificationSurrogate": "factor uses SklearnRFCClassification",
+    "SklearnLGBM": "LightGBM surrogate is not a factor value",
+    "SklearnNN": "neural-network surrogate is not a factor value",
+    "SklearnSVCClassification": "factor uses RFC classifier",
+    "SklearnSVM": "SVM surrogate is not a factor value",
     "SklearnSurrogate": "generic sklearn base wrapper",
-    "SklearnXGBSurrogate": "XGBoost surrogate is not a factor value",
+    "SklearnXGB": "XGBoost surrogate is not a factor value",
     "SurrogateManager": "abstract role base",
-    "SwapMutation": "sequence swap mutation is not a vector operator",
-    "TorchSurrogate": "PyTorch surrogate is not a factor value",
+    "Swap": "sequence swap mutation is not a vector operator",
+    "Torch": "PyTorch surrogate is not a factor value",
     "TrainingSet": "abstract role base",
 }
 
@@ -232,18 +254,32 @@ def _iter_public_classes() -> set[type]:
 
     names: set[type] = set()
     for module_name in (
-        "algorithms",
-        "crossover",
-        "mutation",
-        "selection",
-        "strategies",
-        "surrogate",
+        "algorithm",
         "acquisition",
-        "planning",
+        "comparator",
+        "comparator.constraint_rule",
+        "comparator.dominator",
+        "controller",
+        "crossover",
+        "evaluation_planner",
+        "evaluator",
         "feedback",
-        "comparators",
-        "initializers",
+        "initializer",
+        "mutation",
+        "parent_selection",
         "repair",
+        "strategy",
+        "surrogate",
+        "surrogate.accuracy_evaluator",
+        "surrogate.fit_scope",
+        "surrogate.manager",
+        "surrogate.metric",
+        "surrogate.rbf_kernel",
+        "surrogate.rows",
+        "surrogate.switcher",
+        "surrogate.training_set",
+        "survivor_selection",
+        "transform",
     ):
         module = importlib.import_module(f"saealib.{module_name}")
         for item in getattr(module, "__all__", ()):
@@ -344,36 +380,29 @@ def _pymoo_mut() -> Any:
 
 def _ga() -> GA:
     return GA(
-        CrossoverBLXAlpha(0.7, 0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(0.7, 0.4),
+        _sl_mutation.Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
 
 
 def _ga_discrete() -> GA:
     return GA(
-        CrossoverBLXAlpha(0.7, 0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
-        integer_crossover=CrossoverIntegerSBX(0.7, 15.0),
-        integer_mutation=MutationIntegerUniform(prob=0.3),
-        categorical_crossover=CrossoverCategorical(0.7),
-        categorical_mutation=MutationCategorical(prob=0.3),
+        BLXAlpha(0.7, 0.4),
+        _sl_mutation.Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
+        integer_crossover=IntegerSBX(0.7, 15.0),
+        integer_mutation=IntegerUniform(prob=0.3),
+        categorical_crossover=_sl_crossover.Categorical(0.7),
+        categorical_mutation=_sl_mutation.Categorical(prob=0.3),
     )
 
 
 # ---------------------------------------------------------------------------
 # Problems, factors, and case builders
 # ---------------------------------------------------------------------------
-
-
-from saealib.evaluators import (  # noqa: E402
-    AsyncEvaluator,
-    JoblibEvaluator,
-    SerialEvaluator,
-)
 
 
 @dataclass(frozen=True)
@@ -590,56 +619,54 @@ def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
 
 def build_algorithm(name: str, problem: Problem) -> Any:
     if name == "deap_strategy":
-        return DeapGenerateUpdateAlgorithm(
-            _deap_strategy(problem.dim), allow_partial_tell=True
-        )
+        return DeapGenerateUpdate(_deap_strategy(problem.dim), allow_partial_tell=True)
     if name == "pymoo_engine":
-        return PymooAlgorithm(_pymoo_engine(problem), allow_partial_tell=True)
+        return _sl_algorithm.Pymoo(_pymoo_engine(problem), allow_partial_tell=True)
     if name == "pso":
         return PSO()
     if name == "ga_discrete":
         return _ga_discrete()
     if name in {"ga_deap_ops", "ga_pymoo_ops"}:
         return GA(
-            DeapCrossover(_deap_cx())
+            _sl_crossover.Deap(_deap_cx())
             if name == "ga_deap_ops"
-            else PymooCrossover(_pymoo_cx()),
-            DeapMutation(_deap_mut())
+            else _sl_crossover.Pymoo(_pymoo_cx()),
+            _sl_mutation.Deap(_deap_mut())
             if name == "ga_deap_ops"
-            else PymooMutation(_pymoo_mut()),
-            SequentialSelection(),
-            TruncationSelection(),
+            else _sl_mutation.Pymoo(_pymoo_mut()),
+            Sequential(),
+            Truncation(),
         )
     cross, mut, parent, survivor = {
         "ga_blx_uniform": (
-            CrossoverBLXAlpha(0.7, 0.4),
-            MutationUniform(prob_var=0.3),
-            SequentialSelection(),
-            TruncationSelection(),
+            BLXAlpha(0.7, 0.4),
+            _sl_mutation.Uniform(prob_var=0.3),
+            Sequential(),
+            Truncation(),
         ),
         "ga_sbx_poly": (
-            CrossoverSBX(0.7, 15.0),
-            MutationPolynomial(eta=20.0, prob_var=0.3),
-            TournamentSelection(2),
-            TruncationSelection(),
+            SBX(0.7, 15.0),
+            Polynomial(eta=20.0, prob_var=0.3),
+            Tournament(2),
+            Truncation(),
         ),
         "ga_uniform_gaussian": (
-            CrossoverUniform(0.7),
-            MutationGaussian(sigma=0.2, prob_var=0.3),
-            LinearRankSelection(),
-            TruncationSelection(),
+            _sl_crossover.Uniform(0.7),
+            _sl_mutation.Gaussian(sigma=0.2, prob_var=0.3),
+            LinearRank(),
+            Truncation(),
         ),
         "ga_onepoint_uniform": (
-            CrossoverOnePoint(0.7),
-            MutationUniform(prob_var=0.3),
-            SequentialSelection(),
-            TruncationSelection(),
+            OnePoint(0.7),
+            _sl_mutation.Uniform(prob_var=0.3),
+            Sequential(),
+            Truncation(),
         ),
         "ga_twopoint_poly": (
-            CrossoverTwoPoint(0.7),
-            MutationPolynomial(eta=20.0, prob_var=0.3),
-            TournamentSelection(2),
-            TruncationSelection(),
+            TwoPoint(0.7),
+            Polynomial(eta=20.0, prob_var=0.3),
+            Tournament(2),
+            Truncation(),
         ),
     }[name]
     dedup = DuplicateElimination() if name == "ga_uniform_gaussian" else None
@@ -649,25 +676,21 @@ def build_algorithm(name: str, problem: Problem) -> Any:
 def build_surrogate_manager(name: str, training_set: str) -> Any:
     ts = {
         "default": None,
-        "archive": lambda: ArchiveObjectiveSet(),
-        "knn": lambda: KNNObjectiveSet(3),
-        "constraint": lambda: ConstraintObjectiveSet(),
+        "archive": lambda: ArchiveObjective(),
+        "knn": lambda: KNNObjective(3),
+        "constraint": lambda: ConstraintObjective(),
     }[training_set]
     selected = ts() if ts is not None else None
     if name == "global_rbf":
-        return GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()), selected)
+        return Global(RBF(kernel=_sl_surrogate_rbf_kernel.Gaussian()), selected)
     if name == "local_rbf":
-        return LocalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()), selected)
+        return Local(RBF(kernel=_sl_surrogate_rbf_kernel.Gaussian()), selected)
     if name == "gpr":
-        return GlobalSurrogateManager(
-            SklearnGPRSurrogate(normalize_y=True, optimizer=None), selected
-        )
+        return Global(SklearnGPR(normalize_y=True, optimizer=None), selected)
     if name == "rfr":
-        return GlobalSurrogateManager(SklearnRFRSurrogate(n_estimators=1), selected)
+        return Global(SklearnRFR(n_estimators=1), selected)
     if name == "pairwise":
-        return PairwiseSurrogateManager(
-            SklearnRFCClassificationSurrogate(n_estimators=1), selected
-        )
+        return Pairwise(SklearnRFCClassification(n_estimators=1), selected)
     raise KeyError(name)
 
 
@@ -677,50 +700,50 @@ def build_acquisition(name: str) -> Any:
         "ei": ExpectedImprovement,
         "lcb": LowerConfidenceBound,
         "maxunc": MaxUncertainty,
-        "ehvi": EHVIAcquisition,
-        "smsego": SMSEGOAcquisition,
-        "parego": ParEGOAcquisition,
-        "win_rate": WinRateAcquisition,
+        "ehvi": EHVI,
+        "smsego": SMSEGO,
+        "parego": ParEGO,
+        "win_rate": WinRate,
     }[name]()
 
 
 def build_planner(name: str) -> Any:
     return {
         "all": EvaluateAll,
-        "ratio": lambda: RatioEvaluation(0.5),
-        "topk": lambda: TopKEvaluation(1),
+        "ratio": lambda: Ratio(0.5),
+        "topk": lambda: TopK(1),
     }[name]()
 
 
 def build_feedback(name: str) -> Any:
     return {
-        "true": TrueOnlyFeedback,
-        "predicted": PredictedFeedback,
-        "mixed": MixedFeedback,
+        "true": TrueOnly,
+        "predicted": Predicted,
+        "mixed": Mixed,
         "fallback": ComparatorWorstFallback,
     }[name]()
 
 
 def build_comparator(name: str, problem: Problem) -> Any:
     if name == "single":
-        return SingleObjectiveComparator()
+        return SingleObjective()
     if name == "weighted":
-        return WeightedSumComparator()
+        return WeightedSum()
     if name == "pareto":
-        return ParetoComparator()
+        return Pareto()
     if name == "nsga2":
-        return NSGA2Comparator()
+        return NSGA2()
     if name == "nsga3":
-        return NSGA3Comparator(_refs(problem))
-    return DecompositionComparator(TchebycheffDecomposition(), _weights(problem))
+        return NSGA3(_refs(problem))
+    return Decomposition(Tchebycheff(), _weights(problem))
 
 
 def build_initializer(name: str, size: int = 3) -> Any:
     cls = {
-        "random": RandomInitializer,
-        "lhs": LHSInitializer,
-        "sobol": SobolInitializer,
-        "genome": GenomeInitializer,
+        "random": Random,
+        "lhs": LHS,
+        "sobol": Sobol,
+        "genome": Genome,
     }[name]
     return cls(size, size)
 
@@ -736,20 +759,20 @@ def build_strategy(
     kwargs = {
         "algorithm": algorithm,
         "evaluation_planner": planner,
-        "feedback_builder": feedback,
+        "feedback": feedback,
     }
     if config.strategy in {"ib", "gb", "ps"}:
         kwargs.update(surrogate_manager=manager, acquisition=acquisition)
     if config.strategy == "direct":
-        strategy = DirectStrategy(**kwargs)
+        strategy = Direct(**kwargs)
     elif config.strategy == "steady":
-        strategy = SteadyStateStrategy(**kwargs)
+        strategy = SteadyState(**kwargs)
     elif config.strategy == "ib":
-        strategy = IndividualBasedStrategy(0.4, **kwargs)
+        strategy = IndividualBased(0.4, **kwargs)
     elif config.strategy == "gb":
-        strategy = GenerationBasedStrategy(1, **kwargs)
+        strategy = GenerationBased(1, **kwargs)
     else:
-        strategy = PreSelectionStrategy(1, 1, **kwargs)
+        strategy = PreSelection(1, 1, **kwargs)
     return strategy, planner, feedback, acquisition
 
 
@@ -758,10 +781,10 @@ def build_evaluator(config: CaseConfig) -> Any:
     if path == "row":
         return None
     if path == "batch":
-        return SerialEvaluator()
+        return Serial()
     if path == "joblib":
-        return JoblibEvaluator(n_jobs=1, backend="threading")
-    return AsyncEvaluator(SerialEvaluator(), max_workers=1)
+        return Joblib(n_jobs=1, backend="threading")
+    return Async(Serial(), max_workers=1)
 
 
 def build_change_command(config: CaseConfig, problem: Problem) -> Any:
@@ -775,14 +798,14 @@ def build_change_command(config: CaseConfig, problem: Problem) -> Any:
             problem,
         )
         return ReplaceComponent("strategy.algorithm", replacement)
-    replacement = DeapGenerateUpdateAlgorithm(
+    replacement = DeapGenerateUpdate(
         _deap_strategy(problem.dim), allow_partial_tell=True
     )
     if config.strategy == "steady":
-        strategy = DirectStrategy(
+        strategy = Direct(
             algorithm=replacement,
             evaluation_planner=build_planner(config.planner),
-            feedback_builder=build_feedback(config.feedback),
+            feedback=build_feedback(config.feedback),
         )
         return ReplaceComponent("strategy", strategy)
     return ReplaceComponent("strategy.algorithm", replacement)

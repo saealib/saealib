@@ -1,0 +1,30 @@
+schema_version: 2
+strategy:
+  type: IndividualBasedStrategy
+  params:
+    evaluation_ratio: 0.1
+    algorithm: null
+    surrogate_manager:
+      type: LocalSurrogateManager
+      params:
+        surrogate:
+          type: saealib.surrogate.torch_surrogate.TorchSurrogate
+          params:
+            model:
+              unknown: Sequential
+            optimizer_cls: null
+            optimizer_kwargs: {}
+            loss_fn: null
+            epochs: 3
+      _registry_stage_metadata:
+        _default_surrogate_manager: true
+    acquisition: null
+    evaluation_planner:
+      type: saealib.planning._StrategyRatioPlanner
+      params:
+        ratio: 0.1
+        sanitize_nonfinite: true
+    feedback_builder:
+      type: MixedFeedback
+      params: {}
+    feature_encoder: null

@@ -69,6 +69,7 @@ from typing import Any, Final, TypeVar, cast
 
 import saealib.component.base as _base
 import saealib.diagnostics as _diagnostics
+from saealib._component_names import _component_name
 from saealib.component._bindings import (
     _RESTORING,
     _binding_of,
@@ -184,7 +185,7 @@ def _handler_function(
     function = _namespace_entry(namespace, declaration.method_name)
     if type(function) is not types.FunctionType:
         raise ConfigurationError(
-            f"{declared_in.__name__}.{declaration.method_name} no longer holds "
+            f"{_component_name(declared_in)}.{declaration.method_name} no longer holds "
             "the function that declared its runtime parameter updates; declare "
             "the method again in the class body"
         )
@@ -231,7 +232,7 @@ def _declaration_reason(cls: type | None, name: object) -> str | None:
             for parameter in signature.parameters.values():
                 if parameter.kind in _VARIADIC_KINDS and parameter.name == name:
                     return (
-                        f"{cls.__name__} collects it in a variadic constructor "
+                        f"{_component_name(cls)} collects it in a variadic constructor "
                         "parameter"
                     )
     return None
@@ -302,7 +303,7 @@ def _check_constructor_names(cls: type[Component], names: Iterable[str]) -> None
     for name in names:
         if name in variadic:
             raise ConfigurationError(
-                f"{cls.__name__} collects {name!r} in a variadic constructor "
+                f"{_component_name(cls)} collects {name!r} in a variadic constructor "
                 "parameter, so a run cannot set it by name"
             )
 
@@ -315,7 +316,8 @@ def _check_existing_names(cls: type[Component], names: Iterable[str]) -> None:
     for name in names:
         if name in existing:
             raise ConfigurationError(
-                f"{cls.__name__} declares the runtime parameter {name!r} more than once"
+                f"{_component_name(cls)} "
+                f"declares the runtime parameter {name!r} more than once"
             )
 
 
@@ -349,7 +351,7 @@ def runtime_parameters(
     def decorate(cls: type[_C]) -> type[_C]:
         if not _is_component_class(cls):
             raise ConfigurationError(
-                "runtime_parameters is only valid on a Component subclass"
+                "runtime_parameters is only valid on a component.Component subclass"
             )
         _check_existing_names(cls, checked)
         prospective = tuple(_effective_declarations(cls)) + checked
@@ -417,15 +419,16 @@ def _adopt_handler_declarations(
     """
     if not _is_component_class(cls):
         raise ConfigurationError(
-            "updates is only valid on a plain function defined in a Component "
-            "subclass body"
+            "updates is only valid on a plain function defined in a "
+            "component.Component subclass body"
         )
     names = [name for _, declaration in declarations for name in declaration.names]
     seen: set[str] = set()
     for name in names:
         if name in seen:
             raise ConfigurationError(
-                f"{cls.__name__} declares the runtime parameter {name!r} more than once"
+                f"{_component_name(cls)} "
+                f"declares the runtime parameter {name!r} more than once"
             )
         seen.add(name)
     _check_existing_names(cls, names)
@@ -437,7 +440,7 @@ def _adopt_handler_declarations(
         module = getattr(function, "__module__", None)
         if qualname.rpartition(".")[0] != cls.__qualname__ or module != cls.__module__:
             raise ConfigurationError(
-                f"{cls.__name__}.{attribute_name} assigns a function defined "
+                f"{_component_name(cls)}.{attribute_name} assigns a function defined "
                 "outside the class body or in another module as a runtime "
                 "parameter handler; define the method in the class body"
             )
@@ -489,7 +492,9 @@ def settable_parameters(
         If a declaring class no longer holds the function of a handler.
     """
     if not _is_component_class(cls):
-        raise ValidationError("settable_parameters takes a Component subclass")
+        raise ValidationError(
+            "settable_parameters takes a component.Component subclass"
+        )
     effective = _effective_declarations(cls)
     return MappingProxyType(
         {
@@ -547,13 +552,14 @@ def _not_settable_message(cls: type, names: Iterable[str]) -> str:
         cls, [name for name in listed if _parameter_advice(cls, name) is None]
     )
     message = (
-        f"{cls.__name__} does not declare {_parameter_text(listed)} as settable "
+        f"{_component_name(cls)} "
+        f"does not declare {_parameter_text(listed)} as settable "
         "during a run"
     )
     if declarable:
         message += (
             f"; declare {_parameter_text(declarable)} with "
-            f"{_decorator_line(declarable)} on {cls.__name__}, or with "
+            f"{_decorator_line(declarable)} on {_component_name(cls)}, or with "
             f"{_updates_line(declarable)} on a handler"
         )
     for name, reason in blocked:
@@ -596,7 +602,7 @@ def diagnostic_for(
         If ``cls`` is not a component class or ``position`` is not a position.
     """
     if not _is_component_class(cls):
-        raise ValidationError("diagnostic_for takes a Component subclass")
+        raise ValidationError("diagnostic_for takes a component.Component subclass")
     if type(position) is not Position:
         raise ValidationError("diagnostic_for takes a component position")
     listed = tuple(names)
@@ -607,7 +613,7 @@ def diagnostic_for(
     if declarable:
         resolutions.append(
             f"Declare {_parameter_text(declarable)} with "
-            f"{_decorator_line(declarable)} on {cls.__name__} to assign it "
+            f"{_decorator_line(declarable)} on {_component_name(cls)} to assign it "
             f"directly, or with {_updates_line(declarable)} on a handler to keep "
             "derived state consistent; declaring one name with both is not "
             "allowed."

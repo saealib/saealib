@@ -2,17 +2,17 @@
 
 Multi-objective suites
 ----------------------
-- :mod:`saealib.benchmarks.zdt`      -- ZDT1-6 (Zitzler et al. 2000)
-- :mod:`saealib.benchmarks.dtlz`     -- DTLZ1-7 (Deb et al. 2005)
+- :mod:`saealib.benchmarks._zdt`      -- ZDT1-6 (Zitzler et al. 2000)
+- :mod:`saealib.benchmarks._dtlz`     -- DTLZ1-7 (Deb et al. 2005)
 
 Single-objective functions
 --------------------------
-- :mod:`saealib.benchmarks.singleobj` -- Sphere, Rosenbrock, Ackley, Rastrigin
+- :mod:`saealib.benchmarks._singleobj` -- Sphere, Rosenbrock, Ackley, Rastrigin
 """
 
-from saealib.benchmarks.dtlz import dtlz1, dtlz2, dtlz3, dtlz4, dtlz5, dtlz6, dtlz7
-from saealib.benchmarks.singleobj import ackley, rastrigin, rosenbrock, sphere
-from saealib.benchmarks.zdt import zdt1, zdt2, zdt3, zdt4, zdt5, zdt6
+from saealib.benchmarks._dtlz import dtlz1, dtlz2, dtlz3, dtlz4, dtlz5, dtlz6, dtlz7
+from saealib.benchmarks._singleobj import ackley, rastrigin, rosenbrock, sphere
+from saealib.benchmarks._zdt import zdt1, zdt2, zdt3, zdt4, zdt5, zdt6
 
 __all__ = [
     "ackley",
@@ -33,3 +33,11 @@ __all__ = [
     "zdt5",
     "zdt6",
 ]
+
+
+def __getattr__(name: str) -> object:
+    if name == "__path__":
+        return []
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

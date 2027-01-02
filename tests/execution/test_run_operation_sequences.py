@@ -28,13 +28,13 @@ from saealib import (
     ConfigurationCommittedEvent,
     ConfigurationError,
     GenerationEndEvent,
-    LHSInitializer,
     Optimizer,
     ReplaceComponent,
     ValidationError,
     max_gen,
 )
 from saealib.exceptions import ReplacementRejectedError
+from saealib.initializer import LHS
 
 
 class RunOperationMachine(RunMachine):
@@ -229,7 +229,7 @@ def test_a_configuration_refused_at_creation_is_refused_during_a_run(
             **changed,
         }
         problem = scripted_problem(script)
-        return Optimizer(problem, initializer=LHSInitializer(3, 2), **parts)
+        return Optimizer(problem, initializer=LHS(3, 2), **parts)
 
     with pytest.raises((ConfigurationError, ValidationError)):
         optimizer(**{place: build(script)}).create_runtime(seed=1)

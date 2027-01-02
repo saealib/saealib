@@ -6,8 +6,8 @@ from typing import Any
 
 from _support.sticky import StickyDict
 
-from saealib.evaluators import EvaluationLimits
-from saealib.execution._driver import _Runtime
+from saealib.evaluator import EvaluationLimits
+from saealib.execution._step_execution import _Runtime
 
 _LIMIT_KEYS = (
     "max_pending",

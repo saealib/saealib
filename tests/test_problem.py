@@ -13,15 +13,15 @@ import numpy as np
 import pytest
 
 from saealib import (
-    Algorithm,
-    IndividualBasedStrategy,
-    LHSInitializer,
     Optimizer,
-    SerialEvaluator,
     max_fe,
 )
+from saealib.algorithm import Algorithm
+from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
+from saealib.initializer import LHS
 from saealib.problem import EqualityConstraint, InequalityConstraint, Problem
+from saealib.strategy import IndividualBased
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -266,7 +266,7 @@ def test_integer_only_functions_receive_integer_x_and_mixed_receive_float(
     integer_problem.evaluate_constraints(np.array([1.0, -1.0]))
     optimizer = Optimizer(
         integer_problem,
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -294,7 +294,7 @@ def test_integer_only_functions_receive_integer_x_and_mixed_receive_float(
     )
     optimizer = Optimizer(
         mixed_problem,
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -336,7 +336,7 @@ def test_batch_evaluation_receives_integer_payload_for_integer_only(
     )
     optimizer = Optimizer(
         integer_problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_fe(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -354,7 +354,7 @@ def test_batch_evaluation_receives_integer_payload_for_integer_only(
     )
     optimizer = Optimizer(
         mixed_problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_fe(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -378,7 +378,7 @@ def test_integer_only_fractional_original_values_are_refused() -> None:
     with pytest.raises(ValidationError, match="integer"):
         problem.evaluate_constraints(np.array([1.4, 0.6]))
     with pytest.raises(ValidationError, match="integer"):
-        SerialEvaluator().evaluate_batch(np.array([[1.4, 0.6]]), problem)
+        Serial().evaluate_batch(np.array([[1.4, 0.6]]), problem)
     with pytest.raises(ValidationError, match="dtype"):
         problem.evaluate(np.array(["a", "b"]))
     assert calls == []
@@ -433,8 +433,8 @@ def test_integer_only_fractional_candidates_are_rounded_before_evaluation(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5, algorithm=FractionalCandidates()),
-        initializer=LHSInitializer(2, 2),
+        strategy=IndividualBased(0.5, algorithm=FractionalCandidates()),
+        initializer=LHS(2, 2),
         termination=max_fe(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -478,7 +478,7 @@ def test_nested_integer_only_problem_receives_integer_array(
     )
     optimizer = Optimizer(
         outer,
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:

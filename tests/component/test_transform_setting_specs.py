@@ -6,34 +6,43 @@ from typing import Any
 
 import pytest
 
-from saealib import RBFSurrogate, SklearnGPRSurrogate, ValidationError
-from saealib.component.config import build_from_spec, capture_configuration
-from saealib.component.tree import build_tree
+from saealib import ValidationError
+from saealib.core import (
+    build_from_spec,
+    build_tree,
+    capture_configuration,
+)
 from saealib.registry import build, to_spec
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GaussianKernel,
-    GlobalSurrogateManager,
+    RBF,
+    SklearnGPR,
 )
-from saealib.transforms import BoundsScaling, LogTransform, StandardScaling
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import ArchiveObjective
+from saealib.transform import (
+    BoundsScaling,
+    Log,
+    StandardScaling,
+)
 
 
-def _surrogate(**setting: Any) -> RBFSurrogate:
-    surrogate = RBFSurrogate(GaussianKernel())
+def _surrogate(**setting: Any) -> RBF:
+    surrogate = RBF(Gaussian())
     return surrogate.with_transform(**setting) if setting else surrogate
 
 
-SETTING = {"x": [LogTransform([0]), BoundsScaling()], "f": StandardScaling()}
+SETTING = {"x": [Log([0]), BoundsScaling()], "f": StandardScaling()}
 
 
 def test_a_spec_holds_the_setting_and_builds_it_again() -> None:
     spec = to_spec(_surrogate(**SETTING))
     assert spec["transform"] == {
         "x": [
-            {"type": "LogTransform", "params": {"columns": [0]}},
-            {"type": "BoundsScaling", "params": {"columns": None}},
+            {"type": "transform.Log", "params": {"columns": [0]}},
+            {"type": "transform.BoundsScaling", "params": {"columns": None}},
         ],
-        "f": [{"type": "StandardScaling", "params": {"columns": None}}],
+        "f": [{"type": "transform.StandardScaling", "params": {"columns": None}}],
     }
     assert to_spec(build(spec)) == spec
     assert "transform" not in to_spec(_surrogate())
@@ -47,17 +56,17 @@ def test_a_spec_written_by_hand_may_switch_off_the_scaling() -> None:
 
 def test_a_wrong_step_in_a_spec_is_refused() -> None:
     spec = to_spec(_surrogate())
-    spec["transform"] = {"f": {"type": "LogTransform", "params": {}}}
+    spec["transform"] = {"f": {"type": "transform.Log", "params": {}}}
     with pytest.raises(ValidationError, match="cannot be changed back exactly"):
         build(spec)
 
 
 def test_a_captured_configuration_tells_settings_apart_and_rebuilds_them() -> None:
-    def manager(**setting: Any) -> GlobalSurrogateManager:
-        surrogate = SklearnGPRSurrogate()
+    def manager(**setting: Any) -> Global:
+        surrogate = SklearnGPR()
         if setting:
             surrogate.with_transform(**setting)
-        return GlobalSurrogateManager(surrogate, ArchiveObjectiveSet())
+        return Global(surrogate, ArchiveObjective())
 
     def captured(**setting: Any) -> Any:
         return capture_configuration(build_tree(manager(**setting)))

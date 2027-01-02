@@ -16,13 +16,13 @@ from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
 from _support.strategy_nodes import ScaledStrategy
 
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import (
     ConfigurationError,
     ValidationError,
 )
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def test_a_command_that_fails_acceptance_drops_that_controller_only() -> None:
@@ -163,12 +163,12 @@ def test_a_declared_child_cannot_be_removed_and_a_root_value_change_is_accepted(
     from _support.problems import sphere_problem_bounded_by_five
     from _support.strategy_nodes import ScaledStrategy
 
-    from saealib.evaluators import SerialEvaluator
+    from saealib.evaluator import Serial
 
     runtime = _runtime_configured(
         Root(ScaledStrategy(first=DeclaredChild())),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:

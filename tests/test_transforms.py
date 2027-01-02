@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib.transforms import (
+from saealib.transform import (
     BoundsScaling,
-    LogTransform,
+    Log,
     RangeScaling,
     Scaling,
     StandardScaling,
@@ -35,11 +35,11 @@ def test_range_and_standard_scaling_measure_each_column() -> None:
 
 
 def test_one_unit_of_the_logarithm_is_a_factor_of_ten() -> None:
-    values = LogTransform().apply(np.array([[0.01, 1000.0]]))
+    values = Log().apply(np.array([[0.01, 1000.0]]))
     np.testing.assert_allclose(values, [[-2.0, 3.0]])
 
 
-@pytest.mark.parametrize("step", [BoundsScaling, RangeScaling, LogTransform])
+@pytest.mark.parametrize("step", [BoundsScaling, RangeScaling, Log])
 def test_a_step_shows_the_columns_it_changes(step: type) -> None:
     assert repr(step()) == f"{step.__name__}()"
     assert repr(step(columns=[0, 2])) == f"{step.__name__}(columns=(0, 2))"

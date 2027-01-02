@@ -16,27 +16,34 @@ from _support.transform_probes import (
 )
 
 from saealib import (
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     InequalityConstraint,
     Problem,
 )
-from saealib.surrogate import (
-    KFoldAccuracyEvaluator,
-    LocalSurrogateManager,
-    LOOAccuracyEvaluator,
-    SurrogatePrediction,
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+)
+from saealib.surrogate import SurrogatePrediction
+from saealib.surrogate.accuracy_evaluator import (
+    LOO,
+    KFold,
+)
+from saealib.surrogate.manager import Local
+from saealib.surrogate.training_set import (
+    KNNConstraintObjective,
+    KNNObjective,
     TrainingData,
     TrainingSet,
 )
-from saealib.surrogate.training_set import KNNConstraintObjectiveSet, KNNObjectiveSet
-from saealib.transforms import BoundsScaling, LogTransform, StandardScaling
+from saealib.transform import (
+    BoundsScaling,
+    Log,
+    StandardScaling,
+)
 
 
 def _optimizer(training_set: TrainingSet, **options: Any) -> Any:
-    manager = LocalSurrogateManager(
-        ProbeSurrogate().with_transform(x=None, f=None), training_set
-    )
+    manager = Local(ProbeSurrogate().with_transform(x=None, f=None), training_set)
     acquisition = ProbeAcquisition().with_transform(x=None, f=None)
     return probe_optimizer(manager=manager, acquisition=acquisition, **options)
 
@@ -61,7 +68,7 @@ def _nearest(known: np.ndarray, candidates: np.ndarray, scale: Any) -> list[np.n
 def test_neighbours_are_those_of_the_chosen_coordinates(
     steps: Any, checked_runtime: Any
 ) -> None:
-    optimizer = _optimizer(KNNObjectiveSet(4).with_transform(x=steps))
+    optimizer = _optimizer(KNNObjective(4).with_transform(x=steps))
     fits, candidates, known = _first_fits(checked_runtime, optimizer)
     scaled = _nearest(known, candidates, to_unit)
     raw = _nearest(known, candidates, lambda x: x)
@@ -73,7 +80,7 @@ def test_neighbours_are_those_of_the_chosen_coordinates(
 def test_a_logarithm_counts_for_the_distances(checked_runtime: Any) -> None:
     lower, upper = np.array([1.0, 1e-4]), np.array([1.1, 1.0])
     optimizer = _optimizer(
-        KNNObjectiveSet(4).with_transform(x=LogTransform()),
+        KNNObjective(4).with_transform(x=Log()),
         problem=probe_problem(lower=lower, upper=upper),
     )
     fits, candidates, known = _first_fits(checked_runtime, optimizer)
@@ -92,7 +99,7 @@ def test_neighbours_for_constraints_use_the_same_rule(checked_runtime: Any) -> N
         constraints=[InequalityConstraint(lambda x: float(x[0] - 12.0))],
     )
     optimizer = _optimizer(
-        KNNConstraintObjectiveSet(4).with_transform(x=BoundsScaling()), problem=problem
+        KNNConstraintObjective(4).with_transform(x=BoundsScaling()), problem=problem
     )
     optimizer.strategy.acquisition = _ConstraintProbe().with_transform(x=None, f=None)
     fits, candidates, known = _first_fits(checked_runtime, optimizer)
@@ -107,7 +114,7 @@ class _ConstraintProbe(ProbeAcquisition):
 def test_encoded_rows_are_measured_by_a_data_step(checked_runtime: Any) -> None:
     scale = np.array([500.0, 1.0])
     optimizer = _optimizer(
-        KNNObjectiveSet(4).with_transform(x=StandardScaling()),
+        KNNObjective(4).with_transform(x=StandardScaling()),
         feature_encoder=ScalingEncoder(scale),
     )
     fits, candidates, known = _first_fits(checked_runtime, optimizer)
@@ -130,17 +137,15 @@ def _logged(checked_runtime: Any, training_set: TrainingSet, evaluator: Any):
             calls.append(("predict", np.array(test_x)))
             return super().predict(test_x)
 
-    manager = LocalSurrogateManager(
-        _Logged().with_transform(x=None, f=None), training_set, evaluator
-    )
+    manager = Local(_Logged().with_transform(x=None, f=None), training_set, evaluator)
     if training_set.target_kind == "score":
-        strategy: Any = IndividualBasedStrategy(
+        strategy: Any = IndividualBased(
             0.25,
             surrogate_manager=manager,
             acquisition=_LabelProbe().with_transform(x=None, f=None),
         )
     else:
-        strategy = GenerationBasedStrategy(
+        strategy = GenerationBased(
             1,
             surrogate_manager=manager,
             acquisition=ProbeAcquisition().with_transform(x=None, f=None),
@@ -155,8 +160,8 @@ def test_a_left_out_row_finds_its_neighbours_in_the_same_coordinates(
 ) -> None:
     calls, known = _logged(
         checked_runtime,
-        KNNObjectiveSet(4).with_transform(x=BoundsScaling()),
-        LOOAccuracyEvaluator(),
+        KNNObjective(4).with_transform(x=BoundsScaling()),
+        LOO(),
     )
     for index in range(len(known)):
         (_, fitted), (_, asked) = calls[2 * index : 2 * index + 2]
@@ -191,7 +196,7 @@ def test_the_closest_labelled_row_is_left_out(checked_runtime: Any) -> None:
     calls, known = _logged(
         checked_runtime,
         _AllLabelled().with_transform(x=BoundsScaling()),
-        KFoldAccuracyEvaluator(n_splits=2),
+        KFold(n_splits=2),
     )
     names = "".join(name[0] for name, _ in calls)
     starts = [

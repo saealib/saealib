@@ -9,15 +9,15 @@ The prediction accuracy of a surrogate model changes as generations progress.
 
 Early on, when training data is scarce, accuracy is low; as the archive fills in, accuracy rises; and once the search converges and the gap between objective values narrows, accuracy can drop again.
 
-This page covers how to switch the evaluation strategy or the `SurrogateManager` at runtime in response to these changes.
+This page covers how to switch the evaluation strategy or the `sl.surrogate.manager.SurrogateManager` at runtime in response to these changes.
 
 :::{admonition} What you'll be able to do
 :class: tip
 
-By the end of this page, you'll be able to track surrogate accuracy and switch `OptimizationStrategy` or `SurrogateManager` during a run with a controller.
+By the end of this page, you'll be able to track surrogate accuracy and switch `sl.strategy.OptimizationStrategy` or `sl.surrogate.manager.SurrogateManager` during a run with a controller.
 :::
 
-For a fixed evaluation strategy, use the [low-level API](lowlevel_api.md); for the accuracy metric and evaluator reference, see [AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md).
+For a fixed evaluation strategy, use the [low-level API](lowlevel_api.md); for the accuracy metric and evaluator reference, see [sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md).
 This page shows how to register a controller while reading surrogate accuracy.
 
 ## Set up the problem
@@ -38,34 +38,16 @@ SEED = 0
 
 ## Track surrogate accuracy
 
-Passing an `accuracy_evaluator` to `SurrogateManager` computes accuracy on every fit and records it in `surrogate_manager.last_accuracy`.
+Passing an `accuracy_evaluator` to `sl.surrogate.manager.SurrogateManager` computes accuracy on every fit and records it in `surrogate_manager.last_accuracy`.
 When a controller is registered, the run also publishes `state.surrogate_accuracy` at generation end.
 
-`LOOAccuracyEvaluator` computes accuracy via leave-one-out cross-validation on the current training data, without preparing any additional held-out data.
-Its rank correlation can be far too low for a model that predicts close to the mean of its training data; see the warning in [AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md).
+`sl.surrogate.accuracy_evaluator.LOO` computes accuracy via leave-one-out cross-validation on the current training data, without preparing any additional held-out data.
+Its rank correlation can be far too low for a model that predicts close to the mean of its training data; see the warning in [sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md).
 
 ```python
-from saealib import (
-    CrossoverBLXAlpha,
-    GA,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    LOOAccuracyEvaluator,
-    LocalSurrogateManager,
-    MeanPrediction,
-    MutationUniform,
-    Optimizer,
-    PreSelectionStrategy,
-    Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    ThresholdController,
-    TruncationSelection,
-    max_fe,
-)
+import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,
@@ -76,52 +58,53 @@ problem = Problem(
 
 
 def make_algorithm():
-    return GA(
-        crossover=CrossoverBLXAlpha(0.7, 0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    return sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
 
 
 def make_manager():
-    return LocalSurrogateManager(
-        RBFSurrogate(kernel=GaussianKernel()),
-        accuracy_evaluator=LOOAccuracyEvaluator(),
+    return sl.surrogate.manager.Local(
+        sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()),
+        accuracy_evaluator=sl.surrogate.accuracy_evaluator.LOO(),
     )
 
 
-ib_strategy = IndividualBasedStrategy(
+ib_strategy = sl.strategy.IndividualBased(
     evaluation_ratio=0.1,
     algorithm=make_algorithm(),
     surrogate_manager=make_manager(),
-    acquisition=MeanPrediction(),
+    acquisition=sl.acquisition.MeanPrediction(),
 )
-ps_strategy = PreSelectionStrategy(
+ps_strategy = sl.strategy.PreSelection(
     n_candidates=40,
     n_select=4,
     algorithm=make_algorithm(),
     surrogate_manager=make_manager(),
-    acquisition=MeanPrediction(),
+    acquisition=sl.acquisition.MeanPrediction(),
 )
 ```
 
 `last_accuracy` is a `SurrogateAccuracy` instance; retrieve a value by metric name with `.get("spearman")`.
 On the first generation the reported accuracy can be missing until a fit has happened.
 
-## Switch the evaluation strategy with ThresholdController
+## Switch the evaluation strategy with sl.controller.Threshold
 
-`ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")` replaces the component at `position` when the accuracy metric crosses ascending `(lower_bound, component)` levels.
+`sl.controller.Threshold(position, levels, metric="spearman", source="strategy.surrogate_manager")` replaces the component at `position` when the accuracy metric crosses ascending `(lower_bound, component)` levels.
 The first level is the fallback when accuracy is unavailable; each higher bound selects its component when the metric is at or above it.
 
-The following example switches between `IndividualBasedStrategy` and `PreSelectionStrategy` at each committed step.
+The following example switches between `sl.strategy.IndividualBased` and `sl.strategy.PreSelection` at each committed step.
 Register the controller before the run advances:
 
 ```python
+import saealib as sl
 optimizer = Optimizer(
     problem,
     strategy=ib_strategy,
-    initializer=LHSInitializer(
+    initializer=sl.initializer.LHS(
         n_init_archive=5 * DIM,
         n_init_population=4 * DIM,
         seed=SEED,
@@ -130,7 +113,7 @@ optimizer = Optimizer(
 )
 with optimizer.create_runtime(seed=SEED) as runtime:
     runtime.add_controller(
-        ThresholdController(
+        sl.controller.Threshold(
             position="strategy",
             levels=[(0.0, ib_strategy), (0.56, ps_strategy)],
         )
@@ -141,7 +124,7 @@ with optimizer.create_runtime(seed=SEED) as runtime:
 print(result.fe)
 ```
 
-Running this, the search stays on `IndividualBasedStrategy` while accuracy is unavailable or below the threshold, and switches to `PreSelectionStrategy` once accuracy is at or above the threshold.
+Running this, the search stays on `sl.strategy.IndividualBased` while accuracy is unavailable or below the threshold, and switches to `sl.strategy.PreSelection` once accuracy is at or above the threshold.
 The controller applies the replacement at the next commit point; a component replacement is validated there and can be rejected if the new configuration is incompatible.
 
 ## Switch the surrogate manager or a parameter
@@ -150,21 +133,21 @@ Use the same controller with a different position for a surrogate manager or a r
 
 | Controller | What it changes |
 |---|---|
-| `ThresholdController(position="strategy.surrogate_manager", levels=[(0.0, fallback), (0.56, primary)])` | Replaces the manager when accuracy crosses the threshold |
-| `ThresholdController(position="strategy", levels=[(0.0, ib_strategy), (0.56, ps_strategy)])` | Replaces the strategy when accuracy crosses the threshold |
-| `SmoothedController(position="strategy", name="gen_ctrl", gm_max=5, gm_min=0)` | Smooths the accuracy into an integer parameter such as `GenerationBasedStrategy.gen_ctrl` |
-| `StagnationController(patience, commands, measure)` | Fires a command sequence after steps without improvement |
-| `ParameterSchedule(position, name, schedule, max_fe=None)` | Writes a scheduled value such as a shrinking `population_size` at every commit point |
+| `sl.controller.Threshold(position="strategy.surrogate_manager", levels=[(0.0, fallback), (0.56, primary)])` | Replaces the manager when accuracy crosses the threshold |
+| `sl.controller.Threshold(position="strategy", levels=[(0.0, ib_strategy), (0.56, ps_strategy)])` | Replaces the strategy when accuracy crosses the threshold |
+| `sl.controller.Smoothed(position="strategy", name="gen_ctrl", gm_max=5, gm_min=0)` | Smooths the accuracy into an integer parameter such as `sl.strategy.GenerationBased.gen_ctrl` |
+| `sl.controller.Stagnation(patience, commands, measure)` | Fires a command sequence after steps without improvement |
+| `sl.controller.ParameterSchedule(position, name, schedule, max_fe=None)` | Writes a scheduled value such as a shrinking `population_size` at every commit point |
 
-For `SmoothedController`, the target strategy must declare `gen_ctrl` as a runtime parameter, as `GenerationBasedStrategy` does.
-`SmoothedController` keeps its smoothed error on the controller instance, so use one instance per run.
+For `sl.controller.Smoothed`, the target strategy must declare `gen_ctrl` as a runtime parameter, as `sl.strategy.GenerationBased` does.
+`sl.controller.Smoothed` keeps its smoothed error on the controller instance, so use one instance per run.
 
-The `ManagerSwitcher`, `StrategySwitcher`, and `GenCtrlSwitcher` classes remain available but emit a `DeprecationWarning`; use the controllers in new configurations.
+The `sl.surrogate.switcher.Manager`, `sl.surrogate.switcher.Strategy`, and `sl.surrogate.switcher.GenCtrl` classes remain available but emit a `DeprecationWarning`; use the controllers in new configurations.
 
 ## Related concepts and reference
 
-- {py:class}`saealib.ThresholdController` / {py:class}`saealib.SmoothedController` / {py:class}`saealib.StagnationController`
-- [AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md)
-- {py:class}`saealib.LOOAccuracyEvaluator` / {py:class}`saealib.HeldOutAccuracyEvaluator` / {py:class}`saealib.KFoldAccuracyEvaluator`
+- {py:class}`saealib.controller.Threshold` / {py:class}`saealib.controller.Smoothed` / {py:class}`saealib.controller.Stagnation`
+- [sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md)
+- {py:class}`saealib.surrogate.accuracy_evaluator.LOO` / {py:class}`saealib.surrogate.accuracy_evaluator.HeldOut` / {py:class}`saealib.surrogate.accuracy_evaluator.KFold`
 - {py:class}`saealib.SurrogateAccuracy`
 - {py:class}`saealib.Optimizer`

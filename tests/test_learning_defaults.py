@@ -14,32 +14,16 @@ from _support.component_fixtures import FixedInitializer
 from _support.surrogate_integration import MixedEncoder
 from _support.transform_probes import ProbeSurrogate
 
+import saealib.acquisition as _sl_acquisition
+import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    Algorithm,
     ConfigurationError,
     EqualityConstraint,
-    FeasibilityClassificationSet,
-    GenerationBasedStrategy,
-    GenomeGA,
-    GenomeInitializer,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
     Optimizer,
-    OrderCrossover,
-    PointwiseAcquisition,
-    PreSelectionStrategy,
     Problem,
-    RBFSurrogate,
     ReplaceComponent,
-    SequentialSelection,
-    SerialEvaluator,
     SetParameter,
-    SwapMutation,
-    TruncationSelection,
     ValidationError,
     max_fe,
     maximize,
@@ -48,39 +32,69 @@ from saealib import (
     standalone,
 )
 from saealib.acquisition import (
-    CompositeAcquisition,
     ExpectedImprovement,
     MeanPrediction,
+    PointwiseAcquisition,
     ProductOfFeasibility,
 )
+from saealib.algorithm import (
+    Algorithm,
+    GenomeGA,
+)
+from saealib.crossover import Order
 from saealib.diagnostics import Severity
+from saealib.evaluator import Serial
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.initializer import (
+    LHS,
+    Genome,
+)
+from saealib.mutation import Swap
+from saealib.parent_selection import Sequential
 from saealib.registry import to_spec
 from saealib.space import PermutationSpace
+from saealib.strategy import (
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+)
 from saealib.surrogate import (
-    AllRows,
-    ArchiveObjectiveSet,
-    CompositeSurrogateManager,
-    NearestRows,
-    PerCandidate,
-    PerObjectiveSurrogate,
+    RBF,
+    PerObjective,
     PostFitSurrogate,
-    PredictionChannel,
+    PredictedQuantity,
     RegressionSurrogate,
-    Shared,
-    SingleSurrogateManager,
-    SklearnGPRSurrogate,
-    SklearnLGBMSurrogate,
-    SurrogateManager,
+    SklearnGPR,
+    SklearnLGBM,
     SurrogatePrediction,
+)
+from saealib.surrogate.fit_scope import (
+    PerCandidate,
+    Shared,
+)
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+    Single,
+    SurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import (
+    Cubic,
+    Gaussian,
+    ThinPlateSpline,
+)
+from saealib.surrogate.rows import (
+    AllRows,
+    Nearest,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    FeasibilityClassification,
+    KNNObjective,
     TrainingData,
     TrainingSet,
 )
-from saealib.surrogate.rbf_kernels import (
-    CubicKernel,
-    GaussianKernel,
-    ThinPlateSplineKernel,
-)
+from saealib.survivor_selection import Truncation
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -169,7 +183,7 @@ class ZeroModel(RegressionSurrogate):
 
 class ConstraintReader(PointwiseAcquisition):
     accepts = ("constraint",)
-    channels = ("constraint",)
+    quantities = ("constraint",)
     requires_uncertainty = False
 
     def compute_reference(self, archive: Any, rng: Any = None) -> Any:
@@ -180,12 +194,12 @@ class ConstraintReader(PointwiseAcquisition):
         self, prediction: Any, reference: Any = None, rng: Any = None
     ) -> np.ndarray:
         del reference, rng
-        return -prediction.channels["constraint"].value[:, 0]
+        return -prediction.quantities["constraint"].value[:, 0]
 
 
 class ConstraintRecorder(PointwiseAcquisition):
     accepts = ("constraint",)
-    channels = ("constraint",)
+    quantities = ("constraint",)
     requires_uncertainty = False
 
     def __init__(self) -> None:
@@ -199,7 +213,7 @@ class ConstraintRecorder(PointwiseAcquisition):
         self, prediction: Any, reference: Any = None, rng: Any = None
     ) -> np.ndarray:
         del reference, rng
-        values = np.array(prediction.channels["constraint"].value, copy=True)
+        values = np.array(prediction.quantities["constraint"].value, copy=True)
         self.values.append(values)
         return -values[:, 0]
 
@@ -290,8 +304,8 @@ def _error_codes(root: Any, problem: Problem, code: str) -> list[Any]:
 def _manager_optimizer(problem: Problem, manager: Any) -> Optimizer:
     return Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5, surrogate_manager=manager),
-        initializer=LHSInitializer(8, 8),
+        strategy=IndividualBased(0.5, surrogate_manager=manager),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
 
@@ -325,18 +339,18 @@ def test_default_constrained_learning_includes_objective_and_constraints(
         optimizer = Optimizer(
             problem,
             surrogate=RecordingModel(),
-            initializer=LHSInitializer(6, 6),
+            initializer=LHS(6, 6),
             termination=max_fe(30),
         )
         with checked_runtime(optimizer, seed=0) as runtime:
             runtime.run()
     else:
-        strategy = IndividualBasedStrategy(0.5)
+        strategy = IndividualBased(0.5)
         optimizer = Optimizer(
             problem,
             strategy=strategy,
             surrogate=RecordingModel(),
-            initializer=LHSInitializer(6, 6),
+            initializer=LHS(6, 6),
             termination=max_fe(30),
         )
         with checked_runtime(optimizer, seed=0) as runtime:
@@ -351,14 +365,14 @@ def test_default_manager_configuration_uses_constraint_targets_on_main_rows(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(8),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
         manager = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(manager, LocalSurrogateManager)
+        assert isinstance(manager, Local)
         assert manager.targets == ["f", "g"]
-        assert isinstance(manager.rows, NearestRows)
+        assert isinstance(manager.rows, Nearest)
         assert isinstance(manager.fit_scope, PerCandidate)
         assert not isinstance(manager.rows, type(None))
 
@@ -369,8 +383,8 @@ def test_set_parameter_rebuild_clears_default_manager_mark(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=IndividualBased(0.5),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -406,8 +420,8 @@ def test_set_parameter_training_set_clears_default_manager_mark(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=IndividualBased(0.5),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -440,8 +454,8 @@ def test_replacing_default_manager_fit_scope_clears_mark(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=IndividualBased(0.5),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -471,8 +485,8 @@ def test_changing_only_default_manager_surrogate_keeps_mark(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        initializer=LHSInitializer(8, 8, 3),
+        strategy=IndividualBased(0.5),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -501,10 +515,10 @@ def test_changing_only_default_manager_surrogate_keeps_mark(
 
 def _strategy_for_default_fallback(name: str) -> Any:
     if name == "individual":
-        return IndividualBasedStrategy(0.5)
+        return IndividualBased(0.5)
     if name == "preselection":
-        return PreSelectionStrategy(4, 2)
-    return GenerationBasedStrategy(2)
+        return PreSelection(4, 2)
+    return GenerationBased(2)
 
 
 @pytest.mark.parametrize("strategy_name", ["individual", "preselection", "generation"])
@@ -517,7 +531,7 @@ def test_child_edit_before_or_after_fallback_keeps_library_targets(
         problem,
         strategy=_strategy_for_default_fallback(strategy_name),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -549,16 +563,16 @@ def test_replacing_selection_after_fallback_keeps_library_targets(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
         with pytest.warns(RuntimeWarning, match="learning objective values only"):
             runtime.step()
             runtime.step()
-        replacement = NearestRows(7) if target == "rows" else PerCandidate()
+        replacement = Nearest(7) if target == "rows" else PerCandidate()
         runtime.request(
             ReplaceComponent(f"strategy.surrogate_manager.{target}", replacement)
         )
@@ -580,9 +594,9 @@ def test_model_replacement_after_child_edit_keeps_library_targets(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     FIT_COLUMNS.clear()
@@ -606,9 +620,9 @@ def test_rewriting_library_targets_ends_constraint_fallback(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(8, 8, 3),
+        initializer=LHS(8, 8, 3),
         termination=max_fe(24),
     )
     manager = optimizer.strategy.surrogate_manager
@@ -668,12 +682,12 @@ def test_default_manager_learns_only_main_archive_rows(checked_runtime: Any) -> 
             return population
 
     FIT_INPUTS.clear()
-    strategy = GenerationBasedStrategy(2, algorithm=AlternatingRows())
+    strategy = GenerationBased(2, algorithm=AlternatingRows())
     optimizer = Optimizer(
         problem,
         strategy=strategy,
         surrogate=RecordingModel(),
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_fe(8),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -713,7 +727,7 @@ def test_default_unconstrained_learning_stays_objective_only(
     optimizer = Optimizer(
         problem,
         surrogate=RecordingModel(),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(8),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -726,7 +740,7 @@ def test_explicit_objective_only_manager_is_honored_and_warns(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(RecordingModel(), targets=["f"], rows=AllRows())
+    manager = Single(RecordingModel(), targets=["f"], rows=AllRows())
     optimizer = _manager_optimizer(problem, manager)
     warnings = _warning_codes(optimizer, problem, "constraints_not_learned")
     assert len(warnings) == 1
@@ -758,7 +772,7 @@ def test_explicit_objective_only_manager_warns_once_at_runtime_creation(
     entry: str, checked_runtime: Any
 ) -> None:
     problem = _constrained_problem()
-    manager = LocalSurrogateManager(RecordingModel(), KNNObjectiveSet(50))
+    manager = Local(RecordingModel(), KNNObjective(50))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         if entry == "minimize":
@@ -772,8 +786,8 @@ def test_explicit_objective_only_manager_warns_once_at_runtime_creation(
         else:
             optimizer = Optimizer(
                 problem,
-                strategy=IndividualBasedStrategy(0.5, surrogate_manager=manager),
-                initializer=LHSInitializer(4, 4),
+                strategy=IndividualBased(0.5, surrogate_manager=manager),
+                initializer=LHS(4, 4),
                 termination=max_fe(8),
             )
             with checked_runtime(optimizer, seed=0) as runtime:
@@ -803,7 +817,7 @@ def test_default_learning_has_no_constraints_not_learned_warning(
         else:
             optimizer = Optimizer(
                 problem,
-                initializer=LHSInitializer(4, 4),
+                initializer=LHS(4, 4),
                 termination=max_fe(8),
                 **kwargs,
             )
@@ -815,16 +829,14 @@ def test_default_learning_has_no_constraints_not_learned_warning(
 
 def test_explicit_objective_training_set_manager_warns_about_constraints() -> None:
     problem = _constrained_problem()
-    manager = GlobalSurrogateManager(RecordingModel(), ArchiveObjectiveSet())
+    manager = Global(RecordingModel(), ArchiveObjective())
     optimizer = _manager_optimizer(problem, manager)
     assert len(_warning_codes(optimizer, problem, "constraints_not_learned")) == 1
 
 
 def test_explicit_constraint_targets_do_not_warn() -> None:
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
-        RecordingModel(), targets=["f", "g"], rows=AllRows()
-    )
+    manager = Single(RecordingModel(), targets=["f", "g"], rows=AllRows())
     optimizer = _manager_optimizer(problem, manager)
     assert _warning_codes(optimizer, problem, "constraints_not_learned") == []
     assert _error_codes(optimizer, problem, "check_fit_refused") == []
@@ -880,14 +892,17 @@ def test_constraint_learning_warning_understands_declared_prediction_kinds() -> 
 
     assert codes(UnreadableManager()) == []
 
-    objective_manager = GlobalSurrogateManager(RecordingModel(), ArchiveObjectiveSet())
-    assert len(codes(CompositeSurrogateManager({"objective": objective_manager}))) == 1
+    objective_manager = Global(RecordingModel(), ArchiveObjective())
+    assert (
+        len(codes(_sl_surrogate_manager.Composite({"objective": objective_manager})))
+        == 1
+    )
     assert (
         codes(
-            CompositeSurrogateManager(
+            _sl_surrogate_manager.Composite(
                 {
                     "objective": objective_manager,
-                    "constraint": SingleSurrogateManager(
+                    "constraint": Single(
                         RecordingModel(), targets=["g"], rows=AllRows()
                     ),
                 }
@@ -910,10 +925,12 @@ def test_constraint_learning_warning_understands_declared_prediction_kinds() -> 
         def predicts(self) -> Any:  # ty: ignore[incompatible-property-override]
             raise RuntimeError("child predicts lookup failed")
 
-    assert codes(CompositeSurrogateManager({"objective": UnreadableChild()})) == []
+    assert (
+        codes(_sl_surrogate_manager.Composite({"objective": UnreadableChild()})) == []
+    )
 
 
-def test_learned_only_constraint_channel_is_combined_with_computed_constraints() -> (
+def test_learned_only_constraint_quantity_is_combined_with_computed_constraints() -> (
     None
 ):
     problem = Problem(
@@ -948,8 +965,8 @@ def test_learned_only_constraint_channel_is_combined_with_computed_constraints()
             del archive, refit, population, comparator, encoder
             rows = len(np.atleast_2d(xs))
             return SurrogatePrediction(
-                channels={
-                    "constraint": PredictionChannel(
+                quantities={
+                    "constraint": PredictedQuantity(
                         value=np.full((rows, 1), 7.0),
                         std=np.full((rows, 1), 2.0),
                         covariance=np.ones((rows, 1, 1)),
@@ -963,14 +980,14 @@ def test_learned_only_constraint_channel_is_combined_with_computed_constraints()
     manager = LearnedOnlyManager()
     with standalone(manager, problem=problem, rng=np.random.default_rng(24)) as bound:
         prediction = bound.predict(query, None, refit=False)
-    channel = prediction.channels["constraint"]
-    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
-    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
-    assert channel.std is not None
-    np.testing.assert_array_equal(channel.std[:, 0], [2.0, 2.0])
-    np.testing.assert_array_equal(channel.std[:, 1], [0.0, 0.0])
-    assert channel.covariance is None
-    assert channel.samples is None
+    quantity = prediction.quantities["constraint"]
+    np.testing.assert_array_equal(quantity.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(quantity.value[:, 1], [0.25, 0.25])
+    assert quantity.std is not None
+    np.testing.assert_array_equal(quantity.std[:, 0], [2.0, 2.0])
+    np.testing.assert_array_equal(quantity.std[:, 1], [0.0, 0.0])
+    assert quantity.covariance is None
+    assert quantity.samples is None
 
 
 def test_computed_constraint_validation_requires_a_function() -> None:
@@ -1010,16 +1027,14 @@ def test_computed_constraints_are_not_learned_but_fill_their_columns() -> None:
         g=np.column_stack([-x[:, 0], x[:, 0] - x[:, 1]]),
     )
     model = ProbeSurrogate()
-    manager = SingleSurrogateManager(
-        model, targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(model, targets=["f", "g"], rows=AllRows(), fit_scope=Shared())
     query = np.array([[0.25, 0.5], [1.5, -1.0]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(0)):
         manager.fit(archive)
         prediction = manager.predict(query, archive, refit=False)
     assert model.fitted[-1][1].shape == (4, 2)
     assert len(calls) == len(query)
-    constraint = prediction.channels["constraint"]
+    constraint = prediction.quantities["constraint"]
     assert constraint.value.shape == (2, 2)
     np.testing.assert_allclose(
         constraint.value[:, 1], [query[0, 0] - query[0, 1], query[1, 0] - query[1, 1]]
@@ -1028,7 +1043,7 @@ def test_computed_constraints_are_not_learned_but_fill_their_columns() -> None:
     np.testing.assert_array_equal(constraint.std[:, 1], 0.0)
 
 
-def test_all_constraints_computed_learns_only_objectives_and_keeps_channel() -> None:
+def test_all_constraints_computed_learns_only_objectives_and_keeps_quantity() -> None:
     calls: list[float] = []
 
     def first(x: np.ndarray) -> float:
@@ -1047,9 +1062,7 @@ def test_all_constraints_computed_learns_only_objectives_and_keeps_channel() -> 
     x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     archive = _archive(x, f=np.sum(x**2, axis=1, keepdims=True), g=(-x[:, :1]))
     model = ProbeSurrogate()
-    manager = SingleSurrogateManager(
-        model, targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(model, targets=["f", "g"], rows=AllRows(), fit_scope=Shared())
     query = np.array([[0.5, 0.25], [1.25, 1.0]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(1)):
         manager.fit(archive)
@@ -1057,7 +1070,7 @@ def test_all_constraints_computed_learns_only_objectives_and_keeps_channel() -> 
     assert model.fitted[-1][1].shape == (4, 1)
     assert len(calls) == len(query)
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 0], [-0.5, -1.25]
+        prediction.quantities["constraint"].value[:, 0], [-0.5, -1.25]
     )
 
 
@@ -1083,7 +1096,7 @@ def test_computed_constraint_prediction_does_not_charge_evaluations() -> None:
         f=np.sum(x**2, axis=1, keepdims=True),
         g=np.column_stack([1.0 - x[:, 0] - x[:, 1]]),
     )
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingModel(),
         targets=["f", "g"],
         rows=AllRows(),
@@ -1107,16 +1120,16 @@ def test_model_that_cannot_fit_constraints_falls_back_and_warns(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=RecordingModel(check=check),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     fallback = _warning_codes(optimizer, problem, "constraint_learning_fallback")
     assert len(fallback) == 1
     assert "objective values only" in fallback[0].message
-    assert "LocalSurrogateManager(model)" in fallback[0].message
-    assert "PerObjectiveSurrogate([...])" in fallback[0].message
+    assert "Local(model)" in fallback[0].message
+    assert "PerObjective([...])" in fallback[0].message
     assert _error_codes(optimizer, problem, "check_fit_refused") == []
     FIT_COLUMNS.clear()
     with (
@@ -1149,9 +1162,9 @@ def test_default_manager_refits_objective_when_model_returns_objective_columns(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     with (
@@ -1165,8 +1178,8 @@ def test_default_manager_refits_objective_when_model_returns_objective_columns(
         if "learning objective values only" in str(item.message)
     ]
     assert len(messages) == 1
-    assert "LocalSurrogateManager(model)" in messages[0]
-    assert "PerObjectiveSurrogate([...])" in messages[0]
+    assert "Local(model)" in messages[0]
+    assert "PerObjective([...])" in messages[0]
     assert ObjectiveOnlyModel.widths[0] == 1 + constraint_count
     assert set(ObjectiveOnlyModel.widths[1:]) == {1}
     assert result.fe > 0
@@ -1193,7 +1206,7 @@ def test_default_manager_refits_on_rows_the_objective_alone_uses(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
         initializer=FixedInitializer(rows),
         termination=max_fe(7),
@@ -1215,9 +1228,9 @@ def test_replacing_model_after_constraint_fallback_learns_constraints_again(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     FIT_COLUMNS.clear()
@@ -1244,9 +1257,9 @@ def test_replacing_model_that_falls_back_warns_again(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     with warnings.catch_warnings(record=True) as caught:
@@ -1284,9 +1297,9 @@ def test_optimizer_can_be_pickled_after_constraint_fallback(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=ObjectiveOnlyModel(),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     with (
@@ -1312,9 +1325,9 @@ def test_default_manager_rejects_objective_columns_with_wrong_row_count(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=WrongRowsModel(),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     with warnings.catch_warnings(record=True) as caught:
@@ -1355,9 +1368,9 @@ def test_default_manager_rejects_other_prediction_shapes(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=WrongShapeModel(),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     with (
@@ -1372,7 +1385,7 @@ def test_default_one_output_torch_falls_back_before_fitting_constraints(
     constraint_count: int, checked_runtime: Any
 ) -> None:
     torch = pytest.importorskip("torch")
-    from saealib.surrogate import TorchSurrogate
+    from saealib.surrogate import Torch
 
     seen_targets: list[tuple[int, ...]] = []
 
@@ -1393,18 +1406,16 @@ def test_default_one_output_torch_falls_back_before_fitting_constraints(
         ub=[5.0, 5.0],
         constraints=constraints,
     )
-    model = TorchSurrogate(
-        torch.nn.Sequential(torch.nn.Linear(2, 1)), loss_fn=loss, epochs=1
-    )
+    model = Torch(torch.nn.Sequential(torch.nn.Linear(2, 1)), loss_fn=loss, epochs=1)
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=model,
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     with (
-        pytest.warns(RuntimeWarning, match="LocalSurrogateManager\\(model\\)"),
+        pytest.warns(RuntimeWarning, match="Local\\(model\\)"),
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         result = runtime.run()
@@ -1417,7 +1428,7 @@ def test_default_torch_without_readable_output_layer_uses_shape_fallback(
     checked_runtime: Any,
 ) -> None:
     torch = pytest.importorskip("torch")
-    from saealib.surrogate import TorchSurrogate
+    from saealib.surrogate import Torch
 
     class Functional(torch.nn.Module):
         def __init__(self) -> None:
@@ -1430,15 +1441,13 @@ def test_default_torch_without_readable_output_layer_uses_shape_fallback(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=TorchSurrogate(Functional(), epochs=0),
-        initializer=LHSInitializer(8, 8),
+        strategy=IndividualBased(0.5),
+        surrogate=Torch(Functional(), epochs=0),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     with (
-        pytest.warns(
-            RuntimeWarning, match="LocalSurrogateManager\\(model\\)"
-        ) as caught,
+        pytest.warns(RuntimeWarning, match="Local\\(model\\)") as caught,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         result = runtime.run()
@@ -1453,7 +1462,7 @@ def test_default_torch_with_uncertain_output_width_uses_shape_fallback(
     shape: str, checked_runtime: Any
 ) -> None:
     torch = pytest.importorskip("torch")
-    from saealib.surrogate import TorchSurrogate
+    from saealib.surrogate import Torch
 
     class ColumnMean(torch.nn.Module):
         def forward(self, values: Any) -> Any:
@@ -1475,9 +1484,9 @@ def test_default_torch_with_uncertain_output_width_uses_shape_fallback(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=TorchSurrogate(module, epochs=0),
-        initializer=LHSInitializer(6, 6),
+        strategy=IndividualBased(0.5),
+        surrogate=Torch(module, epochs=0),
+        initializer=LHS(6, 6),
         termination=max_fe(10),
     )
     with (
@@ -1485,7 +1494,7 @@ def test_default_torch_with_uncertain_output_width_uses_shape_fallback(
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         result = runtime.run()
-    assert any("LocalSurrogateManager(model)" in str(item.message) for item in caught)
+    assert any("Local(model)" in str(item.message) for item in caught)
     assert result.fe > 0
 
 
@@ -1493,24 +1502,22 @@ def test_explicit_constraint_targets_keep_shape_error_with_advice(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
-        ObjectiveOnlyModel(), targets=["f", "g"], rows=AllRows()
-    )
+    manager = Single(ObjectiveOnlyModel(), targets=["f", "g"], rows=AllRows())
     optimizer = _manager_optimizer(problem, manager)
     with (
         pytest.raises(ValidationError, match="returned shape") as error,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
-    assert "LocalSurrogateManager(model)" in str(error.value)
-    assert "PerObjectiveSurrogate([...])" in str(error.value)
+    assert "Local(model)" in str(error.value)
+    assert "PerObjective([...])" in str(error.value)
 
 
 def test_explicit_candidate_manager_keeps_shape_error_with_advice(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
+    manager = Single(
         ObjectiveOnlyModel(),
         targets=["f", "g"],
         rows=AllRows(),
@@ -1522,8 +1529,8 @@ def test_explicit_candidate_manager_keeps_shape_error_with_advice(
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
-    assert "LocalSurrogateManager(model)" in str(error.value)
-    assert "PerObjectiveSurrogate([...])" in str(error.value)
+    assert "Local(model)" in str(error.value)
+    assert "PerObjective([...])" in str(error.value)
 
 
 def test_explicit_constraint_targets_refuse_a_model_that_cannot_fit_them(
@@ -1533,10 +1540,10 @@ def test_explicit_constraint_targets_refuse_a_model_that_cannot_fit_them(
         return True if len(data.targets) == 1 else "handles one target column"
 
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingModel(check=check),
         targets=["f", "g"],
-        rows=NearestRows(4),
+        rows=Nearest(4),
         fit_scope="candidate",
     )
     optimizer = _manager_optimizer(problem, manager)
@@ -1547,8 +1554,8 @@ def test_explicit_constraint_targets_refuse_a_model_that_cannot_fit_them(
         checked_runtime(optimizer, seed=0),
     ):
         pass
-    assert "LocalSurrogateManager(model)" in str(error.value)
-    assert "PerObjectiveSurrogate([...])" in str(error.value)
+    assert "Local(model)" in str(error.value)
+    assert "PerObjective([...])" in str(error.value)
 
 
 def test_default_manager_does_not_fall_back_when_objective_check_raises(
@@ -1562,9 +1569,9 @@ def test_default_manager_does_not_fall_back_when_objective_check_raises(
     problem = _constrained_problem()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=RecordingModel(check=check),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     assert _warning_codes(optimizer, problem, "constraint_learning_fallback") == []
@@ -1580,7 +1587,7 @@ def test_model_that_refuses_all_targets_is_still_a_preparation_error(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingModel(check=lambda data: "refuses every target"),
         targets=["f", "g"],
         rows=AllRows(),
@@ -1596,7 +1603,7 @@ def test_model_that_refuses_all_targets_is_still_a_preparation_error(
 
 def test_surrogate_fit_exception_propagates(checked_runtime: Any) -> None:
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingModel(fail_fit=True),
         targets=["f", "g"],
         rows=AllRows(),
@@ -1636,9 +1643,9 @@ def test_fallback_with_computed_constraint_exposes_no_partial_prediction(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=RecordingModel(check=check),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(5),
     )
     assert len(_warning_codes(optimizer, problem, "constraint_learning_fallback")) == 1
@@ -1649,7 +1656,7 @@ def test_fallback_with_computed_constraint_exposes_no_partial_prediction(
         result = runtime.run()
     assert len(computed_calls) == result.fe
 
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.5,
         acquisition=ConstraintReader(),
     )
@@ -1657,11 +1664,12 @@ def test_fallback_with_computed_constraint_exposes_no_partial_prediction(
         problem,
         strategy=strategy,
         surrogate=RecordingModel(check=check),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     assert (
-        len(_error_codes(reader_optimizer, problem, "missing_acquisition_channel")) == 1
+        len(_error_codes(reader_optimizer, problem, "missing_acquisition_quantity"))
+        == 1
     )
     with (
         pytest.raises(ConfigurationError, match="constraint"),
@@ -1690,7 +1698,7 @@ def test_fallback_does_not_rank_with_fabricated_constraint_values(
     )
     infeasible = np.array([-0.5, 1.0])
     feasible_computed = np.array([-2.0, -1.0])
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         2,
         1,
         algorithm=FixedCandidates(np.array([infeasible, feasible_computed])),
@@ -1700,7 +1708,7 @@ def test_fallback_does_not_rank_with_fabricated_constraint_values(
         problem,
         strategy=strategy,
         surrogate=RecordingModel(check=check),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(3),
     )
     with (
@@ -1713,14 +1721,14 @@ def test_fallback_does_not_rank_with_fabricated_constraint_values(
     assert not any(np.allclose(row, feasible_computed) for row in archive_x)
 
 
-def test_fallback_without_computed_reports_missing_constraint_channel(
+def test_fallback_without_computed_reports_missing_constraint_quantity(
     checked_runtime: Any,
 ) -> None:
     def check(data: Any) -> Any:
         return True if len(data.targets) == 1 else "handles one target column"
 
     problem = _constrained_problem()
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.5,
         acquisition=ConstraintReader(),
     )
@@ -1728,11 +1736,11 @@ def test_fallback_without_computed_reports_missing_constraint_channel(
         problem,
         strategy=strategy,
         surrogate=RecordingModel(check=check),
-        initializer=LHSInitializer(8, 8),
+        initializer=LHS(8, 8),
         termination=max_fe(14),
     )
     assert len(_warning_codes(optimizer, problem, "constraint_learning_fallback")) == 1
-    assert len(_error_codes(optimizer, problem, "missing_acquisition_channel")) == 1
+    assert len(_error_codes(optimizer, problem, "missing_acquisition_quantity")) == 1
     with (
         pytest.raises(ConfigurationError, match="constraint"),
         checked_runtime(optimizer, seed=0),
@@ -1766,19 +1774,19 @@ def test_computed_constraint_uses_evaluation_adapter_payload() -> None:
         f=np.sum(payload**2, axis=1, keepdims=True),
         g=np.column_stack([-payload[:, 0], payload[:, 0] - 1.0]),
     )
-    manager = SingleSurrogateManager(
+    manager = Single(
         ProbeSurrogate(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
     query = np.array([[0.25, 0.25], [0.5, -0.5]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(15)):
         manager.fit(archive)
         prediction = manager.predict(query, archive, refit=False)
-    result = SerialEvaluator().evaluate_batch(query, problem)
+    result = Serial().evaluate_batch(query, problem)
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 1], result.g[:, 1]
+        prediction.quantities["constraint"].value[:, 1], result.g[:, 1]
     )
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 1],
+        prediction.quantities["constraint"].value[:, 1],
         query[:, 0] * 2.0 - 1.0,
     )
 
@@ -1808,13 +1816,13 @@ def test_computed_constraint_uses_original_x_for_encoded_and_non_vector_spaces(
             InequalityConstraint(computed_mixed, computed=True),
         ],
     )
-    mixed_manager = SingleSurrogateManager(
+    mixed_manager = Single(
         RecordingModel(),
         targets=["f", "g"],
-        rows=NearestRows(4),
+        rows=Nearest(4),
         fit_scope="candidate",
     )
-    mixed_strategy = IndividualBasedStrategy(
+    mixed_strategy = IndividualBased(
         0.5,
         surrogate_manager=mixed_manager,
         feature_encoder=MixedEncoder(),
@@ -1822,7 +1830,7 @@ def test_computed_constraint_uses_original_x_for_encoded_and_non_vector_spaces(
     mixed_optimizer = Optimizer(
         mixed_problem,
         strategy=mixed_strategy,
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_fe(12),
     )
     with checked_runtime(mixed_optimizer, seed=0) as runtime:
@@ -1836,7 +1844,7 @@ def test_computed_constraint_uses_original_x_for_encoded_and_non_vector_spaces(
         f=(x[:, 0] + x[:, 1])[:, None],
         g=np.column_stack([x[:, 0] - 0.2, x[:, 0] + x[:, 2] - 0.5]),
     )
-    direct_manager = SingleSurrogateManager(
+    direct_manager = Single(
         RecordingModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
     with standalone(
@@ -1872,16 +1880,16 @@ def test_computed_constraint_uses_original_x_for_encoded_and_non_vector_spaces(
             InequalityConstraint(computed_permutation, computed=True),
         ],
     )
-    permutation_manager = SingleSurrogateManager(
+    permutation_manager = Single(
         ZeroModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
-    permutation_strategy = IndividualBasedStrategy(
+    permutation_strategy = IndividualBased(
         1.0,
         algorithm=GenomeGA(
-            OrderCrossover(),
-            SwapMutation(),
-            SequentialSelection(),
-            TruncationSelection(),
+            Order(),
+            Swap(),
+            Sequential(),
+            Truncation(),
         ),
         surrogate_manager=permutation_manager,
         acquisition=MeanPrediction(),
@@ -1889,7 +1897,7 @@ def test_computed_constraint_uses_original_x_for_encoded_and_non_vector_spaces(
     permutation_optimizer = Optimizer(
         permutation_problem,
         strategy=permutation_strategy,
-        initializer=GenomeInitializer(4, 4),
+        initializer=Genome(4, 4),
         termination=max_fe(6),
     )
     with checked_runtime(permutation_optimizer, seed=0) as runtime:
@@ -1921,9 +1929,7 @@ def test_all_computed_constraints_supplied_by_objective_only_manager(
     )
     x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     archive = _archive(x, f=np.zeros((4, 1)), g=x[:, :1])
-    manager = SingleSurrogateManager(
-        ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared())
     query = np.array([[-2.0, 0.0], [-0.5, 0.0]])
     calls.clear()
     with standalone(manager, problem=problem, rng=np.random.default_rng(21)):
@@ -1931,17 +1937,17 @@ def test_all_computed_constraints_supplied_by_objective_only_manager(
         manager.fit(archive)
         prediction = manager.predict(query, archive, refit=False)
         assert manager.progress.fe == 0
-    assert set(prediction.channels) == {"objective", "constraint"}
+    assert set(prediction.quantities) == {"objective", "constraint"}
     np.testing.assert_array_equal(
-        prediction.channels["constraint"].value[:, 0], [-2.0, -0.5]
+        prediction.quantities["constraint"].value[:, 0], [-2.0, -0.5]
     )
-    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    np.testing.assert_array_equal(prediction.quantities["constraint"].std, 0.0)
     assert len(calls) == len(query)
 
-    runtime_manager = SingleSurrogateManager(
+    runtime_manager = Single(
         ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
     )
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         2,
         1,
         algorithm=FixedCandidates(np.array([[-0.5, 0.0], [-2.0, 0.0]])),
@@ -1951,7 +1957,7 @@ def test_all_computed_constraints_supplied_by_objective_only_manager(
     optimizer = Optimizer(
         problem,
         strategy=strategy,
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(3),
     )
     calls.clear()
@@ -1984,11 +1990,9 @@ def test_computed_constraint_uses_candidate_ids_from_runtime_request(
         ],
         evaluation_adapter=IdAdapter(),
     )
-    manager = SingleSurrogateManager(
-        ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared())
     recorder = ConstraintRecorder()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         2,
         2,
         algorithm=FixedCandidates(np.array([[0.0], [10.0]])),
@@ -1998,7 +2002,7 @@ def test_computed_constraint_uses_candidate_ids_from_runtime_request(
     optimizer = Optimizer(
         problem,
         strategy=strategy,
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(4),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -2033,10 +2037,10 @@ def test_computed_equality_constraint_orders_candidates_by_exact_value(
             EqualityConstraint(lambda x: float(x[0]), tolerance=0.0, computed=True),
         ],
     )
-    manager = SingleSurrogateManager(
+    manager = Single(
         ZeroModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.5,
         algorithm=FixedCandidates(np.array([[1.0, 0.0], [0.0, 0.0]])),
         surrogate_manager=manager,
@@ -2045,7 +2049,7 @@ def test_computed_equality_constraint_orders_candidates_by_exact_value(
     optimizer = Optimizer(
         problem,
         strategy=strategy,
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(3),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
@@ -2055,7 +2059,7 @@ def test_computed_equality_constraint_orders_candidates_by_exact_value(
     assert not any(np.allclose(row, [1.0, 0.0]) for row in archive_x)
 
 
-def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
+def test_learned_constraint_quantity_without_std_keeps_computed_fill() -> None:
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
@@ -2088,8 +2092,8 @@ def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
             del archive, refit, population, comparator, encoder
             rows = len(np.atleast_2d(xs))
             return SurrogatePrediction(
-                channels={
-                    "constraint": PredictionChannel(
+                quantities={
+                    "constraint": PredictedQuantity(
                         value=np.full((rows, 1), 7.0),
                         kind="constraint",
                     )
@@ -2100,10 +2104,10 @@ def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
     manager = LearnedWithoutStd()
     with standalone(manager, problem=problem, rng=np.random.default_rng(30)) as bound:
         prediction = bound.predict(query, None, refit=False)
-    channel = prediction.channels["constraint"]
-    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
-    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
-    assert channel.std is None
+    quantity = prediction.quantities["constraint"]
+    np.testing.assert_array_equal(quantity.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(quantity.value[:, 1], [0.25, 0.25])
+    assert quantity.std is None
 
 
 def test_computed_constraint_skips_filling_without_candidates() -> None:
@@ -2128,18 +2132,16 @@ def test_computed_constraint_skips_filling_without_candidates() -> None:
         f=np.zeros((4, 1)),
         g=np.zeros((4, 1)),
     )
-    manager = SingleSurrogateManager(
-        ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared())
     with standalone(manager, problem=problem, rng=np.random.default_rng(31)):
         manager.fit(archive)
         prediction = manager.predict(np.empty((0, 2)), archive, refit=False)
-    assert set(prediction.channels) == {"objective"}
+    assert set(prediction.quantities) == {"objective"}
     assert prediction.value.shape == (0, 1)
     assert calls == []
 
 
-def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
+def test_computed_constraint_leaves_mismatched_quantity_rows_unchanged() -> None:
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
@@ -2171,11 +2173,11 @@ def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
         ) -> SurrogatePrediction:
             del xs, archive, refit, population, comparator, encoder
             return SurrogatePrediction(
-                channels={
-                    "objective": PredictionChannel(
+                quantities={
+                    "objective": PredictedQuantity(
                         value=np.zeros((1, 1)), kind="objective"
                     ),
-                    "constraint": PredictionChannel(
+                    "constraint": PredictedQuantity(
                         value=np.array([[3.0]]), kind="constraint"
                     ),
                 }
@@ -2186,11 +2188,11 @@ def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
     with standalone(manager, problem=problem, rng=np.random.default_rng(32)) as bound:
         prediction = bound.predict(query, None, refit=False)
     np.testing.assert_array_equal(
-        prediction.channels["constraint"].value, np.array([[3.0]])
+        prediction.quantities["constraint"].value, np.array([[3.0]])
     )
 
 
-def test_candidate_g_manager_with_only_computed_constraints_fills_exact_channel() -> (
+def test_candidate_g_manager_with_only_computed_constraints_fills_exact_quantity() -> (
     None
 ):
     calls: list[float] = []
@@ -2214,16 +2216,14 @@ def test_candidate_g_manager_with_only_computed_constraints_fills_exact_channel(
         f=np.zeros((4, 1)),
         g=(x[:, 0] - x[:, 1])[:, None],
     )
-    manager = SingleSurrogateManager(
-        ZeroModel(), targets=["g"], rows=AllRows(), fit_scope="candidate"
-    )
+    manager = Single(ZeroModel(), targets=["g"], rows=AllRows(), fit_scope="candidate")
     query = np.array([[0.5, 0.25], [1.25, 1.0], [-0.5, 0.75]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(37)):
         prediction = manager.predict(query, archive, refit=True)
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 0], query[:, 0] - query[:, 1]
+        prediction.quantities["constraint"].value[:, 0], query[:, 0] - query[:, 1]
     )
-    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    np.testing.assert_array_equal(prediction.quantities["constraint"].std, 0.0)
     assert len(calls) == len(query)
 
 
@@ -2309,9 +2309,7 @@ def test_integer_only_computed_constraint_uses_adapter_output_unchanged() -> Non
         f=np.array([[0.25], [1.05]]),
         g=np.array([[-0.25], [0.55]]),
     )
-    manager = SingleSurrogateManager(
-        ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
-    )
+    manager = Single(ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared())
     query = np.array([[1.0], [3.0]])
     with standalone(manager, problem=problem, rng=np.random.default_rng(44)):
         manager.fit(archive)
@@ -2319,9 +2317,9 @@ def test_integer_only_computed_constraint_uses_adapter_output_unchanged() -> Non
     assert [list(item) for item in seen] == [["value"], ["value"]]
     np.testing.assert_allclose([item["value"] for item in seen], [0.45, 0.85])
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 0], [-0.05, 0.35]
+        prediction.quantities["constraint"].value[:, 0], [-0.05, 0.35]
     )
-    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    np.testing.assert_array_equal(prediction.quantities["constraint"].std, 0.0)
 
 
 def test_all_infinite_constraint_targets_fall_back_for_the_default_manager(
@@ -2343,9 +2341,9 @@ def test_all_infinite_constraint_targets_fall_back_for_the_default_manager(
     FIT_COLUMNS.clear()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=RecordingModel(),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_fe(6),
     )
     with (
@@ -2363,7 +2361,7 @@ def test_all_infinite_constraint_targets_fall_back_for_the_default_manager(
         f=np.sum(x**2, axis=1, keepdims=True),
         g=np.full((4, 1), np.inf),
     )
-    explicit = SingleSurrogateManager(
+    explicit = Single(
         RecordingModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
     with (
@@ -2381,7 +2379,7 @@ def test_targeted_learning_warns_when_infinite_constraint_rows_are_left_out() ->
     archive = _archive(x, f=f, g=g)
     FIT_COLUMNS.clear()
     FIT_INPUTS.clear()
-    manager = SingleSurrogateManager(
+    manager = Single(
         RecordingModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
     )
     with (
@@ -2409,8 +2407,8 @@ def test_computed_constraint_zero_std_supports_product_of_feasibility(
             InequalityConstraint(lambda x: float(x[0] + x[1] - 0.5), computed=True),
         ],
     )
-    manager = GlobalSurrogateManager(SklearnGPRSurrogate(), targets=["f", "g"])
-    acquisition = CompositeAcquisition(
+    manager = Global(SklearnGPR(), targets=["f", "g"])
+    acquisition = _sl_acquisition.Composite(
         {
             "objective": ExpectedImprovement(),
             "constraint": ProductOfFeasibility(),
@@ -2419,13 +2417,13 @@ def test_computed_constraint_zero_std_supports_product_of_feasibility(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(
+        strategy=IndividualBased(
             0.5, surrogate_manager=manager, acquisition=acquisition
         ),
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_fe(8),
     )
-    assert _error_codes(optimizer, problem, "missing_acquisition_channel") == []
+    assert _error_codes(optimizer, problem, "missing_acquisition_quantity") == []
     with checked_runtime(optimizer, seed=0) as runtime:
         result = runtime.run()
     assert result.fe > 0
@@ -2433,7 +2431,7 @@ def test_computed_constraint_zero_std_supports_product_of_feasibility(
 
 def test_classification_constraint_training_sets_signal_constraint_learning() -> None:
     problem = _constrained_problem()
-    built_in = GlobalSurrogateManager(RecordingModel(), FeasibilityClassificationSet())
+    built_in = Global(RecordingModel(), FeasibilityClassification())
     assert (
         _warning_codes(
             _manager_optimizer(problem, built_in), problem, "constraints_not_learned"
@@ -2479,7 +2477,7 @@ def test_classification_constraint_training_sets_signal_constraint_learning() ->
                 train_y=labels.astype(float),
             )
 
-    objective_only = GlobalSurrogateManager(RecordingModel(), ObjectiveOnlyScoreSet())
+    objective_only = Global(RecordingModel(), ObjectiveOnlyScoreSet())
     assert (
         len(
             _warning_codes(
@@ -2490,7 +2488,7 @@ def test_classification_constraint_training_sets_signal_constraint_learning() ->
         )
         == 1
     )
-    score_manager = GlobalSurrogateManager(RecordingModel(), ConstraintScoreSet())
+    score_manager = Global(RecordingModel(), ConstraintScoreSet())
     assert (
         _warning_codes(
             _manager_optimizer(problem, score_manager),
@@ -2499,9 +2497,9 @@ def test_classification_constraint_training_sets_signal_constraint_learning() ->
         )
         == []
     )
-    composite = CompositeSurrogateManager(
+    composite = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RecordingModel()),
+            "objective": Global(RecordingModel()),
             "constraint": score_manager,
         }
     )
@@ -2511,9 +2509,9 @@ def test_classification_constraint_training_sets_signal_constraint_learning() ->
         )
         == []
     )
-    objective_composite = CompositeSurrogateManager(
+    objective_composite = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(RecordingModel()),
+            "objective": Global(RecordingModel()),
             "constraint": objective_only,
         }
     )
@@ -2533,14 +2531,14 @@ def test_explicit_manager_with_default_settings_is_honored_and_warns(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
-    explicit = LocalSurrogateManager(
+    explicit = Local(
         RecordingModel(),
-        KNNObjectiveSet(50),
+        KNNObjective(50),
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5, surrogate_manager=explicit),
-        initializer=LHSInitializer(4, 4),
+        strategy=IndividualBased(0.5, surrogate_manager=explicit),
+        initializer=LHS(4, 4),
         termination=max_fe(24),
     )
     assert len(_warning_codes(optimizer, problem, "constraints_not_learned")) == 1
@@ -2548,9 +2546,9 @@ def test_explicit_manager_with_default_settings_is_honored_and_warns(
     FIT_COLUMNS.clear()
     with checked_runtime(optimizer, seed=0) as runtime:
         live = runtime.optimizer.strategy.surrogate_manager
-        assert isinstance(live, LocalSurrogateManager)
+        assert isinstance(live, Local)
         assert getattr(live, "targets", None) is None
-        assert isinstance(live.training_set, KNNObjectiveSet)
+        assert isinstance(live.training_set, KNNObjective)
         result = runtime.run()
     assert result.fe > 0
     assert FIT_COLUMNS
@@ -2576,8 +2574,8 @@ def test_default_manager_with_one_finite_constraint_row_learns_objective(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel()),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian()),
         initializer=FixedInitializer(rows),
         termination=max_fe(8),
     )
@@ -2616,7 +2614,7 @@ def test_default_manager_with_disjoint_constraints_learns_objective(
     FIT_INPUTS.clear()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=RecordingModel(),
         initializer=FixedInitializer(rows),
         termination=max_fe(6),
@@ -2643,7 +2641,7 @@ def test_default_manager_fit_error_is_not_hidden(
 
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=FailingModel(),
         initializer=FixedInitializer([[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
         termination=max_fe(6),
@@ -2656,8 +2654,8 @@ def test_default_manager_fit_error_is_not_hidden(
         runtime.run()
     assert raised.value is failure
     warning_text = " ".join(str(item.message) for item in caught)
-    assert "LocalSurrogateManager(model)" in warning_text
-    assert "PerObjectiveSurrogate([...])" in warning_text
+    assert "Local(model)" in warning_text
+    assert "PerObjective([...])" in warning_text
 
 
 def test_default_manager_fit_error_survives_warning_as_error(
@@ -2672,7 +2670,7 @@ def test_default_manager_fit_error_survives_warning_as_error(
 
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=FailingModel(),
         initializer=FixedInitializer([[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
         termination=max_fe(6),
@@ -2687,7 +2685,7 @@ def test_default_manager_fit_error_survives_warning_as_error(
     assert raised.value is failure
 
 
-def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -> None:
+def test_mixed_learned_and_computed_quantity_without_std_keeps_learned_column() -> None:
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
@@ -2721,8 +2719,8 @@ def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -
             rows = len(np.atleast_2d(xs))
             values = np.column_stack([np.full(rows, 7.0), np.full(rows, 99.0)])
             return SurrogatePrediction(
-                channels={
-                    "constraint": PredictionChannel(
+                quantities={
+                    "constraint": PredictedQuantity(
                         value=values,
                         kind="constraint",
                     )
@@ -2733,10 +2731,10 @@ def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -
     manager = MixedWithoutStd()
     with standalone(manager, problem=problem, rng=np.random.default_rng(47)) as bound:
         prediction = bound.predict(query, None, refit=False)
-    channel = prediction.channels["constraint"]
-    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
-    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
-    assert channel.std is None
+    quantity = prediction.quantities["constraint"]
+    np.testing.assert_array_equal(quantity.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(quantity.value[:, 1], [0.25, 0.25])
+    assert quantity.std is None
 
 
 def test_infinite_constraint_rows_kept_for_other_columns_warn_about_columns() -> None:
@@ -2751,7 +2749,7 @@ def test_infinite_constraint_rows_kept_for_other_columns_warn_about_columns() ->
     class IndependentRecording(RecordingModel):
         independent_outputs = True
 
-    manager = SingleSurrogateManager(
+    manager = Single(
         IndependentRecording(),
         targets=["f", "g"],
         rows=AllRows(),
@@ -2771,9 +2769,9 @@ def test_infinite_constraint_rows_kept_for_other_columns_warn_about_columns() ->
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: RBFSurrogate(CubicKernel()),
-        lambda: RBFSurrogate(ThinPlateSplineKernel()),
-        lambda: RBFSurrogate(GaussianKernel(), polynomial_degree=1),
+        lambda: RBF(Cubic()),
+        lambda: RBF(ThinPlateSpline()),
+        lambda: RBF(Gaussian(), polynomial_degree=1),
     ],
     ids=["cubic", "thin_plate_spline", "polynomial_degree_1"],
 )
@@ -2807,7 +2805,7 @@ def test_rbf_row_checks_follow_fit_conditions_and_fall_back(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=factory(),
         initializer=FixedInitializer(rows),
         termination=max_fe(7),
@@ -2848,8 +2846,8 @@ def test_rbf_polynomial_degree_1_learns_constraints_with_enough_rows(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=RBFSurrogate(GaussianKernel(), polynomial_degree=1),
+        strategy=IndividualBased(0.5),
+        surrogate=RBF(Gaussian(), polynomial_degree=1),
         initializer=FixedInitializer(rows),
         termination=max_fe(7),
     )
@@ -2887,8 +2885,8 @@ def test_lightgbm_falls_back_when_constraint_rows_are_below_its_minimum(
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=SklearnLGBMSurrogate(verbose=-1),
+        strategy=IndividualBased(0.5),
+        surrogate=SklearnLGBM(verbose=-1),
         initializer=FixedInitializer(rows),
         termination=max_fe(4),
     )
@@ -2918,8 +2916,8 @@ def test_lightgbm_learns_constraints_with_two_rows(checked_runtime: Any) -> None
     )
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
-        surrogate=SklearnLGBMSurrogate(verbose=-1),
+        strategy=IndividualBased(0.5),
+        surrogate=SklearnLGBM(verbose=-1),
         initializer=FixedInitializer(rows),
         termination=max_fe(4),
     )
@@ -2938,10 +2936,8 @@ def test_lightgbm_learns_constraints_with_two_rows(checked_runtime: Any) -> None
 def test_wrappers_delegate_row_checks_to_their_children() -> None:
     rows = np.array([[-2.0, -1.0], [-1.0, 1.0], [0.0, 0.0]])
     for model in (
-        PostFitSurrogate(RBFSurrogate(CubicKernel())),
-        PerObjectiveSurrogate(
-            [RBFSurrogate(CubicKernel()), RBFSurrogate(GaussianKernel())]
-        ),
+        PostFitSurrogate(RBF(Cubic())),
+        PerObjective([RBF(Cubic()), RBF(Gaussian())]),
     ):
         answer = model._check_training_rows(rows[:1], 2)
         assert isinstance(answer, str) and "polynomial_degree=1" in answer
@@ -2964,7 +2960,7 @@ def test_row_checks_use_only_the_rows_the_fit_receives(
     model = RowCheckRecorder()
     optimizer = Optimizer(
         problem,
-        strategy=IndividualBasedStrategy(0.5),
+        strategy=IndividualBased(0.5),
         surrogate=model,
         initializer=FixedInitializer(rows),
         termination=max_fe(61),

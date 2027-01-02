@@ -7,7 +7,10 @@ from typing import Any, cast
 
 import pytest
 
-from saealib.component import Attribute, Position
+from saealib.core import (
+    Attribute,
+    Position,
+)
 from saealib.diagnostics import (
     DIAGNOSTIC_CODES,
     ContractPath,

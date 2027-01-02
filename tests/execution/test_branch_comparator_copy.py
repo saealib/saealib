@@ -9,18 +9,21 @@ from _support.problems import branch_sphere_problem
 from _support.run_copies import run_copy
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_gen
-from saealib.comparators import SingleObjectiveComparator
-from saealib.execution._driver import _Runtime
+from saealib import max_gen
+from saealib.comparator import SingleObjective
+from saealib.evaluator import Serial
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
+from saealib.initializer import Random
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 class _Branching(Caller):
@@ -64,10 +67,8 @@ def _branching_runtime(
     template: Any, outer_problem: Any, branch_problem: Any
 ) -> tuple[_Runtime, _Branching]:
     caller = _Branching(template, branch_problem)
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
-    )
-    runtime = _Runtime(root, outer_problem, SerialEvaluator(), seed=1)
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(3))
+    runtime = _Runtime(root, outer_problem, Serial(), seed=1)
     return runtime, caller
 
 
@@ -75,10 +76,8 @@ def _branching_strategy_runtime(
     template: Any, outer_problem: Any, branch_problem: Any, *, branch_step: int
 ) -> tuple[_Runtime, _BranchingStrategy]:
     caller = _BranchingStrategy(template, branch_problem, branch_step=branch_step)
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(5)
-    )
-    runtime = _Runtime(root, outer_problem, SerialEvaluator(), seed=1)
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(5))
+    runtime = _Runtime(root, outer_problem, Serial(), seed=1)
     return runtime, caller
 
 
@@ -90,7 +89,7 @@ def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = caller.inner
-        replacement = SingleObjectiveComparator()
+        replacement = SingleObjective()
         runtime.request(
             ReplaceComponent(runtime.tree.position_of(template.comparator), replacement)
         )
@@ -133,9 +132,9 @@ def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
     outer = branch_sphere_problem(2)
     template = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(3),
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
     )
     runtime, caller = _branching_runtime(
         template, outer, branch_sphere_problem(2, direction=1.0)
@@ -179,7 +178,7 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
 
     outer_template = Optimizer(
         strategy=Nesting(inner),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     runtime, caller = _branching_runtime(
@@ -203,7 +202,7 @@ def test_an_islands_template_branch_rechooses_each_island_comparator() -> None:
     def island() -> Optimizer:
         return Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
         )
 
@@ -244,7 +243,7 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
         original = template.comparator
         assert original.direction.tolist() == [-1.0]
         position = runtime.tree.position_of(original)
-        explicit = SingleObjectiveComparator()
+        explicit = SingleObjective()
         runtime.request(ReplaceComponent(position, explicit))
         assert runtime.step() is StepStatus.ADVANCED
         explicit = run_copy(runtime, explicit)
@@ -269,10 +268,10 @@ def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
         original = template.comparator
         replacement = Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
         )
-        replacement.comparator = SingleObjectiveComparator()
+        replacement.comparator = SingleObjective()
         template_position = runtime.tree.position_of(template)
         comparator_position = runtime.tree.position_of(original)
         runtime.request(ReplaceComponent(template_position, replacement))
@@ -323,7 +322,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
     inner = branch_template(1, 1)
     outer_template = Optimizer(
         strategy=Nesting(inner),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
 
@@ -356,10 +355,8 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
         )
 
     caller = Outer(outer_template)
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
-    )
-    runtime = _Runtime(root, branch_sphere_problem(2), SerialEvaluator(), seed=1)
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(3))
+    runtime = _Runtime(root, branch_sphere_problem(2), Serial(), seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -371,7 +368,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
 
 
 def test_a_branch_copy_keeps_a_replaced_rule_when_rechoosing_default() -> None:
-    from saealib import Penalty
+    from saealib.comparator.constraint_rule import Penalty
 
     outer = branch_sphere_problem(2)
     runtime, caller = _branching_runtime(

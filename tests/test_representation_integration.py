@@ -10,41 +10,46 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib.algorithms import GA, GenomeGA
-from saealib.crossover import (
-    CrossoverSBX,
-    OrderCrossover,
+from saealib.algorithm import (
+    GA,
+    GenomeGA,
 )
-from saealib.crossover.crossover import Crossover
+from saealib.core import (
+    ServiceRegistry,
+    ValidationResult,
+)
+from saealib.crossover import (
+    SBX,
+    Crossover,
+    Order,
+)
 from saealib.exceptions import ValidationError
 from saealib.mutation import (
-    MutationUniform,
-    SequenceMutation,
-    SwapMutation,
+    Mutation,
+    Swap,
+    Uniform,
 )
-from saealib.mutation.mutation import Mutation
+from saealib.mutation import (
+    Sequence as _SequenceMutation,
+)
+from saealib.parent_selection import Sequential
 from saealib.population import ObjectBatch
 from saealib.population.genome import GenomeBatch, PermutationBatch, VariableLengthBatch
 from saealib.problem import Problem
-from saealib.selection.selection import (
-    SequentialSelection,
-    TruncationSelection,
-)
 from saealib.space import (
     PermutationSpace,
     SequenceSpace,
-    ServiceRegistry,
-    ValidationResult,
     VectorSpace,
 )
-from saealib.space.representation import (
+from saealib.space._representation import (
     REPRESENTATION_KINDS,
     Fixed,
     ParameterSpec,
     RepresentationKind,
     RepresentationSpec,
 )
-from saealib.space.space import encode_features
+from saealib.space._space import encode_features
+from saealib.survivor_selection import Truncation
 
 
 def test_permutation_profile_sampling_validation_codec_and_variation() -> None:
@@ -57,13 +62,13 @@ def test_permutation_profile_sampling_validation_codec_and_variation() -> None:
     codec = cast(Any, space.services.require("GenomeCodec"))
     restored = codec.decode(codec.encode(batch))
     np.testing.assert_array_equal(restored.array, batch.array)
-    children = OrderCrossover().apply(
+    children = Order().apply(
         PermutationBatch([[0, 1, 2, 3], [3, 2, 1, 0]], length=4),
         np.random.default_rng(1),
     )
     assert isinstance(children, PermutationBatch)
     assert space.validate(children).valid
-    mutated = SwapMutation().apply(children, np.random.default_rng(2))
+    mutated = Swap().apply(children, np.random.default_rng(2))
     assert isinstance(mutated, PermutationBatch)
     assert space.validate(mutated).valid
 
@@ -91,7 +96,7 @@ def test_sequence_profile_services_and_mutation() -> None:
         features = encode_features(space, left)
     np.testing.assert_array_equal(features, [[2, 1, 2, 0], [1, 1, 0, 0]])
     assert space.services.get("FeatureEncoder") is None
-    mutated = SequenceMutation(
+    mutated = _SequenceMutation(
         alphabet=space.alphabet, min_length=1, max_length=3
     ).apply(left, np.random.default_rng(7))
     assert space.validate(mutated).valid
@@ -303,17 +308,17 @@ def _custom_ga() -> GenomeGA:
     return GenomeGA(
         _ExternalCrossover(),
         _ExternalMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
+        Sequential(),
+        Truncation(),
     )
 
 
 def _vector_ga() -> GA:
     return GA(
-        CrossoverSBX(0.9, 15.0),
-        MutationUniform(),
-        SequentialSelection(),
-        TruncationSelection(),
+        SBX(0.9, 15.0),
+        Uniform(),
+        Sequential(),
+        Truncation(),
     )
 
 

@@ -6,26 +6,31 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    GlobalSurrogateManager,
-    IndividualBasedStrategy,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RandomInitializer,
-    RBFSurrogate,
-    SequentialSelection,
     SetParameter,
-    TruncationSelection,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import (
+    Ratio,
+    TopK,
+)
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
-from saealib.planning import RatioEvaluation, TopKEvaluation
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Random
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.strategy import (
+    IndividualBased,
+    PreSelection,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _problem(*, hard_max_fe: int | None = None) -> Problem:
@@ -42,22 +47,22 @@ def _problem(*, hard_max_fe: int | None = None) -> Problem:
 
 def _algorithm() -> GA:
     return GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.2),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=0.2),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
 
 
-def _manager() -> GlobalSurrogateManager:
-    return GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+def _manager() -> Global:
+    return Global(RBF(Gaussian()))
 
 
 def _optimizer(strategy, *, hard_max_fe: int | None = None) -> Optimizer:
     return Optimizer(
         problem=_problem(hard_max_fe=hard_max_fe),
         strategy=strategy,
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(4),
     )
 
@@ -70,7 +75,7 @@ def _archive_size(runtime) -> int:
 def test_default_individual_based_ratio_write_is_refused(
     checked_runtime, path: str
 ) -> None:
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.5,
         algorithm=_algorithm(),
         surrogate_manager=_manager(),
@@ -101,7 +106,7 @@ def test_default_individual_based_ratio_write_is_refused(
 
 @pytest.mark.parametrize("path", ("pending", "request"))
 def test_default_pre_selection_k_write_is_refused(checked_runtime, path: str) -> None:
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         6,
         3,
         algorithm=_algorithm(),
@@ -131,8 +136,8 @@ def test_default_pre_selection_k_write_is_refused(checked_runtime, path: str) ->
 
 @pytest.mark.parametrize("path", ("pending", "request"))
 def test_explicit_ratio_planner_keeps_its_own_value(checked_runtime, path: str) -> None:
-    planner = RatioEvaluation(0.2, sanitize_nonfinite=True)
-    strategy = IndividualBasedStrategy(
+    planner = Ratio(0.2, sanitize_nonfinite=True)
+    strategy = IndividualBased(
         0.5,
         algorithm=_algorithm(),
         surrogate_manager=_manager(),
@@ -157,8 +162,8 @@ def test_explicit_ratio_planner_keeps_its_own_value(checked_runtime, path: str) 
 
 @pytest.mark.parametrize("path", ("pending", "request"))
 def test_explicit_top_k_planner_keeps_its_own_value(checked_runtime, path: str) -> None:
-    planner = TopKEvaluation(1, sanitize_nonfinite=True)
-    strategy = PreSelectionStrategy(
+    planner = TopK(1, sanitize_nonfinite=True)
+    strategy = PreSelection(
         6,
         3,
         algorithm=_algorithm(),
@@ -183,8 +188,8 @@ def test_explicit_top_k_planner_keeps_its_own_value(checked_runtime, path: str) 
 
 
 def test_explicit_planner_keeps_the_remaining_budget_limit(checked_runtime) -> None:
-    planner = TopKEvaluation(3, sanitize_nonfinite=True)
-    strategy = PreSelectionStrategy(
+    planner = TopK(3, sanitize_nonfinite=True)
+    strategy = PreSelection(
         6,
         3,
         algorithm=_algorithm(),

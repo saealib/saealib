@@ -1,12 +1,12 @@
 """
-Tests for SklearnGPRSurrogate.
+Tests for SklearnGPR.
 
 Covers:
-- SklearnGPRSurrogate: fit/predict, single/multi-objective, std population
+- SklearnGPR: fit/predict, single/multi-objective, std population
 - provides_uncertainty flag
 - Custom kernel
 - Integration with EI, LCB, MaxUncertainty, PoF acquisition functions
-- Integration with GlobalSurrogateManager
+- Integration with Global
 """
 
 from types import SimpleNamespace
@@ -24,9 +24,8 @@ from saealib.acquisition import (
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.sklearn_surrogate import SklearnGPRSurrogate
+from saealib.surrogate import SklearnGPR, SurrogatePrediction
+from saealib.surrogate.manager import Global
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -44,7 +43,7 @@ def test_x():
 @pytest.fixture
 def fitted_gp(single_objective_training_data):
     X, y = single_objective_training_data
-    gp = SklearnGPRSurrogate()
+    gp = SklearnGPR()
     gp.fit(X, y)
     return gp
 
@@ -71,12 +70,12 @@ def candidates():
 
 
 # ===========================================================================
-# SklearnGPRSurrogate Tests
+# SklearnGPR Tests
 # ===========================================================================
 class TestSklearnGPRSurrogate:
     def test_fit_predict_1obj(self, single_objective_training_data, test_x) -> None:
         X, y = single_objective_training_data
-        gp = SklearnGPRSurrogate()
+        gp = SklearnGPR()
         gp.fit(X, y)
         pred = gp.predict(test_x)
         assert isinstance(pred, SurrogatePrediction)
@@ -84,7 +83,7 @@ class TestSklearnGPRSurrogate:
 
     def test_fit_predict_2obj(self, two_objective_training_data, test_x) -> None:
         X, y = two_objective_training_data
-        gp = SklearnGPRSurrogate()
+        gp = SklearnGPR()
         gp.fit(X, y)
         pred = gp.predict(test_x)
         assert pred.value.shape == (5, 2)
@@ -104,7 +103,7 @@ class TestSklearnGPRSurrogate:
 
     def test_std_shape_2obj(self, two_objective_training_data, test_x) -> None:
         X, y = two_objective_training_data
-        gp = SklearnGPRSurrogate()
+        gp = SklearnGPR()
         gp.fit(X, y)
         pred = gp.predict(test_x)
         assert pred.std is not None
@@ -116,7 +115,7 @@ class TestSklearnGPRSurrogate:
         assert np.all(pred.std >= 0.0)
 
     def test_provides_uncertainty_class_attribute(self) -> None:
-        assert SklearnGPRSurrogate.provides_uncertainty is True
+        assert SklearnGPR.provides_uncertainty is True
 
     def test_has_uncertainty_true(self, fitted_gp, test_x) -> None:
         pred = fitted_gp.predict(test_x)
@@ -126,7 +125,7 @@ class TestSklearnGPRSurrogate:
         from sklearn.gaussian_process.kernels import Matern
 
         X, y = single_objective_training_data
-        gp = SklearnGPRSurrogate(kernel=Matern(nu=2.5))
+        gp = SklearnGPR(kernel=Matern(nu=2.5))
         gp.fit(X, y)
         pred = gp.predict(test_x)
         assert pred.value.shape == (5, 1)
@@ -137,7 +136,7 @@ class TestSklearnGPRSurrogate:
     ) -> None:
         X1, y1 = single_objective_training_data
         X2, y2 = two_objective_training_data
-        gp = SklearnGPRSurrogate()
+        gp = SklearnGPR()
         gp.fit(X1, y1)
         gp.fit(X2, y2)
         pred = gp.predict(test_x)
@@ -147,14 +146,14 @@ class TestSklearnGPRSurrogate:
 
     def test_models_are_cloned_per_objective(self, two_objective_training_data) -> None:
         X, y = two_objective_training_data
-        gp = SklearnGPRSurrogate()
+        gp = SklearnGPR()
         gp.fit(X, y)
         assert gp._models is not None
         assert gp._models[0] is not gp._models[1]
 
 
 # ===========================================================================
-# SklearnGPRSurrogate + Acquisition Function Integration Tests
+# SklearnGPR + Acquisition Function Integration Tests
 # ===========================================================================
 class TestSklearnGPRSurrogateWithAcquisition:
     def test_ei_integration(self, fitted_gp, test_x) -> None:
@@ -183,12 +182,12 @@ class TestSklearnGPRSurrogateWithAcquisition:
 
 
 # ===========================================================================
-# Integration: GlobalSurrogateManager
+# Integration: Global
 # ===========================================================================
 class TestSklearnGPRSurrogateManager:
     def test_global_manager_ei(self, archive_1obj, candidates) -> None:
         acquisition = ExpectedImprovement()
-        manager = GlobalSurrogateManager(SklearnGPRSurrogate())
+        manager = Global(SklearnGPR())
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),
@@ -207,7 +206,7 @@ class TestSklearnGPRSurrogateManager:
 
     def test_global_manager_lcb(self, archive_1obj, candidates) -> None:
         acquisition = LowerConfidenceBound()
-        manager = GlobalSurrogateManager(SklearnGPRSurrogate())
+        manager = Global(SklearnGPR())
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),
@@ -223,7 +222,7 @@ class TestSklearnGPRSurrogateManager:
 
     def test_global_manager_max_uncertainty(self, archive_1obj, candidates) -> None:
         acquisition = MaxUncertainty()
-        manager = GlobalSurrogateManager(SklearnGPRSurrogate())
+        manager = Global(SklearnGPR())
         problem = SimpleNamespace(
             space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
             direction=(-1.0,),

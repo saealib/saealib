@@ -2,15 +2,15 @@
 Tests for evolutionary operators.
 
 Tests cover:
-- CrossoverBLXAlpha: alpha rename, output shape, determinism
-- CrossoverSBX: output shape, center preservation, determinism
-- CrossoverUniform: output shape, swap_rate=0/1 boundary cases
-- CrossoverOnePoint: output shape, segment integrity
-- CrossoverTwoPoint: output shape, segment integrity
+- BLXAlpha: alpha rename, output shape, determinism
+- SBX: output shape, center preservation, determinism
+- Uniform: output shape, swap_rate=0/1 boundary cases
+- OnePoint: output shape, segment integrity
+- TwoPoint: output shape, segment integrity
 - Crossover (base): n_children default and consistency with output shape
-- MutationPolynomial: output shape, within-bounds, zero-rate
-- MutationGaussian: output shape, zero-rate, zero-sigma
-- LinearRankSelection: output shape, probability bias
+- Polynomial: output shape, within-bounds, zero-rate
+- Gaussian: output shape, zero-rate, zero-sigma
+- LinearRank: output shape, probability bias
 """
 
 from typing import cast
@@ -21,38 +21,29 @@ from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _support.operator_fixtures import two_parent_rows
 
-from saealib import (
-    GA,
-    OrderCrossover,
-    SequentialSelection,
-    TruncationSelection,
-    minimize,
-)
-from saealib.comparators import NSGA2Comparator
-from saealib.crossover.crossover import (
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
+from saealib import minimize
+from saealib.algorithm import GA
+from saealib.comparator import NSGA2
+from saealib.crossover import (
+    SBX,
+    BLXAlpha,
     Crossover,
-    CrossoverBLXAlpha,
-    CrossoverCategorical,
-    CrossoverIntegerSBX,
-    CrossoverOnePoint,
-    CrossoverSBX,
-    CrossoverTwoPoint,
-    CrossoverUniform,
+    IntegerSBX,
+    OnePoint,
+    Order,
+    TwoPoint,
 )
-from saealib.mutation.mutation import (
-    Mutation,
-    MutationCategorical,
-    MutationGaussian,
-    MutationIntegerUniform,
-    MutationPolynomial,
-    MutationUniform,
+from saealib.mutation import Gaussian, IntegerUniform, Mutation, Polynomial
+from saealib.parent_selection import (
+    LinearRank,
+    Sequential,
+    Tournament,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.selection.selection import (
-    LinearRankSelection,
-    TournamentSelection,
-)
+from saealib.survivor_selection import Truncation
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -99,31 +90,31 @@ def _make_ctx(n_pop: int = 10, rng_seed: int = 0) -> StandaloneState:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverBLXAlpha
+# BLXAlpha
 # ---------------------------------------------------------------------------
 
 
 class TestCrossoverBLXAlpha:
     def test_alpha_attribute(self):
-        op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+        op = BLXAlpha(prob=0.7, alpha=0.4)
         assert op.alpha == pytest.approx(0.4)
 
     def test_output_shape(self):
-        op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+        op = BLXAlpha(prob=0.7, alpha=0.4)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         assert c.shape == (2, DIM)
 
     def test_deterministic_with_seed(self):
-        op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+        op = BLXAlpha(prob=0.7, alpha=0.4)
         p = two_parent_rows(np.random.default_rng(1))
         c1 = op.crossover(p, rng=np.random.default_rng(42))
         c2 = op.crossover(p, rng=np.random.default_rng(42))
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+        op = BLXAlpha(prob=0.7, alpha=0.4)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -132,7 +123,7 @@ class TestCrossoverBLXAlpha:
         assert c.shape == (n_pair, 2, DIM)
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
-        op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+        op = BLXAlpha(prob=0.7, alpha=0.4)
         p = two_parent_rows(np.random.default_rng(1))
         parents_batch = p[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(42))
@@ -141,7 +132,7 @@ class TestCrossoverBLXAlpha:
         np.testing.assert_array_equal(c_batch[0], c_single)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+        op = BLXAlpha(prob=0.7, alpha=0.4)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -151,13 +142,13 @@ class TestCrossoverBLXAlpha:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverSBX
+# SBX
 # ---------------------------------------------------------------------------
 
 
 class TestCrossoverSBX:
     def test_output_shape(self):
-        op = CrossoverSBX(prob=0.9, eta=2.0)
+        op = SBX(prob=0.9, eta=2.0)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
@@ -165,21 +156,21 @@ class TestCrossoverSBX:
 
     def test_center_preservation(self):
         """Mid-point of children equals mid-point of parents (SBX property)."""
-        op = CrossoverSBX(prob=0.9, eta=2.0)
+        op = SBX(prob=0.9, eta=2.0)
         rng = np.random.default_rng(5)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
         np.testing.assert_allclose((c[0] + c[1]) / 2, (p[0] + p[1]) / 2, atol=1e-10)
 
     def test_deterministic_with_seed(self):
-        op = CrossoverSBX(prob=0.9, eta=2.0)
+        op = SBX(prob=0.9, eta=2.0)
         p = two_parent_rows(np.random.default_rng(1))
         c1 = op.crossover(p, rng=np.random.default_rng(42))
         c2 = op.crossover(p, rng=np.random.default_rng(42))
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverSBX(prob=0.9, eta=2.0)
+        op = SBX(prob=0.9, eta=2.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -189,7 +180,7 @@ class TestCrossoverSBX:
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
         """Unbounded branch: draws are u, then do_cross (2 phases)."""
-        op = CrossoverSBX(prob=0.9, eta=2.0)
+        op = SBX(prob=0.9, eta=2.0)
         p = two_parent_rows(np.random.default_rng(1))
         parents_batch = p[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(42))
@@ -200,7 +191,7 @@ class TestCrossoverSBX:
     def test_crossover_batch_matches_single_at_n_pair_one_bounded(self):
         """Bounded branch: draws are u, then swap, then do_cross (3 phases)
         -- the branch GA actually exercises, since GA always supplies bounds."""
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb = np.zeros(DIM)
         ub = np.ones(DIM)
         p = np.random.default_rng(1).uniform(0.0, 1.0, size=(2, DIM))
@@ -213,7 +204,7 @@ class TestCrossoverSBX:
         np.testing.assert_array_equal(c_batch[0], c_single)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverSBX(prob=0.9, eta=2.0)
+        op = SBX(prob=0.9, eta=2.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -222,7 +213,7 @@ class TestCrossoverSBX:
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_respects_bounds(self):
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb = np.zeros(DIM)
         ub = np.ones(DIM)
         rng = np.random.default_rng(0)
@@ -238,7 +229,7 @@ class TestCrossoverSBX:
         separated parents: only the identical row must come back unchanged
         (batch mirror of TestCrossoverSBXBounded.test_identical_parents_unchanged
         -- confirms `separated` masks per row, not collapsed across the batch)."""
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb = np.zeros(3)
         ub = np.ones(3)
         identical = np.array([[0.5, 0.5, 0.5], [0.5, 0.5, 0.5]])
@@ -256,13 +247,13 @@ class TestCrossoverSBX:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverUniform
+# Uniform
 # ---------------------------------------------------------------------------
 
 
 class TestCrossoverUniform:
     def test_output_shape(self):
-        op = CrossoverUniform(prob=0.8)
+        op = _sl_crossover.Uniform(prob=0.8)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
@@ -270,7 +261,7 @@ class TestCrossoverUniform:
 
     def test_swap_rate_zero(self):
         """swap_rate=0: c1==p1 and c2==p2."""
-        op = CrossoverUniform(prob=0.8, swap_rate=0.0)
+        op = _sl_crossover.Uniform(prob=0.8, swap_rate=0.0)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
@@ -279,7 +270,7 @@ class TestCrossoverUniform:
 
     def test_swap_rate_one(self):
         """swap_rate=1: c1==p2 and c2==p1."""
-        op = CrossoverUniform(prob=0.8, swap_rate=1.0)
+        op = _sl_crossover.Uniform(prob=0.8, swap_rate=1.0)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
@@ -287,7 +278,7 @@ class TestCrossoverUniform:
         np.testing.assert_array_equal(c[1], p[0])
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverUniform(prob=0.8)
+        op = _sl_crossover.Uniform(prob=0.8)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -296,7 +287,7 @@ class TestCrossoverUniform:
         assert c.shape == (n_pair, 2, DIM)
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
-        op = CrossoverUniform(prob=0.8)
+        op = _sl_crossover.Uniform(prob=0.8)
         p = two_parent_rows(np.random.default_rng(1))
         parents_batch = p[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(42))
@@ -305,7 +296,7 @@ class TestCrossoverUniform:
         np.testing.assert_array_equal(c_batch[0], c_single)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverUniform(prob=0.8)
+        op = _sl_crossover.Uniform(prob=0.8)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -315,7 +306,7 @@ class TestCrossoverUniform:
 
     def test_crossover_batch_swap_rate_zero(self):
         """swap_rate=0: c1==p1 and c2==p2 across every row."""
-        op = CrossoverUniform(prob=0.8, swap_rate=0.0)
+        op = _sl_crossover.Uniform(prob=0.8, swap_rate=0.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -326,7 +317,7 @@ class TestCrossoverUniform:
 
     def test_crossover_batch_swap_rate_one(self):
         """swap_rate=1: c1==p2 and c2==p1 across every row."""
-        op = CrossoverUniform(prob=0.8, swap_rate=1.0)
+        op = _sl_crossover.Uniform(prob=0.8, swap_rate=1.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -337,13 +328,13 @@ class TestCrossoverUniform:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverOnePoint
+# OnePoint
 # ---------------------------------------------------------------------------
 
 
 class TestCrossoverOnePoint:
     def test_output_shape(self):
-        op = CrossoverOnePoint(prob=0.8)
+        op = OnePoint(prob=0.8)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
@@ -351,7 +342,7 @@ class TestCrossoverOnePoint:
 
     def test_segment_intact(self):
         """Before cut point, c1 == p1; from cut point onward, c1 == p2."""
-        op = CrossoverOnePoint(prob=0.8)
+        op = OnePoint(prob=0.8)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         # Fix cut point by seeding: integers(1, DIM) with seed=7 gives a known value
@@ -365,7 +356,7 @@ class TestCrossoverOnePoint:
         np.testing.assert_array_equal(c[1, point:], p[0, point:])
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverOnePoint(prob=0.8)
+        op = OnePoint(prob=0.8)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -374,7 +365,7 @@ class TestCrossoverOnePoint:
         assert c.shape == (n_pair, 2, DIM)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverOnePoint(prob=0.8)
+        op = OnePoint(prob=0.8)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -387,7 +378,7 @@ class TestCrossoverOnePoint:
         consumes the rng stream identically to n_pair sequential
         rng.integers(1, dim) calls, so every row (not just n_pair == 1)
         must match a loop of crossover() calls sharing one rng."""
-        op = CrossoverOnePoint(prob=0.8)
+        op = OnePoint(prob=0.8)
         n_pair = 20
         parents_batch = np.random.default_rng(3).uniform(
             -1.0, 1.0, size=(n_pair, 2, DIM)
@@ -402,13 +393,13 @@ class TestCrossoverOnePoint:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverTwoPoint
+# TwoPoint
 # ---------------------------------------------------------------------------
 
 
 class TestCrossoverTwoPoint:
     def test_output_shape(self):
-        op = CrossoverTwoPoint(prob=0.8)
+        op = TwoPoint(prob=0.8)
         rng = np.random.default_rng(0)
         p = two_parent_rows(rng)
         c = op.crossover(p, rng=rng)
@@ -416,7 +407,7 @@ class TestCrossoverTwoPoint:
 
     def test_segment_intact(self):
         """Between the two cut points, c1 == p2; outside, c1 == p1."""
-        op = CrossoverTwoPoint(prob=0.8)
+        op = TwoPoint(prob=0.8)
         rng2 = np.random.default_rng(3)
         pts = np.sort(rng2.choice(DIM + 1, size=2, replace=False))
         pt1, pt2 = pts[0], pts[1]
@@ -428,7 +419,7 @@ class TestCrossoverTwoPoint:
         np.testing.assert_array_equal(c[0, pt2:], p[0, pt2:])
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverTwoPoint(prob=0.8)
+        op = TwoPoint(prob=0.8)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -437,7 +428,7 @@ class TestCrossoverTwoPoint:
         assert c.shape == (n_pair, 2, DIM)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverTwoPoint(prob=0.8)
+        op = TwoPoint(prob=0.8)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.uniform(-1.0, 1.0, size=(n_pair, 2, DIM))
@@ -450,7 +441,7 @@ class TestCrossoverTwoPoint:
         rng.choice(dim + 1, size=2, replace=False) call and in the same
         order as a loop of crossover() calls sharing one rng, so every row
         (not just n_pair == 1) must match exactly."""
-        op = CrossoverTwoPoint(prob=0.8)
+        op = TwoPoint(prob=0.8)
         n_pair = 20
         parents_batch = np.random.default_rng(3).uniform(
             -1.0, 1.0, size=(n_pair, 2, DIM)
@@ -467,7 +458,7 @@ class TestCrossoverTwoPoint:
         """dim == 2: only possible sorted cut points from choice(3, 2,
         replace=False) are {0,1}, {0,2}, {1,2} -- exercises the mask logic
         at the smallest useful boundary."""
-        op = CrossoverTwoPoint(prob=0.8)
+        op = TwoPoint(prob=0.8)
         n_pair = 10
         parents_batch = np.random.default_rng(5).uniform(-1.0, 1.0, size=(n_pair, 2, 2))
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(7))
@@ -488,11 +479,11 @@ class TestCrossoverTwoPoint:
 @pytest.mark.parametrize(
     "op",
     [
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        CrossoverSBX(prob=0.9, eta=2.0),
-        CrossoverUniform(prob=0.9),
-        CrossoverOnePoint(prob=0.9),
-        CrossoverTwoPoint(prob=0.9),
+        BLXAlpha(prob=0.9, alpha=0.4),
+        SBX(prob=0.9, eta=2.0),
+        _sl_crossover.Uniform(prob=0.9),
+        OnePoint(prob=0.9),
+        TwoPoint(prob=0.9),
     ],
 )
 class TestCrossoverNChildren:
@@ -539,13 +530,13 @@ class TestCrossoverDerived:
     @pytest.mark.parametrize(
         "op",
         [
-            CrossoverSBX(prob=0.9, eta=2.0),
-            CrossoverUniform(prob=0.8),
-            CrossoverCategorical(prob=1.0),
-            CrossoverIntegerSBX(prob=1.0, eta=2.0),
-            CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            CrossoverOnePoint(prob=0.9),
-            CrossoverTwoPoint(prob=0.9),
+            SBX(prob=0.9, eta=2.0),
+            _sl_crossover.Uniform(prob=0.8),
+            _sl_crossover.Categorical(prob=1.0),
+            IntegerSBX(prob=1.0, eta=2.0),
+            BLXAlpha(prob=0.9, alpha=0.4),
+            OnePoint(prob=0.9),
+            TwoPoint(prob=0.9),
         ],
     )
     def test_inherits_crossover(self, op):
@@ -554,7 +545,7 @@ class TestCrossoverDerived:
 
 
 # ---------------------------------------------------------------------------
-# MutationPolynomial
+# Polynomial
 # ---------------------------------------------------------------------------
 
 
@@ -565,14 +556,14 @@ class TestMutationPolynomial:
         return lb, ub
 
     def test_output_shape(self):
-        op = MutationPolynomial(prob_var=0.5, eta=20.0)
+        op = Polynomial(prob_var=0.5, eta=20.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(-2.0, 2.0, size=DIM)
         c = op.mutate(p, self._range(), rng=rng)
         assert c.shape == (DIM,)
 
     def test_within_bounds(self):
-        op = MutationPolynomial(prob_var=1.0, eta=20.0)
+        op = Polynomial(prob_var=1.0, eta=20.0)
         lb, ub = self._range()
         rng = np.random.default_rng(0)
         for _ in range(20):
@@ -581,7 +572,7 @@ class TestMutationPolynomial:
             assert np.all(c >= lb) and np.all(c <= ub)
 
     def test_zero_rate_no_change(self):
-        op = MutationPolynomial(prob_var=0.0, eta=20.0)
+        op = Polynomial(prob_var=0.0, eta=20.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(-2.0, 2.0, size=DIM)
         c = op.mutate(p, self._range(), rng=rng)
@@ -593,7 +584,7 @@ class TestMutationPolynomial:
         # (u>0.5) branch too, capping upward excursions near zero. The
         # asymmetric formula uses delta2 (upper-bound distance) for that
         # branch instead, matching nsga2-gnuplot-v1.1.6 / pymoo / DEAP.
-        op = MutationPolynomial(prob_var=1.0, eta=20.0)
+        op = Polynomial(prob_var=1.0, eta=20.0)
         lb = np.array([0.0])
         ub = np.array([100.0])
         p = np.array([1.0])
@@ -606,7 +597,7 @@ class TestMutationPolynomial:
 
 
 # ---------------------------------------------------------------------------
-# MutationGaussian
+# Gaussian
 # ---------------------------------------------------------------------------
 
 
@@ -617,21 +608,21 @@ class TestMutationGaussian:
         return lb, ub
 
     def test_output_shape(self):
-        op = MutationGaussian(prob_var=0.5, sigma=0.1)
+        op = Gaussian(prob_var=0.5, sigma=0.1)
         rng = np.random.default_rng(0)
         p = rng.uniform(-2.0, 2.0, size=DIM)
         c = op.mutate(p, self._range(), rng=rng)
         assert c.shape == (DIM,)
 
     def test_zero_rate_no_change(self):
-        op = MutationGaussian(prob_var=0.0, sigma=1.0)
+        op = Gaussian(prob_var=0.0, sigma=1.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(-2.0, 2.0, size=DIM)
         c = op.mutate(p, self._range(), rng=rng)
         np.testing.assert_array_equal(c, p)
 
     def test_zero_sigma_no_change(self):
-        op = MutationGaussian(prob_var=1.0, sigma=0.0)
+        op = Gaussian(prob_var=1.0, sigma=0.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(-2.0, 2.0, size=DIM)
         c = op.mutate(p, self._range(), rng=rng)
@@ -668,11 +659,11 @@ class TestMutationDerived:
     @pytest.mark.parametrize(
         "op",
         [
-            MutationUniform(),
-            MutationPolynomial(eta=20.0),
-            MutationGaussian(sigma=1.0),
-            MutationIntegerUniform(),
-            MutationCategorical(),
+            _sl_mutation.Uniform(),
+            Polynomial(eta=20.0),
+            Gaussian(sigma=1.0),
+            IntegerUniform(),
+            _sl_mutation.Categorical(),
         ],
     )
     def test_inherits_mutate(self, op):
@@ -681,13 +672,13 @@ class TestMutationDerived:
 
 
 # ---------------------------------------------------------------------------
-# LinearRankSelection
+# LinearRank
 # ---------------------------------------------------------------------------
 
 
 class TestLinearRankSelection:
     def test_output_shape(self):
-        op = LinearRankSelection()
+        op = LinearRank()
         ctx = _make_ctx(n_pop=10)
         rng = np.random.default_rng(0)
         idx = op.select(
@@ -696,7 +687,7 @@ class TestLinearRankSelection:
         assert idx.shape == (4, 2)
 
     def test_indices_in_range(self):
-        op = LinearRankSelection()
+        op = LinearRank()
         ctx = _make_ctx(n_pop=10)
         rng = np.random.default_rng(0)
         idx = op.select(
@@ -706,7 +697,7 @@ class TestLinearRankSelection:
 
     def test_best_selected_more_often(self):
         """Best individual (lowest f) should appear more than worst over many trials."""
-        op = LinearRankSelection()
+        op = LinearRank()
         n_pop = 10
         ctx = _make_ctx(n_pop=n_pop, rng_seed=0)
         # Identify best and worst indices via comparator
@@ -731,12 +722,12 @@ class TestLinearRankSelection:
 
 
 # ---------------------------------------------------------------------------
-# TruncationSelection
+# Truncation
 # ---------------------------------------------------------------------------
 
 
 def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
-    """MOO context with an NSGA2Comparator and explicit objective values."""
+    """MOO context with an NSGA2 and explicit objective values."""
     n, n_obj = f_values.shape
     attrs = [
         PopulationAttribute(name="x", dtype=np.float64, shape=(n_obj,)),
@@ -747,7 +738,7 @@ def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
     for row in f_values:
         pop.append(x=row, f=row, cv=0.0)
     direction = np.full(n_obj, -1.0)
-    comparator = NSGA2Comparator()
+    comparator = NSGA2()
     problem = Problem(
         func=lambda x: x,
         dim=n_obj,
@@ -771,7 +762,7 @@ def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
 class TestTruncationSelection:
     # Front with a genuine crowding-distance tie between rows 2 and 4
     # (both f=[0.5, 0.5], rank=0, cd=1.0), plus a dominated point (row 5).
-    # Verified via direct inspection of NSGA2Comparator's cached rank/cd:
+    # Verified via direct inspection of NSGA2's cached rank/cd:
     # order=[0,1,2,4,3,5], rank=[0,0,0,0,0,1], cd=[inf,inf,1,0,1,inf].
     _F_WITH_TIE = np.array(
         [
@@ -798,7 +789,7 @@ class TestTruncationSelection:
     )
 
     def test_default_matches_plain_sort(self):
-        op = TruncationSelection()
+        op = Truncation()
         assert op.randomize_ties is False
         ctx = _make_moo_ctx(self._F_WITH_TIE)
         expected = ctx.comparator.sort_population(ctx.population)[:3]
@@ -806,14 +797,14 @@ class TestTruncationSelection:
         np.testing.assert_array_equal(result, expected)
 
     def test_randomize_ties_no_ties_matches_plain_sort(self):
-        op = TruncationSelection(randomize_ties=True)
+        op = Truncation(randomize_ties=True)
         ctx = _make_moo_ctx(self._F_NO_TIE)
         expected = ctx.comparator.sort_population(ctx.population)[:3]
         result = op.select(ctx.population, 3, rng=ctx.rng, comparator=ctx.comparator)
         np.testing.assert_array_equal(result, expected)
 
     def test_randomize_ties_preserves_non_tied_boundary(self):
-        op = TruncationSelection(randomize_ties=True)
+        op = Truncation(randomize_ties=True)
         for seed in range(10):
             ctx = _make_moo_ctx(self._F_WITH_TIE, rng_seed=seed)
             result = op.select(
@@ -825,7 +816,7 @@ class TestTruncationSelection:
             assert set(result.tolist()) <= {0, 1, 2, 4}
 
     def test_randomize_ties_varies_across_seeds(self):
-        op = TruncationSelection(randomize_ties=True)
+        op = Truncation(randomize_ties=True)
         outcomes = set()
         for seed in range(20):
             ctx = _make_moo_ctx(self._F_WITH_TIE, rng_seed=seed)
@@ -836,7 +827,7 @@ class TestTruncationSelection:
         assert outcomes == {frozenset({0, 1, 2}), frozenset({0, 1, 4})}
 
     def test_n_survivors_exceeds_pool(self):
-        op = TruncationSelection(randomize_ties=True)
+        op = Truncation(randomize_ties=True)
         ctx = _make_moo_ctx(self._F_WITH_TIE)
         result = op.select(ctx.population, 10, rng=ctx.rng, comparator=ctx.comparator)
         assert set(result.tolist()) == set(range(6))
@@ -849,7 +840,7 @@ class TestTruncationSelection:
 
 class TestCrossoverHooks:
     def _op(self):
-        return CrossoverBLXAlpha(prob=0.9, alpha=0.4)
+        return BLXAlpha(prob=0.9, alpha=0.4)
 
     def _parents(self, rng=None):
         rng = rng if rng is not None else np.random.default_rng(0)
@@ -920,7 +911,7 @@ class TestCrossoverHooks:
 
 class TestMutationHooks:
     def _op(self):
-        return MutationPolynomial(prob_var=1.0, eta=20.0)
+        return Polynomial(prob_var=1.0, eta=20.0)
 
     def _individual(self, rng=None):
         rng = rng if rng is not None else np.random.default_rng(0)
@@ -1008,12 +999,12 @@ class TestGAHookInvocation:
             call_count[0] += 1
             return offspring
 
-        crossover = CrossoverBLXAlpha(prob=1.0, alpha=0.4).with_post(hook)
+        crossover = BLXAlpha(prob=1.0, alpha=0.4).with_post(hook)
         ga = GA(
             crossover=crossover,
-            mutation=MutationUniform(prob_var=0.0),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            mutation=_sl_mutation.Uniform(prob_var=0.0),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
         )
         provider = _DispatchOnlyProvider()
         ctx = _make_ctx()
@@ -1027,12 +1018,12 @@ class TestGAHookInvocation:
             call_count[0] += 1
             return offspring
 
-        mutation = MutationUniform(prob_var=0.0).with_post(hook)
+        mutation = _sl_mutation.Uniform(prob_var=0.0).with_post(hook)
         ga = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+            crossover=BLXAlpha(prob=0.9, alpha=0.4),
             mutation=mutation,
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
         )
         provider = _DispatchOnlyProvider()
         ctx = _make_ctx()
@@ -1041,7 +1032,7 @@ class TestGAHookInvocation:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverIntegerSBX
+# IntegerSBX
 # ---------------------------------------------------------------------------
 
 
@@ -1050,32 +1041,32 @@ class TestCrossoverIntegerSBX:
     _parents = np.array([[1.0, 3.0, 5.0], [3.0, 7.0, 9.0]])
 
     def test_output_shape(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         c = op.crossover(self._parents, rng=np.random.default_rng(0))
         assert c.shape == (2, 3)
 
     def test_offspring_are_integers(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         rng = np.random.default_rng(42)
         for _ in range(20):
             c = op.crossover(self._parents, rng=rng)
             assert np.all(c == np.round(c)), "offspring must be integers"
 
     def test_crossover_rate_attribute(self):
-        op = CrossoverIntegerSBX(prob=0.8, eta=5.0)
+        op = IntegerSBX(prob=0.8, eta=5.0)
         assert op.prob == 0.8
 
     def test_n_children(self):
-        assert CrossoverIntegerSBX(prob=1.0, eta=2.0).n_children == 2
+        assert IntegerSBX(prob=1.0, eta=2.0).n_children == 2
 
     def test_determinism(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         c1 = op.crossover(self._parents, rng=np.random.default_rng(7))
         c2 = op.crossover(self._parents, rng=np.random.default_rng(7))
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.integers(0, 10, size=(n_pair, 2, 3)).astype(float)
@@ -1085,7 +1076,7 @@ class TestCrossoverIntegerSBX:
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
         """Unbounded branch: draws are u, then do_cross (2 phases)."""
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         parents_batch = self._parents[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(7))
         assert c_batch is not None
@@ -1095,7 +1086,7 @@ class TestCrossoverIntegerSBX:
     def test_crossover_batch_matches_single_at_n_pair_one_bounded(self):
         """Bounded branch: draws are u, then swap, then do_cross (3 phases)
         -- the branch GA actually exercises, since GA always supplies bounds."""
-        op = CrossoverIntegerSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = IntegerSBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb = np.zeros(3)
         ub = np.full(3, 9.0)
         parents_batch = self._parents[np.newaxis, :, :]
@@ -1107,7 +1098,7 @@ class TestCrossoverIntegerSBX:
         np.testing.assert_array_equal(c_batch[0], c_single)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = rng.integers(0, 10, size=(n_pair, 2, 3)).astype(float)
@@ -1116,7 +1107,7 @@ class TestCrossoverIntegerSBX:
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_offspring_are_integers(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=2.0)
+        op = IntegerSBX(prob=1.0, eta=2.0)
         rng = np.random.default_rng(42)
         n_pair = 8
         for _ in range(20):
@@ -1126,7 +1117,7 @@ class TestCrossoverIntegerSBX:
             assert np.all(c == np.round(c)), "offspring must be integers"
 
     def test_crossover_batch_respects_bounds(self):
-        op = CrossoverIntegerSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = IntegerSBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb = np.zeros(3)
         ub = np.full(3, 9.0)
         rng = np.random.default_rng(0)
@@ -1139,7 +1130,7 @@ class TestCrossoverIntegerSBX:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverCategorical
+# Categorical
 # ---------------------------------------------------------------------------
 
 
@@ -1147,12 +1138,12 @@ class TestCrossoverCategorical:
     _parents = np.array([[0.0, 2.0, 1.0], [2.0, 0.0, 2.0]])
 
     def test_output_shape(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         c = op.crossover(self._parents, rng=np.random.default_rng(0))
         assert c.shape == (2, 3)
 
     def test_offspring_values_from_parents(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         rng = np.random.default_rng(0)
         for _ in range(50):
             c = op.crossover(self._parents, rng=rng)
@@ -1162,7 +1153,7 @@ class TestCrossoverCategorical:
                 assert c[1, dim] in valid
 
     def test_complementary_swap(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         rng = np.random.default_rng(0)
         for _ in range(50):
             c = op.crossover(self._parents, rng=rng)
@@ -1172,19 +1163,19 @@ class TestCrossoverCategorical:
                 assert c[0, dim] + c[1, dim] == p_sum
 
     def test_crossover_rate_attribute(self):
-        assert CrossoverCategorical(prob=0.9).prob == 0.9
+        assert _sl_crossover.Categorical(prob=0.9).prob == 0.9
 
     def test_n_children(self):
-        assert CrossoverCategorical(prob=1.0).n_children == 2
+        assert _sl_crossover.Categorical(prob=1.0).n_children == 2
 
     def test_determinism(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         c1 = op.crossover(self._parents, rng=np.random.default_rng(3))
         c2 = op.crossover(self._parents, rng=np.random.default_rng(3))
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_output_shape(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = np.tile(self._parents, (n_pair, 1, 1))
@@ -1193,7 +1184,7 @@ class TestCrossoverCategorical:
         assert c.shape == (n_pair, 2, 3)
 
     def test_crossover_batch_matches_single_at_n_pair_one(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         parents_batch = self._parents[np.newaxis, :, :]
         c_batch = op.crossover_batch(parents_batch, rng=np.random.default_rng(3))
         assert c_batch is not None
@@ -1201,7 +1192,7 @@ class TestCrossoverCategorical:
         np.testing.assert_array_equal(c_batch[0], c_single)
 
     def test_crossover_batch_deterministic_with_seed(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         n_pair = 5
         parents_batch = np.tile(self._parents, (n_pair, 1, 1))
         c1 = op.crossover_batch(parents_batch, rng=np.random.default_rng(3))
@@ -1209,7 +1200,7 @@ class TestCrossoverCategorical:
         np.testing.assert_array_equal(c1, c2)
 
     def test_crossover_batch_complementary_swap(self):
-        op = CrossoverCategorical(prob=1.0)
+        op = _sl_crossover.Categorical(prob=1.0)
         rng = np.random.default_rng(0)
         n_pair = 5
         parents_batch = np.tile(self._parents, (n_pair, 1, 1))
@@ -1222,7 +1213,7 @@ class TestCrossoverCategorical:
 
 
 # ---------------------------------------------------------------------------
-# MutationIntegerUniform
+# IntegerUniform
 # ---------------------------------------------------------------------------
 
 
@@ -1231,13 +1222,13 @@ class TestMutationIntegerUniform:
     _ub = np.array([5.0, 4.0, 8.0])
 
     def test_output_shape(self):
-        op = MutationIntegerUniform(prob_var=1.0)
+        op = IntegerUniform(prob_var=1.0)
         p = np.array([2.0, 2.0, 5.0])
         c = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(0))
         assert c.shape == (3,)
 
     def test_offspring_are_integers(self):
-        op = MutationIntegerUniform(prob_var=1.0)
+        op = IntegerUniform(prob_var=1.0)
         rng = np.random.default_rng(0)
         p = np.array([2.0, 2.0, 5.0])
         for _ in range(30):
@@ -1245,7 +1236,7 @@ class TestMutationIntegerUniform:
             assert np.all(c == np.round(c))
 
     def test_values_within_bounds(self):
-        op = MutationIntegerUniform(prob_var=1.0)
+        op = IntegerUniform(prob_var=1.0)
         rng = np.random.default_rng(1)
         p = np.array([2.0, 2.0, 5.0])
         for _ in range(50):
@@ -1254,13 +1245,13 @@ class TestMutationIntegerUniform:
             assert np.all(c <= self._ub)
 
     def test_zero_rate_unchanged(self):
-        op = MutationIntegerUniform(prob_var=0.0)
+        op = IntegerUniform(prob_var=0.0)
         p = np.array([2.0, 3.0, 6.0])
         c = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(0))
         np.testing.assert_array_equal(c, p)
 
     def test_determinism(self):
-        op = MutationIntegerUniform(prob_var=0.5)
+        op = IntegerUniform(prob_var=0.5)
         p = np.array([2.0, 2.0, 5.0])
         c1 = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(5))
         c2 = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(5))
@@ -1268,7 +1259,7 @@ class TestMutationIntegerUniform:
 
 
 # ---------------------------------------------------------------------------
-# MutationCategorical
+# Categorical
 # ---------------------------------------------------------------------------
 
 
@@ -1278,13 +1269,13 @@ class TestMutationCategorical:
     _ub = np.array([2.0, 1.0, 3.0])
 
     def test_output_shape(self):
-        op = MutationCategorical(prob_var=1.0)
+        op = _sl_mutation.Categorical(prob_var=1.0)
         p = np.array([1.0, 0.0, 2.0])
         c = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(0))
         assert c.shape == (3,)
 
     def test_offspring_are_valid_indices(self):
-        op = MutationCategorical(prob_var=1.0)
+        op = _sl_mutation.Categorical(prob_var=1.0)
         rng = np.random.default_rng(0)
         p = np.array([1.0, 0.0, 2.0])
         for _ in range(50):
@@ -1294,7 +1285,7 @@ class TestMutationCategorical:
             assert np.all(c == np.round(c))
 
     def test_uniform_distribution(self):
-        op = MutationCategorical(prob_var=1.0)
+        op = _sl_mutation.Categorical(prob_var=1.0)
         rng = np.random.default_rng(0)
         p = np.array([0.0])
         lb = np.array([0.0])
@@ -1307,13 +1298,13 @@ class TestMutationCategorical:
         assert np.all(counts > 800), f"distribution not uniform: {counts}"
 
     def test_zero_rate_unchanged(self):
-        op = MutationCategorical(prob_var=0.0)
+        op = _sl_mutation.Categorical(prob_var=0.0)
         p = np.array([1.0, 0.0, 2.0])
         c = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(0))
         np.testing.assert_array_equal(c, p)
 
     def test_determinism(self):
-        op = MutationCategorical(prob_var=0.5)
+        op = _sl_mutation.Categorical(prob_var=0.5)
         p = np.array([1.0, 0.0, 2.0])
         c1 = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(9))
         c2 = op.mutate(p, (self._lb, self._ub), rng=np.random.default_rng(9))
@@ -1321,7 +1312,7 @@ class TestMutationCategorical:
 
 
 # ---------------------------------------------------------------------------
-# CrossoverSBX: bounded variant and prob_var
+# SBX: bounded variant and prob_var
 # ---------------------------------------------------------------------------
 
 
@@ -1335,7 +1326,7 @@ class TestCrossoverSBXBounded:
         return lb, ub
 
     def test_bounded_offspring_within_bounds(self):
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb, ub = self._bounds()
         rng = np.random.default_rng(0)
         for _ in range(50):
@@ -1343,7 +1334,7 @@ class TestCrossoverSBXBounded:
             assert np.all(c >= lb) and np.all(c <= ub)
 
     def test_unbounded_fallback_when_bounds_none(self):
-        op = CrossoverSBX(prob=1.0, eta=2.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=2.0, prob_var=1.0)
         rng1 = np.random.default_rng(7)
         rng2 = np.random.default_rng(7)
         p = self._parents()
@@ -1352,7 +1343,7 @@ class TestCrossoverSBXBounded:
         np.testing.assert_array_equal(c_none, c_default)
 
     def test_prob_var_zero_returns_parents(self):
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=0.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=0.0)
         lb, ub = self._bounds()
         p = self._parents()
         c = op.crossover(p, (lb, ub), rng=np.random.default_rng(0))
@@ -1363,7 +1354,7 @@ class TestCrossoverSBXBounded:
         # Equal margins to lb/ub make beta_q identical for both children,
         # so the offspring center matches the parent center (special case
         # of the asymmetric formula, not a general guarantee).
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         rng = np.random.default_rng(3)
         for _ in range(30):
             p = rng.uniform(0.4, 0.6, size=(2, 3))
@@ -1381,7 +1372,7 @@ class TestCrossoverSBXBounded:
         # With lb close to the parents and ub far away, beta_q must differ
         # between c1 (constrained by lb) and c2 (constrained by ub), so the
         # offspring are not symmetric about the parent center.
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb = np.array([0.0])
         ub = np.array([1.0])
         p = np.array([[0.01], [0.5]])
@@ -1396,7 +1387,7 @@ class TestCrossoverSBXBounded:
         assert max_gap > 1e-6
 
     def test_identical_parents_unchanged(self):
-        op = CrossoverSBX(prob=1.0, eta=20.0, prob_var=1.0)
+        op = SBX(prob=1.0, eta=20.0, prob_var=1.0)
         lb, ub = self._bounds()
         p = np.array([[0.5, 0.5, 0.5], [0.5, 0.5, 0.5]])
         c = op.crossover(p, (lb, ub), rng=np.random.default_rng(0))
@@ -1412,11 +1403,11 @@ class TestCrossoverSBXBounded:
 @pytest.mark.parametrize(
     ("mutation_type", "kwargs"),
     [
-        pytest.param(MutationUniform, {}, id="uniform"),
-        pytest.param(MutationPolynomial, {"eta": 20.0}, id="polynomial"),
-        pytest.param(MutationGaussian, {"sigma": 1.0}, id="gaussian"),
-        pytest.param(MutationIntegerUniform, {}, id="integer_uniform"),
-        pytest.param(MutationCategorical, {}, id="categorical"),
+        pytest.param(_sl_mutation.Uniform, {}, id="uniform"),
+        pytest.param(Polynomial, {"eta": 20.0}, id="polynomial"),
+        pytest.param(Gaussian, {"sigma": 1.0}, id="gaussian"),
+        pytest.param(IntegerUniform, {}, id="integer_uniform"),
+        pytest.param(_sl_mutation.Categorical, {}, id="categorical"),
     ],
 )
 def test_bundled_mutations_require_prob_by_keyword(mutation_type, kwargs):
@@ -1437,7 +1428,7 @@ class TestMutationProbGate:
         return lb, ub
 
     def test_prob_zero_returns_parent_unchanged(self):
-        op = MutationPolynomial(prob=0.0, eta=20.0, prob_var=1.0)
+        op = Polynomial(prob=0.0, eta=20.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(0.1, 0.9, size=5)
         for _ in range(20):
@@ -1445,7 +1436,7 @@ class TestMutationProbGate:
             np.testing.assert_array_equal(c, p)
 
     def test_prob_zero_uniform(self):
-        op = MutationUniform(prob=0.0, prob_var=1.0)
+        op = _sl_mutation.Uniform(prob=0.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         p = rng.uniform(0.1, 0.9, size=5)
         for _ in range(20):
@@ -1454,7 +1445,7 @@ class TestMutationProbGate:
 
     def test_prob_var_none_uses_adaptive_default(self):
         dim = 10
-        op = MutationPolynomial(prob=1.0, eta=20.0, prob_var=None)
+        op = Polynomial(prob=1.0, eta=20.0, prob_var=None)
         lb = np.zeros(dim)
         ub = np.ones(dim)
         p = np.full(dim, 0.5)
@@ -1472,7 +1463,7 @@ class TestMutationProbGate:
         dim = 10
         n = 20
         n_trials = 100
-        op = MutationUniform(prob=1.0, prob_var=None)
+        op = _sl_mutation.Uniform(prob=1.0, prob_var=None)
         lb = np.zeros(dim)
         ub = np.ones(dim)
         batch = np.full((n, dim), 100.0)
@@ -1487,12 +1478,12 @@ class TestMutationProbGate:
 
 
 # ---------------------------------------------------------------------------
-# MutationUniform.mutate_batch
+# Uniform.mutate_batch
 #
 # NOTE: unlike every Crossover.crossover_batch override, mutate_batch's
 # output is NOT expected -- and cannot be expected, by construction -- to be
 # bit-identical to a loop calling mutate() once per candidate, for any batch
-# size (see the "Notes" section of MutationUniform.mutate_batch's
+# size (see the "Notes" section of Uniform.mutate_batch's
 # docstring: the scalar loop interleaves a data-dependent number of draws
 # per dimension, the vectorized version always draws a full (k, dim) gate
 # array and a full (k, dim) replacement array). None of the tests below
@@ -1509,7 +1500,7 @@ class TestMutationUniformBatch:
         return lb, ub
 
     def test_output_shape(self):
-        op = MutationUniform(prob=1.0, prob_var=0.5)
+        op = _sl_mutation.Uniform(prob=1.0, prob_var=0.5)
         rng = np.random.default_rng(0)
         n, dim = 7, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1518,7 +1509,7 @@ class TestMutationUniformBatch:
         assert result.shape == (n, dim)
 
     def test_prob_zero_returns_input_unchanged(self):
-        op = MutationUniform(prob=0.0, prob_var=1.0)
+        op = _sl_mutation.Uniform(prob=0.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         n, dim = 6, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1535,7 +1526,7 @@ class TestMutationUniformBatch:
         # column to its own band -- this would fail loudly under a
         # transposed/mis-broadcast rng.uniform(lb, ub, size=(k, dim)) call,
         # which a same-band-per-column check could not detect.
-        op = MutationUniform(prob=1.0, prob_var=1.0)
+        op = _sl_mutation.Uniform(prob=1.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         n, dim = 6, DIM
         lb = np.arange(dim) * 10.0
@@ -1551,7 +1542,7 @@ class TestMutationUniformBatch:
         n = 20
         n_trials = 300
         prob_var = 0.4
-        op = MutationUniform(prob=1.0, prob_var=prob_var)
+        op = _sl_mutation.Uniform(prob=1.0, prob_var=prob_var)
         lb, ub = self._range(dim)
         candidates_batch = np.full((n, dim), 100.0)
         rng = np.random.default_rng(2)
@@ -1567,7 +1558,7 @@ class TestMutationUniformBatch:
         # coincidental per-dimension pass-through to muddy the signal), and
         # the out-of-bounds input value again rules out coincidental
         # equality for gated rows.
-        op = MutationUniform(prob=0.5, prob_var=1.0)
+        op = _sl_mutation.Uniform(prob=0.5, prob_var=1.0)
         rng = np.random.default_rng(3)
         n, dim = 20, DIM
         lb, ub = self._range(dim)
@@ -1580,7 +1571,7 @@ class TestMutationUniformBatch:
         assert row_changed.any()
 
     def test_determinism_same_seed_same_output(self):
-        op = MutationUniform(prob=0.7, prob_var=0.4)
+        op = _sl_mutation.Uniform(prob=0.7, prob_var=0.4)
         dim = DIM
         lb, ub = self._range(dim)
         candidates_batch = np.random.default_rng(0).uniform(-2.0, 2.0, size=(15, dim))
@@ -1593,7 +1584,7 @@ class TestMutationUniformBatch:
         np.testing.assert_array_equal(result_a, result_b)
 
     def test_overrides_mutate_batch(self):
-        assert type(MutationUniform()).mutate_batch is not Mutation.mutate_batch
+        assert type(_sl_mutation.Uniform()).mutate_batch is not Mutation.mutate_batch
 
 
 class TestMutationUniformBatchUnboundedDimensions:
@@ -1605,7 +1596,7 @@ class TestMutationUniformBatchUnboundedDimensions:
     """
 
     def test_prob_var_zero_with_infinite_bounds_does_not_raise(self):
-        op = MutationUniform(prob=1.0, prob_var=0.0)
+        op = _sl_mutation.Uniform(prob=1.0, prob_var=0.0)
         lb = np.array([-np.inf, -np.inf])
         ub = np.array([np.inf, np.inf])
         batch = np.array([[1.0, 2.0], [3.0, 4.0]])
@@ -1631,7 +1622,7 @@ class TestMutationUniformBatchUnboundedDimensions:
         assert not var_gate[:, 1].any(), "precondition: unbounded col never gated"
         assert var_gate[:, 0].any(), "precondition: bounded col gated at least once"
 
-        op = MutationUniform(prob=prob, prob_var=prob_var)
+        op = _sl_mutation.Uniform(prob=prob, prob_var=prob_var)
         batch = np.full((n, dim), 100.0)
         rng = np.random.default_rng(0)
         result = op.mutate_batch(batch, (lb, ub), rng=rng)
@@ -1651,12 +1642,12 @@ class TestMutationUniformBatchUnboundedDimensions:
 
 
 # ---------------------------------------------------------------------------
-# MutationPolynomial.mutate_batch
+# Polynomial.mutate_batch
 #
 # NOTE: same caveat as TestMutationUniformBatch above -- mutate_batch's
 # output is NOT expected to be bit-identical to a loop calling mutate() once
 # per candidate, for any batch size (see the "Notes" section of
-# MutationPolynomial.mutate_batch's docstring). None of the tests below
+# Polynomial.mutate_batch's docstring). None of the tests below
 # assert or rely on any such equivalence. The formula-correctness test
 # instead pins down mutate_batch's random draws with a scripted fake rng, so
 # delta1/u are fully controlled and the resulting delta_q can be checked
@@ -1675,8 +1666,8 @@ class _ScriptedRNG:
     set of values can be fed through the real formula deterministically.
     ``normal_values``/``integers_values`` are optional and only needed by
     callers whose ``mutate_batch`` calls ``rng.normal``/``rng.integers``
-    (e.g. ``MutationGaussian``/``_MutationDiscreteUniform``);
-    ``MutationPolynomial``'s formula only ever calls ``.random``, so it never
+    (e.g. ``Gaussian``/``_MutationDiscreteUniform``);
+    ``Polynomial``'s formula only ever calls ``.random``, so it never
     touches either queue.
     """
 
@@ -1703,7 +1694,7 @@ def _reference_delta_q(
     """Independent scalar-loop reimplementation of the polynomial mutation
     delta_q formula.
 
-    Transcribed directly from ``MutationPolynomial.mutate()``'s inner loop
+    Transcribed directly from ``Polynomial.mutate()``'s inner loop
     (not from ``mutate_batch``'s vectorized derivation) to catch any
     transcription mistake in the vectorized version. Deliberately a plain
     Python loop over flattened arrays -- correctness over speed, since this
@@ -1749,7 +1740,7 @@ class TestMutationPolynomialBatch:
         # `sub` for `delta1` in the final expression; (b) a shared band
         # across columns cannot catch a transposed/mis-broadcast
         # `(dim,)`-against-`(k, dim)` computation (same guard rationale as
-        # MutationUniform.mutate_batch's test_prob_one_prob_var_one_replaces
+        # Uniform.mutate_batch's test_prob_one_prob_var_one_replaces
         # _every_value).
         delta1_vals = np.linspace(0.01, 0.99, 20)
         u_vals = np.linspace(0.01, 0.99, 20)
@@ -1764,7 +1755,7 @@ class TestMutationPolynomialBatch:
         u_arr = np.repeat(u_flat[:, None], dim, axis=1)
 
         for eta in (2.0, 20.0):
-            op = MutationPolynomial(prob=1.0, eta=eta, prob_var=1.0)
+            op = Polynomial(prob=1.0, eta=eta, prob_var=1.0)
             scripted = _ScriptedRNG(
                 [
                     np.zeros(n),  # gate draw: 0 < prob=1.0 -> all rows pass
@@ -1807,7 +1798,7 @@ class TestMutationPolynomialBatch:
         passed = var_draw < 0.5
         assert passed.any() and (~passed).any()
 
-        op = MutationPolynomial(prob=1.0, eta=15.0, prob_var=0.5)
+        op = Polynomial(prob=1.0, eta=15.0, prob_var=0.5)
         scripted = _ScriptedRNG(
             [
                 np.zeros(n),  # gate draw: all rows pass
@@ -1827,7 +1818,7 @@ class TestMutationPolynomialBatch:
         )
 
     def test_output_shape(self):
-        op = MutationPolynomial(prob=1.0, eta=20.0, prob_var=0.5)
+        op = Polynomial(prob=1.0, eta=20.0, prob_var=0.5)
         rng = np.random.default_rng(0)
         n, dim = 7, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1836,7 +1827,7 @@ class TestMutationPolynomialBatch:
         assert result.shape == (n, dim)
 
     def test_prob_zero_returns_input_unchanged(self):
-        op = MutationPolynomial(prob=0.0, eta=20.0, prob_var=1.0)
+        op = Polynomial(prob=0.0, eta=20.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         n, dim = 6, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1844,7 +1835,7 @@ class TestMutationPolynomialBatch:
         np.testing.assert_array_equal(result, candidates_batch)
 
     def test_respects_bounds(self):
-        op = MutationPolynomial(prob=1.0, eta=20.0, prob_var=1.0)
+        op = Polynomial(prob=1.0, eta=20.0, prob_var=1.0)
         lb, ub = self._range(DIM)
         rng = np.random.default_rng(0)
         for _ in range(20):
@@ -1861,7 +1852,7 @@ class TestMutationPolynomialBatch:
         n = 20
         n_trials = 300
         prob_var = 0.4
-        op = MutationPolynomial(prob=1.0, eta=20.0, prob_var=prob_var)
+        op = Polynomial(prob=1.0, eta=20.0, prob_var=prob_var)
         lb, ub = self._range(dim)
         rng = np.random.default_rng(2)
         changed = np.zeros((n, dim))
@@ -1873,7 +1864,7 @@ class TestMutationPolynomialBatch:
         np.testing.assert_allclose(observed_rate, prob_var, atol=0.05)
 
     def test_fractional_prob_gates_some_rows_not_others(self):
-        op = MutationPolynomial(prob=0.5, eta=20.0, prob_var=1.0)
+        op = Polynomial(prob=0.5, eta=20.0, prob_var=1.0)
         rng = np.random.default_rng(3)
         n, dim = 20, DIM
         lb, ub = self._range(dim)
@@ -1886,7 +1877,7 @@ class TestMutationPolynomialBatch:
         assert row_changed.any()
 
     def test_determinism_same_seed_same_output(self):
-        op = MutationPolynomial(prob=0.7, eta=20.0, prob_var=0.4)
+        op = Polynomial(prob=0.7, eta=20.0, prob_var=0.4)
         dim = DIM
         lb, ub = self._range(dim)
         candidates_batch = np.random.default_rng(0).uniform(-2.0, 2.0, size=(15, dim))
@@ -1899,18 +1890,16 @@ class TestMutationPolynomialBatch:
         np.testing.assert_array_equal(result_a, result_b)
 
     def test_overrides_mutate_batch(self):
-        assert (
-            type(MutationPolynomial(eta=20.0)).mutate_batch is not Mutation.mutate_batch
-        )
+        assert type(Polynomial(eta=20.0)).mutate_batch is not Mutation.mutate_batch
 
 
 # ---------------------------------------------------------------------------
-# MutationGaussian.mutate_batch
+# Gaussian.mutate_batch
 #
 # NOTE: same caveat as TestMutationUniformBatch/TestMutationPolynomialBatch
 # above -- mutate_batch's output is NOT expected to be bit-identical to a
 # loop calling mutate() once per candidate, for any batch size (see the
-# "Notes" section of MutationGaussian.mutate_batch's docstring). None of the
+# "Notes" section of Gaussian.mutate_batch's docstring). None of the
 # tests below assert or rely on any such equivalence.
 # ---------------------------------------------------------------------------
 
@@ -1922,7 +1911,7 @@ class TestMutationGaussianBatch:
         return lb, ub
 
     def test_output_shape(self):
-        op = MutationGaussian(prob=1.0, sigma=0.1, prob_var=0.5)
+        op = Gaussian(prob=1.0, sigma=0.1, prob_var=0.5)
         rng = np.random.default_rng(0)
         n, dim = 7, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1931,7 +1920,7 @@ class TestMutationGaussianBatch:
         assert result.shape == (n, dim)
 
     def test_prob_zero_returns_input_unchanged(self):
-        op = MutationGaussian(prob=0.0, sigma=1.0, prob_var=1.0)
+        op = Gaussian(prob=0.0, sigma=1.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         n, dim = 6, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1943,7 +1932,7 @@ class TestMutationGaussianBatch:
         # dimensions failing var_gate must come back exactly as `sub` (no
         # noise applied), and dimensions passing var_gate must come back as
         # exactly `sub + noise` for the scripted noise array. No branching
-        # formula to verify here (unlike MutationPolynomial), so this is a
+        # formula to verify here (unlike Polynomial), so this is a
         # plain addition/gating check.
         n, dim = 5, 4
         lb = np.array([-3.0, 2.0, 0.0, -10.0])
@@ -1957,7 +1946,7 @@ class TestMutationGaussianBatch:
         passed = var_draw < 0.5
         assert passed.any() and (~passed).any()
 
-        op = MutationGaussian(prob=1.0, sigma=1.0, prob_var=0.5)
+        op = Gaussian(prob=1.0, sigma=1.0, prob_var=0.5)
         scripted = _ScriptedRNG(
             [
                 np.zeros(n),  # gate draw: all rows pass
@@ -1977,7 +1966,7 @@ class TestMutationGaussianBatch:
         # so sigma=0.0 returning the input byte-identically is what pins
         # self.sigma as the scale actually passed to rng.normal (rather
         # than, say, a hardcoded scale=1.0).
-        op = MutationGaussian(prob=1.0, sigma=0.0, prob_var=1.0)
+        op = Gaussian(prob=1.0, sigma=0.0, prob_var=1.0)
         rng = np.random.default_rng(0)
         n, dim = 6, DIM
         candidates_batch = rng.uniform(-2.0, 2.0, size=(n, dim))
@@ -1990,7 +1979,7 @@ class TestMutationGaussianBatch:
         # absence of clipping as a regression guard (mutate() itself never
         # clips Gaussian mutation output; mutate_batch must not "fix" this
         # by adding an np.clip that would be a silent behavior change).
-        op = MutationGaussian(prob=1.0, sigma=100.0, prob_var=1.0)
+        op = Gaussian(prob=1.0, sigma=100.0, prob_var=1.0)
         lb, ub = self._range(DIM)
         candidates_batch = np.tile(ub, (20, 1))
         rng = np.random.default_rng(0)
@@ -2007,7 +1996,7 @@ class TestMutationGaussianBatch:
         n = 20
         n_trials = 300
         prob_var = 0.4
-        op = MutationGaussian(prob=1.0, sigma=1.0, prob_var=prob_var)
+        op = Gaussian(prob=1.0, sigma=1.0, prob_var=prob_var)
         lb, ub = self._range(dim)
         rng = np.random.default_rng(2)
         changed = np.zeros((n, dim))
@@ -2019,7 +2008,7 @@ class TestMutationGaussianBatch:
         np.testing.assert_allclose(observed_rate, prob_var, atol=0.05)
 
     def test_fractional_prob_gates_some_rows_not_others(self):
-        op = MutationGaussian(prob=0.5, sigma=1.0, prob_var=1.0)
+        op = Gaussian(prob=0.5, sigma=1.0, prob_var=1.0)
         rng = np.random.default_rng(3)
         n, dim = 20, DIM
         lb, ub = self._range(dim)
@@ -2032,7 +2021,7 @@ class TestMutationGaussianBatch:
         assert row_changed.any()
 
     def test_determinism_same_seed_same_output(self):
-        op = MutationGaussian(prob=0.7, sigma=0.5, prob_var=0.4)
+        op = Gaussian(prob=0.7, sigma=0.5, prob_var=0.4)
         dim = DIM
         lb, ub = self._range(dim)
         candidates_batch = np.random.default_rng(0).uniform(-2.0, 2.0, size=(15, dim))
@@ -2045,14 +2034,12 @@ class TestMutationGaussianBatch:
         np.testing.assert_array_equal(result_a, result_b)
 
     def test_overrides_mutate_batch(self):
-        assert (
-            type(MutationGaussian(sigma=1.0)).mutate_batch is not Mutation.mutate_batch
-        )
+        assert type(Gaussian(sigma=1.0)).mutate_batch is not Mutation.mutate_batch
 
 
 # ---------------------------------------------------------------------------
-# _MutationDiscreteUniform.mutate_batch (shared base for MutationIntegerUniform
-# and MutationCategorical)
+# _MutationDiscreteUniform.mutate_batch (shared base for IntegerUniform
+# and Categorical)
 #
 # NOTE: same caveat as the batch test classes above -- mutate_batch's output
 # is NOT expected to be bit-identical to a loop calling mutate() once per
@@ -2061,15 +2048,15 @@ class TestMutationGaussianBatch:
 # assert or rely on any such equivalence.
 #
 # mutate_batch is implemented exactly once, on _MutationDiscreteUniform
-# itself, and inherited unchanged by both MutationIntegerUniform and
-# MutationCategorical (neither subclass overrides it). Every test here is
+# itself, and inherited unchanged by both IntegerUniform and
+# Categorical (neither subclass overrides it). Every test here is
 # therefore parametrized over both concrete classes, to confirm the
 # inheritance actually works end to end rather than merely that the shared
 # base class's own logic is correct in isolation.
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("cls", [MutationIntegerUniform, MutationCategorical])
+@pytest.mark.parametrize("cls", [IntegerUniform, _sl_mutation.Categorical])
 class TestMutationDiscreteUniformBatch:
     def _range(self, dim):
         # ub - lb == 9 (10 possible integer values per dimension) -- wide
@@ -2215,7 +2202,7 @@ class TestMutationDiscreteUniformBatch:
 
 class TestDuplicateElimination:
     def test_exact_duplicate_detected(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-16, rtol=0.0)
         pop = np.array([[0.1, 0.2], [0.3, 0.4]])
@@ -2225,7 +2212,7 @@ class TestDuplicateElimination:
         assert not mask[1]
 
     def test_within_tolerance_detected(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-6, rtol=0.0)
         pop = np.array([[0.1, 0.2]])
@@ -2234,7 +2221,7 @@ class TestDuplicateElimination:
         assert mask[0]
 
     def test_outside_tolerance_not_detected(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-10, rtol=0.0)
         pop = np.array([[0.1, 0.2]])
@@ -2243,7 +2230,7 @@ class TestDuplicateElimination:
         assert not mask[0]
 
     def test_empty_offspring_returns_empty_mask(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination()
         pop = np.array([[0.1, 0.2]])
@@ -2253,7 +2240,7 @@ class TestDuplicateElimination:
         assert mask.dtype == bool
 
     def test_no_duplicates_all_false(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination()
         pop = np.array([[0.1, 0.2], [0.3, 0.4]])
@@ -2262,28 +2249,28 @@ class TestDuplicateElimination:
         assert not mask.any()
 
     def test_ga_stores_duplicate_elimination_attribute(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-10, rtol=0.0, max_retries=5)
         ga = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationPolynomial(prob=1.0, eta=20.0, prob_var=1.0),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            crossover=BLXAlpha(prob=0.9, alpha=0.4),
+            mutation=Polynomial(prob=1.0, eta=20.0, prob_var=1.0),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
             duplicate_elimination=de,
         )
         assert ga.duplicate_elimination is de
 
     def test_ga_with_dedup_returns_correct_count(self):
         """GA with duplicate_elimination set produces expected offspring count."""
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         de = DuplicateElimination()
         ga = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationPolynomial(prob=1.0, eta=20.0, prob_var=1.0),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            crossover=BLXAlpha(prob=0.9, alpha=0.4),
+            mutation=Polynomial(prob=1.0, eta=20.0, prob_var=1.0),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
             duplicate_elimination=de,
         )
         provider = _DispatchOnlyProvider()
@@ -2293,17 +2280,17 @@ class TestDuplicateElimination:
 
     def test_ga_dedup_retries_when_offspring_are_copies(self):
         """With no-op crossover and no-op mutation, retries exhaust without crash."""
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm import DuplicateElimination
 
         # prob=0.0 crossover → offspring = parent copies (always duplicates)
         # prob_var=0.0 mutation → no variables mutated → still copies after each retry
         # dedup exhausts max_retries without fixing any, but must not raise
         de = DuplicateElimination(atol=1e-14, rtol=0.0, max_retries=3)
         ga = GA(
-            crossover=CrossoverBLXAlpha(prob=0.0, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.0),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            crossover=BLXAlpha(prob=0.0, alpha=0.4),
+            mutation=_sl_mutation.Uniform(prob_var=0.0),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
             duplicate_elimination=de,
         )
         provider = _DispatchOnlyProvider()
@@ -2314,10 +2301,10 @@ class TestDuplicateElimination:
     def test_ga_none_dedup_preserves_behavior(self):
         """GA with duplicate_elimination=None must not raise."""
         ga = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationPolynomial(prob=1.0, eta=20.0, prob_var=1.0),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
+            crossover=BLXAlpha(prob=0.9, alpha=0.4),
+            mutation=Polynomial(prob=1.0, eta=20.0, prob_var=1.0),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
             duplicate_elimination=None,
         )
         provider = _DispatchOnlyProvider()
@@ -2343,10 +2330,10 @@ class TestGABatchedCrossoverSmoke:
             lb=lb,
             ub=ub,
             algorithm=GA(
-                crossover=CrossoverSBX(prob=0.9, eta=15.0),
-                mutation=MutationPolynomial(prob=1.0, eta=20.0, prob_var=0.2),
-                parent_selection=TournamentSelection(2),
-                survivor_selection=TruncationSelection(),
+                crossover=SBX(prob=0.9, eta=15.0),
+                mutation=Polynomial(prob=1.0, eta=20.0, prob_var=0.2),
+                parent_selection=Tournament(2),
+                survivor_selection=Truncation(),
             ),
             surrogate="rbf",
             max_fe=60,
@@ -2364,26 +2351,23 @@ class TestGABatchedCrossoverSmoke:
 def test_bundled_operator_probabilities_are_refused_outside_the_unit_interval(
     bad,
 ) -> None:
-    from saealib import OrderCrossover
+    from saealib.crossover import Order
     from saealib.exceptions import ValidationError
-    from saealib.mutation.mutation import (
-        MutationUniform,
-    )
 
     constructors = [
-        (lambda: CrossoverBLXAlpha(prob=bad, alpha=0.4), "prob"),
-        (lambda: CrossoverSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
-        (lambda: CrossoverUniform(prob=0.5, swap_rate=bad), "swap_rate"),
-        (lambda: CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
-        (lambda: CrossoverCategorical(prob=bad), "prob"),
-        (lambda: OrderCrossover(prob=bad), "prob"),
-        (lambda: MutationUniform(prob=bad), "prob"),
-        (lambda: MutationUniform(prob_var=bad), "prob_var"),
-        (lambda: MutationPolynomial(prob=bad, eta=2.0), "prob"),
-        (lambda: MutationPolynomial(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
-        (lambda: MutationGaussian(prob=bad, sigma=1.0), "prob"),
-        (lambda: MutationIntegerUniform(prob_var=bad), "prob_var"),
-        (lambda: MutationCategorical(prob=bad), "prob"),
+        (lambda: BLXAlpha(prob=bad, alpha=0.4), "prob"),
+        (lambda: SBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: _sl_crossover.Uniform(prob=0.5, swap_rate=bad), "swap_rate"),
+        (lambda: IntegerSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: _sl_crossover.Categorical(prob=bad), "prob"),
+        (lambda: Order(prob=bad), "prob"),
+        (lambda: _sl_mutation.Uniform(prob=bad), "prob"),
+        (lambda: _sl_mutation.Uniform(prob_var=bad), "prob_var"),
+        (lambda: Polynomial(prob=bad, eta=2.0), "prob"),
+        (lambda: Polynomial(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: Gaussian(prob=bad, sigma=1.0), "prob"),
+        (lambda: IntegerUniform(prob_var=bad), "prob_var"),
+        (lambda: _sl_mutation.Categorical(prob=bad), "prob"),
     ]
     for build, name in constructors:
         with pytest.raises(ValidationError) as raised:
@@ -2399,34 +2383,76 @@ def test_crossover_probability_runtime_update_is_checked() -> None:
     from _support.problems import sphere_problem_bounded_by_five
     from _support.scripted_evaluators import ScriptedEvaluator
 
-    from saealib import (
-        GA,
-        DirectStrategy,
-        MutationUniform,
-        SetParameter,
-        TruncationSelection,
-    )
+    from saealib import SetParameter
+    from saealib.algorithm import GA
+    from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+    from saealib.strategy import Direct
+    from saealib.survivor_selection import Truncation
 
     problem = sphere_problem_bounded_by_five()
     algorithm = GA(
-        CrossoverSBX(prob=0.9, eta=2.0, prob_var=0.5),
-        MutationUniform(prob_var=0.5),
-        SequentialSelection(),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=2.0, prob_var=0.5),
+        _sl_mutation.Uniform(prob_var=0.5),
+        Sequential(),
+        Truncation(),
     )
-    strategy = DirectStrategy(algorithm=algorithm)
+    strategy = Direct(algorithm=algorithm)
+    with strategy_runtime_context(
+        problem, strategy, ScriptedEvaluator(), seed=1, on_rejection="stop"
+    ) as run:
+        assert run.step() is not None
+        crossover = algorithm.crossover
+        for name, bad, error in (
+            ("prob", 1.5, ReplacementRejectedError),
+            ("prob_var", -0.1, ConfigurationError),
+        ):
+            before = getattr(crossover, name)
+            with pytest.raises(error) as raised:
+                run.request(SetParameter(run.tree.position_of(crossover), name, bad))
+                run.step()
+            assert name in str(raised.value)
+            assert getattr(crossover, name) == before
+
+
+def test_crossover_probability_update_warns_in_library_and_keeps_value() -> None:
+    import warnings
+
+    from _support.driven_runtimes import strategy_runtime_context
+    from _support.problems import sphere_problem_bounded_by_five
+    from _support.scripted_evaluators import ScriptedEvaluator
+
+    from saealib import SetParameter
+    from saealib.algorithm import GA
+    from saealib.execution import commit
+    from saealib.strategy import Direct
+    from saealib.survivor_selection import Truncation
+
+    problem = sphere_problem_bounded_by_five()
+    algorithm = GA(
+        SBX(prob=0.9, eta=2.0, prob_var=0.5),
+        _sl_mutation.Uniform(prob_var=0.5),
+        Sequential(),
+        Truncation(),
+    )
+    strategy = Direct(algorithm=algorithm)
     with strategy_runtime_context(
         problem, strategy, ScriptedEvaluator(), seed=1
     ) as run:
         assert run.step() is not None
         crossover = algorithm.crossover
-        for name, bad in (("prob", 1.5), ("prob_var", -0.1)):
-            before = getattr(crossover, name)
-            with pytest.raises(Exception) as raised:
-                run.request(SetParameter(run.tree.position_of(crossover), name, bad))
-                run.step()
-            assert name in str(raised.value)
-            assert getattr(crossover, name) == before
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            run.request(SetParameter(run.tree.position_of(crossover), "prob", 1.5))
+            assert run.step() is not None
+        matching = [
+            item
+            for item in caught
+            if "ValidationError refused a change" in str(item.message)
+        ]
+        assert len(matching) == 1
+        assert "prob must be a probability" in str(matching[0].message)
+        assert matching[0].filename == commit.__file__
+        assert crossover.prob == 0.9
 
 
 def test_mutation_probability_runtime_update_is_checked() -> None:
@@ -2435,11 +2461,12 @@ def test_mutation_probability_runtime_update_is_checked() -> None:
     from _support.scripted_evaluators import ScriptedEvaluator
     from _support.strategy_builders import baseline_ga
 
-    from saealib import DirectStrategy, SetParameter
+    from saealib import SetParameter
+    from saealib.strategy import Direct
 
     problem = sphere_problem_bounded_by_five()
     algorithm = baseline_ga(problem)
-    strategy = DirectStrategy(algorithm=algorithm)
+    strategy = Direct(algorithm=algorithm)
     with strategy_runtime_context(
         problem, strategy, ScriptedEvaluator(), seed=1
     ) as run:
@@ -2456,12 +2483,15 @@ def test_mutation_probability_runtime_update_is_checked() -> None:
 
 @pytest.mark.parametrize("bad", [0, -1, 1.5, True, float("nan"), None])
 def test_count_argument_constructors_refuse_invalid_values(bad) -> None:
-    from saealib.acquisition import BatchExpectedImprovement, NoveltyAcquisition
+    from saealib.acquisition import (
+        BatchExpectedImprovement,
+        Novelty,
+    )
     from saealib.exceptions import ValidationError
 
     builders = [
-        (lambda: TournamentSelection(bad), "tournament_size"),
-        (lambda: NoveltyAcquisition(k=bad), "k"),
+        (lambda: Tournament(bad), "tournament_size"),
+        (lambda: Novelty(k=bad), "k"),
         (lambda: BatchExpectedImprovement(n_draws=bad), "n_draws"),
     ]
     for build, name in builders:
@@ -2474,20 +2504,20 @@ def test_count_argument_constructors_refuse_invalid_values(bad) -> None:
 @pytest.mark.parametrize("bad", [-1, 1.5, True, float("nan"), None])
 def test_sequence_mutation_refuses_invalid_min_length(bad) -> None:
     from saealib.exceptions import ValidationError
-    from saealib.mutation import SequenceMutation
+    from saealib.mutation import Sequence
 
     with pytest.raises(ValidationError) as raised:
-        SequenceMutation(alphabet=("a", "b"), min_length=bad, max_length=None)
+        Sequence(alphabet=("a", "b"), min_length=bad, max_length=None)
     assert "min_length" in str(raised.value)
 
 
 @pytest.mark.parametrize("bad", [-1, 1.5, True, float("nan")])
 def test_sequence_mutation_refuses_invalid_max_length(bad) -> None:
     from saealib.exceptions import ValidationError
-    from saealib.mutation import SequenceMutation
+    from saealib.mutation import Sequence
 
     with pytest.raises(ValidationError) as raised:
-        SequenceMutation(alphabet=("a", "b"), min_length=0, max_length=bad)
+        Sequence(alphabet=("a", "b"), min_length=0, max_length=bad)
     assert "max_length" in str(raised.value)
 
 
@@ -2497,29 +2527,24 @@ def test_sequence_mutation_refuses_invalid_max_length(bad) -> None:
     ids=["scalar", "zero-d", "per-variable"],
 )
 def test_bundled_variable_probabilities_accept_scalars_and_arrays(value) -> None:
-    from saealib.mutation import MutationPolynomial
-    from saealib.mutation.mutation import (
-        MutationGaussian,
-        MutationIntegerUniform,
-        MutationUniform,
-    )
+    from saealib.mutation import Gaussian, IntegerUniform, Polynomial
 
     operators = [
-        (CrossoverSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
-        (CrossoverUniform(prob=0.5, swap_rate=value), "swap_rate"),
-        (CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
-        (MutationUniform(prob_var=value), "prob_var"),
-        (MutationPolynomial(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
-        (MutationGaussian(prob=0.5, sigma=1.0, prob_var=value), "prob_var"),
-        (MutationIntegerUniform(prob_var=value), "prob_var"),
-        (MutationCategorical(prob_var=value), "prob_var"),
+        (SBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (_sl_crossover.Uniform(prob=0.5, swap_rate=value), "swap_rate"),
+        (IntegerSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (_sl_mutation.Uniform(prob_var=value), "prob_var"),
+        (Polynomial(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (Gaussian(prob=0.5, sigma=1.0, prob_var=value), "prob_var"),
+        (IntegerUniform(prob_var=value), "prob_var"),
+        (_sl_mutation.Categorical(prob_var=value), "prob_var"),
     ]
     for operator, name in operators:
         np.testing.assert_allclose(getattr(operator, name), value)
 
 
 def test_crossover_uniform_uses_per_variable_swap_rates() -> None:
-    op = CrossoverUniform(prob=1.0, swap_rate=np.array([0.0, 1.0, 0.0]))
+    op = _sl_crossover.Uniform(prob=1.0, swap_rate=np.array([0.0, 1.0, 0.0]))
     parents = np.array([[[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]])
     children = op.crossover_batch(parents, rng=np.random.default_rng(0))
     np.testing.assert_array_equal(children[0, 0], [0.0, 1.0, 0.0])
@@ -2540,12 +2565,11 @@ def test_crossover_uniform_uses_per_variable_swap_rates() -> None:
 )
 def test_bundled_variable_probabilities_refuse_invalid_arrays(bad) -> None:
     from saealib.exceptions import ValidationError
-    from saealib.mutation.mutation import MutationUniform
 
     for build, name in (
-        (lambda: CrossoverSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
-        (lambda: CrossoverUniform(prob=0.5, swap_rate=bad), "swap_rate"),
-        (lambda: MutationUniform(prob_var=bad), "prob_var"),
+        (lambda: SBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: _sl_crossover.Uniform(prob=0.5, swap_rate=bad), "swap_rate"),
+        (lambda: _sl_mutation.Uniform(prob_var=bad), "prob_var"),
     ):
         with pytest.raises(ValidationError) as raised:
             build()
@@ -2554,7 +2578,7 @@ def test_bundled_variable_probabilities_refuse_invalid_arrays(bad) -> None:
 
 
 def test_user_crossover_subclass_keeps_its_probability_freedom() -> None:
-    from saealib.crossover.crossover import Crossover
+    from saealib.crossover import Crossover
 
     class CustomCrossover(Crossover):
         def __init__(self) -> None:
@@ -2570,12 +2594,15 @@ def test_user_crossover_subclass_keeps_its_probability_freedom() -> None:
 
 
 def test_integral_float_count_arguments_store_ints() -> None:
-    from saealib.acquisition import BatchExpectedImprovement, NoveltyAcquisition
+    from saealib.acquisition import (
+        BatchExpectedImprovement,
+        Novelty,
+    )
 
-    assert TournamentSelection(3.0).tournament_size == 3
-    assert type(TournamentSelection(3.0).tournament_size) is int
-    assert NoveltyAcquisition(k=2.0).k == 2
-    assert type(NoveltyAcquisition(k=2.0).k) is int
+    assert Tournament(3.0).tournament_size == 3
+    assert type(Tournament(3.0).tournament_size) is int
+    assert Novelty(k=2.0).k == 2
+    assert type(Novelty(k=2.0).k) is int
     assert BatchExpectedImprovement(n_draws=8.0).n_draws == 8
     assert type(BatchExpectedImprovement(n_draws=8.0).n_draws) is int
 
@@ -2586,14 +2613,14 @@ def test_bundled_probabilities_accept_fraction_scalars(value: int | float) -> No
 
     fraction = Fraction(value).limit_denominator(4)
     operators = [
-        (CrossoverSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
-        (CrossoverUniform(prob=0.5, swap_rate=fraction), "swap_rate"),
-        (CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
-        (MutationUniform(prob_var=fraction), "prob_var"),
-        (MutationPolynomial(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
-        (MutationGaussian(prob=0.5, sigma=1.0, prob_var=fraction), "prob_var"),
-        (MutationIntegerUniform(prob_var=fraction), "prob_var"),
-        (MutationCategorical(prob_var=fraction), "prob_var"),
+        (SBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (_sl_crossover.Uniform(prob=0.5, swap_rate=fraction), "swap_rate"),
+        (IntegerSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (_sl_mutation.Uniform(prob_var=fraction), "prob_var"),
+        (Polynomial(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (Gaussian(prob=0.5, sigma=1.0, prob_var=fraction), "prob_var"),
+        (IntegerUniform(prob_var=fraction), "prob_var"),
+        (_sl_mutation.Categorical(prob_var=fraction), "prob_var"),
     ]
     for operator, name in operators:
         assert float(getattr(operator, name)) == pytest.approx(float(fraction))
@@ -2602,14 +2629,14 @@ def test_bundled_probabilities_accept_fraction_scalars(value: int | float) -> No
 @pytest.mark.parametrize(
     "build",
     [
-        lambda prob: CrossoverBLXAlpha(prob=prob, alpha=0.4),
-        lambda prob: CrossoverSBX(prob=prob, eta=15.0),
-        lambda prob: CrossoverUniform(prob=prob),
-        lambda prob: CrossoverOnePoint(prob=prob),
-        lambda prob: CrossoverTwoPoint(prob=prob),
-        lambda prob: CrossoverIntegerSBX(prob=prob, eta=2.0),
-        lambda prob: CrossoverCategorical(prob=prob),
-        lambda prob: OrderCrossover(prob=prob),
+        lambda prob: BLXAlpha(prob=prob, alpha=0.4),
+        lambda prob: SBX(prob=prob, eta=15.0),
+        lambda prob: _sl_crossover.Uniform(prob=prob),
+        lambda prob: OnePoint(prob=prob),
+        lambda prob: TwoPoint(prob=prob),
+        lambda prob: IntegerSBX(prob=prob, eta=2.0),
+        lambda prob: _sl_crossover.Categorical(prob=prob),
+        lambda prob: Order(prob=prob),
     ],
     ids=[
         "blx",
@@ -2640,7 +2667,7 @@ def test_bundled_crossovers_check_prob_in_constructor_and_set_params(build) -> N
 def test_bundled_crossover_subclass_checks_prob_in_constructor_and_set_params() -> None:
     from saealib.exceptions import ValidationError
 
-    class Derived(CrossoverSBX):
+    class Derived(SBX):
         pass
 
     for bad in (1.5, float("nan"), True):
@@ -2663,10 +2690,10 @@ def test_bundled_crossover_subclass_checks_prob_in_constructor_and_set_params() 
 @pytest.mark.parametrize(
     "operator",
     [
-        CrossoverSBX(prob=1.0, eta=2.5),
-        CrossoverSBX(prob=1.0, eta=0.5),
-        CrossoverIntegerSBX(prob=1.0, eta=2.5),
-        CrossoverIntegerSBX(prob=1.0, eta=0.5),
+        SBX(prob=1.0, eta=2.5),
+        SBX(prob=1.0, eta=0.5),
+        IntegerSBX(prob=1.0, eta=2.5),
+        IntegerSBX(prob=1.0, eta=0.5),
     ],
     ids=lambda op: f"{type(op).__name__}-eta{op.eta}",
 )
@@ -2694,10 +2721,10 @@ def test_polynomial_mutation_is_finite_for_fractional_eta_and_out_of_bounds(
     lower = np.full(5, -5.0)
     upper = np.full(5, 5.0)
     with np.errstate(all="ignore"):
-        changed = MutationPolynomial(prob=1.0, eta=eta, prob_var=1.0).mutate_batch(
+        changed = Polynomial(prob=1.0, eta=eta, prob_var=1.0).mutate_batch(
             values, (lower, upper), rng=np.random.default_rng(2)
         )
-        unchanged = MutationPolynomial(prob=0.0, eta=eta, prob_var=1.0).mutate_batch(
+        unchanged = Polynomial(prob=0.0, eta=eta, prob_var=1.0).mutate_batch(
             values, (lower, upper), rng=np.random.default_rng(2)
         )
     assert np.isfinite(changed).all()
@@ -2710,8 +2737,8 @@ def test_sbx_mixed_finite_and_unbounded_bounds_stay_inside_finite_axes() -> None
     parents = np.array([[[10.0, 0.0], [-10.0, 1.0]]])
     bounds = (np.array([-5.0, -np.inf]), np.array([5.0, np.inf]))
     for operator in (
-        CrossoverSBX(prob=1.0, eta=2.5, prob_var=1.0),
-        CrossoverIntegerSBX(prob=1.0, eta=2.5, prob_var=1.0),
+        SBX(prob=1.0, eta=2.5, prob_var=1.0),
+        IntegerSBX(prob=1.0, eta=2.5, prob_var=1.0),
     ):
         with np.errstate(all="ignore"):
             children = operator.crossover_batch(
@@ -2725,7 +2752,7 @@ def test_sbx_mixed_finite_and_unbounded_bounds_stay_inside_finite_axes() -> None
 def test_polynomial_mutation_leaves_unbounded_axes_finite_and_unchanged() -> None:
     values = np.array([[2.0, 0.0], [-3.0, 4.0]])
     bounds = (np.array([-5.0, -np.inf]), np.array([5.0, np.inf]))
-    operator = MutationPolynomial(prob=1.0, eta=2.5, prob_var=1.0)
+    operator = Polynomial(prob=1.0, eta=2.5, prob_var=1.0)
     with np.errstate(all="ignore"):
         result = operator.mutate_batch(values, bounds, rng=np.random.default_rng(1))
     assert np.isfinite(result).all()
@@ -2739,9 +2766,9 @@ def test_ga_constructor_rejects_invalid_population_size(bad) -> None:
 
     with pytest.raises(ValidationError, match="population_size"):
         GA(
-            CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            MutationPolynomial(eta=20),
-            TournamentSelection(2),
-            TruncationSelection(),
+            BLXAlpha(prob=0.9, alpha=0.4),
+            Polynomial(eta=20),
+            Tournament(2),
+            Truncation(),
             population_size=bad,
         )

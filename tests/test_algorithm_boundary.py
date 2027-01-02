@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import inspect
 
-from saealib.algorithms import GA, PSO, Algorithm, GenomeGA
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm import (
+    GA,
+    PSO,
+    Algorithm,
+    GenomeGA,
+    Pymoo,
+)
 
 
 def test_builtin_algorithms_expose_only_canonical_ask_tell_signatures() -> None:
-    for algorithm_type in (GA, PSO, GenomeGA, PymooAlgorithm):
+    for algorithm_type in (GA, PSO, GenomeGA, Pymoo):
         assert issubclass(algorithm_type, Algorithm)
         ask = inspect.signature(algorithm_type.ask)
         tell = inspect.signature(algorithm_type.tell)
@@ -30,6 +35,6 @@ def test_builtin_algorithms_expose_only_canonical_ask_tell_signatures() -> None:
 
 
 def test_algorithm_base_has_no_legacy_seam() -> None:
-    import saealib.algorithms.base as base
+    import saealib.algorithm.base as base
 
     assert not any("legacy" in name.lower() for name in base.__dict__)

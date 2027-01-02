@@ -9,27 +9,29 @@ import numpy as np
 import pytest
 
 from saealib import (
-    Controller,
-    DirectStrategy,
-    FixedSchedule,
-    LHSInitializer,
     Optimizer,
-    ParameterSchedule,
     ParetoArchive,
     Population,
     PopulationAttribute,
     Problem,
     ReplaceComponent,
     SetParameter,
-    ThresholdController,
     max_gen,
 )
-from saealib.component.position import Position
-from saealib.controllers import SmoothedController, StagnationController
+from saealib.controller import (
+    Controller,
+    FixedSchedule,
+    ParameterSchedule,
+    Smoothed,
+    Stagnation,
+    Threshold,
+)
+from saealib.core import OptimizationState, Position
 from saealib.exceptions import ValidationError
-from saealib.execution.observation import OptimizationState
+from saealib.initializer import LHS
 from saealib.registry import build, to_spec
-from saealib.surrogate.accuracy import SurrogateAccuracy
+from saealib.strategy import Direct
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 
 
 def _measured(state: Any) -> float:
@@ -122,7 +124,7 @@ def test_fixed_schedule_keeps_its_time_axis_and_has_no_state_key() -> None:
 
 def test_threshold_controller_selects_the_level_the_metric_reaches() -> None:
     low, mid, high = object(), object(), object()
-    controller = ThresholdController(
+    controller = Threshold(
         position="strategy", levels=[(0.0, low), (0.5, mid), (0.9, high)]
     )
 
@@ -147,7 +149,7 @@ def test_threshold_controller_selects_the_level_the_metric_reaches() -> None:
 
 def test_threshold_controller_reads_the_named_source() -> None:
     low, high = object(), object()
-    controller = ThresholdController(
+    controller = Threshold(
         position="strategy",
         levels=[(0.0, low), (0.5, high)],
         source="islands[0].strategy.surrogate_manager",
@@ -166,7 +168,7 @@ def test_threshold_controller_reads_the_named_source() -> None:
 
 def test_threshold_controller_reads_the_named_metric() -> None:
     low, high = object(), object()
-    controller = ThresholdController(
+    controller = Threshold(
         position="strategy",
         levels=[(0.0, low), (0.5, high)],
         metric="r2",
@@ -184,15 +186,13 @@ def test_threshold_controller_reads_the_named_metric() -> None:
 
 def test_threshold_controller_requires_ascending_levels() -> None:
     with pytest.raises(ValidationError):
-        ThresholdController(
-            position="strategy", levels=[(0.5, object()), (0.1, object())]
-        )
+        Threshold(position="strategy", levels=[(0.5, object()), (0.1, object())])
     with pytest.raises(ValidationError):
-        ThresholdController(position="strategy", levels=[])
+        Threshold(position="strategy", levels=[])
 
 
 def test_smoothed_controller_writes_the_mapped_parameter_and_keeps_its_state() -> None:
-    controller = SmoothedController(gm_max=5, gm_min=0, update_rate=0.5)
+    controller = Smoothed(gm_max=5, gm_min=0, update_rate=0.5)
 
     first = cast(Any, controller.decide(_state())[0])
     assert isinstance(first, SetParameter)
@@ -212,8 +212,8 @@ def test_smoothed_controller_writes_the_mapped_parameter_and_keeps_its_state() -
 
 
 def test_smoothed_controllers_do_not_share_their_state() -> None:
-    first = SmoothedController()
-    second = SmoothedController(initial_error=0.25)
+    first = Smoothed()
+    second = Smoothed(initial_error=0.25)
     state = _state(
         accuracy={
             "strategy.surrogate_manager": SurrogateAccuracy(metrics={"spearman": 1.0})
@@ -230,14 +230,12 @@ def test_smoothed_controllers_do_not_share_their_state() -> None:
 
 def test_smoothed_controller_rejects_a_rate_outside_the_unit_interval() -> None:
     with pytest.raises(ValidationError):
-        SmoothedController(update_rate=0.0)
+        Smoothed(update_rate=0.0)
 
 
 def test_stagnation_controller_fires_once_per_patience_window() -> None:
     command = SetParameter("comparator.constraint_rule", "eps_cv", 0.2)
-    controller = StagnationController(
-        patience=2, commands=[command], measure=lambda current: 1.0
-    )
+    controller = Stagnation(patience=2, commands=[command], measure=lambda current: 1.0)
 
     fired: list[int] = []
     for step in range(5):
@@ -252,7 +250,7 @@ def test_stagnation_controller_fires_once_per_patience_window() -> None:
 
 def test_stagnation_controller_restarts_its_window_on_improvement() -> None:
     measures = {0: 1.0, 1: 2.0, 2: 2.0, 3: 3.0, 4: 3.0}
-    controller = StagnationController(
+    controller = Stagnation(
         patience=2,
         commands=[SetParameter("comparator.constraint_rule", "eps_cv", 0.2)],
         measure=lambda current: measures[current.step],
@@ -270,18 +268,16 @@ def test_stagnation_controller_restarts_its_window_on_improvement() -> None:
 
 def test_stagnation_controller_requires_a_measure() -> None:
     with pytest.raises(TypeError):
-        cast(Any, StagnationController)(patience=2, commands=[])
+        cast(Any, Stagnation)(patience=2, commands=[])
 
 
 def test_every_helper_round_trips_through_to_spec() -> None:
     helpers: list[Controller] = [
         FixedSchedule({1: [SetParameter("comparator.constraint_rule", "eps_cv", 0.5)]}),
         FixedSchedule({}, key="gen"),
-        ThresholdController(
-            position="strategy", levels=[(0.0, "fallback"), (1.0, "primary")]
-        ),
-        SmoothedController(),
-        StagnationController(patience=2, commands=[], measure=_measured),
+        Threshold(position="strategy", levels=[(0.0, "fallback"), (1.0, "primary")]),
+        Smoothed(),
+        Stagnation(patience=2, commands=[], measure=_measured),
     ]
 
     for helper in helpers:
@@ -292,8 +288,8 @@ def test_every_helper_round_trips_through_to_spec() -> None:
 def test_add_controller_requires_a_callable_decide() -> None:
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(3, 2),
+        strategy=Direct(),
+        initializer=LHS(3, 2),
         termination=max_gen(2),
     )
     runtime = optimizer.create_runtime(seed=1)
@@ -305,7 +301,7 @@ def test_add_controller_requires_a_callable_decide() -> None:
 
 
 def test_a_registered_controller_keeps_its_constructor_arguments() -> None:
-    controller = ThresholdController(
+    controller = Threshold(
         position="surrogate_manager", levels=[(0.0, "fallback"), (0.5, "primary")]
     )
 
@@ -345,13 +341,13 @@ def test_a_replacement_command_names_the_position_and_component() -> None:
 )
 def test_smoothed_controller_refuses_invalid_thresholds(options) -> None:
     with pytest.raises(ValidationError):
-        SmoothedController(**options)
+        Smoothed(**options)
 
 
 @pytest.mark.parametrize("bad", [0.0, -0.1, 1.1, float("nan"), float("inf"), True])
 def test_smoothed_controller_update_rate_message_names_its_range(bad) -> None:
     with pytest.raises(ValidationError) as raised:
-        SmoothedController(update_rate=bad)
+        Smoothed(update_rate=bad)
     message = str(raised.value)
     assert "update_rate" in message
     assert "(0, 1]" in message

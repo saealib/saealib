@@ -29,6 +29,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
+from saealib._component_names import _component_name
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError
 
@@ -190,10 +191,10 @@ class _ExternalWrite:
         self._observed: _Observation | None = None
 
     def __repr__(self) -> str:
-        subject = f"{type(self.component).__name__}.{self.name}"
+        subject = f"{_component_name(self.component)}.{self.name}"
         if self.is_deletion:
-            return f"{type(self).__name__}(delete {subject})"
-        return f"{type(self).__name__}({subject} = {self.value!r})"
+            return f"{_component_name(self)}(delete {subject})"
+        return f"{_component_name(self)}({subject} = {self.value!r})"
 
     @property
     def is_deletion(self) -> bool:
@@ -449,7 +450,7 @@ class _BindingStore:
 
     def problem_view(self, problem: Any) -> Any:
         """Return the read-only view of ``problem`` shared by this store."""
-        from saealib.problem.view import ProblemView
+        from saealib.problem._view import ProblemView
 
         if isinstance(problem, ProblemView):
             return problem
@@ -632,7 +633,7 @@ def _already_bound(
     ConfigurationError
         The refusal, carrying the ``component_already_bound`` code.
     """
-    inside = type(component).__name__
+    inside = _component_name(component)
     where = (
         inside if position is None or not position.parts else f"{position} ({inside})"
     )
@@ -720,7 +721,7 @@ def _require_current(operation: _ExternalWrite) -> None:
     if binding is not None and binding.generation == operation.generation:
         return
     raise ConfigurationError(
-        f"{type(operation.component).__name__} is no longer bound to the run "
+        f"{_component_name(operation.component)} is no longer bound to the run "
         f"that recorded the write to {operation.name!r}",
         code=_STALE_WRITE,
     )

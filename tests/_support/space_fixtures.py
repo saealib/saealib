@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from saealib.space import ServiceRegistry, VectorSpace
+from saealib.core import ServiceRegistry
+from saealib.space import VectorSpace
 
 
 def space_without_fingerprint(

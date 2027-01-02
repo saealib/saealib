@@ -6,14 +6,12 @@ import ast
 from pathlib import Path
 from types import ModuleType
 
+from saealib import transition
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.execution import (
-    _driver as driver,
+    _step_execution as driver,
 )
-from saealib.execution import (
-    commit,
-    transition,
-)
+from saealib.execution import commit
 
 _CODE_KEYWORD = "code"
 _CODE_FUNCTIONS = frozenset({"_config_error", "_diagnostic", "_reject"})

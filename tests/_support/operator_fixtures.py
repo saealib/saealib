@@ -7,12 +7,12 @@ from typing import Any
 import numpy as np
 
 from _support.sticky import StickyList
-from saealib.comparators import SingleObjectiveComparator
-from saealib.crossover import OrderCrossover
-from saealib.crossover.crossover import Crossover
-from saealib.mutation.mutation import Mutation
+from saealib.comparator import SingleObjective
+from saealib.crossover import Crossover, Order
+from saealib.mutation import Mutation
+from saealib.parent_selection import Sequential
 from saealib.repair import Repair
-from saealib.selection import SequentialSelection, TruncationSelection
+from saealib.survivor_selection import Truncation
 
 
 class MeanCrossover(Crossover):
@@ -32,7 +32,7 @@ class ShiftMutation(Mutation):
         return candidates_batch + 0.25
 
 
-class PairSwapCrossover(OrderCrossover):
+class PairSwapCrossover(Order):
     """Return the parents of each group in swapped order."""
 
     def apply(self, parents: Any, rng: Any = None) -> Any:
@@ -97,7 +97,7 @@ class UnbatchedMutation(Mutation):
         return candidates_batch.copy()
 
 
-class WatchingParentSelection(SequentialSelection):
+class WatchingParentSelection(Sequential):
     """Record the comparator each parent selection receives."""
 
     def __init__(self) -> None:
@@ -111,7 +111,7 @@ class WatchingParentSelection(SequentialSelection):
         )
 
 
-class WatchingSurvivorSelection(TruncationSelection):
+class WatchingSurvivorSelection(Truncation):
     """Record the comparator each survivor selection receives."""
 
     def __init__(self) -> None:
@@ -128,8 +128,8 @@ class WatchingSurvivorSelection(TruncationSelection):
 DIM = 6
 
 
-def single_objective_comparator() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator()
+def single_objective_comparator() -> SingleObjective:
+    return SingleObjective()
 
 
 def two_parent_rows(rng: np.random.Generator) -> np.ndarray:

@@ -1,4 +1,4 @@
-"""Translation of role boundaries into callback events for driven runs.
+"""Translation of role boundaries into callback events for runs.
 
 The translation table maps role method calls to callback events.  Each
 optimization owns one translator; the trial, generation counter, and candidates
@@ -26,7 +26,7 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.execution._events import borrow_array
+from saealib.execution._event_delivery import borrow_array
 from saealib.execution.observation import OptimizationState
 from saealib.population import Population
 
@@ -118,7 +118,7 @@ class _EventTranslator:
             pareto_archive = observation.pareto_archive
             source = optimization.published
         else:
-            from saealib.execution._driver import _copy_collection
+            from saealib.execution._step_execution import _copy_collection
 
             population = _copy_collection(trial.population)
             archive = _copy_collection(trial.archive)

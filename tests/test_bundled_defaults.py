@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import saealib._defaults
-from saealib._defaults.builtin import ga_rbf_ib
+from saealib._defaults._builtin import ga_rbf_ib
 
 
 def test_bundled_composition_is_available_without_a_preset_file() -> None:
@@ -18,15 +18,15 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "surrogate_manager",
         "strategy",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
     }
-    assert composition["algorithm"]["type"] == "GA"
+    assert composition["algorithm"]["type"] == "algorithm.GA"
     assert composition["algorithm"]["params"]["crossover"]["params"] == {
         "prob": 0.7,
         "alpha": 0.4,
     }
     assert composition["strategy"] == {
-        "type": "IndividualBasedStrategy",
+        "type": "strategy.IndividualBased",
         "params": {"evaluation_ratio": 0.1},
     }
     assert composition["surrogate_manager"]["params"]["training_set"]["params"] == {
@@ -36,6 +36,4 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "ratio": 0.1,
         "sanitize_nonfinite": True,
     }
-    assert composition["feedback_builder"]["params"]["inner"]["type"] == (
-        "MixedFeedback"
-    )
+    assert composition["feedback"]["params"]["inner"]["type"] == "feedback.Mixed"

@@ -9,10 +9,13 @@ import numpy as np
 import pytest
 from _support.problems import single_symbol_object_space
 
+from saealib.core import (
+    EquivalenceService,
+    FingerprintService,
+)
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.space import EquivalenceService, FingerprintService
 
 
 class _ExactService:
@@ -68,7 +71,7 @@ def _append_attrs() -> list[PopulationAttribute]:
 def test_exact_identity_uses_fingerprint_without_constructing_kdtree(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = importlib.import_module("saealib.population.archive")
+    module = importlib.import_module("saealib.population._archive")
 
     def fail_kdtree(*args, **kwargs):
         raise AssertionError("exact identity must not construct a KD-tree")

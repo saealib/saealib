@@ -12,29 +12,30 @@ from _support.recording_strategies import RecordingStepStrategy
 from _support.scripted_evaluators import ScriptedEvaluator
 
 from saealib import (
-    GenomeGA,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
 )
-from saealib.crossover.crossover import Crossover
-from saealib.evaluators import EvaluationQuery
+from saealib.algorithm import GenomeGA
+from saealib.core import ValidationResult
+from saealib.crossover import Crossover
+from saealib.evaluator import EvaluationQuery
 from saealib.exceptions import ValidationError
-from saealib.execution._driver import _copy_collection
-from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.driving import StepStatus
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandomInitializer
-from saealib.mutation.mutation import Mutation
+from saealib.execution._step_execution import _copy_collection
+from saealib.execution.optimizer import Optimizer as DrivenOptimizer
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Genome
+from saealib.initializer import Random as DrivenRandomInitializer
+from saealib.mutation import Mutation
+from saealib.parent_selection import Sequential
 from saealib.population.genome import (
     DenseVectorBatch,
     GenomeBatch,
     ObjectBatch,
 )
 from saealib.space import ObjectSpace, VectorSpace
-from saealib.space.space import RepresentationSpec, ValidationResult
-from saealib.strategies.direct import DirectStrategy
+from saealib.space._space import RepresentationSpec
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _vector_problem(atol: float, rtol: float = 0.0) -> Problem:
@@ -271,13 +272,13 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
     driven_algorithm = GenomeGA(
         _ObjectCrossover(),
         _ObjectMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
+        Sequential(),
+        Truncation(),
     )
     runtime = _runtime_configured(
         DrivenOptimizer(
-            strategy=DirectStrategy(n_offspring=2, algorithm=driven_algorithm),
-            initializer=GenomeInitializer(8, 8, seed=5),
+            strategy=Direct(n_offspring=2, algorithm=driven_algorithm),
+            initializer=Genome(8, 8, seed=5),
             termination=max_gen(1),
         ),
         driven_problem,
@@ -324,7 +325,7 @@ def test_service_less_object_space_keeps_keep_first_service_error() -> None:
 def test_driven_archive_adds_ten_thousand_rows_through_fingerprint_index(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    archive_module = importlib.import_module("saealib.population.archive")
+    archive_module = importlib.import_module("saealib.population._archive")
 
     def fail_tree(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("exact identity must not construct Archive cKDTree")

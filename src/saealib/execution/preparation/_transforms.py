@@ -7,7 +7,8 @@ from typing import Any
 
 import numpy as np
 
-from saealib.component._transform_parts import (
+from saealib._component_names import _component_name
+from saealib.component._transform_selection import (
     _NO_OBJECTIVE_TEXT,
     _NOT_APPLICABLE,
     _decide,
@@ -20,9 +21,9 @@ from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import _OptimizationPart
-from saealib.execution.preparation._common import _read_declaration
-from saealib.space.vector import VectorSpace
-from saealib.transforms import Transform
+from saealib.execution.preparation._declaration_helpers import _read_declaration
+from saealib.space._vector import VectorSpace
+from saealib.transform import Transform
 
 __all__ = ["_check_transforms", "_unused_settings"]
 
@@ -70,7 +71,7 @@ def _problem_with_steps(
             change = change[:, bounds[0] < bounds[1]]
             if not ((change > 0).all(axis=0) | (change < 0).all(axis=0)).all():
                 return (
-                    f"{type(steps[count - 1]).__name__}.apply() is not strictly "
+                    f"{_component_name(steps[count - 1])}.apply() is not strictly "
                     "increasing or decreasing between the bounds"
                 )
     return None
@@ -119,7 +120,7 @@ def _check_transforms(part: _OptimizationPart, problem: Any) -> Iterator[Diagnos
     shown: list[str] = []
     for position, component, name, read in _read_parts(part, problem):
         chosen = read.chosen
-        label = f"{type(component).__name__} at {position}"
+        label = f"{_component_name(component)} at {position}"
         text = read.refusal
         if text is None and read.steps and read.bounds is not None:
             text = _problem_with_steps(read.steps, read.bounds)
@@ -154,7 +155,7 @@ def _check_transforms(part: _OptimizationPart, problem: Any) -> Iterator[Diagnos
                 path=position,
                 resolutions=(
                     f"Call with_transform({name}={declared!r}) on "
-                    f"{type(component).__name__} to keep it.",
+                    f"{_component_name(component)} to keep it.",
                 ),
             )
     if shown:
@@ -194,7 +195,7 @@ def _unused_settings(part: _OptimizationPart, problem: Any) -> Iterator[Diagnost
                 code="transform_without_effect",
                 message=(
                     f"with_transform({name}=...) on "
-                    f"{type(part.tree[position]).__name__} has no effect: neither it "
+                    f"{_component_name(part.tree[position])} has no effect: neither it "
                     f"nor a component below it reads transformed "
                     f"{'variables' if name == 'x' else 'objectives'}."
                 ),

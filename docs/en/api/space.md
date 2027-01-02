@@ -7,7 +7,7 @@ page_type: reference
 # SearchSpace API
 
 The SearchSpace API is the public facade for candidate representations and space-specific services.
-Use names from `saealib.space` rather than the space implementation modules.
+Use names from `saealib.space` for spaces and `FeatureEncoder`, and from `saealib.core` for shared service protocols and validation types, rather than the space implementation modules.
 
 ## Spaces, services, and adapters
 
@@ -21,28 +21,10 @@ Search spaces provide `GenomeBatch` representations.
    :nosignatures:
 
    saealib.space.SearchSpace
-   saealib.space.ServiceRegistry
-   saealib.space.ValidationResult
    saealib.space.VectorSpace
    saealib.space.ObjectSpace
    saealib.space.SequenceSpace
    saealib.space.PermutationSpace
-```
-
-### SearchSpace services
-
-SearchSpace services such as sampling and validation are capabilities provided by a space.
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.space.GenomeCodec
-   saealib.space.SamplingService
-   saealib.space.ValidationService
-   saealib.space.BoundsService
-   saealib.space.DenseNumericView
 ```
 
 ### Adapters
@@ -53,7 +35,7 @@ SearchSpace services such as sampling and validation are capabilities provided b
 `FeatureEncoder` is not an Adapter instance.
 When a prepared strategy consumes `FeatureEncoder`, execution preparation selects a default if `SearchSpace.services` has no explicit encoder. `VectorSpace` uses identity encoding and reports INFO with its source and reason; `PermutationSpace` and `SequenceSpace` keep their built-in encodings and report a non-blocking WARNING that encoding affects surrogate learning and an explicit choice is recommended.
 An explicitly provided encoder always takes priority and does not produce a default-selection diagnostic. `ObjectSpace` and custom spaces receive no inferred encoder; provide one when the selected strategy consumes it.
-Direct calls to `encode_features(space, genomes)` use the same built-in defaults when no encoder is registered and emit a Python `UserWarning`. An explicit encoder is used without a warning, and a custom space without a supported default still raises `ValidationError`; the helper does not register its fallback in the space.
+An explicit encoder is always used without a warning, and a custom space without a supported default still raises `ValidationError` when the strategy needs encoding.
 Inspect choices with `optimizer.diagnose()`, or use `optimizer.validate()` for ERROR findings. `Optimizer.validate()` returns ERROR findings only, while `optimizer.diagnose()` returns every severity.
 
 ```{eval-rst}

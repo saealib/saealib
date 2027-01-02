@@ -21,6 +21,7 @@ from saealib._argument_checks import (
     _non_negative_int,
     _not_nan_real,
 )
+from saealib._component_names import _component_name
 from saealib.component.base import Component as _Component
 from saealib.component.parameters import updates as _updates
 from saealib.component.roles import ParameterSpec as _ParameterSpec
@@ -119,7 +120,8 @@ class TerminationCondition(_Component):
     ) -> None:
         if not callable(func):
             raise TypeError(
-                f"Termination condition must be callable, got {type(func).__name__}."
+                f"termination.Termination "
+                f"condition must be callable, got {_component_name(func)}."
             )
         self._func = func
         self.__qualname__ = (
@@ -204,7 +206,7 @@ class _MaxFe(TerminationCondition):
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
-        return {"type": "max_fe", "params": {"value": self.value}}
+        return {"type": "termination.max_fe", "params": {"value": self.value}}
 
     def is_terminated(self, state: OptimizationState) -> bool:
         return bool(_fe_reached(state, self.value))
@@ -224,7 +226,7 @@ class _MaxGen(TerminationCondition):
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
-        return {"type": "max_gen", "params": {"value": self.value}}
+        return {"type": "termination.max_gen", "params": {"value": self.value}}
 
     def is_terminated(self, state: OptimizationState) -> bool:
         return bool(_gen_reached(state, self.value))
@@ -244,7 +246,7 @@ class _MaxSteps(TerminationCondition):
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
-        return {"type": "max_steps", "params": {"value": self.value}}
+        return {"type": "termination.max_steps", "params": {"value": self.value}}
 
     def is_terminated(self, state: OptimizationState) -> bool:
         return bool(_steps_reached(state, self.value))
@@ -281,7 +283,7 @@ class _FTarget(TerminationCondition):
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
-        return {"type": "f_target", "params": {"value": self.value}}
+        return {"type": "termination.f_target", "params": {"value": self.value}}
 
     def is_terminated(self, state: OptimizationState) -> bool:
         best_score = _best_feasible_score(state)
@@ -315,7 +317,10 @@ class _Stalled(TerminationCondition):
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
-        return {"type": "stalled", "params": {"window": self.window, "tol": self.tol}}
+        return {
+            "type": "termination.stalled",
+            "params": {"window": self.window, "tol": self.tol},
+        }
 
     def is_terminated(self, state: OptimizationState) -> bool:
         best_score = _best_feasible_score(state)
@@ -330,7 +335,7 @@ class _Stalled(TerminationCondition):
         return bool((state.gen - stall_gen) >= self.window)
 
 
-@register()
+@register("termination.Termination")
 class Termination(_Component):
     """
     Termination class to determine when to stop the optimization process.
@@ -376,8 +381,8 @@ class Termination(_Component):
         for cond in conditions:
             if not callable(cond):
                 raise TypeError(
-                    "Termination condition must be callable, "
-                    f"got {type(cond).__name__}."
+                    "termination.Termination condition must be callable, "
+                    f"got {_component_name(cond)}."
                 )
         # The only place the children are stored, so Registry.to_spec() can
         # serialize each original condition and the tree places them once.
@@ -567,7 +572,7 @@ def _known_max_fe(termination: _Any, problem: _Any) -> int | None:
 # Built-in termination condition factories
 
 
-@register()
+@register("termination.max_fe")
 def max_fe(value: int | float) -> TerminationCondition:
     """
     Create a termination condition based on maximum function evaluations.
@@ -590,7 +595,7 @@ def max_fe(value: int | float) -> TerminationCondition:
     return _MaxFe(value)
 
 
-@register()
+@register("termination.max_gen")
 def max_gen(value: int | float) -> TerminationCondition:
     """
     Create a termination condition based on maximum generations.
@@ -613,7 +618,7 @@ def max_gen(value: int | float) -> TerminationCondition:
     return _MaxGen(value)
 
 
-@register()
+@register("termination.max_steps")
 def max_steps(value: int | float) -> TerminationCondition:
     """Create a termination condition based on completed flow executions.
 
@@ -630,7 +635,7 @@ def max_steps(value: int | float) -> TerminationCondition:
     return _MaxSteps(value)
 
 
-@register()
+@register("termination.f_target")
 def f_target(value: float) -> TerminationCondition:
     """
     Create a termination condition based on a target objective value.
@@ -664,7 +669,7 @@ def f_target(value: float) -> TerminationCondition:
     return _FTarget(value)
 
 
-@register()
+@register("termination.stalled")
 def stalled(window: int | float, tol: float = 1e-8) -> TerminationCondition:
     """
     Create a termination condition based on lack of improvement (stagnation).
@@ -698,3 +703,14 @@ def stalled(window: int | float, tol: float = 1e-8) -> TerminationCondition:
     >>> termination = Termination(max_fe(2000), stalled(20))
     """
     return _Stalled(window, tol)
+
+
+__all__ = [
+    "Termination",
+    "TerminationCondition",
+    "f_target",
+    "max_fe",
+    "max_gen",
+    "max_steps",
+    "stalled",
+]

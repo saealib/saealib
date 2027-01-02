@@ -9,23 +9,24 @@ import pytest
 from _support.shared_accuracy import shared_accuracy_problem
 
 from saealib import (
-    GA,
-    CrossoverSBX,
-    IndividualBasedStrategy,
     Islands,
-    MutationPolynomial,
     Optimizer,
-    RandomInitializer,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.component import Component
+from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
+from saealib.initializer import Random
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
+from saealib.strategy import IndividualBased
+from saealib.surrogate import SurrogatePrediction
+from saealib.surrogate.accuracy_evaluator import KFold
 from saealib.surrogate.base import Surrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate.manager import Global
+from saealib.surrogate.metric import RMSE
+from saealib.survivor_selection import Truncation
 
 
 class _ArchiveWriter(Component):
@@ -60,19 +61,19 @@ class _ArchiveSurrogate(Surrogate):
 def _island_root(surrogate: Surrogate) -> Islands:
     problem = shared_accuracy_problem(2)
     algorithm = GA(
-        CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20),
-        TournamentSelection(2),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=15),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
     )
-    strategy = IndividualBasedStrategy(
+    strategy = IndividualBased(
         0.5,
         algorithm=algorithm,
-        surrogate_manager=GlobalSurrogateManager(surrogate),
+        surrogate_manager=Global(surrogate),
     )
     island = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     return Islands([island], problem=problem)
@@ -158,7 +159,7 @@ def test_accuracy_copy_refuses_archive_write_from_a_nested_component(
         placed = runtime.optimizer.islands[0].strategy.surrogate_manager.surrogate
         _ArchiveSurrogate.active = True
         with pytest.raises(ConfigurationError) as refused:
-            KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
+            KFold(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
         assert refused.value.code == "archive_write_outside_step"
         assert "archive 'elite'" in str(refused.value)
     _ArchiveSurrogate.active = False
@@ -177,7 +178,7 @@ def test_accuracy_copy_refuses_a_dynamic_read_of_a_missing_archive(
         placed = runtime.optimizer.islands[0].strategy.surrogate_manager.surrogate
         _DynamicParentSurrogate.active = True
         with pytest.raises(ConfigurationError) as refused:
-            KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
+            KFold(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
         assert refused.value.code == "unknown_archive_name"
         assert "ghost" in str(refused.value)
     _DynamicParentSurrogate.active = False
@@ -197,7 +198,7 @@ def test_accuracy_copy_keeps_a_dynamic_new_archive_local(
         placed = runtime.optimizer.islands[0].strategy.surrogate_manager.surrogate
         object.__setattr__(placed.child, "write_name", "ghost")
         _DynamicParentSurrogate.active = True
-        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
+        KFold(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
         assert len(_DynamicWriterSurrogate.lengths) == 3
         assert all(length > 0 for length in _DynamicWriterSurrogate.lengths)
         assert "ghost" not in runtime.optimizer.islands[0].observation.archives

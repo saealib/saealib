@@ -16,7 +16,7 @@ from saealib.space import (
     SequenceSpace,
     VectorSpace,
 )
-from saealib.space.space import encode_features
+from saealib.space._space import encode_features
 
 
 class ExtendedVectorSpace(VectorSpace):

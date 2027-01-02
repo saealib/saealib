@@ -25,30 +25,30 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    GA,
-    CrossoverSBX,
-    DirectStrategy,
-    Initializer,
     Islands,
-    MutationPolynomial,
     Optimizer,
     Problem,
     ReplaceComponent,
-    SerialEvaluator,
     SetParameter,
-    TournamentSelection,
-    TruncationSelection,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm import GA
+from saealib.algorithm.base import Algorithm
 from saealib.component import Component
+from saealib.crossover import SBX
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import Initializer
+from saealib.mutation import Polynomial
+from saealib.parent_selection import Tournament
 from saealib.population import Population, PopulationAttribute
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 def _problem(*, n_obj: int = 1) -> Problem:
@@ -87,8 +87,8 @@ def _candidate(population: Population, x: list[list[float]]) -> Population:
     return candidates
 
 
-def _direct(algorithm: Algorithm) -> DirectStrategy:
-    return DirectStrategy(1, algorithm=algorithm)
+def _direct(algorithm: Algorithm) -> Direct:
+    return Direct(1, algorithm=algorithm)
 
 
 class _EmptyInitializer(Initializer):
@@ -143,7 +143,7 @@ def test_receive_rows_are_recorded_in_evaluations_and_history(
         root,
         seed=0,
         evaluator=ScriptedEvaluator(),
-        history_channels={"child": ("evaluation",)},
+        record={"child": ("evaluation",)},
     ) as runtime:
         for _ in range(4):
             assert runtime.step() is StepStatus.ADVANCED
@@ -158,7 +158,7 @@ def test_receive_rows_are_recorded_in_evaluations_and_history(
             assert not bool(evaluations.get_array("failed")[rows[0]])
         history = runtime.result(child_run).history
         assert history is not None
-        assert history.channel("evaluation")["origin_kind"].tolist() == [0, 2, 0, 0]
+        assert history.table("evaluation")["origin_kind"].tolist() == [0, 2, 0, 0]
 
 
 def test_named_archives_start_empty_and_expose_library_and_method_names(
@@ -262,10 +262,10 @@ def test_reserved_library_writes_and_missing_writers_are_rejected() -> None:
         _problem(),
         strategy=_direct(
             GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             )
         ),
         initializer=_EmptyInitializer(),
@@ -300,10 +300,10 @@ def test_multiple_writers_are_allowed_and_diagnose_lists_access() -> None:
         _problem(),
         strategy=_direct(
             GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             )
         ),
         initializer=_EmptyInitializer(),
@@ -545,17 +545,17 @@ def test_evaluations_archive_records_failed_rows_and_all_receipts(
         problem,
         strategy=_direct(
             GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             )
         ),
         initializer=_RowsInitializer([[0.2, 0.2], [0.7, 0.7]]),
         termination=max_gen(0),
     )
     with checked_runtime(
-        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
+        optimizer, seed=0, evaluator=Serial(on_failure="skip")
     ) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
@@ -797,7 +797,7 @@ def test_a_failed_nested_role_call_restores_a_method_archive(
             del offspring, feedback, comparator
             return population
 
-    class CatchingStrategy(DirectStrategy):
+    class CatchingStrategy(Direct):
         def __init__(self) -> None:
             super().__init__(1, algorithm=FailingArchiveWriter())
 
@@ -933,7 +933,7 @@ class _ReplacingProducer(Algorithm):
 _ROLLBACK_STATE = {"failed": False}
 
 
-class _CoordinatedStrategy(DirectStrategy):
+class _CoordinatedStrategy(Direct):
     reads = ("shared.v", "archives.elite", "progress.step")
     writes = ("shared.v", "archives.elite")
 
@@ -1405,7 +1405,7 @@ def test_evaluations_archive_is_visible_to_tell_with_current_failures(
         termination=max_gen(1),
     )
     with checked_runtime(
-        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
+        optimizer, seed=0, evaluator=Serial(on_failure="skip")
     ) as runtime:
         runtime.run()
     assert seen
@@ -2255,7 +2255,7 @@ def test_variable_length_string_columns_flow_through_archives(
     if string_dtype is None:
         pytest.skip("NumPy 1.x has no StringDType")
 
-    class Named(DirectStrategy):
+    class Named(Direct):
         def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
             del problem
             return [PopulationAttribute("operator", string_dtype(), (), default="")]
@@ -3284,9 +3284,7 @@ def test_consecutive_failed_steps_history_matches_evaluations(
         initializer=_RowsInitializer(points),
         termination=max_gen(0),
     )
-    with checked_runtime(
-        optimizer, seed=0, history_channels=("evaluation",)
-    ) as runtime:
+    with checked_runtime(optimizer, seed=0, record=("evaluation",)) as runtime:
         for index in range(len(fail_points) + 1):
             current["fail"] = fail_points[index] if index < len(fail_points) else None
             if current["fail"] is not None:
@@ -3296,9 +3294,9 @@ def test_consecutive_failed_steps_history_matches_evaluations(
                 assert runtime.step() is StepStatus.ADVANCED
         history = runtime.result().history
         assert history is not None
-        channel = history.channel("evaluation")
-        status_codes = channel["status_code"].tolist()
-        sizes = channel["size"].tolist()
+        table = history.table("evaluation")
+        status_codes = table["status_code"].tolist()
+        sizes = table["size"].tolist()
         assert status_codes == [4, 4, 3]
         assert sizes == [3, 3, 3]
         blocks = history.blocks("evaluation", "candidate_ids")

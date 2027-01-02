@@ -12,9 +12,14 @@ from typing import Any, Final
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.transforms import BoundsScaling, Scaling, _Step
+from saealib.transform import (
+    BoundsScaling,
+    Scaling,
+    _Step,
+)
 
 _KEY: Final = "_transform_setting"
 _ABOVE: Final = None
@@ -60,20 +65,22 @@ def _steps_of(value: Any, name: str) -> tuple[Any, ...]:
         if not isinstance(step, _Step):
             hint = " (call the class)" if isinstance(step, type) else ""
             raise ValidationError(
-                f"{name} takes None, one step such as BoundsScaling(), or a list of "
+                f"{name} "
+                f"takes None, one step such as transform.BoundsScaling(), or a list of "
                 f"steps, got {step!r}{hint}"
             )
         if name == "f" and not isinstance(step, Scaling):
             raise ValidationError(
                 f"f takes only steps that subtract and divide, got "
-                f"{type(step).__name__}: a predicted mean and standard deviation "
+                f"{_component_name(step)}: a predicted mean and standard deviation "
                 "cannot be changed back exactly. Return the transformed objective "
                 "from the objective function instead."
             )
         if name == "f" and isinstance(step, BoundsScaling):
             raise ValidationError(
-                "f does not take BoundsScaling: objectives have no bounds. Use "
-                "RangeScaling() or StandardScaling()."
+                "f does not take transform.BoundsScaling: objectives have no "
+                "bounds. Use transform.RangeScaling() or "
+                "transform.StandardScaling()."
             )
     return copy.deepcopy(steps)
 
@@ -83,8 +90,9 @@ def _check_default(cls: type) -> None:
     declared = cls.__dict__.get("default_transform", {})
     if not isinstance(declared, Mapping) or not set(declared) <= {"x", "f"}:
         raise ConfigurationError(
-            f"{cls.__name__}.default_transform must be a dict with the keys 'x' "
-            f"and 'f', such as {{'f': StandardScaling()}}, got {declared!r}"
+            f"{_component_name(cls)}.default_transform "
+            f"must be a dict with the keys 'x' "
+            f"and 'f', such as {{'f': transform.StandardScaling()}}, got {declared!r}"
         )
     for name, value in declared.items():
         _steps_of(value, name)
@@ -159,13 +167,13 @@ def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
     if held is None:
         return
     if name == "targets":
-        from saealib.surrogate.manager import _DEFAULT_TARGETS_MARKER
+        from saealib.surrogate._manager import _DEFAULT_TARGETS_MARKER
 
         held.pop(_DEFAULT_TARGETS_MARKER, None)
     token = held.get("_default_owner_marker")
     if token is None:
         return
-    from saealib.surrogate.manager import (
+    from saealib.surrogate._manager import (
         _DEFAULT_MANAGER_MARKER,
         _DEFAULT_OWNER_MARKER,
         _DefaultManagerToken,
@@ -304,7 +312,7 @@ class _Fitted:
         changed = np.asarray(first.apply(out[:, second]), dtype=float)
         if changed.shape != (len(out), len(second)):
             raise ValidationError(
-                f"{type(first).__name__}.apply() returned shape {changed.shape}, "
+                f"{_component_name(first)}.apply() returned shape {changed.shape}, "
                 f"expected {(len(out), len(second))}"
             )
         before = out[:, second]
@@ -313,7 +321,7 @@ class _Fitted:
         if bad.any():
             row, column = np.argwhere(bad)[0]
             raise ValidationError(
-                f"{type(first).__name__} has no finite value for "
+                f"{_component_name(first)} has no finite value for "
                 f"{out[row, second[column]]:g} in column {second[column]}"
             )
         out[:, second] = changed
@@ -356,7 +364,7 @@ def _used_columns(step: Any, columns: int) -> np.ndarray:
         or len(set(used.tolist())) != len(used)
     ):
         raise ValidationError(
-            f"{type(step).__name__}(columns={step.columns}) does not fit "
+            f"{_component_name(step)}(columns={step.columns}) does not fit "
             f"{columns} columns, which are numbered from 0"
         )
     return used.astype(int)
@@ -373,7 +381,7 @@ def _checked_fit(
         or (width < 0).any()
     ):
         raise ValidationError(
-            f"{type(step).__name__}.fit() must return two finite arrays of shape "
+            f"{_component_name(step)}.fit() must return two finite arrays of shape "
             f"({columns},), the second without a negative value"
         )
     return shift, np.where(width > 0, width, 1.0)

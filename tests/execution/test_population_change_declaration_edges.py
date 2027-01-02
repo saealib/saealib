@@ -12,13 +12,13 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
 
 from saealib import (
-    GA,
-    DirectStrategy,
     Optimizer,
-    RandomInitializer,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.exceptions import ConfigurationError
+from saealib.initializer import Random
+from saealib.strategy import Direct
 
 
 def _plain_ga(problem: Any) -> GA:
@@ -59,8 +59,8 @@ def _receive_root(
 ) -> RelayOptimizer:
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=algorithm),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=algorithm),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
 
@@ -175,8 +175,8 @@ def test_invalid_population_change_declarations_refuse_incoming_rows(
     algorithm = _plain_ga(problem)
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=algorithm),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=algorithm),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
 

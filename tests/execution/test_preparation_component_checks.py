@@ -20,22 +20,22 @@ from _support.strategy_builders import (
 
 from saealib import Problem, max_gen
 from saealib.acquisition import MeanPrediction
-from saealib.comparators import (
-    NSGA3Comparator,
-    SingleObjectiveComparator,
+from saealib.comparator import (
+    NSGA3,
+    SingleObjective,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import ContractPath, Severity
-from saealib.evaluators import (
+from saealib.evaluator import (
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import (
     validate_preparation,
 )
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.strategies import OptimizationStrategy
+from saealib.initializer import Random as DrivenRandom
+from saealib.strategy import OptimizationStrategy
 
 
 class _PartialEvaluator(Evaluator):
@@ -54,7 +54,7 @@ class _CompleteEvaluator(_PartialEvaluator):
         super().acknowledge(handle, sequence)
 
 
-class _BadWeightsComparator(SingleObjectiveComparator):
+class _BadWeightsComparator(SingleObjective):
     def __init__(self) -> None:
         super().__init__()
         self.weights = np.array([-1.0, -1.0])
@@ -69,7 +69,7 @@ def _root_with_comparator(
         termination=max_gen(2),
         comparator=comparator,
     )
-    from saealib.execution._bindings import _ensure_comparator
+    from saealib.execution._composition_defaults import _ensure_comparator
 
     _ensure_comparator(root, problem)
     return root
@@ -91,20 +91,20 @@ def _assert_valid(
     (
         ("direct", "algorithm"),
         ("direct", "evaluation_planner"),
-        ("direct", "feedback_builder"),
+        ("direct", "feedback"),
         ("ib", "algorithm"),
         ("ib", "surrogate_manager"),
         ("ib", "acquisition"),
         ("ib", "evaluation_planner"),
-        ("ib", "feedback_builder"),
+        ("ib", "feedback"),
         ("ps", "algorithm"),
         ("ps", "surrogate_manager"),
         ("ps", "acquisition"),
         ("ps", "evaluation_planner"),
-        ("ps", "feedback_builder"),
+        ("ps", "feedback"),
         ("gb", "algorithm"),
         ("gb", "evaluation_planner"),
-        ("gb", "feedback_builder"),
+        ("gb", "feedback"),
     ),
 )
 def test_missing_declared_strategy_child_is_reported(kind: str, name: str) -> None:
@@ -164,7 +164,7 @@ def test_inconsistent_evaluator_lifecycle_is_reported() -> None:
     assert validate_preparation(root, problem, evaluator=partial) == [str(diagnostic)]
     for evaluator in (
         None,
-        SerialEvaluator(),
+        Serial(),
         _CompleteEvaluator(),
         IndependentEvaluator(),
     ):
@@ -181,7 +181,7 @@ def test_inconsistent_evaluator_lifecycle_is_reported() -> None:
         ("comparator", "comparator", "algorithm"),
         ("algorithm", "algorithm", "acquisition"),
         ("evaluation_planner", "evaluation_planner", "acquisition"),
-        ("feedback_builder", "feedback", "acquisition"),
+        ("feedback", "feedback", "acquisition"),
         ("surrogate_manager", "surrogate_manager", "acquisition"),
         ("acquisition", "acquisition", "algorithm"),
     ),
@@ -239,7 +239,7 @@ def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:
     valid_root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        SingleObjectiveComparator(),
+        SingleObjective(),
     )
     _assert_valid(valid_root, problem, "objective_count_mismatch")
 
@@ -249,7 +249,7 @@ def test_reference_points_dimension_mismatch_is_reported() -> None:
     root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        NSGA3Comparator(reference_points=np.full((4, 3), 1.0 / 3.0)),
+        NSGA3(reference_points=np.full((4, 3), 1.0 / 3.0)),
     )
 
     diagnostics = diagnostics_for_code(
@@ -265,6 +265,6 @@ def test_reference_points_dimension_mismatch_is_reported() -> None:
     valid_root = _root_with_comparator(
         strategy_of_kind("direct", problem),
         problem,
-        NSGA3Comparator(reference_points=np.full((4, 2), 0.5)),
+        NSGA3(reference_points=np.full((4, 2), 0.5)),
     )
     _assert_valid(valid_root, problem, "reference_points_dimension_mismatch")

@@ -33,7 +33,7 @@ from saealib.exceptions import (
     TrialRollbackError,
 )
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def _target(command: Any) -> tuple[str, str]:
@@ -303,7 +303,7 @@ class CheckedRun(RunModel):
         assert placed.part is copied, "a part in use was copied again"
         check_publication(state, self.recorder)
         for entry in self.runtime.histories:
-            gens = np.asarray(entry.history.channel("summary")["gen"]).tolist()
+            gens = np.asarray(entry.history.table("summary")["gen"]).tolist()
             same("history generations", gens, list(range(self.step + 1)))
         if self.archive:
             assert self.runtime.result().fe == state.fe

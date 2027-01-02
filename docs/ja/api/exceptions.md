@@ -16,6 +16,11 @@ page_type: reference
    saealib.EvaluationProtocolError
    saealib.EvaluationSubmissionError
    saealib.EvaluationFatalError
+   saealib.EvaluationError
+   saealib.RejectedChange
+   saealib.ReplacementRejectedError
+   saealib.exceptions.BudgetExhaustedError
+   saealib.exceptions.TrialRollbackError
 ```
 
 ## ConfigurationError

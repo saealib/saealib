@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._migration import _converted_saved_document
+
 if TYPE_CHECKING:
     from saealib.result import Result
 
@@ -42,7 +44,7 @@ def write_trial(
     destination = Path(path)
     from saealib.experiment._trial import (
         _archive_columns,
-        _enabled_channels,
+        _enabled_tables,
         trial_metadata,
     )
 
@@ -55,11 +57,11 @@ def write_trial(
             archive.create_dataset(name, data=_hdf5_data(array))
         history_group = handle.create_group("history")
         if history is not None:
-            for channel_name in _enabled_channels(history):
-                channel_group = history_group.create_group(channel_name)
-                for name, array in history.channel(channel_name).items():
-                    channel_group.create_dataset(name, data=_hdf5_data(array))
-                records = list(history.records(channel_name))
+            for table_name in _enabled_tables(history):
+                table_group = history_group.create_group(table_name)
+                for name, array in history.table(table_name).items():
+                    table_group.create_dataset(name, data=_hdf5_data(array))
+                records = list(history.records(table_name))
                 block_names = {
                     name
                     for record in records
@@ -67,8 +69,8 @@ def write_trial(
                     if isinstance(value, np.ndarray) and value.ndim == 2
                 }
                 for name in sorted(block_names):
-                    block_group = channel_group.create_group(name)
-                    blocks = history.blocks(channel_name, name)
+                    block_group = table_group.create_group(name)
+                    blocks = history.blocks(table_name, name)
                     width = max(1, len(str(len(blocks) - 1)))
                     for generation, block in enumerate(blocks):
                         block_group.create_dataset(
@@ -91,21 +93,22 @@ def read_hdf5_trial(path: str | Path) -> dict[str, Any]:
     with h5py.File(path, "r") as handle:
         for name, dataset in handle["archive"].items():
             result["archive"][name] = np.asarray(dataset)
-        for channel_name, channel_group in handle["history"].items():
-            result["history"][channel_name] = {}
-            for name, item in channel_group.items():
+        for table_name, table_group in handle["history"].items():
+            result["history"][table_name] = {}
+            for name, item in table_group.items():
                 if isinstance(item, h5py.Group):
-                    result["history"][channel_name][name] = tuple(
+                    result["history"][table_name][name] = tuple(
                         np.asarray(item[generation]) for generation in sorted(item)
                     )
                 else:
-                    result["history"][channel_name][name] = np.asarray(item)
+                    result["history"][table_name][name] = np.asarray(item)
         encoded = set(json.loads(handle.attrs.get("_json_attrs", "[]")))
-        result["meta"] = {
+        meta = {
             name: json.loads(value) if name in encoded else value
             for name, value in handle.attrs.items()
             if name != "_json_attrs"
         }
+        result["meta"] = _converted_saved_document(meta)
     return result
 
 

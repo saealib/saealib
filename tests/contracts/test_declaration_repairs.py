@@ -1,23 +1,23 @@
 from __future__ import annotations
 
-from saealib.planning import (
+from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,
-    FidelityEvaluation,
+    Fidelity,
     FidelityPromotion,
-    RatioEvaluation,
-    RepeatedEvaluation,
-    TopKEvaluation,
+    Ratio,
+    Repeated,
+    TopK,
 )
 
 
 def test_concrete_planners_inherit_the_request_planner_base() -> None:
     for planner in (
         EvaluateAll(),
-        TopKEvaluation(1),
-        RatioEvaluation(0.5),
-        RepeatedEvaluation(2),
-        FidelityEvaluation(1),
+        TopK(1),
+        Ratio(0.5),
+        Repeated(2),
+        Fidelity(1),
         FidelityPromotion(0, 1),
     ):
         assert isinstance(planner, EvaluationPlanner)

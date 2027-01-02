@@ -24,8 +24,8 @@ This page shows how to configure the destination and level for standard logging 
 However, this handler only calls `logging.getLogger(__name__).info(...)`, so nothing is displayed unless INFO-level output is enabled on Python's `logging` module.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def expensive_func(x):
@@ -35,7 +35,7 @@ def expensive_func(x):
 DIM = 5
 
 # nothing is printed here since logging.basicConfig has not been called yet
-result = minimize(
+result = sl.minimize(
     expensive_func, dim=DIM, lb=[-5.0] * DIM, ub=[5.0] * DIM, max_fe=100, seed=0
 )
 ```
@@ -95,25 +95,18 @@ result = minimize(
 For multi-objective problems, registering the handler returned by `logging_generation_hv(reference_point)` records the hypervolume for each generation. The front and reference point are converted with the problem direction, so pass `reference_point` in raw objective space on the worse side of the front; its shape must be `(n_obj,)` (a scalar or 0-d array is accepted for one objective), and another shape raises `ValidationError` naming both shapes when INFO logging is enabled. With logging disabled the handler does nothing, and it logs nothing when no row is inside the bounds.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import (
-    GenerationStartEvent,
-    Optimizer,
-    logging_generation,
-    logging_generation_hv,
-    max_fe,
-)
-from saealib.benchmarks import zdt1
 
-problem = zdt1(n_var=5)
-optimizer = Optimizer(problem, termination=max_fe(200))
+problem = sl.benchmarks.zdt1(n_var=5)
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(200))
 
 with optimizer.create_runtime(seed=0) as runtime:
     # remove the default logging_generation and swap in the HV-based one
-    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.callbacks.unregister(sl.GenerationStartEvent, sl.logging_generation)
     runtime.callbacks.register(
-        GenerationStartEvent,
-        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+        sl.GenerationStartEvent,
+        sl.logging_generation_hv(reference_point=np.array([1.1, 1.1])),
     )
     runtime.run()
 # Generation 0. fe: 25. HV: 0.612345
@@ -126,23 +119,23 @@ By minimization convention, `reference_point` should be a value larger than the 
 
 Some components record numerical issues via `logger.warning(...)`.
 
-For example, `RBFSurrogate` issues a warning when the kernel matrix becomes ill-conditioned.
+For example, `sl.surrogate.RBF` issues a warning when the kernel matrix becomes ill-conditioned.
 
 saealib does not configure an output handler of its own. It installs only a `NullHandler`, which
 produces no output.
 
 If you want to display warnings or other `saealib` logs, configure Python's `logging` module
 yourself. For example, enabling WARNING-level logs makes an ill-conditioned kernel matrix warning
-from `RBFSurrogate` visible.
+from `sl.surrogate.RBF` visible.
 
 ```python
 import logging
 import numpy as np
-from saealib import GaussianKernel, RBFSurrogate
+import saealib as sl
 
 logging.basicConfig(level=logging.WARNING)
 
-surrogate = RBFSurrogate(kernel=GaussianKernel(length_scale=1.0), solver="solve")
+surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian(length_scale=1.0), solver="solve")
 surrogate.fit(np.array([[0.0], [0.0], [0.0]]), np.array([1.0, 2.0, 3.0]))
 ```
 

@@ -53,6 +53,22 @@ def _stacklevel_outside_package(default: int = 2) -> int:
     return default
 
 
+def _warn_outside_package(
+    message: str,
+    category: type[Warning] = RuntimeWarning,
+) -> None:
+    """Emit a warning attributed to the first frame outside this package.
+
+    Parameters
+    ----------
+    message
+        Warning text.
+    category
+        Warning category.
+    """
+    warnings.warn(message, category, stacklevel=_stacklevel_outside_package())
+
+
 def warn_deprecated(
     name: str,
     *,

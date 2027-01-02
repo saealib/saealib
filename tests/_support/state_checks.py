@@ -7,13 +7,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib import SURROGATE
 from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
-from saealib.component.position import Position
 from saealib.component.tree import _instance_dictionary
+from saealib.core import Position
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 
 
@@ -32,7 +31,7 @@ def observation_state(
     derivation_version: int = 1,
     explicit_seeds: Any = (),
 ):
-    from saealib.execution.observation import OptimizationState
+    from saealib.core import OptimizationState
 
     return OptimizationState(
         step=1,
@@ -160,7 +159,7 @@ def mark_predicted_rows(runtime: Any) -> np.ndarray:
     ).copy()
     population.update_array(
         OBJECTIVE_SOURCE_COLUMN,
-        np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
+        np.full(len(population), OBJECTIVE_SOURCE_CODES["surrogate"], dtype=np.uint8),
     )
     optimization._observation = optimization._observation._with_population(population)
     return ids

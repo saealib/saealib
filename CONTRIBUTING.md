@@ -174,5 +174,23 @@ represented in `src/saealib/__init__.pyi`, and covered by the export tests.
 Use `saealib` or its public subpackages as the canonical import surface. Use
 `saealib.component` for component base classes, roles, parameters, and
 positions, and `saealib.execution` for runtime handles and commit commands.
-Modules beginning with an underscore, such as `saealib.execution._driver`, are
+Modules beginning with an underscore, such as `saealib.execution._step_execution`, are
 private implementation paths and carry no compatibility guarantee.
+
+### 8. Glossary
+
+`docs/en/glossary.md` and `docs/ja/glossary.md` are the one place to look up a saealib word, modelled on the scikit-learn glossary. They are a trial for the 0.2.0 beta releases and have two sections: words for users, and words for development (internal words met in issues, pull requests, and code).
+
+- Add a word with a meaning specific to saealib that appears in docs, argument names, messages, issues, or pull requests.
+- Add an internal word only when it is used across files or comes up in discussion; a word of a single file belongs in that file's docstring.
+- Add any word a reader had to ask about in an issue, a pull request, or a session.
+- Do not add general optimization or Python terms used in their usual sense, or lists of classes (the API reference has them).
+- Write one or two plain sentences on what it is, then an example or the public name; for an internal word, include the file. Keep details on the linked page.
+- Use one word for one meaning and one meaning for one word; two meanings need two words, not two numbered senses.
+- Use one word where the context says what it is about; add the object at first use in prose, in file names, and in class names.
+- A pull request that adds or renames a public word, or uses a new specific word in docs or messages, updates both languages in the same pull request.
+- A renamed word keeps a "renamed to" entry until the next minor release, then goes.
+- Before each beta release, read the page once: remove dead entries and add the words collected since.
+- In sessions, use the glossary's words, explain a specific word in a few words at first use, and add it when the user did not know it.
+
+The English docs build fails on a link to a missing glossary entry, and `tests/test_glossary.py` checks that both languages define the same words and that every `sl.` name and file path in an entry exists.

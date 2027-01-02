@@ -1,4 +1,4 @@
-"""Fixed prediction channels and recording acquisitions for strategy tests."""
+"""Fixed prediction quantities and recording acquisitions for strategy tests."""
 
 from __future__ import annotations
 
@@ -6,17 +6,21 @@ import numpy as np
 
 from _support.sticky import StickyList
 from saealib.acquisition import AcquisitionFunction, AcquisitionResult
-from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
+from saealib.surrogate import (
+    PredictedQuantity,
+    SurrogatePrediction,
+)
+from saealib.surrogate.manager import SurrogateManager
 
 
-class FixedChannelManager(SurrogateManager):
-    """Return fixed prediction channels for a fixed candidate batch."""
+class FixedQuantityManager(SurrogateManager):
+    """Return fixed prediction quantities for a fixed candidate batch."""
 
     predicts = "unknown"
     provides_uncertainty = False
 
-    def __init__(self, channels: dict[str, tuple[np.ndarray, str]]) -> None:
-        self.channels = channels
+    def __init__(self, quantities: dict[str, tuple[np.ndarray, str]]) -> None:
+        self.quantities = quantities
 
     def fit(self, archive, **options):
         del archive, options
@@ -24,12 +28,12 @@ class FixedChannelManager(SurrogateManager):
     def predict(self, candidates_x, archive, **options):
         del archive, options
         return SurrogatePrediction(
-            channels={
-                name: PredictionChannel(
+            quantities={
+                name: PredictedQuantity(
                     value=np.array(values, dtype=np.float64, copy=True),
                     kind=kind,
                 )
-                for name, (values, kind) in self.channels.items()
+                for name, (values, kind) in self.quantities.items()
             }
         )
 
@@ -61,10 +65,10 @@ class FixedScoreAcquisition(AcquisitionFunction):
 
 
 class ConstraintScoreAcquisition(FixedScoreAcquisition):
-    """Read a constraint-named channel and return fixed scores."""
+    """Read a constraint-named quantity and return fixed scores."""
 
     accepts = ("constraint",)
-    channels = ("constraint",)
+    quantities = ("constraint",)
 
 
 class ObjectiveValueAcquisition(AcquisitionFunction):

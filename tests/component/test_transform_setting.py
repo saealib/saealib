@@ -10,26 +10,30 @@ from typing import Any, ClassVar
 
 import pytest
 
-from saealib import ConfigurationError, RBFSurrogate, ValidationError
-from saealib.surrogate import GaussianKernel
-from saealib.transforms import (
+from saealib import (
+    ConfigurationError,
+    ValidationError,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.transform import (
     BoundsScaling,
-    LogTransform,
+    Log,
     RangeScaling,
     Scaling,
     StandardScaling,
 )
 
 
-def _surrogate() -> RBFSurrogate:
-    return RBFSurrogate(GaussianKernel())
+def _surrogate() -> RBF:
+    return RBF(Gaussian())
 
 
 def test_it_returns_the_component_and_keeps_parts_that_are_not_given() -> None:
     first = _surrogate()
-    assert first.with_transform(x=[LogTransform([0]), BoundsScaling()]) is first
+    assert first.with_transform(x=[Log([0]), BoundsScaling()]) is first
     held = repr(first.__dict__)
-    assert "LogTransform(columns=(0,)), BoundsScaling()" in held
+    assert "Log(columns=(0,)), BoundsScaling()" in held
     first.with_transform(f=StandardScaling())
     held = repr(first.__dict__)
     assert "BoundsScaling()" in held and "StandardScaling()" in held
@@ -40,10 +44,13 @@ def test_it_returns_the_component_and_keeps_parts_that_are_not_given() -> None:
 @pytest.mark.parametrize(
     "given, message",
     [
-        ({"x": 3}, r"x takes None, one step such as BoundsScaling\(\), or a list"),
+        (
+            {"x": 3},
+            r"x takes None, one step such as transform\.BoundsScaling\(\), or a list",
+        ),
         ({"x": BoundsScaling}, r"got <class .*BoundsScaling'> \(call the class\)"),
         ({"x": [BoundsScaling(), "log"]}, "got 'log'"),
-        ({"f": LogTransform()}, "cannot be changed back exactly"),
+        ({"f": Log()}, "cannot be changed back exactly"),
         ({"f": BoundsScaling()}, "objectives have no bounds"),
     ],
 )
@@ -73,19 +80,19 @@ def test_copies_keep_the_setting_and_do_not_share_the_step() -> None:
 
 
 def test_a_class_default_is_checked_when_the_class_is_defined() -> None:
-    class Good(RBFSurrogate):
+    class Good(RBF):
         default_transform: ClassVar = {"f": StandardScaling()}
 
     assert Good.default_transform
     with pytest.raises(ConfigurationError, match=r"with the keys 'x' and 'f'"):
 
-        class _WrongKey(RBFSurrogate):
+        class _WrongKey(RBF):
             default_transform: ClassVar = {"y": StandardScaling()}
 
     with pytest.raises(ValidationError, match="cannot be changed back exactly"):
 
-        class _WrongStep(RBFSurrogate):
-            default_transform: ClassVar = {"f": LogTransform()}
+        class _WrongStep(RBF):
+            default_transform: ClassVar = {"f": Log()}
 
 
 class Doubled(Scaling):
@@ -106,10 +113,10 @@ def test_a_step_of_a_user_is_accepted() -> None:
 
 def test_component_transform_cache_does_not_keep_class_alive() -> None:
     def make() -> weakref.ref[type]:
-        class Temporary(RBFSurrogate):
+        class Temporary(RBF):
             pass
 
-        component = Temporary(GaussianKernel())
+        component = Temporary(Gaussian())
         component.with_transform(x=None)
         return weakref.ref(Temporary)
 

@@ -15,27 +15,25 @@ from _support.runtime_control import drive_to_finish
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    EvaluateAll,
     Problem,
-    RandomInitializer,
-    SerialEvaluator,
     max_fe,
     max_gen,
 )
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
+from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    _EvaluationLedger,
-)
-from saealib.execution.driving import (
+from saealib.execution._true_evaluations import _EvaluationLedger
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
+from saealib.initializer import Random
 from saealib.population import Population, PopulationAttribute
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:
@@ -86,7 +84,7 @@ def test_copy_of_unrelated_problem_with_caller_function_is_refused_before_eval()
                     strategy.inner,
                     key=name,
                     problem=problem,
-                    evaluator=SerialEvaluator(),
+                    evaluator=Serial(),
                 )
             seen.append(info.value)
         before.append(score.calls)
@@ -133,7 +131,7 @@ def test_copy_shares_strategy_held_problem_and_source_and_copies_other_objects()
     payload = ["template"]
     template = Optimizer(
         strategy=_HeldProblemStrategy(branch_template(1, 1), held, payload),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     seen: dict[str, Any] = {}
@@ -173,7 +171,7 @@ def test_solve_caps_problem_held_by_strategy_in_nested_branch() -> None:
     held = source.derive()
     template = Optimizer(
         strategy=_HeldProblemStrategy(branch_template(2, 4), held, []),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(3),
     )
     results: list[Any] = []
@@ -204,7 +202,7 @@ def test_copy_sharing_caller_problem_with_max_fe_is_refused_before_eval() -> Non
     outer = _problem_with_func(score)
     inner = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_fe(10),
     )
     seen: list[ConfigurationError] = []
@@ -238,7 +236,7 @@ def test_local_search_guidance_works_from_a_component(mode: str) -> None:
     termination = max_gen(1) if mode == "shared" else max_fe(8)
     inner = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=termination,
     )
     results: list[Any] = []
@@ -275,7 +273,7 @@ def test_parent_hard_max_fe_stops_local_search_guidance(mode: str) -> None:
     termination = max_gen(1) if mode == "shared" else max_fe(8)
     inner = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=termination,
     )
     results: list[Any] = []
@@ -310,13 +308,13 @@ def test_inner_part_of_a_copy_is_checked_against_the_caller_problem() -> None:
     child_problem = _problem_with_func(child_func, source=decoy)
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
         problem=child_problem,
     )
     template = Optimizer(
         strategy=_Holder(child),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     seen: list[ConfigurationError] = []
@@ -329,7 +327,7 @@ def test_inner_part_of_a_copy_is_checked_against_the_caller_problem() -> None:
                 strategy.template,
                 key="copy",
                 problem=_problem_with_func(child_func),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
         seen.append(info.value)
 
@@ -442,14 +440,14 @@ def test_refused_copy_leaves_its_key_and_problem_free(
                 strategy.inner,
                 key="same",
                 problem=other,
-                evaluator=SerialEvaluator() if given_first else None,
+                evaluator=Serial() if given_first else None,
                 population=rows,
             )
         box["fe"] = strategy.solve(
             strategy.inner,
             key="same",
             problem=other,
-            evaluator=None if given_first else SerialEvaluator(),
+            evaluator=None if given_first else Serial(),
         ).fe
 
     runtime, _, _, _ = run_branch_template(
@@ -507,7 +505,7 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
         )
 
     middle = Optimizer(
-        strategy=Mid(leaf), initializer=RandomInitializer(1, 1), termination=max_gen(1)
+        strategy=Mid(leaf), initializer=Random(1, 1), termination=max_gen(1)
     )
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -517,7 +515,7 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
             strategy.middle,
             key="mid",
             problem=acquisition,
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
 
     runtime, _, _, _ = run_branch_template(
@@ -553,7 +551,7 @@ def test_copy_inside_a_copy_is_checked_against_every_problem_around_it() -> None
                 strategy.middle,
                 key="mid",
                 problem=branch_sphere_problem(2),
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
 
     runtime, _, _, _ = run_branch_template(
@@ -562,7 +560,7 @@ def test_copy_inside_a_copy_is_checked_against_every_problem_around_it() -> None
         attrs={
             "middle": Optimizer(
                 strategy=mid,
-                initializer=RandomInitializer(1, 1),
+                initializer=Random(1, 1),
                 termination=max_gen(1),
             )
         },
@@ -779,7 +777,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 if self.progress.step == 1:
                     first = self.problem.derive()
                     problem = first.derive()
-                    evaluator = SerialEvaluator() if mode == "given" else None
+                    evaluator = Serial() if mode == "given" else None
                     self.take(
                         self.solve(
                             self.leaf,
@@ -837,7 +835,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                             self.mid,
                             key="mid",
                             problem=problem,
-                            evaluator=SerialEvaluator(),
+                            evaluator=Serial(),
                         )
                     else:
                         problem = self.problem.derive()
@@ -873,20 +871,20 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
             )
 
         leaf = Optimizer(
-            strategy=Leaf(), initializer=RandomInitializer(2, 2), termination=max_gen(1)
+            strategy=Leaf(), initializer=Random(2, 2), termination=max_gen(1)
         )
         mid = Optimizer(
             strategy=Mid(leaf),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
         top_strategy = Top(mid)
         top = Optimizer(
             strategy=top_strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
-        runtime = _runtime_configured(top, outer, SerialEvaluator(), seed=12)
+        runtime = _runtime_configured(top, outer, Serial(), seed=12)
         failures: list[str] = []
         try:
             while True:
@@ -934,7 +932,7 @@ def test_publish_keeps_problem_records_referenced_by_requests_and_holds() -> Non
     scope = "strategy.inner/'key'"
     key0 = (f"{scope}/strategy.inner", 0)
     journal = Journal()
-    ledger = _EvaluationLedger(SerialEvaluator(), root, namespace="retained")
+    ledger = _EvaluationLedger(Serial(), root, namespace="retained")
     ledger.register_problem(Position.root(), root)
     ledger.register_problem(
         Position.parse("strategy.inner"),
@@ -1031,7 +1029,7 @@ def test_retry_with_another_source_record_uses_a_new_key() -> None:
     source_b = _problem_with_func(value)
     derived_a = source_a.derive(hard_max_fe=5)
     derived_b = source_b.derive(hard_max_fe=5)
-    ledger = _EvaluationLedger(SerialEvaluator(), source_a, namespace="sources")
+    ledger = _EvaluationLedger(Serial(), source_a, namespace="sources")
 
     class Journal:
         def __init__(self) -> None:
@@ -1080,7 +1078,7 @@ def test_branch_copy_keeps_an_enum_or_reduce_default(
     holder = holder_type()
     template = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     setattr(template, "holder", holder)

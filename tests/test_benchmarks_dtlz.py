@@ -1,4 +1,4 @@
-"""Tests for saealib.benchmarks.dtlz.
+"""Tests for saealib.benchmarks._dtlz.
 
 Structural checks (shape, bounds, direction) and Pareto-front spot checks
 for DTLZ1-7.
@@ -9,8 +9,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib.benchmarks.dtlz import dtlz1, dtlz2, dtlz3, dtlz4, dtlz5, dtlz6, dtlz7
-from saealib.problem.problem import Problem
+from saealib.benchmarks import dtlz1, dtlz2, dtlz3, dtlz4, dtlz5, dtlz6, dtlz7
+from saealib.problem import Problem
 
 # ---------------------------------------------------------------------------
 # helpers

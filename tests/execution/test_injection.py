@@ -28,10 +28,14 @@ from _support.runtime_control import settle_runtime as _settle
 from _support.sticky import StickyList
 from _support.strategy_nodes import CapturingStrategy, RefillingStrategy
 
-import saealib.execution._driver as driver
-from saealib.evaluators import (
+import saealib.execution._step_execution as driver
+from saealib.core import (
+    DenseNumericView,
+    GenomeCodec,
+)
+from saealib.evaluator import (
     EvaluationUpdate,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.exceptions import (
     ConfigurationError,
@@ -40,18 +44,19 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,
     _AppendEvaluatedRows,
 )
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import (
     DenseVectorBatch,
@@ -61,8 +66,7 @@ from saealib.population.genome import (
 )
 from saealib.problem import Problem
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.space.services import DenseNumericView, GenomeCodec
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 _UNKNOWN_CANDIDATE = 10_000
 
@@ -98,7 +102,7 @@ class Scripted:
         return list(self.commands)
 
 
-class Recording(SerialEvaluator):
+class Recording(Serial):
     """Record every submitted request."""
 
     def __init__(self) -> None:
@@ -427,7 +431,7 @@ def _initializer_row(problem: Problem) -> _Runtime:
     return _runtime_configured(
         Optimizer(strategy=Strategy(), initializer=InitialRows()),
         problem,
-        SerialEvaluator(),
+        Serial(),
     )
 
 
@@ -874,7 +878,7 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
         return propose(self, population, archive, limit=limit)
 
     runtime = _runtime_configured(
-        ProposingScriptedOptimizer(strategy=node), problem, SerialEvaluator(), seed=11
+        ProposingScriptedOptimizer(strategy=node), problem, Serial(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -938,7 +942,7 @@ def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=Empty()),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:
@@ -1027,7 +1031,7 @@ def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
             strategy=CapturingStrategy(), termination=lambda state: True
         ),
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
     )
     try:

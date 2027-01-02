@@ -1,4 +1,4 @@
-"""Tests for saealib.benchmarks.zdt.
+"""Tests for saealib.benchmarks._zdt.
 
 Structural checks (shape, bounds, direction) and Pareto-front spot checks
 for ZDT1-4, ZDT6. Pareto-optimal solutions are identified by setting all
@@ -11,8 +11,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib.benchmarks.zdt import zdt1, zdt2, zdt3, zdt4, zdt5, zdt6
-from saealib.problem.problem import Problem
+from saealib.benchmarks import zdt1, zdt2, zdt3, zdt4, zdt5, zdt6
+from saealib.problem import Problem
 
 # ---------------------------------------------------------------------------
 # helpers

@@ -1,6 +1,6 @@
 """
-Tests for MOO acquisition functions: ParEGOAcquisition, SMSEGOAcquisition,
-EHVIAcquisition.
+Tests for MOO acquisition functions: ParEGO, SMSEGO,
+EHVI.
 """
 
 import warnings
@@ -15,9 +15,9 @@ from _support.surrogate_fixtures import (
 
 from saealib import InequalityConstraint, Problem, standalone
 from saealib.acquisition import (
-    EHVIAcquisition,
-    ParEGOAcquisition,
-    SMSEGOAcquisition,
+    EHVI,
+    SMSEGO,
+    ParEGO,
 )
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
@@ -41,12 +41,12 @@ def _archive(*rows):
 
 
 # ===========================================================================
-# ParEGOAcquisition
+# ParEGO
 # ===========================================================================
 class TestParEGOAcquisition:
     def test_requires_uncertainty(self) -> None:
         arc = _archive([1.0, 2.0])
-        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        af = ParEGO(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
         pred = objective_prediction(value=[[0.5, 1.5]])
         with pytest.raises(TypeError, match="uncertainty"):
@@ -54,7 +54,7 @@ class TestParEGOAcquisition:
 
     def test_output_shape(self) -> None:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        af = ParEGO(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
         pred = objective_prediction(value=np.zeros((5, 2)), std=np.ones((5, 2)))
         scores = af.score(pred, ref)
@@ -63,7 +63,7 @@ class TestParEGOAcquisition:
     def test_nonnegative(self) -> None:
         rng = np.random.default_rng(1)
         arc = _archive([1.0, 3.0], [3.0, 1.0])
-        af = ParEGOAcquisition(rng=rng)
+        af = ParEGO(rng=rng)
         ref = af.compute_reference(arc)
         pred = objective_prediction(
             value=rng.standard_normal((20, 2)),
@@ -76,7 +76,7 @@ class TestParEGOAcquisition:
         """Candidate near ideal point scores higher than one far away."""
         arc = _archive([1.0, 3.0], [3.0, 1.0])
         rng = np.random.default_rng(42)
-        af = ParEGOAcquisition(alpha=0.05, rng=rng)
+        af = ParEGO(alpha=0.05, rng=rng)
         ref = af.compute_reference(arc)
         # Candidate A: near ideal = (1,1)
         # Candidate B: far from ideal
@@ -89,7 +89,7 @@ class TestParEGOAcquisition:
 
     def test_compute_reference_returns_tuple(self) -> None:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        af = ParEGO(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
         z_star, weights, f_best = ref
         assert z_star.shape == (2,)
@@ -100,7 +100,7 @@ class TestParEGOAcquisition:
 
     def test_ideal_point_is_component_min(self) -> None:
         arc = _archive([1.0, 5.0], [3.0, 2.0])
-        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        af = ParEGO(rng=np.random.default_rng(0))
         z_star, _, _ = af.compute_reference(arc)
         np.testing.assert_array_equal(z_star, [1.0, 2.0])
 
@@ -108,7 +108,7 @@ class TestParEGOAcquisition:
         """alpha=0 reduces to pure Tchebycheff; aug term is zero."""
         arc = _archive([1.0, 3.0], [3.0, 1.0])
         rng = np.random.default_rng(7)
-        af = ParEGOAcquisition(alpha=0.0, rng=rng)
+        af = ParEGO(alpha=0.0, rng=rng)
         ref = af.compute_reference(arc)
         # Should still produce valid EI scores
         pred = objective_prediction(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
@@ -128,12 +128,12 @@ def test_ehvi_standalone_generator_uses_shared_entry(monkeypatch) -> None:
         return sentinel
 
     monkeypatch.setattr(_random_streams, "_standalone_generator", generator)
-    acquisition = EHVIAcquisition(n_samples=4, reference_point=[3.0, 3.0])
+    acquisition = EHVI(n_samples=4, reference_point=[3.0, 3.0])
     assert acquisition._rng is sentinel
     assert calls == [None]
 
     explicit = np.random.default_rng(5)
-    other = EHVIAcquisition(rng=explicit)
+    other = EHVI(rng=explicit)
     assert other._rng is explicit
     assert calls == [None]
 
@@ -149,23 +149,23 @@ def test_parego_standalone_generator_uses_shared_entry(monkeypatch) -> None:
         return sentinel
 
     monkeypatch.setattr(_random_streams, "_standalone_generator", generator)
-    acquisition = ParEGOAcquisition(alpha=0.1)
+    acquisition = ParEGO(alpha=0.1)
     assert acquisition._rng is sentinel
     assert calls == [None]
 
     explicit = np.random.default_rng(5)
-    other = ParEGOAcquisition(rng=explicit)
+    other = ParEGO(rng=explicit)
     assert other._rng is explicit
     assert calls == [None]
 
 
 # ===========================================================================
-# SMSEGOAcquisition
+# SMSEGO
 # ===========================================================================
 class TestSMSEGOAcquisition:
     def test_requires_uncertainty(self) -> None:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        af = SMSEGOAcquisition()
+        af = SMSEGO()
         ref = af.compute_reference(arc)
         pred = objective_prediction(value=[[0.5, 0.5]])
         with pytest.raises(TypeError, match="uncertainty"):
@@ -173,7 +173,7 @@ class TestSMSEGOAcquisition:
 
     def test_output_shape(self) -> None:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        af = SMSEGOAcquisition(reference_point=[3.0, 3.0])
+        af = SMSEGO(reference_point=[3.0, 3.0])
         ref = af.compute_reference(arc)
         pred = objective_prediction(value=np.zeros((6, 2)), std=np.ones((6, 2)) * 0.1)
         scores = af.score(pred, ref)
@@ -181,7 +181,7 @@ class TestSMSEGOAcquisition:
 
     def test_nonnegative(self) -> None:
         arc = _archive([1.0, 3.0], [2.0, 1.5], [3.0, 1.0])
-        af = SMSEGOAcquisition(reference_point=[5.0, 5.0])
+        af = SMSEGO(reference_point=[5.0, 5.0])
         ref = af.compute_reference(arc)
         pred = objective_prediction(
             value=np.random.default_rng(0).standard_normal((10, 2)) + 2,
@@ -193,7 +193,7 @@ class TestSMSEGOAcquisition:
     def test_dominated_candidate_scores_zero(self) -> None:
         """A candidate dominated by the Pareto front has HVI=0."""
         arc = _archive([1.0, 1.0])
-        af = SMSEGOAcquisition(reference_point=[3.0, 3.0])
+        af = SMSEGO(reference_point=[3.0, 3.0])
         ref = af.compute_reference(arc)
         # LCB well above the Pareto point → dominated
         pred = objective_prediction(value=[[2.0, 2.0]], std=[[0.01, 0.01]])
@@ -203,7 +203,7 @@ class TestSMSEGOAcquisition:
     def test_improving_candidate_positive_hvi(self) -> None:
         """A non-dominated candidate with low LCB has positive HVI."""
         arc = _archive([2.0, 2.0])
-        af = SMSEGOAcquisition(reference_point=[4.0, 4.0])
+        af = SMSEGO(reference_point=[4.0, 4.0])
         ref = af.compute_reference(arc)
         # LCB(x) = [0.5, 0.5] — non-dominated, within ref box
         pred = objective_prediction(value=[[0.6, 0.6]], std=[[0.1, 0.1]])
@@ -214,7 +214,7 @@ class TestSMSEGOAcquisition:
     def test_outside_ref_box_scores_zero(self) -> None:
         """A candidate with LCB outside the reference box scores zero."""
         arc = _archive([1.0, 1.0])
-        af = SMSEGOAcquisition(reference_point=[2.0, 2.0])
+        af = SMSEGO(reference_point=[2.0, 2.0])
         ref = af.compute_reference(arc)
         # LCB = mu - sigma = [3.0-0.1, 1.0-0.1] = [2.9, 0.9] — f1 > ref[0]
         pred = objective_prediction(value=[[3.0, 1.0]], std=[[0.1, 0.1]])
@@ -224,7 +224,7 @@ class TestSMSEGOAcquisition:
     def test_auto_reference_point(self) -> None:
         """Auto-computed reference point should be strictly > nadir."""
         arc = _archive([1.0, 3.0], [3.0, 1.0])
-        af = SMSEGOAcquisition()
+        af = SMSEGO()
         _, ref, _ = af.compute_reference(arc)
         assert np.all(ref > arc.f.max(axis=0))
 
@@ -234,8 +234,8 @@ class TestSMSEGOAcquisition:
         ref_pt = np.array([5.0, 5.0])
         # mu=[1.5, 1.5], std=[0.5, 0.5]: lam=1→lcb=[1.0,1.0], lam=2→lcb=[0.5,0.5]
         pred = objective_prediction(value=[[1.5, 1.5]], std=[[0.5, 0.5]])
-        af1 = SMSEGOAcquisition(lam=1.0, reference_point=ref_pt)
-        af2 = SMSEGOAcquisition(lam=2.0, reference_point=ref_pt)
+        af1 = SMSEGO(lam=1.0, reference_point=ref_pt)
+        af2 = SMSEGO(lam=2.0, reference_point=ref_pt)
         ref1 = af1.compute_reference(arc)
         ref2 = af2.compute_reference(arc)
         s1 = af1.score(pred, ref1)
@@ -245,12 +245,12 @@ class TestSMSEGOAcquisition:
 
 
 # ===========================================================================
-# EHVIAcquisition
+# EHVI
 # ===========================================================================
 class TestEHVIAcquisition:
     def test_requires_uncertainty(self) -> None:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        af = EHVIAcquisition(rng=np.random.default_rng(0))
+        af = EHVI(rng=np.random.default_rng(0))
         ref = af.compute_reference(arc)
         pred = objective_prediction(value=[[0.5, 0.5]])
         with pytest.raises(TypeError, match="uncertainty"):
@@ -258,7 +258,7 @@ class TestEHVIAcquisition:
 
     def test_output_shape(self) -> None:
         arc = _archive([1.0, 2.0], [2.0, 1.0])
-        af = EHVIAcquisition(
+        af = EHVI(
             n_samples=32,
             reference_point=[3.0, 3.0],
             rng=np.random.default_rng(0),
@@ -270,7 +270,7 @@ class TestEHVIAcquisition:
 
     def test_nonnegative(self) -> None:
         arc = _archive([1.0, 3.0], [3.0, 1.0])
-        af = EHVIAcquisition(
+        af = EHVI(
             n_samples=32,
             reference_point=[5.0, 5.0],
             rng=np.random.default_rng(0),
@@ -287,7 +287,7 @@ class TestEHVIAcquisition:
     def test_dominated_region_scores_near_zero(self) -> None:
         """Candidate well dominated by Pareto front has near-zero EHVI."""
         arc = _archive([1.0, 1.0])
-        af = EHVIAcquisition(
+        af = EHVI(
             n_samples=64,
             reference_point=[3.0, 3.0],
             rng=np.random.default_rng(0),
@@ -301,7 +301,7 @@ class TestEHVIAcquisition:
     def test_improving_candidate_positive_ehvi(self) -> None:
         """Candidate that is likely to improve HV has positive EHVI."""
         arc = _archive([2.0, 2.0])
-        af = EHVIAcquisition(
+        af = EHVI(
             n_samples=128,
             reference_point=[4.0, 4.0],
             rng=np.random.default_rng(0),
@@ -315,7 +315,7 @@ class TestEHVIAcquisition:
     def test_better_candidate_scores_higher(self) -> None:
         """Candidate closer to ideal point has higher EHVI."""
         arc = _archive([2.0, 2.0])
-        af = EHVIAcquisition(
+        af = EHVI(
             n_samples=256,
             reference_point=[4.0, 4.0],
             rng=np.random.default_rng(0),
@@ -330,7 +330,7 @@ class TestEHVIAcquisition:
 
     def test_auto_reference_point(self) -> None:
         arc = _archive([1.0, 3.0], [3.0, 1.0])
-        af = EHVIAcquisition(n_samples=16, rng=np.random.default_rng(0))
+        af = EHVI(n_samples=16, rng=np.random.default_rng(0))
         _, ref, _ = af.compute_reference(arc)
         assert np.all(ref > arc.f.max(axis=0))
 
@@ -340,7 +340,7 @@ class TestEHVIAcquisition:
         pred = objective_prediction(value=[[0.5, 0.5]], std=[[0.1, 0.1]])
         ref_pt = [3.0, 3.0]
         for n in [16, 128]:
-            af = EHVIAcquisition(
+            af = EHVI(
                 n_samples=n,
                 reference_point=ref_pt,
                 rng=np.random.default_rng(0),
@@ -359,7 +359,7 @@ class TestParEGODirectionSensitivity:
 
     def test_z_star_is_negated_max_under_maximize_direction(self) -> None:
         arc = _archive([1.0, 5.0], [3.0, 2.0], [0.5, 4.0])
-        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        af = ParEGO(rng=np.random.default_rng(0))
         z_star, _, _ = af.prepare(
             arc, direction=[1.0, 1.0], **acquisition_call_arguments()
         )
@@ -369,7 +369,7 @@ class TestParEGODirectionSensitivity:
     def test_z_star_is_raw_min_under_minimize_direction(self) -> None:
         """direction=-1 is a no-op; z_star equals the raw archive minimum."""
         arc = _archive([1.0, 5.0], [3.0, 2.0], [0.5, 4.0])
-        af = ParEGOAcquisition(rng=np.random.default_rng(0))
+        af = ParEGO(rng=np.random.default_rng(0))
         z_star, _, _ = af.compute_reference(arc)
         np.testing.assert_array_almost_equal(z_star, arc.f.min(axis=0))
 
@@ -379,7 +379,7 @@ class TestSMSEGODirectionSensitivity:
 
     def test_maximize_prefers_larger_predicted_values(self) -> None:
         arc = _archive([1.0, 1.0])
-        af = SMSEGOAcquisition(reference_point=[0.0, 0.0])
+        af = SMSEGO(reference_point=[0.0, 0.0])
         pred_better = objective_prediction(value=[[3.0, 3.0]], std=[[0.01, 0.01]])
         pred_worse = objective_prediction(value=[[1.5, 1.5]], std=[[0.01, 0.01]])
         s_better = score_in_direction(af, pred_better, [1.0, 1.0], arc)
@@ -392,7 +392,7 @@ class TestEHVIDirectionSensitivity:
 
     def test_maximize_prefers_larger_predicted_values(self) -> None:
         arc = _archive([1.0, 1.0])
-        af = EHVIAcquisition(
+        af = EHVI(
             n_samples=128,
             reference_point=[0.0, 0.0],
             rng=np.random.default_rng(0),
@@ -410,9 +410,9 @@ def test_moo_acquisition_references_ignore_infinite_archive_rows() -> None:
     )
     finite_only = _archive([1.0, 2.0], [3.0, 4.0], [2.0, 1.0])
     for factory in (
-        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
-        lambda: EHVIAcquisition(n_samples=4, rng=np.random.default_rng(0)),
-        lambda: SMSEGOAcquisition(),
+        lambda: ParEGO(rng=np.random.default_rng(0)),
+        lambda: EHVI(n_samples=4, rng=np.random.default_rng(0)),
+        lambda: SMSEGO(),
     ):
         reference_infinite = factory().compute_reference(with_infinities)
         reference_finite = factory().compute_reference(finite_only)
@@ -423,9 +423,9 @@ def test_moo_acquisition_references_ignore_infinite_archive_rows() -> None:
 @pytest.mark.parametrize(
     "factory",
     (
-        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
-        lambda: EHVIAcquisition(n_samples=4, rng=np.random.default_rng(0)),
-        lambda: SMSEGOAcquisition(),
+        lambda: ParEGO(rng=np.random.default_rng(0)),
+        lambda: EHVI(n_samples=4, rng=np.random.default_rng(0)),
+        lambda: SMSEGO(),
     ),
 )
 def test_moo_acquisition_refuses_archive_with_only_infinite_objectives(factory) -> None:
@@ -482,7 +482,7 @@ def test_parego_ignores_infeasible_archive_objectives() -> None:
     )
 
     def evaluate(archive):
-        acquisition = ParEGOAcquisition(rng=np.random.default_rng(0))
+        acquisition = ParEGO(rng=np.random.default_rng(0))
         with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
             reference = acquisition.compute_reference(archive)
             scores = acquisition.score(prediction, reference)
@@ -505,7 +505,7 @@ def test_parego_returns_none_and_ones_when_no_row_is_feasible() -> None:
         value=np.array([[1.5, 1.5], [3.0, 3.0]]),
         std=np.array([[0.2, 0.2], [0.2, 0.2]]),
     )
-    acquisition = ParEGOAcquisition(rng=np.random.default_rng(0))
+    acquisition = ParEGO(rng=np.random.default_rng(0))
     with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
         reference = acquisition.compute_reference(archive)
         scores = acquisition.score(prediction, reference)
@@ -516,10 +516,10 @@ def test_parego_returns_none_and_ones_when_no_row_is_feasible() -> None:
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: EHVIAcquisition(
+        lambda: EHVI(
             n_samples=32, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
         ),
-        lambda: SMSEGOAcquisition(reference_point=[4.0, 4.0]),
+        lambda: SMSEGO(reference_point=[4.0, 4.0]),
     ],
 )
 def test_fixed_reference_hypervolume_acquisitions_ignore_infeasible_rows(
@@ -559,8 +559,8 @@ def test_fixed_reference_hypervolume_acquisitions_ignore_infeasible_rows(
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: EHVIAcquisition(n_samples=32, rng=np.random.default_rng(0)),
-        lambda: SMSEGOAcquisition(),
+        lambda: EHVI(n_samples=32, rng=np.random.default_rng(0)),
+        lambda: SMSEGO(),
     ],
 )
 def test_auto_reference_point_uses_all_rows_and_pareto_uses_feasible_rows(
@@ -583,10 +583,10 @@ def test_auto_reference_point_uses_all_rows_and_pareto_uses_feasible_rows(
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: EHVIAcquisition(
+        lambda: EHVI(
             n_samples=32, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
         ),
-        lambda: SMSEGOAcquisition(reference_point=[3.0, 3.0]),
+        lambda: SMSEGO(reference_point=[3.0, 3.0]),
     ],
 )
 def test_supplied_reference_point_is_preserved(factory) -> None:
@@ -598,17 +598,17 @@ def test_supplied_reference_point_is_preserved(factory) -> None:
     with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
         reference = acquisition.compute_reference(archive)
     assert reference is not None
-    expected = [4.0, 4.0] if isinstance(acquisition, EHVIAcquisition) else [3.0, 3.0]
+    expected = [4.0, 4.0] if isinstance(acquisition, EHVI) else [3.0, 3.0]
     np.testing.assert_allclose(reference[1], expected)
 
 
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: EHVIAcquisition(
+        lambda: EHVI(
             n_samples=16, reference_point=[5.0, 5.0], rng=np.random.default_rng(0)
         ),
-        lambda: SMSEGOAcquisition(reference_point=[5.0, 5.0]),
+        lambda: SMSEGO(reference_point=[5.0, 5.0]),
     ],
 )
 def test_hypervolume_acquisitions_return_ones_without_feasible_rows(factory) -> None:
@@ -629,11 +629,11 @@ def test_hypervolume_acquisitions_return_ones_without_feasible_rows(factory) -> 
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: EHVIAcquisition(
+        lambda: EHVI(
             n_samples=16, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
         ),
-        lambda: SMSEGOAcquisition(reference_point=[4.0, 4.0]),
-        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+        lambda: SMSEGO(reference_point=[4.0, 4.0]),
+        lambda: ParEGO(rng=np.random.default_rng(0)),
     ],
 )
 def test_reported_moo_reference_example_warns_unbound_and_binds_in_standalone(
@@ -650,9 +650,7 @@ def test_reported_moo_reference_example_warns_unbound_and_binds_in_standalone(
         unbound = acquisition.compute_reference(archive, rng=np.random.default_rng(0))
     assert len(caught) == 1
     assert unbound is not None
-    expected = (
-        [1.0, 1.0] if isinstance(acquisition, ParEGOAcquisition) else [[1.0, 1.0]]
-    )
+    expected = [1.0, 1.0] if isinstance(acquisition, ParEGO) else [[1.0, 1.0]]
     np.testing.assert_allclose(unbound[0], expected)
 
     with (
@@ -669,9 +667,9 @@ def test_reported_moo_reference_example_warns_unbound_and_binds_in_standalone(
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: EHVIAcquisition(n_samples=16, rng=np.random.default_rng(0)),
-        lambda: SMSEGOAcquisition(),
-        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+        lambda: EHVI(n_samples=16, rng=np.random.default_rng(0)),
+        lambda: SMSEGO(),
+        lambda: ParEGO(rng=np.random.default_rng(0)),
     ],
 )
 def test_moo_acquisitions_zero_nonfinite_prediction_without_feasible_rows(

@@ -25,22 +25,22 @@ from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
 )
-from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
-from saealib.evaluators import EvaluationResult
+from saealib.core import Position
+from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ConfigurationError
 from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackBuilder,
-    MixedFeedback,
+    Mixed,
     NoFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
+    Predicted,
+    TrueOnly,
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.registry import build, to_spec
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _problem(n_obj: int = 1) -> Problem:
@@ -78,7 +78,7 @@ def _population() -> Population:
 
 def _prediction() -> SurrogatePrediction:
     return SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[4.0], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[4.0], [6.0]]))}
     )
 
 
@@ -101,7 +101,7 @@ def test_the_feedback_base_carries_its_role() -> None:
     carried = roles_of(FeedbackBuilder)
     assert [role.name for role in carried] == ["feedback"]
     assert [method.name for method in carried[0].methods] == ["build"]
-    for builder in (TrueOnlyFeedback(), MixedFeedback(), ComparatorWorstFallback()):
+    for builder in (TrueOnly(), Mixed(), ComparatorWorstFallback()):
         assert roles_of(type(builder))[0].name == "feedback"
 
 
@@ -132,7 +132,7 @@ def test_an_unbound_builder_reads_the_problem_it_is_given() -> None:
         np.empty((1, 0)),
         candidate_ids=np.array([10], dtype=np.int64),
     )
-    builder = TrueOnlyFeedback()
+    builder = TrueOnly()
     unbound = builder.build(
         candidates, None, evaluation, np.array([10]), _problem(), **_borrowed()
     )
@@ -150,30 +150,26 @@ def test_an_unbound_builder_reads_the_problem_it_is_given() -> None:
 def test_an_unbound_builder_without_a_problem_raises() -> None:
     candidates = _population()
     with pytest.raises(ConfigurationError) as true_only:
-        TrueOnlyFeedback().build(candidates, None, None, [], **_borrowed())
+        TrueOnly().build(candidates, None, None, [], **_borrowed())
     assert true_only.value.code == "component_unbound"
     with pytest.raises(ConfigurationError) as empty:
         NoFeedback().build(candidates, None, None, [], **_borrowed())
     assert empty.value.code == "component_unbound"
     with pytest.raises(ConfigurationError) as mixed:
-        MixedFeedback().build(candidates, None, None, [], **_borrowed())
+        Mixed().build(candidates, None, None, [], **_borrowed())
     assert mixed.value.code == "component_unbound"
 
 
 def test_predicted_feedback_marks_rows_unevaluated() -> None:
     candidates = _population()
-    predicted = PredictedFeedback().build(
-        candidates, _prediction(), None, [], **_borrowed()
-    )
+    predicted = Predicted().build(candidates, _prediction(), None, [], **_borrowed())
     assert not np.any(predicted.evaluated_mask)
     np.testing.assert_array_equal(predicted.source, [1, 1])
 
 
 def test_predicted_feedback_and_the_evaluation_width_need_no_problem() -> None:
     candidates = _population()
-    predicted = PredictedFeedback().build(
-        candidates, _prediction(), None, [], **_borrowed()
-    )
+    predicted = Predicted().build(candidates, _prediction(), None, [], **_borrowed())
     np.testing.assert_array_equal(predicted.f, [[4.0], [6.0]])
     batch = ObservationBatch(
         schema=ObservationSchema(objective_count=1),
@@ -189,7 +185,7 @@ def test_predicted_feedback_and_the_evaluation_width_need_no_problem() -> None:
             ]
         ),
     )
-    width = MixedFeedback().build(candidates, None, batch, [], **_borrowed())
+    width = Mixed().build(candidates, None, batch, [], **_borrowed())
     assert width.f[0, 0] == pytest.approx(4.0)
     assert np.isnan(width.f[1, 0])
     evaluation = EvaluationResult(
@@ -197,7 +193,7 @@ def test_predicted_feedback_and_the_evaluation_width_need_no_problem() -> None:
         np.empty((1, 0)),
         candidate_ids=np.array([10], dtype=np.int64),
     )
-    mixed = MixedFeedback().build(
+    mixed = Mixed().build(
         candidates, _prediction(), evaluation, np.array([10]), **_borrowed()
     )
     np.testing.assert_array_equal(mixed.f, [[4.0], [6.0]])
@@ -208,9 +204,9 @@ def test_the_fallback_borrows_the_population_and_comparator_it_is_given() -> Non
     population = _population()
     population.update_rows(np.array([0, 1]), {"f": np.array([[1.0], [3.0]])})
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
+        {"objective": PredictedQuantity(np.array([[1.0], [np.nan]]))}
     )
-    builder = ComparatorWorstFallback(MixedFeedback())
+    builder = ComparatorWorstFallback(Mixed())
     borrowed = _borrowed(population)
     result = builder.build(candidates, prediction, None, [], _problem(), **borrowed)
     np.testing.assert_array_equal(result.source, [1, 2])
@@ -259,7 +255,7 @@ def test_a_renamed_role_parameter_is_refused() -> None:
 
 
 def test_an_override_with_trailing_kwargs_is_accepted() -> None:
-    class Trailing(TrueOnlyFeedback):
+    class Trailing(TrueOnly):
         def build(
             self,
             candidates,
@@ -289,11 +285,11 @@ def test_an_override_with_trailing_kwargs_is_accepted() -> None:
 
 def test_a_builder_copy_pickles_and_serializes() -> None:
     builders = [
-        TrueOnlyFeedback(),
-        MixedFeedback(),
+        TrueOnly(),
+        Mixed(),
         NoFeedback(),
-        PredictedFeedback(),
-        ComparatorWorstFallback(MixedFeedback()),
+        Predicted(),
+        ComparatorWorstFallback(Mixed()),
     ]
     for builder in builders:
         spec = to_spec(builder)

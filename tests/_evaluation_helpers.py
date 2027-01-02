@@ -4,13 +4,13 @@ from typing import Any
 
 from _support.sticky import StickyDict, StickyList
 
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
     Evaluator,
-    SerialEvaluator,
+    Serial,
 )
 from saealib.problem import Problem
 
@@ -25,7 +25,7 @@ class _Evaluator(Evaluator):
         self.completion_order: list[int] = StickyList([])
 
     def evaluate_batch(self, x, problem):
-        return SerialEvaluator().evaluate_batch(x, problem)
+        return Serial().evaluate_batch(x, problem)
 
     def submit(self, request: EvaluationRequest, problem: Problem):
         self.submitted.append(request)
@@ -55,7 +55,7 @@ class _Evaluator(Evaluator):
             return []
         update = self.delivered.get(request_id)
         if update is None:
-            result = SerialEvaluator().evaluate_request(request, problem)
+            result = Serial().evaluate_request(request, problem)
             result.candidate_ids = request.candidate_ids
             result.__post_init__()
             update = EvaluationUpdate(
@@ -108,7 +108,7 @@ class _ControlledEvaluator(_Evaluator):
             self.release_all or request_id in self.released_request_ids
         ):
             return []
-        result = SerialEvaluator().evaluate_request(request, problem)
+        result = Serial().evaluate_request(request, problem)
         result.candidate_ids = request.candidate_ids
         result.__post_init__()
         update = EvaluationUpdate(

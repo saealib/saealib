@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterSpec,
@@ -214,7 +215,7 @@ _GAP_FRACTIONS = (0.25, 0.5, 0.75)
 
 def _missing_intervals_message(cls: type) -> str:
     return (
-        f"{cls.__name__} overrides violation_from_value() but does not define "
+        f"{_component_name(cls)} overrides violation_from_value() but does not define "
         "feasible_intervals(). Add feasible_intervals() to the class, returning "
         "the feasible values of g(x) as closed intervals:\n\n"
         "    def feasible_intervals(self) -> tuple[tuple[float, float], ...]:\n"
@@ -253,12 +254,12 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
         raw_items = tuple(raw_result)
     except TypeError as error:
         raise ValidationError(
-            f"{cls.__name__}.feasible_intervals() must return a sequence of "
-            f"(lower, upper) pairs, not {type(raw_result).__name__}"
+            f"{_component_name(cls)}.feasible_intervals() must return a sequence of "
+            f"(lower, upper) pairs, not {_component_name(raw_result)}"
         ) from error
     if not raw_items:
         raise ValidationError(
-            f"{cls.__name__}.feasible_intervals() returned no intervals; the "
+            f"{_component_name(cls)}.feasible_intervals() returned no intervals; the "
             "feasible values must be stated as at least one closed interval"
         )
     checked: list[tuple[float, float]] = []
@@ -267,24 +268,25 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
             lower_raw, upper_raw = item
         except (TypeError, ValueError) as error:
             raise ValidationError(
-                f"{cls.__name__}.feasible_intervals() returned {item!r}; every "
+                f"{_component_name(cls)}.feasible_intervals() returned {item!r}; every "
                 "entry must be a (lower, upper) pair"
             ) from error
         try:
             lower, upper = float(lower_raw), float(upper_raw)
         except (TypeError, ValueError) as error:
             raise ValidationError(
-                f"{cls.__name__}.feasible_intervals() returned {item!r}; both "
+                f"{_component_name(cls)}.feasible_intervals() returned {item!r}; both "
                 "ends must be numbers"
             ) from error
         if math.isnan(lower) or math.isnan(upper):
             raise ValidationError(
-                f"{cls.__name__}.feasible_intervals() returned NaN in "
+                f"{_component_name(cls)}.feasible_intervals() returned NaN in "
                 f"({lower}, {upper})"
             )
         if lower > upper:
             raise ValidationError(
-                f"{cls.__name__}.feasible_intervals() returned ({lower}, {upper}) "
+                f"{_component_name(cls)}.feasible_intervals() "
+                f"returned ({lower}, {upper}) "
                 "with lower greater than upper"
             )
         checked.append((lower, upper))
@@ -292,7 +294,7 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
     for first, second in pairwise(checked):
         if second[0] <= first[1]:
             raise ValidationError(
-                f"{cls.__name__}.feasible_intervals() returned overlapping or "
+                f"{_component_name(cls)}.feasible_intervals() returned overlapping or "
                 f"touching intervals ({first[0]}, {first[1]}) and "
                 f"({second[0]}, {second[1]})"
             )
@@ -331,7 +333,7 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
         inside = any(lower <= g <= upper for lower, upper in checked)
         if zero != inside:
             raise ValidationError(
-                f"{cls.__name__}.violation_from_value({g!r}) and "
+                f"{_component_name(cls)}.violation_from_value({g!r}) and "
                 "feasible_intervals() disagree at g="
                 f"{g!r}: violation_from_value returns "
                 f"{'0' if zero else 'a nonzero value'}, while feasible_intervals() "
@@ -458,7 +460,7 @@ def _best_feasible_row(
     direction: np.ndarray,
 ) -> int | None:
     """Return the best feasible row inside the bounds, or None."""
-    from saealib.population.population import IN_BOUNDS_COLUMN
+    from saealib.population._population import IN_BOUNDS_COLUMN
 
     mask = _feasible_rows(collection, constraints)
     if IN_BOUNDS_COLUMN in getattr(collection, "schema", {}):
@@ -471,13 +473,14 @@ def _best_feasible_row(
     return int(feasible[int(np.argmax(scores))])
 
 
-@register()
+@register("problem.ViolationAggregator")
 class ViolationAggregator(Component):
     """Aggregate per-constraint violations into one value per row.
 
     The default aggregates by summing every constraint's violation.  Subclass
     it and override :meth:`aggregate`, or pass a plain function
-    ``f(violations, x, g)`` to :class:`~saealib.Optimizer`.
+    ``f(violations, x, g)`` to
+    :class:`~saealib.execution.optimizer.Optimizer`.
     """
 
     def aggregate(
@@ -514,7 +517,7 @@ class ViolationAggregator(Component):
 
     def _criterion_key(self) -> tuple:
         """Return a hashable key of this aggregator's type and parameters."""
-        from saealib.comparators.rules import _value_key
+        from saealib.comparator.constraint_rule import _value_key
 
         kind = type(self)
         parameters = []

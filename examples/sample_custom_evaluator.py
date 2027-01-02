@@ -12,31 +12,13 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from opfunu.cec_based import cec2015
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    EvaluationResult,
-    Evaluator,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MutationUniform,
-    Optimizer,
-    Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
-    max_fe,
-)
+import saealib as sl
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate").setLevel(logging.CRITICAL)
 
 
-class ParallelEvaluator(Evaluator):
+class ParallelEvaluator(sl.evaluator.Evaluator):
     """Evaluate a batch of candidates concurrently with a thread pool.
 
     Parameters
@@ -48,7 +30,9 @@ class ParallelEvaluator(Evaluator):
     def __init__(self, max_workers: int | None = None):
         self.max_workers = max_workers
 
-    def evaluate_batch(self, x: np.ndarray, problem: Problem) -> EvaluationResult:
+    def evaluate_batch(
+        self, x: np.ndarray, problem: sl.Problem
+    ) -> sl.evaluator.EvaluationResult:
         """Evaluate every row of ``x`` in parallel, preserving input order."""
         x = np.atleast_2d(np.asarray(getattr(x, "array", x), dtype=float))
         n = len(x)
@@ -63,7 +47,7 @@ class ParallelEvaluator(Evaluator):
                 f[i] = f_i
                 g[i] = g_i
 
-        return EvaluationResult(f=f, g=g)
+        return sl.evaluator.EvaluationResult(f=f, g=g)
 
 
 def main():
@@ -79,7 +63,7 @@ def main():
     # benchmark function
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -87,27 +71,28 @@ def main():
         lb=lb,
         ub=ub,
     )
-    initializer = LHSInitializer(
+    initializer = sl.initializer.LHS(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
     )
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+    algorithm = sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob_var=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = Termination(max_fe(200 * dim))
-    surrogate = RBFSurrogate(kernel=GaussianKernel())
-    strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
+    surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,
         termination=termination,
-        surrogate=LocalSurrogateManager(
-            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        surrogate=sl.surrogate.manager.Local(
+            surrogate,
+            training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn),
         ),
         strategy=strategy,
     )

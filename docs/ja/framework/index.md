@@ -7,13 +7,13 @@ page_type: entry
 # Framework
 
 saealibのフレームワークは、`Optimizer`のコンポーネントツリーから実行を作り、`Runtime`で進めます。
-コンポーネントは子を通常の属性として保持し、ランタイムが各コンポーネントに乱数ストリームと問題を結び付け、構成を準備し、ステップ間のコミットポイントで要求された変更を適用します。
+コンポーネントは子を通常の属性として保持し、ランタイムが各コンポーネントに乱数ストリームと問題を結び付け、構成を準備し、ステップ間の{term}`コミットポイント <commit point>`で要求された変更を適用します。
 
 ## 概念ページ
 
-コンポーネントは`Component`を継承し、基底クラスのロールメソッドを実装します。
+コンポーネントは`Component`を継承し、基底クラスの{term}`ロール <role>`メソッドを実装します。
 `rng`、`problem`、`pending`、`progress`、`shared`、`archives`は予約済み属性で、実行が供給します。
-ランタイムは1ステップずつ実行し、`OptimizationState`の観測を公開し、次のコミットポイント向けに登録されたコマンド、コントローラー、遷移を評価します。
+ランタイムは1ステップずつ実行し、`OptimizationState`の{term}`観測 <observation>`を公開し、次のコミットポイント向けに登録されたコマンド、コントローラー、遷移を評価します。
 
 次のページで、拡張時に必要な概念を責務ごとに説明します。
 
@@ -23,7 +23,7 @@ saealibのフレームワークは、`Optimizer`のコンポーネントツリ�
 :::{grid-item-card} {fa}`puzzle-piece;sd-mr-1` Component
 :link: component
 :link-type: doc
-コンポーネント基底クラス、ロール、実行時パラメータ、保留中の変更。
+コンポーネント基底クラス、ロール、実行時パラメータ、{term}`保留中の変更 <pending>`。
 :::
 
 :::{grid-item-card} {fa}`microchip;sd-mr-1` Runtime
@@ -41,7 +41,7 @@ Runtimeのステップ、観測、コールバック、コントローラー、�
 :::{grid-item-card} {fa}`square-root-variable;sd-mr-1` SearchSpace
 :link: ../concepts/problem_and_ranking/search_space
 :link-type: doc
-候補表現、サービス、FeatureEncoderの境界。
+候補{term}`表現 <representation>`、サービス、FeatureEncoderの境界。
 :::
 
 :::{grid-item-card} {fa}`comment-dots;sd-mr-1` Feedback
@@ -53,7 +53,7 @@ Runtimeのステップ、観測、コールバック、コントローラー、�
 :::{grid-item-card} {fa}`database;sd-mr-1` OptimizationState
 :link: ../concepts/observation_and_state/optimization_state
 :link-type: doc
-各ステップで公開される観測と確認に必要な値。
+各ステップで{term}`公開 <publication>`される観測と確認に必要な値。
 :::
 
 ::::
@@ -61,8 +61,8 @@ Runtimeのステップ、観測、コールバック、コントローラー、�
 ## 実行フロー
 
 `Optimizer.create_runtime()`はオプティマイザーをコピーして準備し、省略されたコンポーネントを補完して`Runtime`を返します。
-各`step()`は1回の提案と評価のサイクルを進めます。`iterate()`は前進する各観測を返し、`run()`は終了まで進め、`result()`は`Result`を返します。
-ステップ間のコミットポイントは、パラメータ書き込み、コンポーネント置換、コントローラー、置換時の遷移を適用し、構成が変わればバインディングバージョンを公開します。
+各`step()`は1回の{term}`提案 <propose>`と評価のサイクルを進めます。`iterate()`は前進する各観測を返し、`run()`は終了まで進め、`result()`は`Result`を返します。
+ステップ間のコミットポイントは、パラメータ書き込み、コンポーネント置換、コントローラー、置換時の遷移を適用し、構成が変われば{term}`バインディング <binding>`バージョンを公開します。
 
 状態境界は[OptimizationState](../concepts/observation_and_state/optimization_state.md)と[Runtime](runtime.md)で、候補表現と観測の境界は[SearchSpace](../concepts/problem_and_ranking/search_space.md)と[Feedback](../concepts/observation_and_state/feedback.md)で説明します。
 

@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from saealib import max_fe
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.experiment import (
     AlgorithmEntry,
@@ -10,6 +11,7 @@ from saealib.experiment import (
     TrialSpec,
     build_termination,
 )
+from saealib.registry import _REGISTRY, register
 
 PROBLEM_SOURCE = """
 import numpy as np
@@ -33,7 +35,7 @@ algorithms:
 seeds: [0, 1]
 termination: {max_fe: 60}
 output_dir: ./results
-history_channels: [summary]
+record: [summary]
 """
 
 
@@ -62,6 +64,45 @@ def test_to_yaml_round_trips(experiment_dir):
     written = config.to_yaml(experiment_dir / "copy.yaml")
 
     assert ExperimentConfig.from_yaml(written) == config
+    text = written.read_text(encoding="utf-8")
+    assert "record:" in text
+    assert "history_channels:" not in text
+
+
+def test_saved_config_with_history_channels_key_loads_the_record(tmp_path):
+    (tmp_path / "problems").mkdir()
+    (tmp_path / "problems" / "sphere.py").write_text(PROBLEM_SOURCE, encoding="utf-8")
+    path = tmp_path / "old.yaml"
+    path.write_text(
+        CONFIG_SOURCE.replace(
+            "record: [summary]", "history_channels: [front, summary]"
+        ),
+        encoding="utf-8",
+    )
+
+    config = ExperimentConfig.from_yaml(path)
+
+    assert config.record == ("front", "summary")
+
+
+def test_config_with_history_channels_and_record_is_refused(tmp_path):
+    (tmp_path / "problems").mkdir()
+    (tmp_path / "problems" / "sphere.py").write_text(PROBLEM_SOURCE, encoding="utf-8")
+    path = tmp_path / "both.yaml"
+    path.write_text(
+        CONFIG_SOURCE.replace(
+            "record: [summary]",
+            "record: [summary]\nhistory_channels: [front]",
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError) as raised:
+        ExperimentConfig.from_yaml(path)
+
+    message = str(raised.value)
+    assert "history_channels" in message
+    assert "record" in message
 
 
 def test_to_yaml_adds_the_suffix_and_writes_relative_paths(experiment_dir):
@@ -243,19 +284,19 @@ def test_algorithm_path_cannot_escape_its_problem_directory(tmp_path):
         )
 
 
-def test_invalid_channel_and_worker_count_are_rejected(tmp_path):
-    with pytest.raises(ValidationError, match="channel") as channel_error:
+def test_invalid_table_and_worker_count_are_rejected(tmp_path):
+    with pytest.raises(ValidationError, match="table") as table_error:
         ExperimentConfig(
             problems=(tmp_path / "a.py",),
             algorithms=(AlgorithmEntry("ga"),),
             seeds=(0,),
             output_dir=tmp_path / "out",
-            history_channels=("nope",),
+            record=("nope",),
         )
     assert (
-        "Accepted history channels: decision_candidates, evaluation, front, "
+        "Accepted history tables: decision_candidates, evaluation, front, "
         "population, summary, surrogate_accuracy"
-    ) in str(channel_error.value)
+    ) in str(table_error.value)
     with pytest.raises(ValidationError, match="n_workers"):
         ExperimentConfig(
             problems=(tmp_path / "a.py",),
@@ -294,6 +335,23 @@ def test_build_termination_combines_conditions_with_or():
     assert len(termination.conditions) == 2
     with pytest.raises(ValidationError, match="at least one"):
         build_termination({})
+
+
+def test_build_termination_keeps_registered_and_dotted_condition_names():
+    name = "ExperimentConfiguredBudget"
+    try:
+        register(name)(max_fe)
+        terminations = (
+            build_termination({name: 12}),
+            build_termination({"saealib.max_fe": 12}),
+            build_termination({"termination.max_fe": 12}),
+        )
+    finally:
+        _REGISTRY.pop(name, None)
+
+    for termination in terminations:
+        assert len(termination.conditions) == 1
+        assert getattr(termination.conditions[0], "value") == 12
 
 
 def test_build_optimizer_applies_the_configured_termination(experiment_dir):

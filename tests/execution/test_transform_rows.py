@@ -15,31 +15,37 @@ from _support.transform_probes import (
 )
 
 from saealib import (
-    ExpectedImprovement,
-    IndividualBasedStrategy,
-    KNNObjectiveSet,
-    LHSInitializer,
-    MeanPrediction,
     Optimizer,
-    ParEGOAcquisition,
     Problem,
-    RBFSurrogate,
-    SklearnGPRSurrogate,
     max_fe,
 )
-from saealib.acquisition import WinRateAcquisition
+from saealib.acquisition import (
+    ExpectedImprovement,
+    MeanPrediction,
+    ParEGO,
+    WinRate,
+)
+from saealib.initializer import LHS
+from saealib.strategy import IndividualBased
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
+    RBF,
     ComparisonSurrogate,
-    GaussianKernel,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseComparisonSet,
-    PairwiseSurrogateManager,
-    SurrogateManager,
+    SklearnGPR,
     SurrogatePrediction,
 )
-from saealib.transforms import RangeScaling
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+    Pairwise,
+    SurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import (
+    ArchiveObjective,
+    KNNObjective,
+    PairwiseComparison,
+)
+from saealib.transform import RangeScaling
 
 SCALE = np.array([3.0, 1.0])
 COUNTED: list[np.ndarray] = []
@@ -72,7 +78,7 @@ def test_encoded_neighbours_are_measured_on_the_whole_archive(
     surrogate = ProbeSurrogate().with_transform(x=RangeScaling())
     strategy, x = _run(
         checked_runtime,
-        LocalSurrogateManager(surrogate, KNNObjectiveSet(3)),
+        Local(surrogate, KNNObjective(3)),
         feature_encoder=ScalingEncoder(SCALE),
     )
     everywhere = _to_range(x[:12], x[:12])
@@ -89,10 +95,10 @@ class _Pairs(ProbeSurrogate, ComparisonSurrogate):
 def test_both_halves_of_an_encoded_pair_share_one_scale(checked_runtime: Any) -> None:
     strategy, x = _run(
         checked_runtime,
-        PairwiseSurrogateManager(
-            _Pairs().with_transform(x=RangeScaling()), PairwiseComparisonSet(n_pairs=5)
+        Pairwise(
+            _Pairs().with_transform(x=RangeScaling()), PairwiseComparison(n_pairs=5)
         ),
-        acquisition=WinRateAcquisition(),
+        acquisition=WinRate(),
         feature_encoder=ScalingEncoder(SCALE),
     )
     surrogate = strategy.surrogate_manager.surrogate
@@ -128,8 +134,8 @@ def test_only_finite_rows_inside_the_bounds_set_the_scale(
     value: float, checked_runtime: Any
 ) -> None:
     surrogate = ProbeSurrogate().with_transform(x=RangeScaling(), f=RangeScaling())
-    training_set = KNNObjectiveSet(3).with_transform(x=Counted())
-    inner = LocalSurrogateManager(surrogate, training_set)
+    training_set = KNNObjective(3).with_transform(x=Counted())
+    inner = Local(surrogate, training_set)
     strategy, x = _run(checked_runtime, _LastRow(inner, value))
     np.testing.assert_array_equal(COUNTED[0], x[:11])
     everywhere = _to_range(x[:11], x[:11])
@@ -141,9 +147,7 @@ def test_rows_are_measured_and_encoded_once_in_a_call(checked_runtime: Any) -> N
     encoder = ScalingEncoder(SCALE)
     strategy, x = _run(
         checked_runtime,
-        LocalSurrogateManager(
-            ProbeSurrogate(), KNNObjectiveSet(3).with_transform(x=Counted())
-        ),
+        Local(ProbeSurrogate(), KNNObjective(3).with_transform(x=Counted())),
         feature_encoder=encoder,
     )
     fits = len(strategy.surrogate_manager.surrogate.fitted)
@@ -165,7 +169,7 @@ class _FailsOnce(ProbeSurrogate):
 
 def test_nothing_measured_outlives_the_call(checked_runtime: Any) -> None:
     FAILED.clear()
-    manager = GlobalSurrogateManager(_FailsOnce().with_transform(x=Counted()))
+    manager = Global(_FailsOnce().with_transform(x=Counted()))
     optimizer = probe_optimizer(
         manager=manager, acquisition=ProbeAcquisition(), steps=3
     )
@@ -216,9 +220,9 @@ def test_knn_uses_usable_rows_and_measures_the_whole_archive_scale(
     problem, _ = _quarter_problem()
     encoder = ScalingEncoder(SCALE) if encoded else None
     optimizer = probe_optimizer(
-        manager=LocalSurrogateManager(
+        manager=Local(
             ProbeSurrogate().with_transform(x=None, f=None),
-            KNNObjectiveSet(3).with_transform(x=Counted()),
+            KNNObjective(3).with_transform(x=Counted()),
         ),
         problem=problem,
         acquisition=ProbeAcquisition().with_transform(x=None, f=None),
@@ -265,9 +269,9 @@ def test_knn_uses_usable_rows_and_measures_the_whole_archive_scale(
 
 def _gp_with_ei() -> dict[str, Any]:
     return {
-        "strategy": IndividualBasedStrategy(
+        "strategy": IndividualBased(
             0.2,
-            surrogate_manager=GlobalSurrogateManager(SklearnGPRSurrogate()),
+            surrogate_manager=Global(SklearnGPR()),
             acquisition=ExpectedImprovement(xi=0.0),
         )
     }
@@ -275,11 +279,9 @@ def _gp_with_ei() -> dict[str, Any]:
 
 def _local_gp() -> dict[str, Any]:
     return {
-        "strategy": IndividualBasedStrategy(
+        "strategy": IndividualBased(
             0.2,
-            surrogate_manager=LocalSurrogateManager(
-                SklearnGPRSurrogate(), KNNObjectiveSet(6)
-            ),
+            surrogate_manager=Local(SklearnGPR(), KNNObjective(6)),
             acquisition=ExpectedImprovement(xi=0.0),
         )
     }
@@ -287,9 +289,9 @@ def _local_gp() -> dict[str, Any]:
 
 def _rbf() -> dict[str, Any]:
     return {
-        "strategy": IndividualBasedStrategy(
+        "strategy": IndividualBased(
             0.2,
-            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=Global(RBF(Gaussian())),
             acquisition=MeanPrediction(),
         )
     }
@@ -297,10 +299,10 @@ def _rbf() -> dict[str, Any]:
 
 def _parego() -> dict[str, Any]:
     return {
-        "strategy": IndividualBasedStrategy(
+        "strategy": IndividualBased(
             0.2,
-            surrogate_manager=GlobalSurrogateManager(SklearnGPRSurrogate()),
-            acquisition=ParEGOAcquisition(),
+            surrogate_manager=Global(SklearnGPR()),
+            acquisition=ParEGO(),
         )
     }
 
@@ -316,7 +318,7 @@ def _quarter_points(
     problem, size = _quarter_problem(n_obj, x_unit=x_unit, f_unit=f_unit)
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(10, 10, 0),
+        initializer=LHS(10, 10, 0),
         termination=max_fe(24),
         **make(),
     )
@@ -356,7 +358,7 @@ def test_no_valid_archive_row_leaves_data_steps_off(
     checked_runtime: Any,
 ) -> None:
     from saealib.population import Archive, PopulationAttribute
-    from saealib.population.population import IN_BOUNDS_COLUMN
+    from saealib.population._population import IN_BOUNDS_COLUMN
 
     attrs = [
         PopulationAttribute("x", float, (2,)),
@@ -383,9 +385,7 @@ def test_no_valid_archive_row_leaves_data_steps_off(
         IN_BOUNDS_COLUMN, np.array([inside for _, _, inside in rows], dtype=bool)
     )
     surrogate = ProbeSurrogate().with_transform(x=RangeScaling(), f=RangeScaling())
-    manager = LocalSurrogateManager(
-        surrogate, KNNObjectiveSet(2).with_transform(x=RangeScaling())
-    )
+    manager = Local(surrogate, KNNObjective(2).with_transform(x=RangeScaling()))
     candidates = np.array([[10.0, 90.0], [14.0, 0.0]])
     optimizer = probe_optimizer(manager=manager, problem=probe_problem())
     with checked_runtime(optimizer, seed=0) as run:
@@ -405,7 +405,7 @@ def test_a_full_row_objective_set_encodes_the_archive_once_per_fit(
         f=np.array([[0.0], [10.0], [np.inf]]),
     )
     surrogate = ProbeSurrogate().with_transform(x=RangeScaling(), f=None)
-    manager = GlobalSurrogateManager(surrogate, ArchiveObjectiveSet())
+    manager = Global(surrogate, ArchiveObjective())
     optimizer = probe_optimizer(manager=manager, problem=probe_problem())
     with checked_runtime(optimizer, seed=0) as run:
         held = run.optimizer.strategy.surrogate_manager
@@ -417,7 +417,7 @@ def test_a_full_row_objective_set_encodes_the_archive_once_per_fit(
     assert fitted[0][0].shape == (2, 2)
 
 
-class _BuildsTwice(GlobalSurrogateManager):
+class _BuildsTwice(Global):
     predicts = "objective"
     provides_uncertainty = True
 
@@ -464,7 +464,7 @@ class _BuildsTwice(GlobalSurrogateManager):
             shares,
             tuple(writes),
         )
-        if isinstance(self.training_set, KNNObjectiveSet):
+        if isinstance(self.training_set, KNNObjective):
             return SurrogatePrediction.objective(np.full((len(candidates_x), 1), 0.5))
         return super().predict(
             candidates_x,
@@ -480,7 +480,7 @@ class _BuildsTwice(GlobalSurrogateManager):
 @pytest.mark.parametrize("encoded", [False, True], ids=["plain", "encoded"])
 @pytest.mark.parametrize(
     "training_set",
-    [ArchiveObjectiveSet(), KNNObjectiveSet(2)],
+    [ArchiveObjective(), KNNObjective(2)],
     ids=["full", "nearest"],
 )
 def test_two_builds_in_one_manager_call_do_not_share_writable_rows(
@@ -499,7 +499,7 @@ def test_two_builds_in_one_manager_call_do_not_share_writable_rows(
         before, second, shares, writes = held.builds
         fitted = (
             held.surrogate.fitted[-1]
-            if isinstance(training_set, ArchiveObjectiveSet)
+            if isinstance(training_set, ArchiveObjective)
             else None
         )
     np.testing.assert_array_equal(second[0], before[0])
@@ -507,7 +507,7 @@ def test_two_builds_in_one_manager_call_do_not_share_writable_rows(
     np.testing.assert_array_equal(archive.x, raw_x)
     np.testing.assert_array_equal(archive.f, raw_f)
     assert not shares[0]
-    if isinstance(training_set, ArchiveObjectiveSet):
+    if isinstance(training_set, ArchiveObjective):
         assert fitted is not None
         assert writes[0] is True and writes[1] is False
         np.testing.assert_array_equal(fitted[0], before[0])

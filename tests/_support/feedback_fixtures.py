@@ -8,10 +8,13 @@ from typing import Any
 import numpy as np
 
 from _support.sticky import StickyList
-from saealib.feedback import MixedFeedback, TrueOnlyFeedback
+from saealib.feedback import (
+    Mixed,
+    TrueOnly,
+)
 
 
-class RecordingFeedback(MixedFeedback):
+class RecordingFeedback(Mixed):
     def __init__(self) -> None:
         super().__init__()
         self.calls: list[tuple[list[int], list[int]]] = StickyList()
@@ -62,7 +65,7 @@ def slice_feedback(result: Any, index: slice) -> Any:
     )
 
 
-class TransformingFeedback(TrueOnlyFeedback):
+class TransformingFeedback(TrueOnly):
     """Return the feedback a test builds from the successful rows and candidates."""
 
     def __init__(self, transform: Any) -> None:
@@ -92,7 +95,7 @@ class TransformingFeedback(TrueOnlyFeedback):
         return self.transform(result, candidates)
 
 
-class UnknownCandidateFeedback(TrueOnlyFeedback):
+class UnknownCandidateFeedback(TrueOnly):
     """Name a candidate the delivery did not evaluate in every feedback."""
 
     def build(

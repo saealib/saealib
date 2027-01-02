@@ -6,7 +6,7 @@ Tests cover:
 - Problem.n_constraints: with and without constraints
 - Problem.evaluate_constraints: no constraints, single, multiple
 - cv aggregation: sum-of-violations
-- Integration: cv is computed and stored in population/archive via LHSInitializer
+- Integration: cv is computed and stored in population/archive via LHS
 """
 
 import numpy as np

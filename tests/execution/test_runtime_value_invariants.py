@@ -16,40 +16,44 @@ from _support.values import (
 )
 
 from saealib import (
-    GA,
-    PSO,
-    AsyncEvaluator,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    EvaluateAll,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
     InequalityConstraint,
-    Initializer,
-    LHSInitializer,
-    LocalSurrogateManager,
-    MeanPrediction,
-    MutationUniform,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RBFSurrogate,
-    RepeatedEvaluation,
-    SequentialSelection,
-    SerialEvaluator,
     SetParameter,
-    SteadyStateStrategy,
-    TrueOnlyFeedback,
-    TruncationSelection,
-    ViolationAggregator,
     max_gen,
     runtime_parameters,
 )
-from saealib.evaluators import EvaluationResult, JoblibEvaluator
-from saealib.execution.driving import StepStatus
-from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
+    GA,
+    PSO,
+)
+from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll, Repeated
+from saealib.evaluator import (
+    Async,
+    EvaluationResult,
+    Joblib,
+    Serial,
+)
+from saealib.execution.step_status import StepStatus
+from saealib.feedback import OBJECTIVE_SOURCE_CODES, TrueOnly
+from saealib.initializer import LHS, Initializer
+from saealib.mutation import Uniform
+from saealib.parent_selection import Sequential
+from saealib.problem import ViolationAggregator
 from saealib.space import VectorSpace
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    PreSelection,
+    SteadyState,
+)
+from saealib.surrogate import RBF
+from saealib.surrogate.manager import Local
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _sphere(x: Any) -> float:
@@ -98,15 +102,15 @@ def _multi_problem() -> Problem:
 
 def _ga() -> GA:
     return GA(
-        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        MutationUniform(prob_var=0.3),
-        SequentialSelection(),
-        TruncationSelection(),
+        BLXAlpha(prob=0.7, alpha=0.4),
+        Uniform(prob_var=0.3),
+        Sequential(),
+        Truncation(),
     )
 
 
-def _manager() -> LocalSurrogateManager:
-    return LocalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
+def _manager() -> Local:
+    return Local(RBF(kernel=Gaussian()))
 
 
 def _run(
@@ -124,14 +128,14 @@ def _run(
     optimizer = Optimizer(
         wrapped,
         strategy=strategy,
-        initializer=LHSInitializer(6, 3) if initializer is None else initializer,
+        initializer=LHS(6, 3) if initializer is None else initializer,
         termination=max_gen(1) if termination is None else termination,
     )
     verification = Verification()
     with checked_runtime(
         optimizer,
         seed=seed,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
         policy=policy,
         evaluator=evaluator,
@@ -145,9 +149,7 @@ def test_single_objective_serial_run_values_match_truth(checked_runtime) -> None
     verification, runtime = _run(
         checked_runtime,
         _problem(),
-        DirectStrategy(
-            evaluation_planner=EvaluateAll(), feedback_builder=TrueOnlyFeedback()
-        ),
+        Direct(evaluation_planner=EvaluateAll(), feedback=TrueOnly()),
     )
     assert verification.restricted == []
     assert verification.not_applicable == []
@@ -155,7 +157,7 @@ def test_single_objective_serial_run_values_match_truth(checked_runtime) -> None
 
 
 def test_maximization_run_values_match_truth(checked_runtime) -> None:
-    verification, _ = _run(checked_runtime, _problem(direction=1.0), DirectStrategy())
+    verification, _ = _run(checked_runtime, _problem(direction=1.0), Direct())
     assert verification.restricted == []
 
 
@@ -163,35 +165,35 @@ def test_maximization_run_values_match_truth(checked_runtime) -> None:
 def test_constrained_run_values_match_truth(checked_runtime, threshold) -> None:
     problem = _problem(constrained=True)
     problem.constraints[0].threshold = threshold
-    verification, _ = _run(checked_runtime, problem, DirectStrategy())
+    verification, _ = _run(checked_runtime, problem, Direct())
     assert verification.restricted == []
 
 
 def test_multi_objective_front_and_pareto_archive_match_truth(checked_runtime) -> None:
-    verification, _ = _run(checked_runtime, _multi_problem(), DirectStrategy())
+    verification, _ = _run(checked_runtime, _multi_problem(), Direct())
     assert verification.restricted == []
     assert verification.not_applicable == ["history best: multiple objectives"]
 
 
 def test_pso_run_values_match_truth(checked_runtime) -> None:
-    verification, _ = _run(checked_runtime, _problem(), DirectStrategy(algorithm=PSO()))
+    verification, _ = _run(checked_runtime, _problem(), Direct(algorithm=PSO()))
     assert verification.restricted == []
 
 
 def _strategy(name: str) -> Any:
     if name == "direct":
-        return DirectStrategy()
+        return Direct()
     if name == "steady":
-        return SteadyStateStrategy(algorithm=_ga())
+        return SteadyState(algorithm=_ga())
     if name == "individual":
-        return IndividualBasedStrategy(
+        return IndividualBased(
             algorithm=_ga(),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
             evaluation_ratio=0.5,
         )
     if name == "pre_selection":
-        return PreSelectionStrategy(
+        return PreSelection(
             n_candidates=10,
             n_select=3,
             algorithm=_ga(),
@@ -199,7 +201,7 @@ def _strategy(name: str) -> Any:
             acquisition=MeanPrediction(),
         )
     if name == "generation":
-        return GenerationBasedStrategy(
+        return GenerationBased(
             2,
             algorithm=_ga(),
             surrogate_manager=_manager(),
@@ -223,8 +225,8 @@ def test_async_evaluator_run_values_match_truth(checked_runtime) -> None:
     verification, _ = _run(
         checked_runtime,
         _problem(),
-        DirectStrategy(),
-        evaluator=AsyncEvaluator(SerialEvaluator(), max_workers=2),
+        Direct(),
+        evaluator=Async(Serial(), max_workers=2),
     )
     assert verification.restricted == []
 
@@ -255,7 +257,7 @@ def test_warm_start_with_complete_stored_rows_matches_truth(
     verification, _ = _run(
         checked_runtime,
         _problem(),
-        DirectStrategy(),
+        Direct(),
         initializer=_StoredRows(x, f),
         termination=max_gen(generations),
     )
@@ -302,14 +304,14 @@ def test_different_points_with_equal_objectives_stay_in_both_archives(
     points = np.array([[1.0, 0.0], [-1.0, 0.0]])
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(),
+        strategy=Direct(),
         initializer=_StoredRows(points),
         termination=max_gen(0),
     )
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
     ) as runtime:
         runtime.run()
@@ -337,7 +339,7 @@ def test_a_repeated_evaluation_keeps_one_pareto_row_and_history_block(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
     ) as runtime:
         runtime.run()
@@ -346,7 +348,7 @@ def test_a_repeated_evaluation_keeps_one_pareto_row_and_history_block(
         assert np.asarray(archive.get_array("id")[: len(archive)]).tolist() == [0]
         assert np.asarray(pareto.get_array("id")[: len(pareto)]).tolist() == [0]
         history = runtime.histories[0].history
-        summary = history.channel("summary")
+        summary = history.table("summary")
         assert np.all(np.asarray(summary["front_size"]) == 1)
         blocks = history.blocks("front", "f")
         assert blocks
@@ -368,9 +370,9 @@ def test_an_asynchronous_repeated_evaluation_keeps_one_pareto_row(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
-        evaluator=AsyncEvaluator(SerialEvaluator(), max_workers=2),
+        evaluator=Async(Serial(), max_workers=2),
     ) as runtime:
         runtime.run()
         archive = runtime.optimizer.observation.archive
@@ -395,7 +397,7 @@ def test_a_failed_retried_repeated_evaluation_keeps_one_pareto_row(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
@@ -423,8 +425,8 @@ def test_a_changed_aggregator_derives_every_stored_violation_again(
     problem, recorder = recorded_problem(_problem(constrained=True))
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(6, 3),
-        strategy=DirectStrategy(algorithm=PSO()),
+        initializer=LHS(6, 3),
+        strategy=Direct(algorithm=PSO()),
         termination=max_gen(3),
         violation_aggregator=_WeightedSum(1.0),
     )
@@ -432,7 +434,7 @@ def test_a_changed_aggregator_derives_every_stored_violation_again(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
         aggregate=lambda violations, x, g: weight[0] * np.sum(violations, axis=1),
     ) as runtime:
@@ -454,13 +456,13 @@ def test_a_problem_given_only_a_space_is_evaluated_inside_its_bounds(
         direction=np.array([-1.0]),
         space=VectorSpace(2, lb=[1.0, 1.0], ub=[2.0, 2.0]),
     )
-    strategy = DirectStrategy(algorithm=PSO())
+    strategy = Direct(algorithm=PSO())
     _, runtime = _run(checked_runtime, problem, strategy, termination=max_gen(5))
     x = runtime.result().ctx.archive.get_array("x")
     assert np.all((x >= 1.0) & (x <= 2.0))
 
 
-class _NoiseEvaluator(SerialEvaluator):
+class _NoiseEvaluator(Serial):
     """Add a fixed offset to each delivered objective value."""
 
     def evaluate_request(self, request, problem):
@@ -498,7 +500,7 @@ def test_nondeterministic_values_are_matched_without_new_calls(checked_runtime) 
     verification, runtime = _run(
         checked_runtime,
         problem,
-        DirectStrategy(),
+        Direct(),
         policy=ValuePolicy(nondeterministic=True),
         termination=max_gen(1),
     )
@@ -512,7 +514,7 @@ def test_noise_restriction_is_reported(checked_runtime) -> None:
     verification, _ = _run(
         checked_runtime,
         _problem(),
-        DirectStrategy(),
+        Direct(),
         policy=ValuePolicy(noise=True),
         evaluator=_NoiseEvaluator(),
         termination=max_gen(1),
@@ -546,10 +548,10 @@ def test_partial_failure_skips_failed_row_and_keeps_others(checked_runtime) -> N
         verification, _ = _run(
             checked_runtime,
             problem,
-            DirectStrategy(),
+            Direct(),
             initializer=_StoredRows(x),
             termination=max_gen(0),
-            evaluator=SerialEvaluator(on_failure="skip"),
+            evaluator=Serial(on_failure="skip"),
         )
     assert verification.restricted == ["failure: fe bounded below by recorded calls"]
 
@@ -558,8 +560,8 @@ def test_body_exception_is_not_replaced_by_value_checks(checked_runtime) -> None
     wrapped, recorder = recorded_problem(_problem())
     optimizer = Optimizer(
         wrapped,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(6, 3),
+        strategy=Direct(),
+        initializer=LHS(6, 3),
         termination=max_gen(1),
     )
     with (
@@ -567,7 +569,7 @@ def test_body_exception_is_not_replaced_by_value_checks(checked_runtime) -> None
         checked_runtime(
             optimizer,
             seed=0,
-            history_channels=("summary", "front"),
+            record=("summary", "front"),
             recorder=recorder,
         ),
     ):
@@ -592,7 +594,7 @@ def test_vectorized_batch_problem_run_values_match_truth(checked_runtime) -> Non
         lb=[-2.0, -2.0],
         ub=[2.0, 2.0],
     )
-    verification, _ = _run(checked_runtime, problem, DirectStrategy())
+    verification, _ = _run(checked_runtime, problem, Direct())
     assert verification.restricted == []
 
 
@@ -600,19 +602,19 @@ def test_joblib_threading_evaluator_run_values_match_truth(checked_runtime) -> N
     verification, _ = _run(
         checked_runtime,
         _problem(),
-        DirectStrategy(),
-        evaluator=JoblibEvaluator(n_jobs=2, backend="threading"),
+        Direct(),
+        evaluator=Joblib(n_jobs=2, backend="threading"),
     )
     assert verification.restricted == []
 
 
 def test_process_joblib_evaluator_is_refused(checked_runtime) -> None:
-    with pytest.raises(TypeError, match="process-based JoblibEvaluator"):
+    with pytest.raises(TypeError, match="process-based Joblib"):
         _run(
             checked_runtime,
             _problem(),
-            DirectStrategy(),
-            evaluator=JoblibEvaluator(n_jobs=2, backend="loky"),
+            Direct(),
+            evaluator=Joblib(n_jobs=2, backend="loky"),
         )
 
 
@@ -631,7 +633,7 @@ class _FakeRows:
 def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() -> None:
     wrapped, recorder = recorded_problem(_problem())
     wrapped.func(np.array([0.0, 0.0]))
-    true_code = int(OBJECTIVE_SOURCE_CODES[TRUE])
+    true_code = int(OBJECTIVE_SOURCE_CODES["true"])
     columns = {
         "x": [[0.0, 0.0]],
         "g": np.zeros((1, 0)),
@@ -647,8 +649,8 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
         cv=[0.0, 0.0, 0.0],
         objective_source=[
             true_code,
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
-            int(OBJECTIVE_SOURCE_CODES[IMPUTED]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
+            int(OBJECTIVE_SOURCE_CODES["imputed"]),
         ],
     )
     observation = SimpleNamespace(archive=archive, population=population, step=1)
@@ -657,7 +659,7 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
     bad_archive = _FakeRows(
         id=[1],
         f=[[0.0]],
-        objective_source=[int(OBJECTIVE_SOURCE_CODES[SURROGATE])],
+        objective_source=[int(OBJECTIVE_SOURCE_CODES["surrogate"])],
         **columns,
     )
     bad = SimpleNamespace(archive=bad_archive, population=population)
@@ -672,7 +674,7 @@ def test_repeated_evaluation_values_match_truth(checked_runtime) -> None:
     verification, _ = _run(
         checked_runtime,
         _problem(),
-        DirectStrategy(evaluation_planner=RepeatedEvaluation(2)),
+        Direct(evaluation_planner=Repeated(2)),
         termination=max_gen(1),
     )
     assert verification.restricted == []

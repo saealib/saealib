@@ -57,7 +57,7 @@ All options are shown in the following table.
 | `xgboost` | XGBoost surrogate model |
 | `lightgbm` | LightGBM surrogate model |
 | `torch` | PyTorch-based components |
-| `pymoo` | `PymooCrossover`/`PymooMutation`/`PymooAlgorithm`/`PymooProblem` adapters |
+| `pymoo` | `sl.crossover.Pymoo`/`sl.mutation.Pymoo`/`sl.algorithm.Pymoo`/`PymooProblem` adapters |
 | `parallel` | Parallel evaluation via joblib |
 | `deap` | DEAP algorithm and operator adapters |
 | `viz` | Matplotlib-based result and history plots |

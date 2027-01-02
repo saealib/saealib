@@ -7,6 +7,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 
@@ -36,7 +37,7 @@ def _diagnostic(
 
 
 def _feature_width(part: _OptimizationPart, problem: Any) -> int | None:
-    from saealib.execution.preparation._common import _strategy_component
+    from saealib.execution.preparation._declaration_helpers import _strategy_component
 
     space = getattr(problem, "space", None)
     found = _strategy_component(part)
@@ -48,7 +49,7 @@ def _feature_width(part: _OptimizationPart, problem: Any) -> int | None:
         if callable(getter):
             encoder = getter("FeatureEncoder")
     if encoder is None and space is not None:
-        from saealib.execution._bindings import _feature_encoder_default
+        from saealib.execution._composition_defaults import _feature_encoder_default
 
         found = _feature_encoder_default(space)
         if found is not None:
@@ -71,7 +72,7 @@ def _declarations_of(component: Any) -> tuple[Any, ...] | None:
     return value if isinstance(value, tuple) else None
 
 
-def _missing_channel_diagnostics(
+def _missing_quantity_diagnostics(
     part: _OptimizationPart,
     position: Any,
     component: Any,
@@ -89,20 +90,20 @@ def _missing_channel_diagnostics(
             continue
         for path, readings in flow.readings:
             for reading in readings:
-                key = (path, reading.channel)
-                if reading.channel not in missing or key in seen:
+                key = (path, reading.quantity)
+                if reading.quantity not in missing or key in seen:
                     continue
                 seen.add(key)
                 found.append(
                     _diagnostic(
-                        "missing_acquisition_channel",
-                        f"{type(part.tree[path]).__name__} requires prediction "
-                        f"channel {reading.channel!r}, but "
-                        f"{type(component).__name__} does not provide it.",
+                        "missing_acquisition_quantity",
+                        f"{_component_name(part.tree[path])} requires prediction "
+                        f"quantity {reading.quantity!r}, but "
+                        f"{_component_name(component)} does not provide it.",
                         path,
                         related=(position,),
                         resolutions=(
-                            f"Provide prediction channel {reading.channel!r}, or "
+                            f"Provide prediction quantity {reading.quantity!r}, or "
                             "choose targets that include it.",
                         ),
                     )
@@ -120,11 +121,11 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
         found.append(
             _diagnostic(
                 "rows_need_candidates",
-                f"{type(rows).__name__} needs candidates; give "
+                f"{_component_name(rows)} needs candidates; give "
                 'fit_scope="candidate" or use rows centered on the population.',
                 position,
                 resolutions=(
-                    'Set fit_scope="candidate", or use NearestRows with '
+                    'Set fit_scope="candidate", or use Nearest with '
                     'around="population".',
                 ),
             )
@@ -133,7 +134,7 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
         found.append(
             _diagnostic(
                 "all_rows_with_candidate",
-                f"{type(rows).__name__} selects every row for each candidate; "
+                f"{_component_name(rows)} selects every row for each candidate; "
                 'use fit_scope="shared" or a local row selector.',
                 position,
                 severity=Severity.WARNING,
@@ -159,7 +160,7 @@ def _diagnostic_from_fit_decision(
         error = decision.error
         return _diagnostic(
             "check_fit_error",
-            f"{type(surrogate).__name__}.check_fit failed for {text}: "
+            f"{_component_name(surrogate)}.check_fit failed for {text}: "
             f"{type(error).__name__}: {error}",
             position,
             resolutions=("Return True, a reason string, or None from check_fit().",),
@@ -167,7 +168,7 @@ def _diagnostic_from_fit_decision(
     if decision.kind == "refused":
         return _diagnostic(
             "check_fit_refused",
-            f"{type(surrogate).__name__} cannot fit {text}: {decision.reason}",
+            f"{_component_name(surrogate)} cannot fit {text}: {decision.reason}",
             position,
             resolutions=(
                 "Choose a surrogate that supports these target columns, or "
@@ -176,7 +177,7 @@ def _diagnostic_from_fit_decision(
         )
     return _diagnostic(
         "invalid_check_fit_answer",
-        "Surrogate.check_fit: expected True, a non-empty reason string, "
+        "surrogate.Surrogate.check_fit: expected True, a non-empty reason string, "
         f"or None, got {decision.answer!r}.",
         position,
         resolutions=(
@@ -191,7 +192,7 @@ def _fit_diagnostic(
     n_features: int | None,
     position: Any,
 ) -> Diagnostic | None:
-    from saealib.surrogate.single import _check_fit_targets
+    from saealib.surrogate.manager import _check_fit_targets
 
     decision = _check_fit_targets(
         surrogate, items, (), n_features, allow_fallback=False
@@ -209,16 +210,16 @@ def _learnable_constraints(problem: Any) -> list[Any]:
 def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
     declarations = _declarations_of(component)
     if declarations is not None:
-        return any(spec.channel == "constraint" for spec in declarations)
-    from saealib.surrogate.manager import (
+        return any(spec.quantity_name == "constraint" for spec in declarations)
+    from saealib.surrogate._manager import (
         _FROM_TRAINING_SET,
         _PREDICTS,
-        CompositeSurrogateManager,
     )
-    from saealib.surrogate.prediction import _SCORE_TARGET
+    from saealib.surrogate._prediction import _SCORE_TARGET
+    from saealib.surrogate.manager import Composite
     from saealib.surrogate.training_set import _target_kind_of
 
-    if isinstance(component, CompositeSurrogateManager):
+    if isinstance(component, Composite):
         results = [
             _manager_learns_constraints(child, problem)
             for child in component.managers.values()
@@ -275,8 +276,8 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 found.append(
                     _diagnostic(
                         "unsupported_surrogate_targets",
-                        f"{type(component).__name__} with targets is not supported "
-                        f"inside {type(part.tree[parent]).__name__} yet.",
+                        f"{_component_name(component)} with targets is not supported "
+                        f"inside {_component_name(part.tree[parent])} yet.",
                         position,
                         resolutions=(
                             "Use the manager with targets directly, or keep "
@@ -291,7 +292,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             found.append(
                 _diagnostic(
                     "constraints_not_learned",
-                    f"{type(component).__name__} does not learn the problem's "
+                    f"{_component_name(component)} does not learn the problem's "
                     "constraints; an explicit manager is used as configured. The "
                     "default manager learns the objective and all constraints.",
                     position,
@@ -305,18 +306,18 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         declarations = _declarations_of(component)
         if declarations is None:
             continue
-        from saealib.surrogate.single import (
+        from saealib.surrogate.manager import (
             _columns_for_specs,
-            _target_channel_counts,
+            _target_quantity_counts,
         )
 
         columns = _columns_for_specs(declarations, problem)
-        counts = _target_channel_counts(component, problem)
+        counts = _target_quantity_counts(component, problem)
         if not columns and not any(count > 0 for count in counts.values()):
             found.append(
                 _diagnostic(
                     "empty_targets",
-                    f"{type(component).__name__} targets "
+                    f"{_component_name(component)} targets "
                     f"{list(getattr(component, 'targets', ()))!r} select no "
                     "columns for this problem.",
                     position,
@@ -327,16 +328,16 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 )
             )
             continue
-        missing_channels = {name for name, count in counts.items() if count == 0}
+        missing_quantities = {name for name, count in counts.items() if count == 0}
         found.extend(
-            _missing_channel_diagnostics(
-                part, position, component, missing_channels, problem
+            _missing_quantity_diagnostics(
+                part, position, component, missing_quantities, problem
             )
         )
         found.extend(_selection_diagnostics(component, position))
         if not columns:
             continue
-        from saealib.surrogate.single import (
+        from saealib.surrogate.manager import (
             _allows_constraint_fallback,
             _target_decision,
         )
@@ -349,12 +350,12 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         objective_items = tuple(
             _TargetInfo(column.name)
             for column in columns
-            if column.channel == "objective"
+            if column.quantity_name == "objective"
         )
         constraint_items = tuple(
             _TargetInfo(column.name)
             for column in columns
-            if column.channel == "constraint"
+            if column.quantity_name == "constraint"
         )
         decision = _target_decision(
             surrogate,
@@ -364,13 +365,13 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         )
         diagnostic = _diagnostic_from_fit_decision(decision, surrogate, items, position)
         if decision.fallback and objective_items and constraint_items:
-            from saealib.surrogate.single import _CONSTRAINT_FALLBACK_ADVICE
+            from saealib.surrogate.manager import _CONSTRAINT_FALLBACK_ADVICE
 
             found.append(
                 _diagnostic(
                     "constraint_learning_fallback",
-                    f"{type(component).__name__} cannot learn the problem's "
-                    f"constraints with {type(surrogate).__name__}: "
+                    f"{_component_name(component)} cannot learn the problem's "
+                    f"constraints with {_component_name(surrogate)}: "
                     f"{decision.reason}. Learning objective values only. "
                     f"{_CONSTRAINT_FALLBACK_ADVICE}",
                     position,
@@ -379,7 +380,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 )
             )
             found.extend(
-                _missing_channel_diagnostics(
+                _missing_quantity_diagnostics(
                     part, position, component, {"constraint"}, problem
                 )
             )

@@ -18,17 +18,18 @@ from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component import Component
 from saealib.component.parameters import updates
-from saealib.component.position import Position
+from saealib.core import Position, ProblemView
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    StepStatus,
 )
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.problem import ProblemView
-from saealib.strategies import OptimizationStrategy
+from saealib.execution.step_status import (
+    StepStatus,
+)
+from saealib.strategy import OptimizationStrategy
 
 
 class HookRecorder(Component):

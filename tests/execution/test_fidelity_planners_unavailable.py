@@ -22,35 +22,31 @@ from _support.strategy_builders import baseline_ga
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    DirectStrategy,
-    EvaluationPlan,
-    FidelityEvaluation,
-    FidelityPromotion,
     Optimizer,
     load_preset,
     max_gen,
     minimize,
 )
-from saealib.component.position import Position
+from saealib.core import Position
+from saealib.evaluation_planner import (
+    EvaluationPlan,
+    EvaluationPlanner,
+    Fidelity,
+    FidelityPromotion,
+    PlannedEvaluation,
+)
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluation_planner import Fidelity as PlanningFidelityEvaluation
+from saealib.evaluation_planner import FidelityPromotion as PlanningFidelityPromotion
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
-from saealib.planning import (
-    EvaluationPlanner,
-)
-from saealib.planning import (
-    FidelityEvaluation as PlanningFidelityEvaluation,
-)
-from saealib.planning import (
-    FidelityPromotion as PlanningFidelityPromotion,
-)
+from saealib.execution.step_status import StepStatus
 from saealib.registry import build, to_spec
+from saealib.strategy import Direct
 
 _MESSAGE_PARTS = (
     "lower fidelity level could be returned as the answer",
@@ -82,7 +78,7 @@ def _optimizer(planner: Any) -> Optimizer:
     problem = optional_constraint_sphere_problem()
     return Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             2,
             algorithm=baseline_ga(problem),
             evaluation_planner=planner,
@@ -103,16 +99,16 @@ def _direct_refusal(planner: Any) -> ConfigurationError:
 
 
 def test_fidelity_planners_remain_exported_in_both_namespaces() -> None:
-    assert FidelityEvaluation is PlanningFidelityEvaluation
+    assert Fidelity is PlanningFidelityEvaluation
     assert FidelityPromotion is PlanningFidelityPromotion
 
 
 @pytest.mark.parametrize(
     "planner",
     (
-        FidelityEvaluation(),
-        FidelityEvaluation(2),
-        FidelityEvaluation(fidelity=2),
+        Fidelity(),
+        Fidelity(2),
+        Fidelity(fidelity=2),
         FidelityPromotion(0, 1, promotion_count=1),
         FidelityPromotion(fidelity=0, next_fidelity=1, promotion_count=1),
         FidelityPromotion(next_fidelity=1),
@@ -144,7 +140,7 @@ def test_fidelity_planner_configurations_are_refused_before_a_run(
             PromotionHolder(FidelityPromotion(0, 1)),
             "strategy.evaluation_planner.planner",
         ),
-        (_NestedPlanner(FidelityEvaluation(0)), "strategy.evaluation_planner.planner"),
+        (_NestedPlanner(Fidelity(0)), "strategy.evaluation_planner.planner"),
         (_ClassLevelHolder(), "strategy.evaluation_planner.planner"),
     ),
     ids=["attribute-holder", "nested-attribute", "class-attribute"],
@@ -161,13 +157,13 @@ def test_nested_fidelity_planners_are_refused_with_their_position(
     ("planner_spec", "name"),
     (
         (
-            {"type": "FidelityEvaluation", "params": {"fidelity": 2}},
-            "FidelityEvaluation",
+            {"type": "evaluation_planner.Fidelity", "params": {"fidelity": 2}},
+            "Fidelity",
         ),
-        ({"type": "FidelityEvaluation", "params": [2]}, "FidelityEvaluation"),
+        ({"type": "evaluation_planner.Fidelity", "params": [2]}, "Fidelity"),
         (
             {
-                "type": "FidelityPromotion",
+                "type": "evaluation_planner.FidelityPromotion",
                 "params": {
                     "fidelity": 0,
                     "next_fidelity": 1,
@@ -176,7 +172,10 @@ def test_nested_fidelity_planners_are_refused_with_their_position(
             },
             "FidelityPromotion",
         ),
-        ({"type": "FidelityPromotion", "params": [0, 1]}, "FidelityPromotion"),
+        (
+            {"type": "evaluation_planner.FidelityPromotion", "params": [0, 1]},
+            "FidelityPromotion",
+        ),
     ),
     ids=[
         "evaluation-keyword-preset",
@@ -191,18 +190,18 @@ def test_old_presets_with_fidelity_planners_give_the_same_error(
     preset = {
         "schema_version": 2,
         "strategy": {
-            "type": "DirectStrategy",
+            "type": "strategy.Direct",
             "params": {
                 "n_offspring": 2,
                 "algorithm": to_spec(baseline_ga(optional_constraint_sphere_problem())),
                 "evaluation_planner": planner_spec,
             },
         },
-        "termination": {"type": "max_gen", "params": {"value": 1}},
+        "termination": {"type": "termination.max_gen", "params": {"value": 1}},
     }
     planner = (
-        FidelityEvaluation(2)
-        if name == "FidelityEvaluation"
+        Fidelity(2)
+        if name == "Fidelity"
         else FidelityPromotion(0, 1, promotion_count=1)
     )
     direct = _direct_refusal(planner)
@@ -227,17 +226,17 @@ def test_flat_preset_with_fidelity_planner_is_refused() -> None:
     preset = {
         "schema_version": 1,
         "strategy": {
-            "type": "DirectStrategy",
+            "type": "strategy.Direct",
             "params": {"n_offspring": 2},
         },
         "evaluation_planner": {
-            "type": "FidelityEvaluation",
+            "type": "evaluation_planner.Fidelity",
             "params": {"fidelity": 2},
         },
-        "termination": {"type": "max_gen", "params": {"value": 1}},
+        "termination": {"type": "termination.max_gen", "params": {"value": 1}},
     }
     with pytest.raises(
-        ConfigurationError, match="FidelityEvaluation cannot be used in this beta"
+        ConfigurationError, match="Fidelity cannot be used in this beta"
     ) as raised:
         load_preset(preset)
     assert raised.value.code == "fidelity_planner_unavailable"
@@ -249,19 +248,19 @@ def test_optimizer_form_preset_with_fidelity_planner_is_refused(
     preset = {
         "schema_version": 2,
         "optimizer": {
-            "type": "Optimizer",
+            "type": "execution.optimizer.Optimizer",
             "params": {
                 "strategy": {
-                    "type": "DirectStrategy",
+                    "type": "strategy.Direct",
                     "params": {
                         "n_offspring": 2,
                         "evaluation_planner": {
-                            "type": "FidelityPromotion",
+                            "type": "evaluation_planner.FidelityPromotion",
                             "params": {"fidelity": 0, "next_fidelity": 1},
                         },
                     },
                 },
-                "termination": {"type": "max_gen", "params": {"value": 1}},
+                "termination": {"type": "termination.max_gen", "params": {"value": 1}},
             },
         },
     }
@@ -303,24 +302,24 @@ def test_from_problem_file_with_optimizer_form_fidelity_preset_is_refused(
     preset = {
         "schema_version": 2,
         "optimizer": {
-            "type": "Optimizer",
+            "type": "execution.optimizer.Optimizer",
             "params": {
                 "strategy": {
-                    "type": "DirectStrategy",
+                    "type": "strategy.Direct",
                     "params": {
                         "n_offspring": 2,
                         "evaluation_planner": {
-                            "type": "FidelityEvaluation",
+                            "type": "evaluation_planner.Fidelity",
                             "params": {"fidelity": 2},
                         },
                     },
                 },
-                "termination": {"type": "max_gen", "params": {"value": 1}},
+                "termination": {"type": "termination.max_gen", "params": {"value": 1}},
             },
         },
     }
     with pytest.raises(
-        ConfigurationError, match="FidelityEvaluation cannot be used in this beta"
+        ConfigurationError, match="Fidelity cannot be used in this beta"
     ) as raised:
         Optimizer.from_problem_file(problem_file, preset=preset)
     assert raised.value.code == "fidelity_planner_unavailable"
@@ -330,7 +329,7 @@ def test_fidelity_planner_serialization_keeps_keyword_params() -> None:
     planner = FidelityPromotion(0, 1, promotion_count=2)
     spec = to_spec(planner)
     assert spec == {
-        "type": "FidelityPromotion",
+        "type": "evaluation_planner.FidelityPromotion",
         "params": {
             "fidelity": 0,
             "next_fidelity": 1,
@@ -352,7 +351,7 @@ def test_commit_point_refuses_replacing_the_planner_with_a_fidelity_planner(
     problem = optional_constraint_sphere_problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             2,
             algorithm=baseline_ga(problem),
             evaluation_planner=FidelityPlanPlanner(0),

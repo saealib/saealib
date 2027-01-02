@@ -17,9 +17,9 @@ from _support.run_copies import run_copy
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.component.position import Index
+from saealib.core import Index
 from saealib.execution.commit import ReplaceComponent, _CommitPoint
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def _events(runtime: Any) -> list[ConfigurationCommittedEvent]:

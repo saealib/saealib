@@ -1,0 +1,36 @@
+schema_version: 2
+strategy:
+  type: IndividualBasedStrategy
+  params:
+    evaluation_ratio: 0.1
+    algorithm: null
+    surrogate_manager:
+      type: LocalSurrogateManager
+      params:
+        surrogate:
+          type: RBFSurrogate
+          params:
+            kernel:
+              type: GaussianKernel
+              params:
+                length_scale: null
+            polynomial_degree: auto
+            solver: lstsq
+            alpha: 1.0e-08
+          transform:
+            x:
+            - type: LogTransform
+              params:
+                columns: null
+      _registry_stage_metadata:
+        _default_surrogate_manager: true
+    acquisition: null
+    evaluation_planner:
+      type: saealib.planning._StrategyRatioPlanner
+      params:
+        ratio: 0.1
+        sanitize_nonfinite: true
+    feedback_builder:
+      type: MixedFeedback
+      params: {}
+    feature_encoder: null

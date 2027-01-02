@@ -21,23 +21,23 @@ from _support.runtime_control import settle_runtime as _settled
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._random_streams import (
     _derive_stream,
     _normalize_seed,
 )
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
+from saealib.execution.step_status import StepStatus
+from saealib.population import PopulationAttribute
+from saealib.transition import (
     Chain,
-    EvaluateRequest,
-    EvaluationOutcome,
+    EvaluatedRows,
+    EvaluateRows,
     Transition,
     TransitionContext,
     chain,
 )
-from saealib.population import PopulationAttribute
 
 
 class Recorder(Transition):
@@ -198,10 +198,10 @@ def test_a_record_skipped_as_a_no_op_does_not_run_its_transition() -> None:
 
 
 def test_a_transition_wrapped_from_a_function_runs_its_requests() -> None:
-    outcomes: list[EvaluationOutcome] = []
+    outcomes: list[EvaluatedRows] = []
 
     def body(tctx: TransitionContext) -> Any:
-        outcome = yield EvaluateRequest(np.empty(0, dtype=np.int64))
+        outcome = yield EvaluateRows(np.empty(0, dtype=np.int64))
         outcomes.append(outcome)
 
     runtime = commit_runtime(first=ChildContainerComponent())
@@ -253,7 +253,7 @@ class Held(Transition):
     def apply(self, tctx: TransitionContext) -> Any:
         def body() -> Any:
             try:
-                yield EvaluateRequest(np.empty(0, dtype=np.int64))
+                yield EvaluateRows(np.empty(0, dtype=np.int64))
                 yield "not a request"
             finally:
                 self.closed.append("inner")
@@ -283,11 +283,11 @@ def test_interrupting_a_chain_closes_the_inner_generator_it_holds() -> None:
 
 
 def test_an_empty_request_receives_an_empty_outcome() -> None:
-    outcomes: list[EvaluationOutcome] = []
+    outcomes: list[EvaluatedRows] = []
 
     class Empty(Transition):
         def apply(self, tctx: TransitionContext) -> Any:
-            outcome = yield EvaluateRequest(np.empty(0, np.int64))
+            outcome = yield EvaluateRows(np.empty(0, np.int64))
             outcomes.append(outcome)
 
     runtime = commit_runtime(first=ChildContainerComponent())

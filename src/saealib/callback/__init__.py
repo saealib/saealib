@@ -5,7 +5,7 @@ This module contains event classes and the callback manager for
 the optimization lifecycle.
 """
 
-from saealib.callback.events import (
+from saealib.callback._events import (
     AcquisitionEndEvent,
     AcquisitionStartEvent,
     ConfigurationChange,
@@ -26,8 +26,8 @@ from saealib.callback.events import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.callback.handlers import logging_generation, logging_generation_hv
-from saealib.callback.manager import CallbackManager
+from saealib.callback._handlers import logging_generation, logging_generation_hv
+from saealib.callback._manager import CallbackManager
 
 __all__ = [
     "AcquisitionEndEvent",
@@ -53,3 +53,11 @@ __all__ = [
     "logging_generation",
     "logging_generation_hv",
 ]
+
+
+def __getattr__(name: str) -> object:
+    if name == "__path__":
+        return []
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

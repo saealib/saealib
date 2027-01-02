@@ -7,9 +7,12 @@ from typing import Any
 import numpy as np
 
 from saealib import standalone
-from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
+from saealib.surrogate import SurrogatePrediction
+from saealib.surrogate.accuracy_evaluator import (
+    AccuracyEvaluator,
+    SurrogateAccuracy,
+)
 from saealib.surrogate.base import Surrogate
-from saealib.surrogate.prediction import SurrogatePrediction
 
 
 class UncopyableSurrogate(Surrogate):

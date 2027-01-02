@@ -46,26 +46,24 @@ from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 
+import saealib.algorithm as _sl_algorithm
+import saealib.crossover as _sl_crossover
+import saealib.mutation as _sl_mutation
 from saealib import (
-    GA,
-    Penalty,
-    PreSelectionStrategy,
-    SequentialSelection,
-    SerialEvaluator,
-    SteadyStateStrategy,
-    StochasticRanking,
-    TruncationSelection,
-    ViolationAggregator,
     max_gen,
     runtime_parameters,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
-from saealib.comparators import SingleObjectiveComparator
-from saealib.component.position import Position
+from saealib.algorithm import GA
+from saealib.comparator import SingleObjective
+from saealib.comparator.constraint_rule import (
+    Penalty,
+    StochasticRanking,
+)
 from saealib.component.roles import roles_of
-from saealib.crossover import PymooCrossover
+from saealib.core import Position, ProblemView
 from saealib.diagnostics import Severity
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -78,23 +76,32 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.driving import (
-    ProposalResults,
-    StepStatus,
-)
+from saealib.execution.optimizer import Optimizer as DrivenOptimizer
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.feedback import FeedbackResult, MixedFeedback
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.mutation import PymooMutation
+from saealib.execution.step_status import StepStatus
+from saealib.feedback import (
+    FeedbackResult,
+    Mixed,
+)
+from saealib.initializer import Random as DrivenRandom
+from saealib.parent_selection import Sequential
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
-from saealib.problem import Problem, ProblemView
+from saealib.problem import (
+    Problem,
+    ViolationAggregator,
+)
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
 )
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy import (
+    Direct,
+    PreSelection,
+    ProposalResults,
+    SteadyState,
+)
+from saealib.survivor_selection import Truncation
 from saealib.variables import ContinuousVariable, IntegerVariable
 
 _DIM = 2
@@ -186,17 +193,17 @@ def _pymoo(
     engine: Any = None,
     *,
     allow_partial_tell: bool = False,
-) -> PymooAlgorithm:
+) -> _sl_algorithm.Pymoo:
     engine = PymooGA(pop_size=4) if engine is None else engine
-    return PymooAlgorithm(engine, allow_partial_tell=allow_partial_tell)
+    return _sl_algorithm.Pymoo(engine, allow_partial_tell=allow_partial_tell)
 
 
 def _unused_archive() -> Archive:
     return Archive([PopulationAttribute("x", float, (), 0.0)], init_capacity=0)
 
 
-def _unused_comparator() -> SingleObjectiveComparator:
-    return SingleObjectiveComparator()
+def _unused_comparator() -> SingleObjective:
+    return SingleObjective()
 
 
 def _unused_feedback() -> FeedbackResult:
@@ -217,15 +224,15 @@ def _ps(
     n_candidates: int = 4,
     n_select: int = 2,
     manager: Any = None,
-    feedback_builder: Any = None,
+    feedback: Any = None,
 ) -> Any:
-    return PreSelectionStrategy(
+    return PreSelection(
         n_candidates,
         n_select,
         algorithm=algorithm,
         surrogate_manager=rbf_surrogate_manager() if manager is None else manager,
         acquisition=MeanPrediction(),
-        feedback_builder=feedback_builder,
+        feedback=feedback,
     )
 
 
@@ -353,7 +360,7 @@ class _StoringFailTellGA(_FailTellGA):
         return super().tell(*args, **kwargs)
 
 
-class _RefillablePymooComponent(PymooAlgorithm):
+class _RefillablePymooComponent(_sl_algorithm.Pymoo):
     """Let a refill run tell a published ask in a later trial."""
 
     _allows_concurrent_asks = True
@@ -373,9 +380,9 @@ def _pymoo_pop_state(population: Any) -> dict[str, Any]:
 def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> None:
     problem = optional_constraint_sphere_problem()
     engine = PymooGA(pop_size=4)
-    public = PymooAlgorithm(engine, allow_partial_tell=True)
+    public = _sl_algorithm.Pymoo(engine, allow_partial_tell=True)
     component = public
-    assert isinstance(component, PymooAlgorithm)
+    assert isinstance(component, _sl_algorithm.Pymoo)
     assert component.pymoo_algorithm is engine
     assert component._working_engine is None
     assert component.allow_partial_tell is True
@@ -388,9 +395,9 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     assert [(attr.name, attr.dtype, attr.shape, attr.default) for attr in attrs] == [
         ("pymoo_idx", np.int64, (), -1)
     ]
-    assert DirectStrategy(n_offspring=4, algorithm=public).algorithm is public
+    assert Direct(n_offspring=4, algorithm=public).algorithm is public
 
-    class Derived(PymooAlgorithm):
+    class Derived(_sl_algorithm.Pymoo):
         pass
 
     assert isinstance(Derived(PymooGA(pop_size=4)), Derived)
@@ -399,9 +406,9 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
         pytest.raises(ConfigurationError, match="BoundsService"),
         strategy_runtime_context(
             linear_permutation_problem(),
-            DirectStrategy(
+            Direct(
                 n_offspring=4,
-                algorithm=PymooAlgorithm(PymooGA(pop_size=4)),
+                algorithm=_sl_algorithm.Pymoo(PymooGA(pop_size=4)),
             ),
             evaluator,
             initializer=DrivenRandom(4, 4),
@@ -419,7 +426,7 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
     component = _pymoo(problem, engine)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(3),
         seed=17,
@@ -449,9 +456,9 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
 def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> None:
     problem = optional_constraint_sphere_problem()
     with pytest.raises(ConfigurationError, match="single pending ask"):
-        SteadyStateStrategy(algorithm=_pymoo(problem))
+        SteadyState(algorithm=_pymoo(problem))
     first = baseline_ga(problem)
-    strategy = SteadyStateStrategy(algorithm=first)
+    strategy = SteadyState(algorithm=first)
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
         problem,
@@ -468,8 +475,8 @@ def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> Non
         run.request(ReplaceComponent(run.tree.position_of(first), replacement))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             assert settle_runtime(run) is StepStatus.ADVANCED
-        assert root_strategy(run, SteadyStateStrategy).algorithm is first
-        assert root_strategy(run, SteadyStateStrategy).algorithm is not replacement
+        assert root_strategy(run, SteadyState).algorithm is first
+        assert root_strategy(run, SteadyState).algorithm is not replacement
         assert (run.ledger.charged, len(evaluator.submitted)) == (
             charged + 1,
             submitted + 1,
@@ -511,7 +518,7 @@ def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_toleran
     component = _pymoo(problem, engine_type(pop_size=4))
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(3),
         seed=19,
@@ -533,7 +540,7 @@ def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_toleran
             expected_g = np.asarray(
                 [problem.evaluate_constraints(row) for row in x], dtype=float
             )
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             expected_cv = np.asarray(
                 aggregate_violations(None, problem.constraints, expected_g, x),
@@ -553,7 +560,7 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
     component = _pymoo(problem, engine)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=13,
@@ -581,7 +588,7 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
     component = _pymoo(problem, engine)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
         seed=19,
@@ -597,7 +604,7 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
             expected_g = np.asarray(
                 [problem.evaluate_constraints(row) for row in x], dtype=float
             )
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             expected_cv = np.asarray(
                 aggregate_violations(None, problem.constraints, expected_g, x),
@@ -616,7 +623,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=2, algorithm=component),
+        Direct(n_offspring=2, algorithm=component),
         evaluator,
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
@@ -635,7 +642,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
     mismatch = _pymoo(problem, mismatch_engine)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=mismatch),
+        Direct(n_offspring=4, algorithm=mismatch),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=7,
@@ -736,7 +743,7 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
 def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
     from _support.driven_runtimes import strategy_runtime_context as _live_runtime
 
-    class _Capture(SerialEvaluator):
+    class _Capture(Serial):
         def __init__(self) -> None:
             super().__init__()
             self.rows: list[np.ndarray] = []
@@ -757,7 +764,7 @@ def test_driven_ask_repairs_candidates_with_repair_part_and_problem() -> None:
     evaluator = _Capture()
     with _live_runtime(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         evaluator=evaluator,
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
@@ -858,7 +865,7 @@ def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
             component,
             n_candidates=4,
             n_select=2,
-            feedback_builder=MixedFeedback(),
+            feedback=Mixed(),
         ),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
@@ -880,7 +887,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=_pymoo(problem)),
+        Direct(n_offspring=4, algorithm=_pymoo(problem)),
         evaluator,
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
@@ -1010,7 +1017,7 @@ def test_configured_engine_seed_is_ignored_in_runtime() -> None:
         component = _pymoo(problem, engine)
         with strategy_runtime_context(
             problem,
-            DirectStrategy(n_offspring=4, algorithm=component),
+            Direct(n_offspring=4, algorithm=component),
             initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
             termination=max_gen(2),
             seed=11,
@@ -1037,7 +1044,7 @@ def test_configured_engine_seed_is_ignored_in_runtime() -> None:
 
 def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=4, algorithm=baseline_ga(problem))
     with strategy_runtime_context(
         problem,
         strategy,
@@ -1082,7 +1089,7 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
 
 def test_mismatched_replacement_is_rejected_before_publication() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=4, algorithm=baseline_ga(problem))
     with strategy_runtime_context(
         problem,
         strategy,
@@ -1147,7 +1154,7 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
         problem = optional_constraint_sphere_problem()
         engine = PymooGA(pop_size=4)
         evaluator = {
-            "sync": SerialEvaluator(),
+            "sync": Serial(),
             "reversed": ReversedDelivery(),
             "partial": PartialScriptedEvaluator(),
         }[mode]
@@ -1187,15 +1194,15 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
 
 def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> None:
     problem = optional_constraint_sphere_problem()
-    crossover = PymooCrossover(SBX(eta=15))
-    mutation = PymooMutation(PM(eta=20))
+    crossover = _sl_crossover.Pymoo(SBX(eta=15))
+    mutation = _sl_mutation.Pymoo(PM(eta=20))
     algorithm = GA(
         crossover=crossover,
         mutation=mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
-    strategy = DirectStrategy(n_offspring=4, algorithm=algorithm)
+    strategy = Direct(n_offspring=4, algorithm=algorithm)
     with strategy_runtime_context(
         problem,
         strategy,
@@ -1229,7 +1236,7 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
         try:
             with strategy_runtime_context(
                 problem,
-                DirectStrategy(n_offspring=4, algorithm=component),
+                Direct(n_offspring=4, algorithm=component),
                 initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
                 termination=max_gen(3),
                 seed=5,
@@ -1279,7 +1286,7 @@ def _drive_pymoo_tell_in_later_trial(
     failing: bool,
 ) -> tuple[tuple[int, int, int, int], dict[str, np.ndarray]]:
     problem = optional_constraint_sphere_problem()
-    public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))
+    public = _sl_algorithm.Pymoo(_StoringFailTellGA(pop_size=4))
     component = _RefillablePymooComponent(
         pymoo_algorithm=public.pymoo_algorithm,
         allow_partial_tell=public.allow_partial_tell,
@@ -1288,7 +1295,7 @@ def _drive_pymoo_tell_in_later_trial(
     try:
         with strategy_runtime_context(
             problem,
-            SteadyStateStrategy(algorithm=component, evaluation_planner=SplitPlanner()),
+            SteadyState(algorithm=component, evaluation_planner=SplitPlanner()),
             ScriptedEvaluator(),
             initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
             termination=max_gen(3),
@@ -1374,7 +1381,7 @@ def test_user_engine_is_unchanged_after_a_driven_run() -> None:
     component = _pymoo(problem, engine)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
         termination=max_gen(2),
         seed=5,
@@ -1412,7 +1419,7 @@ def test_noncopyable_engine_is_refused_at_construction_with_position() -> None:
         pytest.raises(ConfigurationError) as raised,
         strategy_runtime_context(
             problem,
-            DirectStrategy(n_offspring=4, algorithm=component),
+            Direct(n_offspring=4, algorithm=component),
             evaluator,
             initializer=DrivenRandom(4, 4),
             termination=max_gen(2),
@@ -1437,7 +1444,7 @@ def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
     problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _NonCopyableGA(pop_size=4))
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
@@ -1451,7 +1458,7 @@ def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
 
 def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=4, algorithm=baseline_ga(problem))
     replacement = _pymoo(problem, _NonCopyableGA(pop_size=4))
     with strategy_runtime_context(
         problem,
@@ -1518,7 +1525,7 @@ def test_unverified_population_size_is_reported_by_preparation_at_engine_positio
     problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _UnverifiableEngine())
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
@@ -1540,14 +1547,14 @@ def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None
     mismatch = component.check_problem(view, 5)
     assert [item.code for item in mismatch] == ["pymoo_pop_size_mismatch"]
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert all(item.code != "pymoo_pop_size_unverified" for item in diagnostics)
 
-    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=4, algorithm=baseline_ga(problem))
     with strategy_runtime_context(
         problem,
         strategy,
@@ -1573,7 +1580,7 @@ def test_initial_mismatch_with_simulated_size_reports_message_and_position() -> 
     component = _pymoo(problem, _SimulatedSizeEngine(2))
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
         termination=max_gen(2),
         seed=7,
@@ -1597,7 +1604,7 @@ def test_size_simulation_leaves_global_random_states_unchanged() -> None:
     problem = optional_constraint_sphere_problem()
     component = _pymoo(problem, _SimulatedSizeEngine(4))
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
@@ -1619,7 +1626,7 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
     component = _pymoo(problem)
     with strategy_runtime_context(
         problem,
-        DirectStrategy(n_offspring=4, algorithm=component),
+        Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=7,
@@ -1659,7 +1666,7 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
 
 def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
     problem = optional_constraint_sphere_problem()
-    initial = DirectStrategy(n_offspring=4, algorithm=_pymoo(problem))
+    initial = Direct(n_offspring=4, algorithm=_pymoo(problem))
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
@@ -1679,7 +1686,7 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
     assert raised.value.diagnostics[0].path == Position.parse("strategy.algorithm")
     assert evaluator.submitted == []
 
-    strategy = DirectStrategy(n_offspring=4, algorithm=baseline_ga(problem))
+    strategy = Direct(n_offspring=4, algorithm=baseline_ga(problem))
     replacement = _pymoo(problem)
     with strategy_runtime_context(
         problem,
@@ -1717,17 +1724,17 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
 
 
 def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
-    from saealib.comparators import SingleObjectiveComparator
+    from saealib.comparator import SingleObjective
 
     problem = _threshold_constrained_problem()
     component = _pymoo(problem, PymooGA(pop_size=4))
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
-        comparator=SingleObjectiveComparator(constraint_rule=Penalty(10.0)),
+        comparator=SingleObjective(constraint_rule=Penalty(10.0)),
     )
-    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=19)) as run:
+    with closing(_runtime_configured(root, problem, Serial(), seed=19)) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         observation = run.optimization.observation
         engine = component._working_engine
@@ -1744,7 +1751,7 @@ def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
             expected_g = np.asarray(
                 [problem.evaluate_constraints(row) for row in x], dtype=float
             )
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             expected_cv = np.asarray(
                 aggregate_violations(None, problem.constraints, expected_g, x),
@@ -1766,14 +1773,12 @@ def test_pymoo_refuses_constraint_rule_or_parameter_change_at_commit() -> None:
     problem = _threshold_constrained_problem()
     component = _pymoo(problem, PymooGA(pop_size=4))
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(4),
     )
     with closing(
-        _runtime_configured(
-            root, problem, SerialEvaluator(), seed=7, on_rejection="stop"
-        )
+        _runtime_configured(root, problem, Serial(), seed=7, on_rejection="stop")
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         rule = run.optimization.root.comparator.constraint_rule
@@ -1820,15 +1825,15 @@ class _ScaledSum(ViolationAggregator):
         (
             ReplaceComponent(
                 "comparator",
-                SingleObjectiveComparator(constraint_rule=StochasticRanking()),
+                SingleObjective(constraint_rule=StochasticRanking()),
             ),
             "pymoo_constraint_rule_locked",
-            "not StochasticRanking",
+            "not comparator.constraint_rule.StochasticRanking",
         ),
         (
             ReplaceComponent(
                 "comparator",
-                SingleObjectiveComparator(constraint_rule=Penalty(5.0)),
+                SingleObjective(constraint_rule=Penalty(5.0)),
             ),
             "pymoo_constraint_rule_locked",
             "cannot change the constraint rule",
@@ -1841,17 +1846,13 @@ def test_pymoo_run_keeps_its_ranking_when_a_change_is_requested(
     problem = _threshold_constrained_problem()
     aggregator = _ScaledSum(1.0)
     root = DrivenOptimizer(
-        strategy=DirectStrategy(
-            n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))
-        ),
+        strategy=Direct(n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(4),
         violation_aggregator=aggregator,
     )
     with closing(
-        _runtime_configured(
-            root, problem, SerialEvaluator(), seed=7, on_rejection="stop"
-        )
+        _runtime_configured(root, problem, Serial(), seed=7, on_rejection="stop")
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         published = run.optimization.published
@@ -1866,37 +1867,37 @@ def test_pymoo_run_keeps_its_ranking_when_a_change_is_requested(
 def test_pymoo_run_accepts_an_equal_aggregator() -> None:
     problem = _threshold_constrained_problem()
     root = DrivenOptimizer(
-        strategy=DirectStrategy(
-            n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))
-        ),
+        strategy=Direct(n_offspring=4, algorithm=_pymoo(problem, PymooGA(pop_size=4))),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(4),
         violation_aggregator=_ScaledSum(1.0),
     )
-    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=7)) as run:
+    with closing(_runtime_configured(root, problem, Serial(), seed=7)) as run:
         assert run.step() is StepStatus.ADVANCED
         run.request(ReplaceComponent("violation_aggregator", _ScaledSum(1.0)))
         assert run.step() is StepStatus.ADVANCED
 
 
 def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
-    from saealib import FeasibilityFirst, Islands, SingleObjectiveComparator
+    from saealib import Islands
+    from saealib.comparator import SingleObjective
+    from saealib.comparator.constraint_rule import FeasibilityFirst
 
     problem = _threshold_constrained_problem()
     component = _pymoo(problem, PymooGA(pop_size=4))
     root = DrivenOptimizer(
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(6),
     )
-    with closing(_runtime_configured(root, problem, SerialEvaluator(), seed=7)) as run:
+    with closing(_runtime_configured(root, problem, Serial(), seed=7)) as run:
         assert run.step() is StepStatus.ADVANCED
         comparator = run.optimization.root.comparator
         comparator_position = run.tree.position_of(comparator)
         run.request(
             ReplaceComponent(
                 comparator_position,
-                SingleObjectiveComparator(
+                SingleObjective(
                     eps_obj=1e-9,
                     constraint_rule=FeasibilityFirst(),
                 ),
@@ -1909,24 +1910,22 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
         run.request(SetParameter(rule_position, "eps_cv", 0.0))
         run.step()
 
-    from saealib import (
-        GA,
-        CrossoverBLXAlpha,
-        MutationUniform,
-        SequentialSelection,
-        TruncationSelection,
-    )
+    from saealib.algorithm import GA
+    from saealib.crossover import BLXAlpha
+    from saealib.mutation import Uniform
+    from saealib.parent_selection import Sequential
+    from saealib.survivor_selection import Truncation
 
     def island(algorithm=None):
         if algorithm is None:
             algorithm = GA(
-                CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-                MutationUniform(prob=0.3),
-                SequentialSelection(),
-                TruncationSelection(),
+                BLXAlpha(prob=0.7, alpha=0.4),
+                Uniform(prob=0.3),
+                Sequential(),
+                Truncation(),
             )
         return DrivenOptimizer(
-            strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
+            strategy=Direct(n_offspring=4, algorithm=algorithm),
             initializer=DrivenRandom(4, 4),
             termination=max_gen(2),
         )
@@ -1936,9 +1935,7 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
         problem=problem,
         migration_interval=0,
     )
-    with closing(
-        _runtime_configured(islands_root, problem, SerialEvaluator(), seed=7)
-    ) as run:
+    with closing(_runtime_configured(islands_root, problem, Serial(), seed=7)) as run:
         assert run.step() is StepStatus.ADVANCED
         run.request(
             ReplaceComponent("islands[1].comparator.constraint_rule", Penalty(5.0))
@@ -1953,7 +1950,7 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
 
 
 def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
-    from saealib import FeasibilityFirst
+    from saealib.comparator.constraint_rule import FeasibilityFirst
 
     class Derived(FeasibilityFirst):
         pass
@@ -1962,10 +1959,10 @@ def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
     component = _pymoo(problem, PymooGA(pop_size=4))
     root = DrivenOptimizer(
         problem,
-        strategy=DirectStrategy(n_offspring=4, algorithm=component),
+        strategy=Direct(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
-        comparator=SingleObjectiveComparator(constraint_rule=Derived()),
+        comparator=SingleObjective(constraint_rule=Derived()),
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert [
@@ -1981,16 +1978,15 @@ def test_pymoo_full_and_partial_tell_receive_repaired_variables(
 ) -> None:
     from _support.problems import sphere_problem_bounded_by_five
 
-    from saealib import (
-        GlobalSurrogateManager,
-        PreSelectionStrategy,
-        Repair,
-        max_gen,
-    )
+    from saealib import max_gen
     from saealib.acquisition import MeanPrediction
-    from saealib.initializers import RandomInitializer
-    from saealib.surrogate import ArchiveObjectiveSet, RBFSurrogate
-    from saealib.surrogate.rbf_kernels import GaussianKernel
+    from saealib.initializer import Random
+    from saealib.repair import Repair
+    from saealib.strategy import PreSelection
+    from saealib.surrogate import RBF
+    from saealib.surrogate.manager import Global
+    from saealib.surrogate.rbf_kernel import Gaussian
+    from saealib.surrogate.training_set import ArchiveObjective
 
     class RecordingEngine(PymooGA):
         def __init__(self, *args, **kwargs):
@@ -2014,11 +2010,11 @@ def test_pymoo_full_and_partial_tell_receive_repaired_variables(
     problem = sphere_problem_bounded_by_five()
     full = DrivenOptimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             n_offspring=4,
-            algorithm=PymooAlgorithm(RecordingEngine(pop_size=4)),
+            algorithm=_sl_algorithm.Pymoo(RecordingEngine(pop_size=4)),
         ),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(2),
         repair=HalfRepair(),
     )
@@ -2035,18 +2031,16 @@ def test_pymoo_full_and_partial_tell_receive_repaired_variables(
 
     partial = DrivenOptimizer(
         problem,
-        strategy=PreSelectionStrategy(
+        strategy=PreSelection(
             4,
             2,
-            algorithm=PymooAlgorithm(
+            algorithm=_sl_algorithm.Pymoo(
                 RecordingEngine(pop_size=4), allow_partial_tell=True
             ),
-            surrogate_manager=GlobalSurrogateManager(
-                RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-            ),
+            surrogate_manager=Global(RBF(Gaussian()), ArchiveObjective()),
             acquisition=MeanPrediction(),
         ),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(2),
         repair=HalfRepair(),
     )

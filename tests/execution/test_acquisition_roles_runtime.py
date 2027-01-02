@@ -21,14 +21,13 @@ from _support.component_fakes import (
 from _support.driven_runtimes import scripted_runtime
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.acquisition.ehvi import EHVIAcquisition
-from saealib.acquisition.parego import ParEGOAcquisition
-from saealib.execution.driving import StepStatus
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.acquisition import EHVI, ParEGO
+from saealib.execution.step_status import StepStatus
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 MOO_PREDICTION = SurrogatePrediction(
     {
-        "objective": PredictionChannel(
+        "objective": PredictedQuantity(
             np.array([[0.5, 1.0], [1.5, 0.5]]),
             std=np.array([[0.25, 0.25], [0.25, 0.25]]),
         )
@@ -41,8 +40,8 @@ class Drawing(ScriptedStrategy):
 
     def __init__(self) -> None:
         super().__init__()
-        self.first = ParEGOAcquisition(alpha=0.1)
-        self.second = ParEGOAcquisition(alpha=0.1)
+        self.first = ParEGO(alpha=0.1)
+        self.second = ParEGO(alpha=0.1)
         self.streams: dict[str, np.random.Generator] = {}
         self.references: dict[str, object] = {}
         self.last_progress = None
@@ -76,7 +75,7 @@ def test_two_acquisition_positions_draw_from_their_own_streams() -> None:
         assert node.first.rng is not node.second.rng
         for name in ("first", "second"):
             acquisition = getattr(node, name)
-            expected = ParEGOAcquisition(alpha=0.1).prepare(
+            expected = ParEGO(alpha=0.1).prepare(
                 acquisition_archive(),
                 rng=node.streams[name],
             )
@@ -110,8 +109,8 @@ class _AcquisitionNode(ScriptedStrategy):
 @pytest.mark.parametrize(
     "factory",
     [
-        pytest.param(lambda rng: ParEGOAcquisition(alpha=0.1, rng=rng), id="parego"),
-        pytest.param(lambda rng: EHVIAcquisition(n_samples=16, rng=rng), id="ehvi"),
+        pytest.param(lambda rng: ParEGO(alpha=0.1, rng=rng), id="parego"),
+        pytest.param(lambda rng: EHVI(n_samples=16, rng=rng), id="ehvi"),
     ],
 )
 def test_run_bound_stream_replaces_the_constructor_rng(factory: Any) -> None:
@@ -140,9 +139,7 @@ def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
         held = copy.deepcopy(node.first.rng.bit_generator.state)
         explicit = np.random.default_rng(5)
         result = node.first.prepare(archive, rng=explicit)
-        expected = ParEGOAcquisition(alpha=0.1).prepare(
-            archive, rng=np.random.default_rng(5)
-        )
+        expected = ParEGO(alpha=0.1).prepare(archive, rng=np.random.default_rng(5))
         np.testing.assert_array_equal(np.asarray(result[1]), np.asarray(expected[1]))
         assert node.first.rng.bit_generator.state == held
     finally:

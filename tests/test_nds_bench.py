@@ -13,7 +13,10 @@ import pytest
 
 import saealib
 from saealib import dda_non_dominated_sort, non_dominated_sort
-from saealib.comparators import Dominator, ParetoDominator
+from saealib.comparator.dominator import (
+    Dominator,
+    Pareto,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -198,10 +201,10 @@ def test_dda_custom_dominator_honored():
         """Transpose of standard Pareto matrix: worse solutions appear to dominate."""
 
         def dominance_matrix(self, f, direction=None):
-            return ParetoDominator().dominance_matrix(f, direction).T
+            return Pareto().dominance_matrix(f, direction).T
 
         def dominates_many(self, fa, f_matrix, direction=None):
-            fa_dominates, dominates_fa = ParetoDominator().dominates_many(
+            fa_dominates, dominates_fa = Pareto().dominates_many(
                 fa, f_matrix, direction
             )
             return dominates_fa, fa_dominates
@@ -331,7 +334,7 @@ def _sort_memory_peaks() -> tuple[int, int]:
 
 def test_two_objective_sort_work_grows_linearly_with_input(monkeypatch) -> None:
     """The vectorised two-objective path avoids pairwise Python work and pair arrays."""
-    from saealib.comparators import nds
+    from saealib.comparator import _nds as nds
 
     rng = np.random.default_rng(0)
     small = rng.random((_SMALL_SIZE, 2))

@@ -19,10 +19,13 @@ from _support.component_fixtures import (
 from _support.sticky import StickyDict, StickyList
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
-from saealib.execution.driving import Progress, Proposal
-from saealib.planning import EvaluationPlan
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import (
+    OptimizationStrategy,
+    Progress,
+    Proposal,
+)
 
 
 @runtime_parameters("marker", "write_target", "n", "plan_factory")

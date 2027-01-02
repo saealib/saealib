@@ -2,28 +2,36 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Iterator, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, cast
 
 import numpy as np
 
-from saealib.evaluators import EvaluationStatus
+from saealib._migration import (
+    _install_retired_member_descriptors,
+    _missing_history_table_error,
+    _visible_instance_dir,
+    _wrap_keyword_member_check,
+)
+from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     OBJECTIVE_SOURCE_COLUMN,
     _in_bounds_rows,
     _rows_with_value,
 )
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
-from saealib.space import DenseNumericView
-from saealib.surrogate.prediction import _objective_values_only
+from saealib.space._services import DenseNumericView
+from saealib.surrogate._prediction import _objective_values_only
 
-SUPPORTED_HISTORY_CHANNELS = frozenset(
+_MISSING_TABLE = object()
+
+SUPPORTED_HISTORY_TABLES = frozenset(
     {
         "summary",
         "front",
@@ -71,16 +79,16 @@ def _read_only_view(array: np.ndarray) -> np.ndarray:
 
 
 class History:
-    """Store rows for a selected set of named execution channels."""
+    """Store rows for a selected set of named execution tables."""
 
-    def __init__(self, channels: Sequence[str] = ("summary",)) -> None:
-        names = tuple(channels)
-        unknown = sorted(set(names) - SUPPORTED_HISTORY_CHANNELS)
+    def __init__(self, tables: Sequence[str] = ("summary",)) -> None:
+        names = tuple(tables)
+        unknown = sorted(set(names) - SUPPORTED_HISTORY_TABLES)
         if unknown:
-            accepted = ", ".join(sorted(SUPPORTED_HISTORY_CHANNELS))
+            accepted = ", ".join(sorted(SUPPORTED_HISTORY_TABLES))
             raise ValidationError(
-                f"Unknown history channel(s): {', '.join(unknown)}. "
-                f"Accepted history channels: {accepted}."
+                f"Unknown history table(s): {', '.join(unknown)}. "
+                f"Accepted history tables: {accepted}."
             )
         self._enabled = frozenset(names)
         self._region_ids: tuple[str, ...] = ()
@@ -106,6 +114,9 @@ class History:
         }
         self._evaluation_keys: set[tuple[int, ...]] = set()
         self._surrogate_accuracy_keys: set[tuple[int, ...]] = set()
+
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     def __setstate__(self, state: Mapping[str, Any]) -> None:
         """Restore a pickled recorder and add a missing ``origin_kind`` column.
@@ -133,32 +144,34 @@ class History:
 
     @property
     def enabled(self) -> frozenset[str]:
-        """Return the enabled channel names."""
+        """Return the enabled table names."""
         return self._enabled
 
     def is_enabled(self, name: str) -> bool:
-        """Return whether a channel is enabled."""
+        """Return whether a table is enabled."""
         return name in self._enabled
 
-    def append(self, channel: str, **columns: float | int) -> None:
-        """Append one row to an enabled channel."""
-        if not self.is_enabled(channel):
+    def append(
+        self, table: str = cast(str, _MISSING_TABLE), **columns: float | int
+    ) -> None:
+        """Append one row to an enabled table."""
+        if table is _MISSING_TABLE:
+            _missing_history_table_error(columns)
+        if not self.is_enabled(table):
             return
 
-        if self._record_modes[channel] == "block":
-            raise ValidationError(
-                f"History channel {channel!r} requires append_block()"
-            )
+        if self._record_modes[table] == "block":
+            raise ValidationError(f"History table {table!r} requires append_block()")
 
-        stored = self._columns[channel]
+        stored = self._columns[table]
         names = tuple(columns)
-        if self._record_modes[channel] == "scalar" and set(names) != set(stored):
+        if self._record_modes[table] == "scalar" and set(names) != set(stored):
             raise ValidationError(
-                f"History channel {channel!r} columns changed from "
+                f"History table {table!r} columns changed from "
                 f"{sorted(stored)!r} to {sorted(names)!r}"
             )
-        if self._record_modes[channel] is None:
-            self._record_modes[channel] = "scalar"
+        if self._record_modes[table] is None:
+            self._record_modes[table] = "scalar"
             stored.update(
                 {name: np.empty(0, dtype=self._dtype_for(name)) for name in names}
             )
@@ -176,8 +189,8 @@ class History:
                 )
             values[name] = converted.item()
 
-        row = self._rows[channel]
-        capacity = self._capacity[channel]
+        row = self._rows[table]
+        capacity = self._capacity[table]
         if row == capacity:
             new_capacity = 1 if capacity == 0 else capacity * 2
             for name, array in stored.items():
@@ -185,24 +198,24 @@ class History:
                 if row:
                     resized[:row] = array[:row]
                 stored[name] = resized
-            self._capacity[channel] = new_capacity
+            self._capacity[table] = new_capacity
 
         for name, value in values.items():
             stored[name][row] = value
-        self._rows[channel] = row + 1
+        self._rows[table] = row + 1
 
     def append_block(
         self,
-        channel: str,
+        table: str,
         blocks: Mapping[str, np.ndarray],
         **columns: float | int,
     ) -> None:
         """Append one row containing scalar and variable-length block columns."""
-        if not self.is_enabled(channel):
+        if not self.is_enabled(table):
             return
 
-        if self._record_modes[channel] == "scalar":
-            raise ValidationError(f"History channel {channel!r} requires append()")
+        if self._record_modes[table] == "scalar":
+            raise ValidationError(f"History table {table!r} requires append()")
 
         if not isinstance(blocks, Mapping):
             raise ValidationError("History blocks must be a mapping")
@@ -210,18 +223,18 @@ class History:
         if any(not isinstance(name, str) for name in block_names):
             raise ValidationError("History block column names must be strings")
 
-        stored = self._columns[channel]
+        stored = self._columns[table]
         names = tuple(columns)
-        if self._record_modes[channel] == "block":
+        if self._record_modes[table] == "block":
             if set(names) != set(stored):
                 raise ValidationError(
-                    f"History channel {channel!r} columns changed from "
+                    f"History table {table!r} columns changed from "
                     f"{sorted(stored)!r} to {sorted(names)!r}"
                 )
-            if set(block_names) != set(self._block_columns[channel]):
+            if set(block_names) != set(self._block_columns[table]):
                 raise ValidationError(
-                    f"History channel {channel!r} block columns changed from "
-                    f"{sorted(self._block_columns[channel])!r} to "
+                    f"History table {table!r} block columns changed from "
+                    f"{sorted(self._block_columns[table])!r} to "
                     f"{sorted(block_names)!r}"
                 )
 
@@ -253,7 +266,7 @@ class History:
                     f"History block column {name!r} must be a 2-D float64, "
                     "int64, or bool array"
                 )
-            existing = self._block_columns[channel].get(name)
+            existing = self._block_columns[table].get(name)
             dtype = self._block_dtype(value_array)
             if dtype is None:
                 raise ValidationError(
@@ -277,22 +290,22 @@ class History:
                 ) from exc
             block_values[name] = converted
 
-        if self._record_modes[channel] is None:
-            self._record_modes[channel] = "block"
+        if self._record_modes[table] is None:
+            self._record_modes[table] = "block"
             stored.update(
                 {name: np.empty(0, dtype=self._dtype_for(name)) for name in names}
             )
             for name, values in block_values.items():
                 width = values.shape[1]
-                self._block_columns[channel][name] = np.empty(
+                self._block_columns[table][name] = np.empty(
                     (0, width), dtype=values.dtype
                 )
-                self._block_offsets[channel][name] = np.empty(0, dtype=np.int64)
-                self._block_capacities[channel][name] = 0
-                self._block_record_capacities[channel][name] = 0
+                self._block_offsets[table][name] = np.empty(0, dtype=np.int64)
+                self._block_capacities[table][name] = 0
+                self._block_record_capacities[table][name] = 0
 
-        row = self._rows[channel]
-        capacity = self._capacity[channel]
+        row = self._rows[table]
+        capacity = self._capacity[table]
         if row == capacity:
             new_capacity = 1 if capacity == 0 else capacity * 2
             for name, array in stored.items():
@@ -300,13 +313,13 @@ class History:
                 if row:
                     resized[:row] = array[:row]
                 stored[name] = resized
-            self._capacity[channel] = new_capacity
+            self._capacity[table] = new_capacity
 
         for name, values in block_values.items():
-            value_buffer = self._block_columns[channel][name]
-            offset_buffer = self._block_offsets[channel][name]
-            value_capacity = self._block_capacities[channel][name]
-            record_capacity = self._block_record_capacities[channel][name]
+            value_buffer = self._block_columns[table][name]
+            offset_buffer = self._block_offsets[table][name]
+            value_capacity = self._block_capacities[table][name]
+            record_capacity = self._block_record_capacities[table][name]
             start = 0 if row == 0 else int(offset_buffer[row])
             end = start + len(values)
 
@@ -321,8 +334,8 @@ class History:
                 if start:
                     resized_values[:start] = value_buffer[:start]
                 value_buffer = resized_values
-                self._block_columns[channel][name] = value_buffer
-                self._block_capacities[channel][name] = new_value_capacity
+                self._block_columns[table][name] = value_buffer
+                self._block_capacities[table][name] = new_value_capacity
 
             if row + 1 > record_capacity:
                 new_record_capacity = 1 if record_capacity == 0 else record_capacity
@@ -334,8 +347,8 @@ class History:
                 else:
                     resized_offsets[0] = 0
                 offset_buffer = resized_offsets
-                self._block_offsets[channel][name] = offset_buffer
-                self._block_record_capacities[channel][name] = new_record_capacity
+                self._block_offsets[table][name] = offset_buffer
+                self._block_record_capacities[table][name] = new_record_capacity
 
             if len(values):
                 value_buffer[start:end] = values
@@ -343,78 +356,77 @@ class History:
 
         for name, value in scalar_values.items():
             stored[name][row] = value
-        self._rows[channel] = row + 1
+        self._rows[table] = row + 1
 
-    def channel(self, name: str) -> Mapping[str, np.ndarray]:
+    def table(self, name: str) -> Mapping[str, np.ndarray]:
         """Return active scalar-column rows as read-only views.
 
         The views share recorded memory and cannot be made writable. Block
         columns are not included; use :meth:`blocks` to read them.
         """
         if not self.is_enabled(name):
-            raise ValidationError(f"History channel {name!r} is not enabled")
+            raise ValidationError(f"History table {name!r} is not enabled")
         row = self._rows[name]
         result: dict[str, np.ndarray] = {}
         for column, array in self._columns[name].items():
             result[column] = _read_only_view(array[:row])
         return MappingProxyType(result)
 
-    def blocks(self, channel: str, column: str) -> tuple[np.ndarray, ...]:
+    def blocks(self, table: str, column: str) -> tuple[np.ndarray, ...]:
         """Return each record's read-only two-dimensional block view.
 
         Views of a dtype with a buffer format share recorded memory and cannot
         be made writable; datetimes and timedeltas are independent read-only
         copies.
         """
-        if not self.is_enabled(channel):
-            raise ValidationError(f"History channel {channel!r} is not enabled")
-        if column not in self._block_columns[channel]:
+        if not self.is_enabled(table):
+            raise ValidationError(f"History table {table!r} is not enabled")
+        if column not in self._block_columns[table]:
             raise ValidationError(
-                f"History block column {channel!r}/{column!r} is not available"
+                f"History block column {table!r}/{column!r} is not available"
             )
 
-        values = self._block_columns[channel][column]
-        offsets = self._block_offsets[channel][column]
+        values = self._block_columns[table][column]
+        offsets = self._block_offsets[table][column]
         result: list[np.ndarray] = []
-        for index in range(self._rows[channel]):
+        for index in range(self._rows[table]):
             start = int(offsets[index])
             end = int(offsets[index + 1])
             result.append(_read_only_view(values[start:end]))
         return tuple(result)
 
-    def get(self, channel: str, column: str) -> np.ndarray | tuple[np.ndarray, ...]:
+    def get(self, table: str, column: str) -> np.ndarray | tuple[np.ndarray, ...]:
         """Return a scalar or block column using its read-only views."""
-        if not self.is_enabled(channel):
-            raise ValidationError(f"History channel {channel!r} is not enabled")
+        if not self.is_enabled(table):
+            raise ValidationError(f"History table {table!r} is not enabled")
 
-        if column in self._columns[channel]:
-            return self.channel(channel)[column]
-        if column in self._block_columns[channel]:
-            return self.blocks(channel, column)
+        if column in self._columns[table]:
+            return self.table(table)[column]
+        if column in self._block_columns[table]:
+            return self.blocks(table, column)
 
-        scalar_names = sorted(self._columns[channel])
-        block_names = sorted(self._block_columns[channel])
+        scalar_names = sorted(self._columns[table])
+        block_names = sorted(self._block_columns[table])
         raise ValidationError(
-            f"History column {channel!r}/{column!r} is not available; "
+            f"History column {table!r}/{column!r} is not available; "
             f"available scalar columns: {scalar_names!r}; "
             f"available block columns: {block_names!r}"
         )
 
-    def records(self, channel: str) -> Iterator[Mapping[str, Any]]:
+    def records(self, table: str) -> Iterator[Mapping[str, Any]]:
         """Iterate over read-only, row-aligned records without copying row data.
 
         Block arrays use the same read-only views as :meth:`blocks`, including
         independent copies for dtypes without a buffer format.
         """
-        if not self.is_enabled(channel):
-            raise ValidationError(f"History channel {channel!r} is not enabled")
+        if not self.is_enabled(table):
+            raise ValidationError(f"History table {table!r} is not enabled")
 
-        scalar_columns = self.channel(channel)
+        scalar_columns = self.table(table)
         block_columns = {
-            column: self.blocks(channel, column)
-            for column in self._block_columns[channel]
+            column: self.blocks(table, column) for column in self._block_columns[table]
         }
-        row_count = self._rows[channel]
+        row_count = self._rows[table]
 
         def iter_records() -> Iterator[Mapping[str, Any]]:
             for row in range(row_count):
@@ -478,20 +490,20 @@ def _decision_blocks(
     prediction_std = np.full((size, n_obj), np.nan, dtype=np.float64)
     predictions = _objective_values_only(predictions)
     if predictions is not None:
-        objective_channel = predictions.channels.get("objective")
-        if objective_channel is not None:
+        objective_quantity = predictions.quantities.get("objective")
+        if objective_quantity is not None:
             try:
                 mean_values = np.array(
-                    objective_channel.value, dtype=np.float64, copy=True
+                    objective_quantity.value, dtype=np.float64, copy=True
                 )
             except (TypeError, ValueError):
                 mean_values = None
             if mean_values is not None and mean_values.shape == (size, n_obj):
                 prediction_mean = mean_values
-            if objective_channel.std is not None:
+            if objective_quantity.std is not None:
                 try:
                     std_values = np.array(
-                        objective_channel.std, dtype=np.float64, copy=True
+                        objective_quantity.std, dtype=np.float64, copy=True
                     )
                 except (TypeError, ValueError):
                     std_values = None
@@ -533,7 +545,7 @@ def _evaluation_status_code(status: object) -> int:
 
 
 def _arrival_record_key(arrival: Any) -> tuple[int, int, int, int, int]:
-    """Return the history de-duplication key of one delivered arrival."""
+    """Return the history de-duplication key of one delivered delivered result."""
     return (
         int(arrival.request_id),
         int(arrival.sequence),
@@ -544,7 +556,7 @@ def _arrival_record_key(arrival: Any) -> tuple[int, int, int, int, int]:
 
 
 def _arrival_record_recorded(keys: set[tuple[int, ...]], key: tuple[int, ...]) -> bool:
-    """Return whether an arrival key is already present, including restored rows."""
+    """Return whether a delivered result key is present, including restored rows."""
     return key in keys or key[:4] in keys
 
 
@@ -553,7 +565,7 @@ def _restore_evaluation_keys(history: History) -> None:
     if history._evaluation_keys:
         return
     try:
-        columns = history.channel("evaluation")
+        columns = history.table("evaluation")
         request_ids = columns.get("request_id")
         sequences = columns.get("sequence")
         status_codes = columns.get("status_code")
@@ -582,11 +594,11 @@ def _restore_evaluation_keys(history: History) -> None:
 
 
 def _restore_surrogate_accuracy_keys(history: History) -> None:
-    """Rebuild surrogate de-duplication keys from restored channel rows."""
+    """Rebuild surrogate de-duplication keys from restored table rows."""
     if history._surrogate_accuracy_keys:
         return
     try:
-        columns = history.channel("surrogate_accuracy")
+        columns = history.table("surrogate_accuracy")
         request_ids = columns.get("request_id")
         sequences = columns.get("sequence")
         if (
@@ -629,7 +641,7 @@ def _truly_evaluated_rows(population: Any) -> np.ndarray:
     if OBJECTIVE_SOURCE_COLUMN not in population.schema:
         return _rows_with_value(population)
     codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
-    return codes == OBJECTIVE_SOURCE_CODES[TRUE]
+    return codes == OBJECTIVE_SOURCE_CODES["true"]
 
 
 def _generation_summary(
@@ -679,12 +691,12 @@ def _generation_summary(
 
 
 def _front_blocks(pareto_archive: Any) -> dict[str, np.ndarray]:
-    """Return the front channel blocks for one Pareto archive."""
+    """Return the front table blocks for one Pareto archive."""
     return {"f": np.array(pareto_archive.get_array("f"), dtype=np.float64, copy=True)}
 
 
 def _population_blocks(problem: Any, population: Any) -> dict[str, np.ndarray]:
-    """Return the population channel blocks for one population."""
+    """Return the population table blocks for one population."""
     blocks: dict[str, np.ndarray] = {
         "f": np.array(population.get_array("f"), dtype=np.float64, copy=True)
     }
@@ -699,3 +711,31 @@ def _population_blocks(problem: Any, population: Any) -> dict[str, np.ndarray]:
             copy=True,
         )
     return blocks
+
+
+History.__init__ = _wrap_keyword_member_check(
+    History.__init__, scope="history", owner="History"
+)
+History.append_block = _wrap_keyword_member_check(
+    History.append_block, scope="history", owner="History.append_block"
+)
+History.blocks = _wrap_keyword_member_check(
+    History.blocks, scope="history", owner="History.blocks"
+)
+History.get = _wrap_keyword_member_check(
+    History.get, scope="history", owner="History.get"
+)
+History.records = _wrap_keyword_member_check(
+    History.records, scope="history", owner="History.records"
+)
+# Keep the required-table signature while the sentinel catches missing-table calls.
+_append_signature = inspect.signature(History.append)
+cast(Any, History.append).__signature__ = _append_signature.replace(
+    parameters=[
+        parameter.replace(default=inspect.Parameter.empty)
+        if parameter.name == "table"
+        else parameter
+        for parameter in _append_signature.parameters.values()
+    ]
+)
+_install_retired_member_descriptors(History, "history")

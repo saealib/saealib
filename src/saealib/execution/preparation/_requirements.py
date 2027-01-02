@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from inspect import signature
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib._preparation_vocabulary import (
     ASSUMPTION_KEYS,
     RUNTIME_CAPABILITIES,
@@ -19,7 +20,7 @@ from saealib.execution._optimization_parts import (
     _carries_role,
     _OptimizationPart,
 )
-from saealib.execution.preparation._common import (
+from saealib.execution.preparation._declaration_helpers import (
     _MISSING,
     _cannot_verify_requirement,
     _declaration,
@@ -66,7 +67,7 @@ def _missing_surrogate_diagnostic(strategy: object, position: Position) -> Diagn
         severity=Severity.ERROR,
         code="missing_surrogate_manager",
         message=(
-            f"{type(strategy).__name__} requires a surrogate manager, but no "
+            f"{_component_name(strategy)} requires a surrogate manager, but no "
             "surrogate manager is available in the prepared component tree."
         ),
         path=position.child_attribute("surrogate_manager"),
@@ -82,7 +83,7 @@ def _missing_acquisition_diagnostic(strategy: object, position: Position) -> Dia
         severity=Severity.ERROR,
         code="missing_acquisition",
         message=(
-            f"{type(strategy).__name__} requires an acquisition, but no "
+            f"{_component_name(strategy)} requires an acquisition, but no "
             "acquisition is available in the prepared component tree."
         ),
         path=position.child_attribute("acquisition"),
@@ -181,7 +182,7 @@ def _strategy_diagnostics(
                     _unresolved_input_diagnostic(
                         component,
                         position,
-                        f"evaluation_planner {type(component).__name__} requires "
+                        f"evaluation_planner {_component_name(component)} requires "
                         "acquisition scores, but the prepared component tree has no "
                         "score-producing component.",
                         "Use a strategy that produces acquisition scores or select a "
@@ -211,7 +212,7 @@ def _strategy_diagnostics(
                     _unresolved_input_diagnostic(
                         component,
                         position,
-                        f"feedback_builder {type(component).__name__} requires "
+                        f"feedback {_component_name(component)} requires "
                         "objective predictions, but the prepared component tree has "
                         "no prediction-producing component.",
                         "Use a strategy that produces objective predictions or select "
@@ -274,9 +275,9 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                             severity=Severity.ERROR,
                             code="invalid_assumption_value",
                             message=(
-                                f"{type(component).__name__}._assumptions"
+                                f"{_component_name(component)}._assumptions"
                                 f"[{assumption!r}] must be a boolean, not "
-                                f"{type(value).__name__}"
+                                f"{_component_name(value)}"
                             ),
                             path=position,
                         )
@@ -288,7 +289,8 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                     severity=Severity.ERROR,
                     code="invalid_population_change_declaration",
                     message=(
-                        f"{type(component).__name__}.accepts_population_change cannot "
+                        f"{_component_name(component)}.accepts_population_change "
+                        f"cannot "
                         f"be read: {type(pop_error).__name__}: {pop_error}"
                     ),
                     path=position,
@@ -300,8 +302,9 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                     severity=Severity.ERROR,
                     code="invalid_population_change_declaration",
                     message=(
-                        f"{type(component).__name__}.accepts_population_change must be "
-                        f"a boolean, not {type(pop_value).__name__}"
+                        f"{_component_name(component)}.accepts_population_change "
+                        f"must be "
+                        f"a boolean, not {_component_name(pop_value)}"
                     ),
                     path=position,
                 )
@@ -313,7 +316,7 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                     severity=Severity.ERROR,
                     code="invalid_population_change_declaration",
                     message=(
-                        f"{type(component).__name__}.on_population_change cannot be "
+                        f"{_component_name(component)}.on_population_change cannot be "
                         f"read: {type(hook_error).__name__}: {hook_error}"
                     ),
                     path=position,
@@ -326,7 +329,8 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                         severity=Severity.ERROR,
                         code="invalid_population_change_declaration",
                         message=(
-                            f"{type(component).__name__}.on_population_change must be "
+                            f"{_component_name(component)}.on_population_change "
+                            f"must be "
                             "callable"
                         ),
                         path=position,
@@ -341,7 +345,8 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                             severity=Severity.ERROR,
                             code="invalid_population_change_declaration",
                             message=(
-                                f"{type(component).__name__}.on_population_change must "
+                                f"{_component_name(component)}.on_population_change "
+                                f"must "
                                 "take (population, removed, added): "
                                 f"{type(error).__name__}: {error}"
                             ),

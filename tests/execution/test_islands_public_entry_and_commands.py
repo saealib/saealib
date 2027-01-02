@@ -12,7 +12,6 @@ from saealib import (
     Islands,
     Optimizer,
     Problem,
-    RandomInitializer,
     ReplaceInPopulation,
     load_preset,
     max_gen,
@@ -20,10 +19,10 @@ from saealib import (
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driving import Proposal
+from saealib.initializer import Random
 from saealib.population import DenseVectorBatch, Population, PopulationAttribute
 from saealib.registry import register
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 def _sphere(x: Any) -> Any:
@@ -49,7 +48,7 @@ def _make_problem(func: Any = _sphere, dim: int = 2) -> Problem:
 def _make_island(problem: Problem, *, pop_size: int = 6, n_gen: int = 3) -> Optimizer:
     return Optimizer(
         problem,
-        initializer=RandomInitializer(pop_size, pop_size),
+        initializer=Random(pop_size, pop_size),
         termination=max_gen(n_gen),
     )
 
@@ -239,7 +238,7 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
     outer = Optimizer(
         problem,
         strategy=SolverStrategy(inner),
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(2),
     )
     with outer.create_runtime(seed=1) as runtime:
@@ -352,7 +351,7 @@ def test_receive_on_nested_islands_own_record_points_to_receive(target: str) -> 
     outer = Optimizer(
         problem,
         strategy=OuterIslands(inner),
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(2),
     )
     with outer.create_runtime(seed=1) as runtime:
@@ -368,7 +367,7 @@ def test_islands_preset_round_trips_and_rejects_mixed_top_level_keys(
     problem = _make_problem()
     islands = [
         Optimizer(
-            initializer=RandomInitializer(6, 6),
+            initializer=Random(6, 6),
             termination=max_gen(3),
         )
         for _ in range(2)
@@ -393,8 +392,8 @@ def test_islands_preset_round_trips_and_rejects_mixed_top_level_keys(
 
     bad_preset = {
         "schema_version": 2,
-        "optimizer": {"type": "Islands", "params": {}},
-        "termination": {"type": "max_gen", "params": {"max_gen": 5}},
+        "optimizer": {"type": "execution.Islands", "params": {}},
+        "termination": {"type": "termination.max_gen", "params": {"max_gen": 5}},
     }
     with pytest.raises(ValidationError, match="optimizer"):
         load_preset(bad_preset)
@@ -468,7 +467,7 @@ def test_replace_in_population_is_undone_when_target_is_not_stepped() -> None:
     outer = Optimizer(
         problem,
         strategy=strategy,
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(3),
     )
     with outer.create_runtime(seed=1) as runtime:
@@ -495,9 +494,7 @@ def test_replace_in_population_is_undone_when_target_is_not_stepped() -> None:
 
 def test_replace_in_population_validates_ids_and_rows() -> None:
     problem = _make_problem()
-    root = Optimizer(
-        problem, initializer=RandomInitializer(4, 4), termination=max_gen(1)
-    )
+    root = Optimizer(problem, initializer=Random(4, 4), termination=max_gen(1))
     with root.create_runtime(seed=1) as runtime:
         state = runtime.run()
         pop = state.population
@@ -579,7 +576,7 @@ def test_replace_in_population_refuses_rows_missing_evaluated_columns() -> None:
     outer = Optimizer(
         problem,
         strategy=PartialRowStrategy(target),
-        initializer=RandomInitializer(6, 6),
+        initializer=Random(6, 6),
         termination=max_gen(3),
     )
     with outer.create_runtime(seed=1) as runtime:
@@ -601,11 +598,12 @@ def test_preset_file_is_read_once_per_entry_point(tmp_path: Path) -> None:
     from unittest.mock import patch
 
     from saealib import minimize
-    from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
+    from saealib.experiment import AlgorithmEntry, ExperimentConfig, TrialSpec
 
     preset_path = (tmp_path / "preset.yaml").resolve()
     preset_path.write_text(
-        "schema_version: 2\ntermination: {type: max_gen, params: {value: 2}}\n",
+        "schema_version: 2\n"
+        "termination: {type: termination.max_gen, params: {value: 2}}\n",
         encoding="utf-8",
     )
     problem_path = (tmp_path / "problem.py").resolve()

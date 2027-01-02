@@ -34,7 +34,7 @@ declared argument, an array inside the first level of ``*args`` and
 deeper inside another container is not protected.  Candidate IDs are read from
 the ``id`` column of each population the call passes and returns, so a
 population carried across standalone blocks is reconciled with the allocator of
-the block that sees it, and one run processes its components on its driving
+the block that sees it, and one run processes its components on its runtime
 thread.
 """
 
@@ -52,6 +52,8 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import numpy as np
 
+from saealib._component_names import _component_name
+from saealib._identity import IDAllocator
 from saealib.component._bindings import (
     _binding_of,
     _TrialJournal,
@@ -83,13 +85,12 @@ from saealib.component.roles import (
     roles_of,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.identity import IDAllocator
 
 if TYPE_CHECKING:
     from saealib.component._bindings import _Binding
     from saealib.component.base import Component
-    from saealib.execution.driving import Progress
     from saealib.population import Population
+    from saealib.strategy import Progress
 
 _BEFORE: Final = "before"
 _AFTER: Final = "after"
@@ -564,7 +565,7 @@ def _restore_input_backups(backups: list[Any]) -> BaseException | None:
 
 def _input_backups(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[Any]:
     from saealib.population import Population
-    from saealib.population.archive import Archive
+    from saealib.population._archive import Archive
 
     backups: list[Any] = []
     seen: set[int] = set()
@@ -610,10 +611,11 @@ def _guard_inputs(
     kwargs: dict[str, Any],
 ) -> Any:
     state = _InputState()
+    module = type(component).__module__
     if (
         contract.method not in ("tell", "apply_results")
         or contract.role not in ("algorithm", "strategy")
-        or type(component).__module__.startswith("saealib.")
+        or module.startswith("saealib.")
     ):
         yield state
         return
@@ -655,7 +657,7 @@ def _guard_inputs(
 
 def _outer_algorithm_ask_active() -> bool:
     """Return whether an enclosing algorithm ``ask`` of this optimization is running."""
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     frame = _ACTIVE_ROLE.get()
@@ -728,7 +730,7 @@ def _finish_ask_call(
     rows = _rows_without_objective(result)
     if not len(rows):
         return result
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     root = None if optimization is None else getattr(optimization, "root", None)
@@ -747,15 +749,15 @@ def _checked_result(contract: _Contract, component: Any, result: Any) -> Any:
 
     if result is None:
         raise ConfigurationError(
-            f"{type(component).__name__}.{contract.method}() returned None "
+            f"{_component_name(component)}.{contract.method}() returned None "
             "instead of the next population; return the population unchanged "
             "when nothing changes",
             code="population_not_returned",
         )
     if not isinstance(result, Population):
         raise ConfigurationError(
-            f"{type(component).__name__}.{contract.method}() returned "
-            f"{type(result).__name__} instead of the next Population",
+            f"{_component_name(component)}.{contract.method}() returned "
+            f"{_component_name(result)} instead of the next Population",
             code="population_not_returned",
         )
     return result
@@ -769,7 +771,7 @@ def _checked_result_ids(contract: _Contract, component: Any, result: Any) -> Non
     ids = np.asarray(result.get_array("id")[: len(result)], dtype=np.int64)
     if ids.ndim != 1 or np.any(ids < 0) or len(np.unique(ids)) != len(ids):
         raise ConfigurationError(
-            f"{type(component).__name__}.{contract.method}() returned a "
+            f"{_component_name(component)}.{contract.method}() returned a "
             "population whose candidate IDs are missing or repeated; repeated "
             "seats belong in the method's state, not as duplicate population rows",
             code="duplicate_population_ids",
@@ -979,7 +981,7 @@ def _run_body(
     actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
     call = _Arguments(contract.places, actual_args, actual_kwargs)
     with _RoleFrame(component, contract.method, contract.role, call) as frame:
-        from saealib.execution._active import _current_optimization
+        from saealib.execution._active_optimization import _current_optimization
 
         frame.optimization = _current_optimization()
         adapter = _ADAPTERS.get((contract.role, contract.method))

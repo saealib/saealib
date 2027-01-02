@@ -13,19 +13,19 @@ that are passed to ``Surrogate.fit``.  The two orthogonal axes are:
 Literature patterns covered by this module:
 
 +----+----------------------------------------+----------------------------------+
-| P1 | CA-LLSO (Wei et al., 2021)             | ``LevelBasedSet``                |
+| P1 | CA-LLSO (Wei et al., 2021)             | ``LevelBased``                |
 +----+----------------------------------------+----------------------------------+
-| P2 | CPS-MOEA (Zhang et al., 2018)          | ``TopKBipartitionSet``           |
+| P2 | CPS-MOEA (Zhang et al., 2018)          | ``TopKBipartition``           |
 +----+----------------------------------------+----------------------------------+
-| P3 | Relation-model SAEA (Hao et al., 2024) | ``PairwiseComparisonSet``        |
+| P3 | Relation-model SAEA (Hao et al., 2024) | ``PairwiseComparison``        |
 +----+----------------------------------------+----------------------------------+
-| P4 | SAPSO pbest (Tian et al., 2019)        | ``ReferencePointComparisonSet``  |
+| P4 | SAPSO pbest (Tian et al., 2019)        | ``ReferencePointComparison``  |
 +----+----------------------------------------+----------------------------------+
-| P5 | CSEA / pre-selection (general)         | ``KNNObjectiveSet``,             |
-|    |                                        | ``ArchiveObjectiveSet``          |
+| P5 | CSEA / pre-selection (general)         | ``KNNObjective``,             |
+|    |                                        | ``ArchiveObjective``          |
 +----+----------------------------------------+----------------------------------+
-| P6 | Constraint BO (Regis & Shoemaker 2005) | ``ConstraintObjectiveSet``,      |
-|    | Letham et al. (2019)                   | ``KNNConstraintObjectiveSet``    |
+| P6 | Constraint BO (Regis & Shoemaker 2005) | ``ConstraintObjective``,      |
+|    | Letham et al. (2019)                   | ``KNNConstraintObjective``    |
 +----+----------------------------------------+----------------------------------+
 """
 
@@ -42,6 +42,7 @@ from saealib._argument_checks import (
     _positive_int,
     _probability,
 )
+from saealib._component_names import _component_name
 from saealib.component._declared import Declared, _stating_class
 from saealib.component._transformed_calls import (
     _running_source,
@@ -57,15 +58,16 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ValidationError
+from saealib.population._archive import Archive
+from saealib.population._population import _in_bounds_rows, _rows_with_value
 from saealib.population._replaced import _nearest_rows, _ReplacedColumns
-from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import _in_bounds_rows, _rows_with_value
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
-from saealib.space.space import _encode_features
-from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
-from saealib.surrogate.prediction import (
+from saealib.space._space import _encode_features
+from saealib.space._vector import VectorSpace, _VectorFeatureEncoder
+from saealib.surrogate._learning import _role
+from saealib.surrogate._prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
@@ -73,6 +75,93 @@ from saealib.surrogate.prediction import (
 
 if TYPE_CHECKING:
     from saealib.population import Archive, Population
+
+
+_MISSING_DATA = "data has no {name!r}; available: {available}"
+
+
+def _readonly(array: Any) -> np.ndarray | None:
+    """Return a read-only view that cannot become writable again."""
+    if array is None:
+        return None
+    value = np.asarray(array)
+    try:
+        return np.asarray(memoryview(cast(Any, value)).toreadonly())
+    except (TypeError, ValueError):
+        copied = np.array(value, copy=True)
+        copied.setflags(write=False)
+        return copied
+
+
+class Data:
+    """Read-only attribute container for the prediction roles.
+
+    Missing attributes report the available names; arrays are read-only.
+    """
+
+    def __init__(self, **values: Any) -> None:
+        for name, value in values.items():
+            self.__dict__[name] = (
+                _readonly(value) if isinstance(value, np.ndarray) else value
+            )
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("data is read-only")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("data is read-only")
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        available = ", ".join(sorted(self.__dict__))
+        raise AttributeError(_MISSING_DATA.format(name=name, available=available))
+
+
+class PredictionTarget(Component):
+    """A quantity predicted for every row of the selected collection."""
+
+    direction: float | None = None
+    levels: tuple[Any, ...] | None = None
+    accuracy_target = False
+
+    def values(self, data: Data) -> np.ndarray:
+        """Return one value for every row of ``data.rows``."""
+        raise NotImplementedError
+
+
+_role(PredictionTarget, "prediction_target", ("values", "one value per row"))
+
+
+@register("surrogate.training_set.F")
+class F(PredictionTarget):
+    """The ``i``-th objective column of the selected rows."""
+
+    accuracy_target = True
+
+    def __init__(self, i: int = 0) -> None:
+        self.i = _non_negative_int("i", i)
+
+    @property
+    def direction(self) -> float:  # ty: ignore[incompatible-property-override]
+        """Return the direction of objective ``i``."""
+        return float(self.problem.direction[self.i])
+
+    def values(self, data: Data) -> np.ndarray:
+        """Return objective column ``i``, one value per selected row."""
+        return np.asarray(data.rows.get_array("f"), dtype=float)[:, self.i]
+
+
+@register("surrogate.training_set.G")
+class G(PredictionTarget):
+    """The ``i``-th constraint column of the selected rows."""
+
+    def __init__(self, i: int = 0) -> None:
+        self.i = _non_negative_int("i", i)
+
+    def values(self, data: Data) -> np.ndarray:
+        """Return constraint column ``i``, one value per selected row."""
+        return np.asarray(data.rows.get_array("g"), dtype=float)[:, self.i]
 
 
 @dataclass
@@ -83,7 +172,7 @@ class TrainingData:
     ----------
     train_x : np.ndarray
         Design variable matrix. shape: ``(n_train, dim)``.
-        For ``PairwiseComparisonSet`` the shape is ``(n_train, 2 * dim)``.
+        For ``PairwiseComparison`` the shape is ``(n_train, 2 * dim)``.
     train_y : np.ndarray
         Target values. shape: ``(n_train, n_obj)`` for regression,
         ``(n_train,)`` for classification or ranking.
@@ -111,7 +200,7 @@ def _uses_bundled_objective_kind(training_set: Any) -> bool:
     """Return whether the kind is the one a bundled set of objective values states."""
     return "target_kind" not in vars(training_set) and _stating_class(
         type(training_set), "target_kind", ()
-    ) in (ArchiveObjectiveSet, KNNObjectiveSet)
+    ) in (ArchiveObjective, KNNObjective)
 
 
 def _canonical_dense_archive_data(archive: Archive) -> dict[str, np.ndarray] | None:
@@ -241,7 +330,7 @@ def _usable_target_mask(values: Any) -> np.ndarray | None:
 
 def _warn_excluded_target_rows(count: int) -> None:
     """Warn once per run that constraint target rows were left out per column."""
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     run = getattr(optimization, "_run", None)
@@ -261,7 +350,7 @@ def _warn_excluded_target_rows(count: int) -> None:
 
 def _warn_excluded_training_rows(count: int) -> None:
     """Warn once per run that infinite targets were left out of learning."""
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     run = getattr(optimization, "_run", None)
@@ -341,7 +430,7 @@ def _knn_data(
     exclude_nonfinite: bool = True,
 ) -> TrainingData:
     """Return k nearest-neighbour rows in raw or encoded feature space."""
-    owner = type(component).__name__
+    owner = _component_name(component)
     space = component.problem.space
     if candidate_x is None:
         raise ValidationError(f"{owner} requires candidate_x.")
@@ -396,9 +485,10 @@ def _require_archive_rows(archive: Any, owner: str) -> None:
     if len(archive) == 0:
         raise ValidationError(
             f"{owner} has nothing to train on: the archive holds no evaluated row. "
-            "The rows a branch() or solve() copy starts from with population= do not "
-            "enter its archive; hand rows to the copy's receive() instead, or let the "
-            "template's initializer evaluate them."
+            "The rows a nested optimization copy made by branch() or solve() "
+            "starts from with population= do not enter its archive; hand rows to "
+            "the copy's receive() instead, or let the template's initializer "
+            "evaluate them."
         )
 
 
@@ -585,7 +675,8 @@ def _reference_point_data(
     if ref_source == "population_best":
         if population is None:
             raise ValidationError(
-                "ReferencePointComparisonSet: ref_source='population_best' "
+                "surrogate.training_set.ReferencePointComparison: "
+                "ref_source='population_best' "
                 "requires population."
             )
         valued = _valued_rows(population)
@@ -594,13 +685,15 @@ def _reference_point_data(
         ref_src = archive
     if len(ref_src) == 0:
         raise ValidationError(
-            "ReferencePointComparisonSet: the reference collection has no rows."
+            "surrogate.training_set.ReferencePointComparison: "
+            "the reference collection has no rows."
         )
     n = len(archive)
     inside = np.flatnonzero(_in_bounds_rows(ref_src))
     if not len(inside):
         raise ValidationError(
-            "ReferencePointComparisonSet: the reference collection has no row "
+            "surrogate.training_set.ReferencePointComparison: "
+            "the reference collection has no row "
             "inside the bounds."
         )
     ranked = ref_src if len(inside) == len(ref_src) else ref_src.extract(inside)
@@ -637,7 +730,7 @@ _TARGET_KIND = Declared(
 
 
 class TrainingSet(Component):
-    """Build training data for a driven surrogate manager.
+    """Build training data for a surrogate manager.
 
     Attributes
     ----------
@@ -706,7 +799,7 @@ register_role(
 )
 
 
-class ArchiveObjectiveSet(TrainingSet):
+class ArchiveObjective(TrainingSet):
     """Use all archive rows with raw objective values."""
 
     target_kind = _OBJECTIVE_TARGET
@@ -723,8 +816,8 @@ class ArchiveObjectiveSet(TrainingSet):
         return TrainingData(train_x=train_x, train_y=train_y)
 
 
-@register()
-class KNNObjectiveSet(TrainingSet):
+@register("surrogate.training_set.KNNObjective")
+class KNNObjective(TrainingSet):
     """Retrieve the nearest archive rows around one candidate in feature space."""
 
     target_kind = _OBJECTIVE_TARGET
@@ -745,15 +838,17 @@ class KNNObjectiveSet(TrainingSet):
         )
 
 
-class ConstraintObjectiveSet(TrainingSet):
+class ConstraintObjective(TrainingSet):
     """Use all archive rows with raw constraint values."""
 
     target_kind = _CONSTRAINT_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        g_full = _constraint_values(archive, "ConstraintObjectiveSet")
+        g_full = _constraint_values(
+            archive, "surrogate.training_set.ConstraintObjective"
+        )
         columns = _learned_constraint_columns(
-            self.problem, g_full.shape[1], "ConstraintObjectiveSet"
+            self.problem, g_full.shape[1], "surrogate.training_set.ConstraintObjective"
         )
         g = g_full[:, columns]
         mask = (
@@ -766,7 +861,7 @@ class ConstraintObjectiveSet(TrainingSet):
         return TrainingData(train_x=train_x, train_y=train_y)
 
 
-class KNNConstraintObjectiveSet(TrainingSet):
+class KNNConstraintObjective(TrainingSet):
     """Retrieve nearest archive rows with raw constraint values."""
 
     target_kind = _CONSTRAINT_TARGET
@@ -787,10 +882,10 @@ class KNNConstraintObjectiveSet(TrainingSet):
         )
 
 
-class FeasibilityClassificationSet(TrainingSet):
+class FeasibilityClassification(TrainingSet):
     """Label feasible and infeasible rows of the selected collection."""
 
-    _label = "FeasibilityClassificationSet"
+    _label = "surrogate.training_set.FeasibilityClassification"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -802,10 +897,10 @@ class FeasibilityClassificationSet(TrainingSet):
         return _feasibility_data(src, train_x, self.problem.constraints)
 
 
-class TopKBipartitionSet(TrainingSet):
+class TopKBipartition(TrainingSet):
     """Label the top fraction of comparator-sorted rows."""
 
-    _label = "TopKBipartitionSet"
+    _label = "surrogate.training_set.TopKBipartition"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -819,10 +914,10 @@ class TopKBipartitionSet(TrainingSet):
         return _top_k_data(src, train_x, comparator, self.top_ratio)
 
 
-class LevelBasedSet(TrainingSet):
+class LevelBased(TrainingSet):
     """Label comparator-sorted rows in equal quality levels."""
 
-    _label = "LevelBasedSet"
+    _label = "surrogate.training_set.LevelBased"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -836,10 +931,10 @@ class LevelBasedSet(TrainingSet):
         return _level_data(src, train_x, comparator, self.n_levels)
 
 
-class PairwiseComparisonSet(TrainingSet):
+class PairwiseComparison(TrainingSet):
     """Pairwise comparison labels over encoded feature pairs."""
 
-    _label = "PairwiseComparisonSet"
+    _label = "surrogate.training_set.PairwiseComparison"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -853,7 +948,7 @@ class PairwiseComparisonSet(TrainingSet):
         return _pairwise_data(src, train_x, comparator, self.n_pairs, self.rng)
 
 
-class ReferencePointComparisonSet(TrainingSet):
+class ReferencePointComparison(TrainingSet):
     """Label archive rows against the best point of the reference collection."""
 
     target_kind = _SCORE_TARGET
@@ -863,9 +958,40 @@ class ReferencePointComparisonSet(TrainingSet):
         self.ref_source = ref_source
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        comparator = _require_comparator(comparator, "ReferencePointComparisonSet")
-        _require_archive_rows(archive, "ReferencePointComparisonSet")
+        comparator = _require_comparator(
+            comparator, "surrogate.training_set.ReferencePointComparison"
+        )
+        _require_archive_rows(
+            archive, "surrogate.training_set.ReferencePointComparison"
+        )
         train_x = _usable_features(archive, self.problem.space, feature_encoder)
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator
         )
+
+
+__all__ = [
+    "ArchiveObjective",
+    "ConstraintObjective",
+    "Data",
+    "F",
+    "FeasibilityClassification",
+    "G",
+    "KNNConstraintObjective",
+    "KNNObjective",
+    "LevelBased",
+    "PairwiseComparison",
+    "PredictionTarget",
+    "ReferencePointComparison",
+    "TopKBipartition",
+    "TrainingData",
+    "TrainingSet",
+]
+
+
+def __getattr__(name: str) -> object:
+    if name == "__path__":
+        return []
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

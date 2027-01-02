@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._access import (
     effective_reads,
     require_read,
@@ -17,7 +18,7 @@ from saealib.component._access import (
 )
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.problem.view import _frozen_array
+from saealib.problem._view import _frozen_array
 
 LIBRARY_ARCHIVES = ("main", "pareto", "evaluations")
 
@@ -74,7 +75,7 @@ class AccessVersions:
         current = int(self.versions.get(path, 0))
         if int(self.last_read[key]) != current:
             raise ConfigurationError(
-                f"{type(component).__name__} replaces {path!r}, which another "
+                f"{_component_name(component)} replaces {path!r}, which another "
                 "component changed after this component last read it; read the "
                 "value again and build the replacement from the current value",
                 code="stale_access_write",
@@ -290,7 +291,7 @@ class ArchivesView:
         path = f"archives.{name}"
         if name in LIBRARY_ARCHIVES:
             raise ConfigurationError(
-                f"{type(self._component).__name__} cannot write the library "
+                f"{_component_name(self._component)} cannot write the library "
                 f"archive {name!r}; only the library updates "
                 f"{', '.join(LIBRARY_ARCHIVES)}",
                 code="reserved_archive_name",
@@ -361,7 +362,7 @@ class _TemporaryArchiveStore:
 
     def _collections(self) -> dict[str, Any]:
         if self._values is None:
-            from saealib.execution._driver import _copy_collection
+            from saealib.execution._step_execution import _copy_collection
 
             optimization = self._optimization
             source = (
@@ -387,7 +388,7 @@ class _TemporaryArchiveStore:
         values = self._collections()
         if name not in values:
             raise ConfigurationError(
-                f"{type(component).__name__} reads the named archive {name!r}, "
+                f"{_component_name(component)} reads the named archive {name!r}, "
                 "which this optimization does not hold",
                 code="unknown_archive_name",
             )
@@ -398,7 +399,7 @@ class _TemporaryArchiveStore:
     def write(self, component: Any, name: str, path: str, rows: Any) -> None:
         """Replace one method archive inside a temporary copy."""
         from saealib.component.base import _write_is_internal
-        from saealib.execution._driver import (
+        from saealib.execution._step_execution import (
             _archive_from_rows,
             _empty_archive_like,
         )
@@ -406,7 +407,7 @@ class _TemporaryArchiveStore:
         journal = self._journal()
         if journal is None or not _write_is_internal(component):
             raise ConfigurationError(
-                f"{type(component).__name__} can write the archive {name!r} only "
+                f"{_component_name(component)} can write the archive {name!r} only "
                 "inside the methods the run calls while a step runs",
                 code="archive_write_outside_step",
             )

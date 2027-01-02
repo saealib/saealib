@@ -7,11 +7,12 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
-from saealib.execution._derivation import (
+from saealib.execution._violation_values import (
     hand_over_personal_bests,
     handover_columns,
 )
@@ -21,16 +22,18 @@ from saealib.execution.commit import (
     refuses_injected_rows,
     same_evaluated_problem,
 )
-from saealib.execution.driving import (
+from saealib.execution.observation import OptimizationState
+from saealib.execution.optimizer import (
     OPTIMIZATION_ROLE,
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.observation import OptimizationState
-from saealib.population.population import _rows_with_value
+from saealib.population._population import _rows_with_value
 from saealib.problem import Problem
 from saealib.registry import register
+from saealib.strategy import Proposal
 
 __all__ = ["Islands"]
 
@@ -39,7 +42,7 @@ def _is_optimization(component: Any) -> bool:
     return any(role is OPTIMIZATION_ROLE for role in roles_of(type(component)))
 
 
-@register()
+@register("execution.Islands")
 class Islands(Optimizer):
     """Run several optimizations as islands and migrate rows between them.
 
@@ -119,7 +122,7 @@ class Islands(Optimizer):
             if not _is_optimization(island):
                 raise ValidationError(
                     f"island {index} must carry the optimization role, not "
-                    f"{type(island).__name__}"
+                    f"{_component_name(island)}"
                 )
         if isinstance(migration_interval, (bool, np.bool_)) or not isinstance(
             migration_interval, (int, np.integer)
@@ -152,8 +155,10 @@ class Islands(Optimizer):
     @property
     def _registry_spec(self) -> dict[str, Any]:
         """Return a serializable spec holding the islands and migration settings."""
+        from saealib.registry import _find_registered_name
+
         return {
-            "type": type(self).__name__,
+            "type": _find_registered_name(type(self)) or type(self).__name__,
             "params": {
                 "optimizers": list(self.islands),
                 "topology": self.topology,
@@ -303,7 +308,7 @@ class Islands(Optimizer):
                 )
                 component = tree[refusal_path]
                 message = (
-                    f"{type(component).__name__} at {refusal_path} declares "
+                    f"{_component_name(component)} at {refusal_path} declares "
                     "population.accepts_injected_rows=False or "
                     "accepts_population_change=False, so the optimization "
                     f"at {island_position} cannot take rows from outside"

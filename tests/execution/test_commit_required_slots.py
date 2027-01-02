@@ -12,15 +12,19 @@ from _support.problems import islands_sphere_problem as _island_problem
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_gen
+from saealib import max_gen
+from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError
-from saealib.execution._driver import _Runtime
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import (
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
+from saealib.initializer import Random
 
 
 def _assert_required_slot_refused(
@@ -49,11 +53,11 @@ def test_replacing_a_required_slot_with_none_is_refused_for_an_optimizer(
 ) -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(3),
     )
     runtime = _Runtime(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=1, on_rejection="stop"
+        root, branch_sphere_problem(2), Serial(), seed=1, on_rejection="stop"
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -71,11 +75,9 @@ def test_replacing_a_required_slot_with_none_is_refused_for_a_template(
     inner = branch_template(1, 1)
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
-    )
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(3))
     runtime = _Runtime(
-        root, branch_sphere_problem(2), SerialEvaluator(), seed=1, on_rejection="stop"
+        root, branch_sphere_problem(2), Serial(), seed=1, on_rejection="stop"
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -112,10 +114,10 @@ def test_replacing_a_required_slot_with_none_is_refused_for_an_island(
 def test_a_refused_empty_required_slot_keeps_the_run_usable() -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(3),
     )
-    runtime = _Runtime(root, branch_sphere_problem(2), SerialEvaluator(), seed=1)
+    runtime = _Runtime(root, branch_sphere_problem(2), Serial(), seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version

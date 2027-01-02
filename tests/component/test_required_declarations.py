@@ -9,7 +9,7 @@ import saealib
 from saealib.component import Component
 from saealib.component.roles import roles_of
 
-Declared = type(vars(saealib.TrainingSet)["target_kind"])
+Declared = type(vars(saealib.surrogate.training_set.TrainingSet)["target_kind"])
 MOST_LINES_PER_CLASS = 2
 
 

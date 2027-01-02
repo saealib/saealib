@@ -36,42 +36,41 @@ from _support.strategy_builders import (
 )
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TournamentSelection,
-    TruncationSelection,
+from saealib.algorithm import GA, PSO, GenomeGA
+from saealib.algorithm._pso import _particle_columns
+from saealib.algorithm.base import Algorithm
+from saealib.core import Position
+from saealib.crossover import BLXAlpha, Order
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluation_planner import EvaluationPlanner, PlannedEvaluation
+from saealib.evaluator import (
+    EvaluationResult,
+    Serial,
 )
-from saealib._observations import TRUE
-from saealib.algorithms.base import Algorithm
-from saealib.algorithms.genome_ga import GenomeGA
-from saealib.algorithms.pso import PSO, _particle_columns
-from saealib.component.position import Position
-from saealib.crossover import OrderCrossover
-from saealib.evaluators import EvaluationResult, SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
+from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     NoFeedback,
 )
-from saealib.initializers import (
-    GenomeInitializer,
-    RandomInitializer,
+from saealib.initializer import (
+    Genome,
+    Random,
 )
 from saealib.mutation import (
-    SequenceMutation,
-    SwapMutation,
+    Sequence,
+    Swap,
+    Uniform,
 )
-from saealib.planning import EvaluationPlanner
+from saealib.parent_selection import (
+    Sequential,
+    Tournament,
+)
 from saealib.population import (
     DenseVectorBatch,
     ObjectBatch,
@@ -80,14 +79,14 @@ from saealib.population import (
     PopulationAttribute,
     VariableLengthBatch,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.problem.constraint import (
     InequalityConstraint,
 )
 from saealib.space import ObjectSpace, PermutationSpace
-from saealib.space.space import RepresentationSpec
-from saealib.strategies.direct import DirectStrategy
+from saealib.space._space import RepresentationSpec
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable
 
@@ -181,7 +180,7 @@ def _assert_problem_refused(
     assert evaluator.submitted == []
 
 
-class _RepeatedGenomes(SwapMutation):
+class _RepeatedGenomes(Swap):
     """Return the first candidate row for every candidate."""
 
     def apply(self, candidates: Any, rng: Any = None) -> Any:
@@ -189,7 +188,7 @@ class _RepeatedGenomes(SwapMutation):
         return candidates.take(np.zeros(len(candidates), dtype=np.intp))
 
 
-class _RecordingParentsCrossover(OrderCrossover):
+class _RecordingParentsCrossover(Order):
     """Record the parent genomes every crossover call receives."""
 
     def __init__(self) -> None:
@@ -201,13 +200,13 @@ class _RecordingParentsCrossover(OrderCrossover):
         return super().apply(parents, rng=rng)
 
 
-class _NoChildrenCrossover(OrderCrossover):
+class _NoChildrenCrossover(Order):
     """Declare no children per crossover call."""
 
     n_children = 0
 
 
-class _SingleChildCrossover(OrderCrossover):
+class _SingleChildCrossover(Order):
     """Return the first parent of each group as its one child."""
 
     n_children = 1
@@ -217,7 +216,7 @@ class _SingleChildCrossover(OrderCrossover):
         return parents.take(np.arange(len(parents))[::2])
 
 
-class _SelfRngCrossover(OrderCrossover):
+class _SelfRngCrossover(Order):
     """Draw from the ``rng`` argument and record the entry that ran."""
 
     def __init__(self) -> None:
@@ -238,7 +237,7 @@ class _SelfRngCrossover(OrderCrossover):
         return super().apply(parents, rng=rng)
 
 
-class _SelfRngMutation(SwapMutation):
+class _SelfRngMutation(Swap):
     """Draw from the ``rng`` argument and record the entries it receives."""
 
     def __init__(self) -> None:
@@ -270,7 +269,7 @@ class _DuckCrossover:
         return parents
 
 
-class _LongCrossover(OrderCrossover):
+class _LongCrossover(Order):
     """Return sequences longer than the space allows."""
 
     def apply(self, parents: Any, rng: Any = None) -> Any:
@@ -492,9 +491,9 @@ def test_a_permutation_run_generates_three_children_for_two_generations() -> Non
     problem = weighted_permutation_problem()
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         direct_strategy_for_algorithm(genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
     records: list[dict[str, Any]] = []
     try:
@@ -542,9 +541,9 @@ def test_a_variable_length_sequence_run_generates_two_generations() -> None:
     algorithm = sequence_genome_algorithm(problem)
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         direct_strategy_for_algorithm(algorithm),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
     seen: list[tuple[int, int, int]] = []
     try:
@@ -602,9 +601,9 @@ def test_every_published_row_maps_a_genome_to_its_value_and_its_id(
 
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         direct_strategy_for_algorithm(algorithm),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -637,7 +636,7 @@ def test_repeated_genomes_are_billed_under_separate_ids_and_kept_once() -> None:
         direct_strategy_for_algorithm(
             genome_algorithm(problem, mutation=_RepeatedGenomes())
         ),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -667,7 +666,7 @@ def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
         problem,
         evaluator,
         direct_strategy_for_algorithm(genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
         hard_max_fe=9,
     )
     try:
@@ -686,28 +685,28 @@ def test_operators_a_driven_genome_algorithm_cannot_vary_with_are_refused() -> N
     with pytest.raises(ConfigurationError, match="'crossover' position"):
         genome_ga(crossover=_BareComponent())
     with pytest.raises(ConfigurationError, match="offers neither"):
-        genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))
+        genome_ga(crossover=BLXAlpha(prob=1.0, alpha=0.4))
     with pytest.raises(ConfigurationError, match="'mutation' position"):
         genome_ga(mutation=_BareComponent())
     with pytest.raises(ConfigurationError, match="offers neither"):
         GenomeGA(
-            OrderCrossover(),
-            MutationUniform(prob_var=0.5),
-            SequentialSelection(),
-            TruncationSelection(),
+            Order(),
+            Uniform(prob_var=0.5),
+            Sequential(),
+            Truncation(),
         )
     with pytest.raises(ConfigurationError, match="'parent_selection' position"):
         GenomeGA(
-            OrderCrossover(),
-            SwapMutation(),
+            Order(),
+            Swap(),
             _BareComponent(),
-            TruncationSelection(),
+            Truncation(),
         )
     with pytest.raises(ConfigurationError, match="'survivor_selection' position"):
         GenomeGA(
-            OrderCrossover(),
-            SwapMutation(),
-            SequentialSelection(),
+            Order(),
+            Swap(),
+            Sequential(),
             _BareComponent(),
         )
 
@@ -749,7 +748,7 @@ def test_a_space_without_a_genome_codec_is_refused_before_initial_evaluation() -
 
 def test_a_swarm_generates_one_generation_of_five_particles_per_step() -> None:
     problem = repeated_sphere_problem()
-    evaluator = SerialEvaluator()
+    evaluator = Serial()
     runtime = algorithm_runtime(
         problem,
         evaluator,
@@ -892,7 +891,7 @@ def test_a_split_plan_with_a_reversed_builder_keeps_the_particle_order() -> None
         direct_strategy_for_algorithm(
             configured_swarm(problem),
             evaluation_planner=_SplitPlanner(),
-            feedback_builder=builder,
+            feedback=builder,
         ),
     )
     plain = algorithm_runtime(
@@ -1070,7 +1069,7 @@ def test_an_algorithm_that_needs_every_value_ignores_a_shorter_feedback(
         problem,
         evaluator,
         direct_strategy_for_algorithm(
-            configured_swarm(problem, cls=_FailingSwarm), feedback_builder=feedback
+            configured_swarm(problem, cls=_FailingSwarm), feedback=feedback
         ),
     )
     try:
@@ -1107,7 +1106,7 @@ def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> No
         direct_strategy_for_algorithm(
             swarm,
             evaluation_planner=_SplitPlanner() if wrong_id == "failed_row" else None,
-            feedback_builder=TransformingFeedback(build),
+            feedback=TransformingFeedback(build),
         ),
         hard_max_fe=13,
         on_failure="skip",
@@ -1236,7 +1235,7 @@ def test_a_genome_tell_failure_retries_the_same_request_with_one_billing() -> No
         problem,
         evaluator,
         direct_strategy_for_algorithm(failing),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
         hard_max_fe=11,
     )
     plain_evaluator = ScriptedEvaluator()
@@ -1244,7 +1243,7 @@ def test_a_genome_tell_failure_retries_the_same_request_with_one_billing() -> No
         problem,
         plain_evaluator,
         direct_strategy_for_algorithm(genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
         hard_max_fe=11,
     )
     try:
@@ -1325,7 +1324,7 @@ def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
     replacement = configured_swarm(problem, cls=_RecordingSwarm, w=0.0)
 
     def replace_swarm(runtime: _Runtime) -> None:
-        root_strategy(runtime, DirectStrategy).pending.algorithm = replacement
+        root_strategy(runtime, Direct).pending.algorithm = replacement
 
     runtime = _staged_swarm_run(problem, replace_swarm)
     evaluator = runtime.evaluator
@@ -1358,8 +1357,8 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
         problem, lambda runtime: runtime.request(SetParameter(position, "w", 0.0))
     )
     plain = _staged_swarm_run(problem, lambda runtime: None)
-    changed_algorithm = root_strategy(changed, DirectStrategy).algorithm
-    plain_algorithm = root_strategy(plain, DirectStrategy).algorithm
+    changed_algorithm = root_strategy(changed, Direct).algorithm
+    plain_algorithm = root_strategy(plain, Direct).algorithm
     try:
         vehicle = changed.optimization.published.population
         assert _rows(vehicle, "x", "velocity", "pbest_f") == _rows(
@@ -1382,7 +1381,7 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
                 w=weight,
                 c1=1.5,
                 c2=1.5,
-                rng_state=root_strategy(run, DirectStrategy).algorithm.entries[-1],
+                rng_state=root_strategy(run, Direct).algorithm.entries[-1],
             )
             np.testing.assert_allclose(submitted, expected)
     finally:
@@ -1393,10 +1392,10 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
 def test_the_particle_columns_migrate_across_replacements() -> None:
     problem = repeated_sphere_problem()
     genome = GA(
-        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.5),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
+        crossover=BLXAlpha(prob=1.0, alpha=0.4),
+        mutation=Uniform(prob_var=0.5),
+        parent_selection=Sequential(),
+        survivor_selection=Truncation(),
     )
     strategy = direct_strategy_for_algorithm(genome)
     evaluator = ScriptedEvaluator()
@@ -1463,7 +1462,7 @@ def test_a_crossover_replaced_mid_run_is_read_at_the_next_ask() -> None:
         problem,
         evaluator,
         direct_strategy_for_algorithm(genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 8),
+        initializer=Genome(8, 8),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1647,13 +1646,13 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
             "mutation": 51,
         }
         seeds.update(changes)
-        parent_selection = TournamentSelection(2)
+        parent_selection = Tournament(2)
         parent_selection.seed = seeds["parents"]
-        survivor_selection = TruncationSelection(randomize_ties=True)
+        survivor_selection = Truncation(randomize_ties=True)
         survivor_selection.seed = seeds["survivors"]
         crossover = _RecordingParentsCrossover()
         crossover.seed = seeds["crossover"]
-        mutation = SwapMutation()
+        mutation = Swap()
         mutation.seed = seeds["mutation"]
         algorithm = GenomeGA(crossover, mutation, parent_selection, survivor_selection)
         algorithm.seed = seeds["algorithm"]
@@ -1662,7 +1661,7 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
             problem,
             evaluator,
             direct_strategy_for_algorithm(algorithm),
-            initializer=GenomeInitializer(8, 5),
+            initializer=Genome(8, 5),
         )
         try:
             assert runtime.step() is StepStatus.ADVANCED
@@ -1692,14 +1691,12 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
 def test_the_genome_methods_win_and_receive_their_own_streams() -> None:
     problem = weighted_permutation_problem()
     crossover, mutation = _SelfRngCrossover(), _SelfRngMutation()
-    algorithm = GenomeGA(
-        crossover, mutation, SequentialSelection(), TruncationSelection()
-    )
+    algorithm = GenomeGA(crossover, mutation, Sequential(), Truncation())
     runtime = algorithm_runtime(
         problem,
         ScriptedEvaluator(),
         direct_strategy_for_algorithm(algorithm),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1715,16 +1712,16 @@ def test_operator_genomes_are_checked_before_they_are_evaluated() -> None:
     problem = long_sequence_problem()
     algorithm = GenomeGA(
         _LongCrossover(),
-        SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
-        SequentialSelection(),
-        TruncationSelection(),
+        Sequence(alphabet=tuple(range(8)), min_length=2, max_length=6),
+        Sequential(),
+        Truncation(),
     )
     evaluator = ScriptedEvaluator()
     runtime = algorithm_runtime(
         problem,
         evaluator,
         direct_strategy_for_algorithm(algorithm),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1761,17 +1758,17 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
         (
             repeated_sphere_problem(),
             configured_swarm(repeated_sphere_problem()),
-            RandomInitializer(8, 5),
+            Random(8, 5),
         ),
         (
             weighted_permutation_problem(),
             genome_algorithm(weighted_permutation_problem()),
-            GenomeInitializer(8, 5),
+            Genome(8, 5),
         ),
     ):
         runtime = algorithm_runtime(
             problem,
-            SerialEvaluator(),
+            Serial(),
             direct_strategy_for_algorithm(algorithm),
             initializer=initializer,
         )
@@ -1784,7 +1781,7 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
             ):
                 np.testing.assert_array_equal(
                     np.asarray(collection.get_array(OBJECTIVE_SOURCE_COLUMN)),
-                    np.full(len(collection), OBJECTIVE_SOURCE_CODES[TRUE]),
+                    np.full(len(collection), OBJECTIVE_SOURCE_CODES["true"]),
                 )
         finally:
             runtime.close()
@@ -1794,15 +1791,16 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
 
 
 def test_replacing_repair_on_a_permutation_is_refused_at_commit() -> None:
-    from saealib import BoundReflect, ReplaceComponent
+    from saealib import ReplaceComponent
     from saealib.exceptions import ReplacementRejectedError
+    from saealib.repair import BoundReflect
 
     problem = weighted_permutation_problem()
     runtime = algorithm_runtime(
         problem,
-        SerialEvaluator(),
+        Serial(),
         direct_strategy_for_algorithm(genome_algorithm(problem)),
-        initializer=GenomeInitializer(8, 5),
+        initializer=Genome(8, 5),
         on_rejection="stop",
     )
     try:

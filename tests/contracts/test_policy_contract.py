@@ -3,38 +3,33 @@ import pytest
 from _algorithm_boundary import StandaloneState
 from _support.feedback_fixtures import feedback_call_arguments
 
-from saealib.acquisition import AcquisitionResult
-from saealib.acquisition.mean import MeanPrediction
-from saealib.evaluators import EvaluationResult
-from saealib.exceptions import ValidationError
-from saealib.feedback import (
-    ComparatorWorstFallback,
-    MixedFeedback,
-    NoFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
-)
-from saealib.planning import (
+from saealib.acquisition import AcquisitionResult, MeanPrediction
+from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlan,
-    FidelityEvaluation,
+    Fidelity,
     FidelityPromotion,
-    RatioEvaluation,
-    RepeatedEvaluation,
-    TopKEvaluation,
+    Ratio,
+    Repeated,
+    TopK,
     aggregate_replicates,
     select_ratio,
     select_top_k,
 )
+from saealib.evaluator import EvaluationResult
+from saealib.exceptions import ValidationError
+from saealib.feedback import (
+    ComparatorWorstFallback,
+    Mixed,
+    NoFeedback,
+    Predicted,
+    TrueOnly,
+)
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies.direct import DirectStrategy
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy import Direct, GenerationBased, IndividualBased, PreSelection
+from saealib.surrogate import RBF, PredictedQuantity, SurrogatePrediction
+from saealib.surrogate.rbf_kernel import Gaussian
 
 
 def _state() -> StandaloneState:
@@ -92,7 +87,7 @@ def test_selection_boundaries_and_empty():
         select_ratio(np.ones(2), 1.1)
     with pytest.raises(ValidationError):
         select_top_k(np.array([1.0, np.nan]), 1)
-    plan = TopKEvaluation(1, sanitize_nonfinite=True).plan(
+    plan = TopK(1, sanitize_nonfinite=True).plan(
         _state().offspring,
         AcquisitionResult(np.array([1.0, np.nan], dtype=np.float64)),
     )
@@ -100,13 +95,13 @@ def test_selection_boundaries_and_empty():
 
 
 def test_rbf_singular_solve_nan_flows_through_sanitized_evaluation_planning():
-    """RBFSurrogate's singular-solve NaN is a recoverable failure, not an
-    abort: it reaches RatioEvaluation(sanitize_nonfinite=True) as a
+    """RBF's singular-solve NaN is a recoverable failure, not an
+    abort: it reaches Ratio(sanitize_nonfinite=True) as a
     non-finite acquisition score and gets planned around rather than
     raising."""
     train_x = np.array([[-1.0], [0.0], [0.0], [1.0]])
     train_y = np.array([1.0, 2.0, 2.0, 3.0])
-    surrogate = RBFSurrogate(kernel=GaussianKernel(), solver="solve")
+    surrogate = RBF(kernel=Gaussian(), solver="solve")
     surrogate.fit(train_x, train_y)
 
     state = _state()
@@ -117,7 +112,7 @@ def test_rbf_singular_solve_nan_flows_through_sanitized_evaluation_planning():
     scores = MeanPrediction().score(prediction)
     assert np.all(np.isnan(scores))
 
-    plan = RatioEvaluation(0.5, sanitize_nonfinite=True).plan(
+    plan = Ratio(0.5, sanitize_nonfinite=True).plan(
         state.offspring, AcquisitionResult(scores)
     )
 
@@ -131,9 +126,9 @@ def test_plan_and_score_validation_covers_invalid_policy_inputs():
     with pytest.raises(ValidationError, match="more than one request"):
         EvaluationPlan(requests=(request, request))
     with pytest.raises(ValidationError, match="acquisition score array"):
-        TopKEvaluation(1).plan(state.offspring, None)
+        TopK(1).plan(state.offspring, None)
     with pytest.raises(ValidationError, match="float64"):
-        TopKEvaluation(1).plan(
+        TopK(1).plan(
             state.offspring,
             AcquisitionResult(np.ones(2, dtype=np.float32)),
         )
@@ -143,7 +138,7 @@ def test_plan_and_score_validation_covers_invalid_policy_inputs():
         select_top_k(np.ones(2, dtype=np.float64), -1)
     with pytest.raises(ValidationError, match="float64"):
         select_ratio(np.ones((2, 1), dtype=np.float64), 0.5)
-    ratio = RatioEvaluation(0.5).plan(
+    ratio = Ratio(0.5).plan(
         state.offspring,
         AcquisitionResult(np.array([1.0, 0.0], dtype=np.float64)),
     )
@@ -153,14 +148,14 @@ def test_plan_and_score_validation_covers_invalid_policy_inputs():
 def test_planner_counts_accept_integral_floats_and_store_ints():
     state = _state()
     scores = AcquisitionResult(np.array([1.0, 3.0], dtype=np.float64))
-    top = TopKEvaluation(3.0)
+    top = TopK(3.0)
     assert top.k == 3 and type(top.k) is int
     assert top.plan(state.offspring, scores, k=2.0).requests[
         0
     ].candidate_ids.tolist() == [state.offspring.id[1], state.offspring.id[0]]
-    repeated = RepeatedEvaluation(2.0)
+    repeated = Repeated(2.0)
     assert repeated.replicates == 2 and type(repeated.replicates) is int
-    fidelity = FidelityEvaluation(3.0)
+    fidelity = Fidelity(3.0)
     assert fidelity.fidelity == 3 and type(fidelity.fidelity) is int
     promotion = FidelityPromotion(0.0, 2.0, promotion_count=1.0)
     assert type(promotion.fidelity) is int and type(promotion.next_fidelity) is int
@@ -169,7 +164,7 @@ def test_planner_counts_accept_integral_floats_and_store_ints():
         EvaluateAll().plan(state.offspring, None).requests[0].candidate_ids.tolist()
         == state.offspring.id.tolist()
     )
-    ratio = RatioEvaluation(0.5).plan(state.offspring, scores, ratio=0.5)
+    ratio = Ratio(0.5).plan(state.offspring, scores, ratio=0.5)
     assert ratio.requests[0].candidate_ids.tolist() == [state.offspring.id[1]]
     more_scores = np.array([1.0, 3.0, 2.0, 0.0], dtype=np.float64)
     np.testing.assert_array_equal(
@@ -181,16 +176,16 @@ def test_planner_counts_accept_integral_floats_and_store_ints():
 def test_repeated_and_fidelity_planners_validate_and_annotate_requests():
     state = _state()
     with pytest.raises(ValidationError, match="positive integer"):
-        RepeatedEvaluation(0)
+        Repeated(0)
     with pytest.raises(ValidationError, match="positive integer"):
-        RepeatedEvaluation(True)
-    repeated = RepeatedEvaluation(2).plan(state.offspring, None)
+        Repeated(True)
+    repeated = Repeated(2).plan(state.offspring, None)
     assert len(repeated.requests) == 1
     assert repeated.requests[0].replicates == 2
 
     with pytest.raises(ValidationError, match="non-negative integer"):
-        FidelityEvaluation(-1)
-    fidelity = FidelityEvaluation(3).plan(state.offspring, None)
+        Fidelity(-1)
+    fidelity = Fidelity(3).plan(state.offspring, None)
     assert fidelity.requests[0].fidelity == 3
     with pytest.raises(ValidationError, match="next_fidelity"):
         FidelityPromotion(1, 1)
@@ -222,14 +217,14 @@ def test_replicate_aggregation_validates_shape_and_owns_summary():
 def test_evaluation_policies_select_candidate_ids():
     state = _state()
     acquisition = AcquisitionResult(np.array([1.0, 0.0], dtype=np.float64))
-    request = TopKEvaluation(1).plan(state.offspring, acquisition).requests[0]
+    request = TopK(1).plan(state.offspring, acquisition).requests[0]
     np.testing.assert_array_equal(request.candidate_ids, [10])
     assert not request.candidate_ids.flags.writeable
     request_all = EvaluateAll().plan(state.offspring, None).requests[0]
     np.testing.assert_array_equal(request_all.candidate_ids, [10, 11])
 
 
-def test_feedback_sources_and_objective_channel_requirement():
+def test_feedback_sources_and_objective_quantity_requirement():
     state = _state()
     evaluation = EvaluationResult(
         np.array([[4.0]], dtype=np.float64),
@@ -237,9 +232,9 @@ def test_feedback_sources_and_objective_channel_requirement():
         candidate_ids=np.array([10], dtype=np.int64),
     )
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[5.0], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[5.0], [6.0]]))}
     )
-    mixed = MixedFeedback().build(
+    mixed = Mixed().build(
         state.offspring,
         prediction,
         evaluation,
@@ -249,7 +244,7 @@ def test_feedback_sources_and_objective_channel_requirement():
     np.testing.assert_array_equal(mixed.candidate_ids, [10, 11])
     np.testing.assert_array_equal(mixed.f, [[4.0], [6.0]])
     np.testing.assert_array_equal(mixed.source, [0, 1])
-    true_only = TrueOnlyFeedback().build(
+    true_only = TrueOnly().build(
         state.offspring,
         prediction,
         evaluation,
@@ -272,33 +267,33 @@ def test_feedback_sources_and_objective_channel_requirement():
         == 0
     )
     with pytest.raises(ValidationError):
-        PredictedFeedback().build(
+        Predicted().build(
             state.offspring,
-            SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+            SurrogatePrediction({"win_rate": PredictedQuantity(np.ones((2, 1)))}),
             None,
             [],
             **feedback_call_arguments(state),
         )
     assert (
         len(
-            TrueOnlyFeedback()
+            TrueOnly()
             .build(state.offspring, None, None, [], **feedback_call_arguments(state))
             .f
         )
         == 0
     )
     with pytest.raises(ValidationError, match="prediction rows"):
-        PredictedFeedback().build(
+        Predicted().build(
             state.offspring,
-            SurrogatePrediction({"objective": PredictionChannel(np.ones((1, 1)))}),
+            SurrogatePrediction({"objective": PredictedQuantity(np.ones((1, 1)))}),
             None,
             [],
             **feedback_call_arguments(state),
         )
     with pytest.raises(ValidationError, match="objective shape"):
-        MixedFeedback().build(
+        Mixed().build(
             state.offspring,
-            SurrogatePrediction({"objective": PredictionChannel(np.ones((1, 2)))}),
+            SurrogatePrediction({"objective": PredictedQuantity(np.ones((1, 2)))}),
             None,
             [],
             **feedback_call_arguments(state),
@@ -317,7 +312,7 @@ def test_mixed_missing_rows_are_available_to_explicit_fallback():
     )
     result = ComparatorWorstFallback().build(
         state.offspring,
-        SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+        SurrogatePrediction({"win_rate": PredictedQuantity(np.ones((2, 1)))}),
         evaluation,
         np.array([10]),
         **feedback_call_arguments(state),
@@ -335,7 +330,7 @@ def test_worst_fallback_ignores_population_rows_without_value(values, expected_f
     state.population.update_rows(np.array([0, 1]), {"f": np.array(values)[:, None]})
     result = ComparatorWorstFallback().build(
         state.offspring,
-        SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+        SurrogatePrediction({"win_rate": PredictedQuantity(np.ones((2, 1)))}),
         EvaluationResult(
             np.array([[4.0]]),
             np.empty((1, 0)),
@@ -385,7 +380,7 @@ def test_feedback_result_rejects_misaligned_and_object_arrays():
 
 
 def test_builtin_strategy_policy_compositions():
-    assert isinstance(DirectStrategy().feedback_builder, TrueOnlyFeedback)
-    assert isinstance(IndividualBasedStrategy().feedback_builder, MixedFeedback)
-    assert isinstance(PreSelectionStrategy(8, 2).feedback_builder, TrueOnlyFeedback)
-    assert isinstance(GenerationBasedStrategy(1).feedback_builder, TrueOnlyFeedback)
+    assert isinstance(Direct().feedback, TrueOnly)
+    assert isinstance(IndividualBased().feedback, Mixed)
+    assert isinstance(PreSelection(8, 2).feedback, TrueOnly)
+    assert isinstance(GenerationBased(1).feedback, TrueOnly)

@@ -13,8 +13,12 @@ from _support.run_components import (
 )
 from _support.run_model import same
 from _support.values import check_publication, recorded_problem
-from saealib import AsyncEvaluator, GenerationEndEvent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib import (
+    GenerationEndEvent,
+    SetParameter,
+)
+from saealib.evaluator import Async
+from saealib.execution.step_status import StepStatus
 
 WAIT = 5.0
 
@@ -35,7 +39,7 @@ class GatedEvaluator(ScopedEvaluator):
         return super().evaluate_request(request, problem)
 
 
-class InterruptedEvaluator(AsyncEvaluator):
+class InterruptedEvaluator(Async):
     """Reach the script when the run polls, cancels or detaches a request."""
 
     def __init__(self, inner: Any, script: Script, **options: Any) -> None:

@@ -88,12 +88,23 @@ import contextvars
 from abc import ABCMeta
 from collections.abc import Callable, Mapping
 from functools import cached_property
-from inspect import Signature, getattr_static, signature
+from inspect import Parameter, Signature, getattr_static, signature
 from types import MethodType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
 
 from typing_extensions import Self
 
+from saealib._component_names import _component_name
+from saealib._migration import (
+    _RENAMED_MEMBER_NAMES,
+    _check_declared_members,
+    _check_inherited_declarations,
+    _check_member,
+    _creation_member_scopes,
+    _retired_member_descriptors,
+    _visible_class_dir,
+    _visible_instance_dir,
+)
 from saealib.component._access import (
     clear_access_cache,
     declaration_problem_value,
@@ -118,6 +129,7 @@ from saealib.component._transforms import (
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _ConstructionRecord,
+    _init_signature,
     _instance_dictionary,
     _record_construction,
     _snapshot_arguments,
@@ -132,7 +144,7 @@ from saealib.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
     from saealib.diagnostics import Diagnostic
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
 
 __all__ = ["Component"]
 
@@ -143,7 +155,7 @@ _RESERVED_ATTRIBUTE: Final = "reserved_attribute"
 
 def _refuse_reserved(action: str, component: Component, name: str) -> NoReturn:
     raise ConfigurationError(
-        f"{type(component).__name__} cannot {action} {name!r}: a run binds the "
+        f"{_component_name(component)} cannot {action} {name!r}: a run binds the "
         "reserved attribute and it is read-only",
         code=_RESERVED_ATTRIBUTE,
     )
@@ -151,7 +163,7 @@ def _refuse_reserved(action: str, component: Component, name: str) -> NoReturn:
 
 def _refuse_construction(action: str, component: Component) -> NoReturn:
     raise ConfigurationError(
-        f"{type(component).__name__} cannot {action} {_CONSTRUCTION_KEY!r}: the "
+        f"{_component_name(component)} cannot {action} {_CONSTRUCTION_KEY!r}: the "
         "name holds the arguments recorded for its construction",
         code=_RESERVED_ATTRIBUTE,
     )
@@ -164,25 +176,24 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
-_RETIRED_ACCESS_NAMES = {
-    "reads_max_fe": "reads = ('progress.max_fe',)",
-    "reads_shared": "reads = ('shared.<name>',)",
-    "writes_shared": "writes = ('shared.<name>',)",
-}
-
-
 def _check_retired_declarations(cls: type) -> None:
-    """Refuse the retired shared and max_fe declarations with a replacement."""
-    for name, replacement in _RETIRED_ACCESS_NAMES.items():
-        for base in cls.__mro__:
-            if name not in vars(base) or base is Component:
-                continue
-            raise ConfigurationError(
-                f"{_class_name(cls)} declares the retired attribute {name!r}; use "
-                f"reads and writes with dotted names, for example {replacement}, "
-                "on the class",
-                code="unknown_declared_value",
-            )
+    """Refuse retired declarations with their current spelling."""
+    _check_inherited_declarations(cls)
+
+
+def _constructor_accepts_keyword(cls: type, name: str) -> bool:
+    constructor_signature = _init_signature(cls)
+    if constructor_signature is None:
+        return True
+    for parameter in constructor_signature.parameters.values():
+        if parameter.kind is Parameter.VAR_KEYWORD:
+            return True
+        if parameter.name == name and parameter.kind in (
+            Parameter.POSITIONAL_OR_KEYWORD,
+            Parameter.KEYWORD_ONLY,
+        ):
+            return True
+    return False
 
 
 def _check_access_declaration(cls: type, name: str, value: Any = _MISSING) -> None:
@@ -225,7 +236,7 @@ def _declared_read(component: Component, name: str) -> None:
     position = _DECLARING.get()
     if position is not None:
         raise ConfigurationError(
-            f"{type(component).__name__} reads {name!r} while it declares its "
+            f"{_component_name(component)} reads {name!r} while it declares its "
             f"columns at {position}; a declaration reads the configuration and "
             "receives the problem as its argument, so use that argument",
             code="declaration_reads_bound_name",
@@ -237,7 +248,7 @@ def _bound_component(component: Component, name: str) -> Any:
     binding = _binding_of(component)
     if binding is None:
         raise ConfigurationError(
-            f"{type(component).__name__} is not bound to a run, so {name} is "
+            f"{_component_name(component)} is not bound to a run, so {name} is "
             "unavailable; a standalone call binds rng and problem for the "
             "duration of the call",
             code="component_unbound",
@@ -257,7 +268,7 @@ def _reserved_value(component: Component, name: str) -> Any:
     value = getattr(binding, name)
     if name == "problem" and value is None:
         raise ConfigurationError(
-            f"{type(component).__name__} is bound without a problem; pass "
+            f"{_component_name(component)} is bound without a problem; pass "
             "problem= to standalone(...)",
             code="component_unbound",
         )
@@ -287,7 +298,7 @@ def _progress_property() -> property:
         binding = _binding_of(component)
         if binding is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is not bound to a run, so progress is "
+                f"{_component_name(component)} is not bound to a run, so progress is "
                 "unavailable; read self.progress inside a run or standalone(component, "
                 "...)",
                 code="component_unbound",
@@ -295,7 +306,7 @@ def _progress_property() -> property:
         read = None if binding.hooks is None else binding.hooks.progress_at
         if read is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is bound without progress; use "
+                f"{_component_name(component)} is bound without progress; use "
                 "standalone(component, ...)",
                 code="component_unbound",
             )
@@ -325,7 +336,7 @@ def _shared_property() -> property:
         read = None if binding.hooks is None else binding.hooks.shared_at
         if read is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is bound without shared values; use "
+                f"{_component_name(component)} is bound without shared values; use "
                 "standalone(component, ...)",
                 code="component_unbound",
             )
@@ -351,7 +362,7 @@ def _archives_property() -> property:
         read = None if binding.hooks is None else binding.hooks.archives_at
         if read is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is bound without named archives; "
+                f"{_component_name(component)} is bound without named archives; "
                 "use named archives inside a run",
                 code="component_unbound",
             )
@@ -433,11 +444,14 @@ def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
             if declared is descriptor and (declared_in is not cls or base):
                 continue
             if declared_in is cls:
-                message = f"{cls.__name__} declares the reserved attribute {reserved!r}"
+                message = (
+                    f"{_component_name(cls)} "
+                    f"declares the reserved attribute {reserved!r}"
+                )
             else:
                 message = (
-                    f"{cls.__name__} takes the reserved attribute {reserved!r} "
-                    f"from {declared_in.__name__}"
+                    f"{_component_name(cls)} takes the reserved attribute {reserved!r} "
+                    f"from {_component_name(declared_in)}"
                 )
             raise ConfigurationError(
                 message + "; a run binds it, so a component cannot define it",
@@ -446,12 +460,14 @@ def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
         if _CONSTRUCTION_KEY in declared_in.__dict__:
             if declared_in is cls:
                 message = (
-                    f"{cls.__name__} declares the reserved name {_CONSTRUCTION_KEY!r}"
+                    f"{_component_name(cls)} "
+                    f"declares the reserved name {_CONSTRUCTION_KEY!r}"
                 )
             else:
                 message = (
-                    f"{cls.__name__} takes the reserved name {_CONSTRUCTION_KEY!r} "
-                    f"from {declared_in.__name__}"
+                    f"{_component_name(cls)} "
+                    f"takes the reserved name {_CONSTRUCTION_KEY!r} "
+                    f"from {_component_name(declared_in)}"
                 )
             _refuse_construction_declaration(message)
 
@@ -476,9 +492,9 @@ class _HandlerDeclaration:
 
     def __set_name__(self, owner: type, name: str) -> None:
         raise ConfigurationError(
-            f"{owner.__name__}.{name} declares runtime parameter updates, but "
-            f"{owner.__name__} was not created by ComponentMeta; declare the "
-            "handler in a Component subclass body"
+            f"{_component_name(owner)}.{name} declares runtime parameter updates, but "
+            f"{_component_name(owner)} was not created by ComponentMeta; declare the "
+            "handler in a component.Component subclass body"
         )
 
 
@@ -555,6 +571,11 @@ class ComponentMeta(ABCMeta):
     def __call__(*args: Any, **kwargs: Any) -> Any:
         """Construct a component and record the arguments of its construction."""
         cls = args[0]
+        for name in kwargs:
+            if name in _RENAMED_MEMBER_NAMES and not _constructor_accepts_keyword(
+                cls, name
+            ):
+                _check_member(cls, name, "keyword")
         given, kwargs = _drop_unset_direction(cls.__init__, args[1:], kwargs)
         arguments = _snapshot_arguments(cls, given, kwargs, Component)
         instance = ABCMeta.__call__(cls, *given, **kwargs)
@@ -569,6 +590,12 @@ class ComponentMeta(ABCMeta):
         **kwargs: Any,
     ) -> ComponentMeta:
         base = not any(isinstance(parent, ComponentMeta) for parent in bases)
+        annotations = namespace.get("__annotations__") or {}
+        _check_declared_members(
+            _creation_member_scopes(bases, namespace),
+            (*namespace, *annotations),
+            owner=name,
+        )
         _refuse_declaration(name, namespace, base=base)
         declarations: list[tuple[str, _HandlerDeclaration]] = []
         for declared_name, declared in namespace.items():
@@ -578,12 +605,16 @@ class ComponentMeta(ABCMeta):
             if type(declared) is not _HandlerDeclaration:
                 raise ConfigurationError(
                     f"{name}.{declared_name} wraps a runtime parameter handler in "
-                    f"{type(declared).__name__}; declare @updates on the method "
+                    f"{_component_name(declared)}; declare @updates on the method "
                     "itself"
                 )
             declarations.append((declared_name, marker))
         for declared_name, declared in declarations:
             namespace[declared_name] = declared.function
+        scope = namespace.get("_saealib_member_scope")
+        if isinstance(scope, str):
+            for old, descriptor in _retired_member_descriptors(scope).items():
+                namespace.setdefault(old, descriptor)
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
         _check_retired_declarations(cls)
@@ -602,28 +633,26 @@ class ComponentMeta(ABCMeta):
         _mark_class_created(component_class)
         return cls
 
+    def __dir__(cls) -> list[str]:
+        return _visible_class_dir(cls)
+
     def __setattr__(cls, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             raise ConfigurationError(
-                f"{cls.__name__} cannot assign the reserved attribute {name!r}; "
+                f"{_component_name(cls)} "
+                f"cannot assign the reserved attribute {name!r}; "
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
-        if name in ("reads_max_fe", "reads_shared", "writes_shared"):
-            raise ConfigurationError(
-                f"{_class_name(cls)} cannot assign the retired attribute {name!r}; "
-                "use reads and writes with dotted names on the class",
-                code="unknown_declared_value",
-            )
+        if name in _RENAMED_MEMBER_NAMES:
+            _check_member(cls, name, "write")
         if name in ("reads", "writes"):
             _check_access_declaration(cls, name, value)
             clear_access_cache(cls)
         if name in (
-            "channels",
+            "quantities",
             "accepts",
             "requires_uncertainty",
-            "reads_targets",
-            "channel",
         ):
             from saealib.acquisition.base import (
                 AcquisitionFunction,
@@ -634,20 +663,21 @@ class ComponentMeta(ABCMeta):
                 _validate_declaration_assignment(cls, name, value)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
-                f"{cls.__name__} cannot assign the reserved name {name!r}"
+                f"{_component_name(cls)} cannot assign the reserved name {name!r}"
             )
         super().__setattr__(name, value)
 
     def __delattr__(cls, name: str) -> None:
         if name in _RESERVED_NAMES:
             raise ConfigurationError(
-                f"{cls.__name__} cannot delete the reserved attribute {name!r}; "
+                f"{_component_name(cls)} "
+                f"cannot delete the reserved attribute {name!r}; "
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
-                f"{cls.__name__} cannot delete the reserved name {name!r}"
+                f"{_component_name(cls)} cannot delete the reserved name {name!r}"
             )
         if name in ("reads", "writes"):
             clear_access_cache(cls)
@@ -691,12 +721,16 @@ class Component(metaclass=ComponentMeta):
     writes: tuple[str, ...] | property = ()
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
+    _saealib_member_scope = "component"
+
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
         _invalidate_default_owner(self, name)
-        if name in ("reads_targets", "channel", "channels"):
+        if name == "quantities":
             from saealib.acquisition.base import (
                 AcquisitionFunction,
                 _validate_declaration_assignment,
@@ -760,7 +794,8 @@ class Component(metaclass=ComponentMeta):
         The rows a copy evaluates stay in its own archive until :meth:`take`.
         A copy without a termination condition can still be stepped this way;
         :meth:`solve` refuses it.
-        A copy made by ``branch`` or ``solve`` takes no pending change; a
+        A nested optimization copy made by ``branch`` or ``solve`` takes no pending
+        change; a
         component keeps what it adapts in its own attributes.  Every
         ``Problem`` reachable from the template, the caller's tree, or the
         given problem, together with its ``source`` chain, is shared with the
@@ -787,11 +822,13 @@ class Component(metaclass=ComponentMeta):
             ``max_fe`` cannot solve the calling optimization's problem; give
             the copy a problem from ``derive()`` instead.
         evaluator : Evaluator or None, optional
-            ``None`` evaluates with the run's evaluator through the run's ledger
+            ``None`` evaluates with the run's evaluator through the run's evaluation
+            record
             and counts in the evaluation count of the problem.  An evaluator
             passed here computes at once, in this call; one that overrides
             ``submit`` is refused, and its evaluations are not counted in the
-            run's ledger.  A Problem and its sources are counted by the run or
+            run's evaluation record.  A Problem and its sources are counted by the
+            run or
             by given evaluators, never both.
         common : str, int, or None, optional
             Copies made by one optimization in one step with the same value draw
@@ -828,7 +865,7 @@ class Component(metaclass=ComponentMeta):
         Optimizer
             The copy.
         """
-        from saealib.execution._branch import _branch_from_component
+        from saealib.execution._nested_optimization import _branch_from_component
 
         return _branch_from_component(
             self,
@@ -887,7 +924,7 @@ class Component(metaclass=ComponentMeta):
             explicit ``termination=None`` on the template; give the template a
             termination or step the copy with :meth:`branch`.
         """
-        from saealib.execution._branch import _branch_from_component
+        from saealib.execution._nested_optimization import _branch_from_component
 
         return _branch_from_component(
             self,
@@ -912,7 +949,7 @@ class Component(metaclass=ComponentMeta):
         ----------
         x : None, step, or list of steps, optional
             Steps for the variables, applied in order, such as
-            ``[LogTransform(columns=[0]), BoundsScaling()]``. ``None`` keeps the
+            ``[Log(columns=[0]), BoundsScaling()]``. ``None`` keeps the
             units of the problem.
         f : None, step, or list of steps, optional
             Steps for the objectives. Only steps that subtract and divide are
@@ -932,7 +969,8 @@ class Component(metaclass=ComponentMeta):
         binding = _binding_of(self)
         if binding is not None and binding.problem is not None:
             raise ConfigurationError(
-                f"{type(self).__name__}.with_transform() cannot be called while a run "
+                f"{_component_name(self)}.with_transform() "
+                f"cannot be called while a run "
                 "holds the component. Build a new component, call with_transform() on "
                 "it, and hand it over with ReplaceComponent.",
                 code="transform_during_run",
@@ -1004,7 +1042,7 @@ class Component(metaclass=ComponentMeta):
             self.take(result)
             self.surrogate_manager.fit(archive, population=population)
         """
-        from saealib.execution._driver import _take_from_component
+        from saealib.execution._step_execution import _take_from_component
 
         _take_from_component(self, result)
 

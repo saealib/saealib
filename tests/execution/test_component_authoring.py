@@ -19,52 +19,64 @@ from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
 from _support.strategy_nodes import CallbackStrategy
 
 from saealib import (
-    GA,
-    CrossoverSBX,
     Diagnostic,
-    DirectStrategy,
-    GenerationBasedStrategy,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MutationPolynomial,
     Optimizer,
-    PreSelectionStrategy,
     Problem,
-    RandomInitializer,
     ReplaceComponent,
-    RoleCallEvent,
-    SequentialSelection,
     SetParameter,
     Severity,
-    TournamentSelection,
-    TruncationSelection,
     max_fe,
     max_gen,
+    maximize,
+    minimize,
     standalone,
 )
 from saealib.acquisition import (
-    CompositeAcquisition,
+    Composite,
     CORSDistance,
     MeanPrediction,
     PointwiseAcquisition,
 )
-from saealib.algorithms import PSO
-from saealib.comparators import SingleObjectiveComparator
-from saealib.component import Component, Position, register_role, roles_of
+from saealib.algorithm import GA, PSO
+from saealib.comparator import SingleObjective
+from saealib.component import (
+    Component,
+    register_role,
+    roles_of,
+)
 from saealib.component.roles import ParameterSpec, Role, RoleMethod
+from saealib.core import Position, RoleCallEvent
+from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.execution.step_status import StepStatus
+from saealib.initializer import (
+    LHS,
+    Random,
+)
+from saealib.mutation import Polynomial
+from saealib.parent_selection import (
+    Sequential,
+    Tournament,
+)
 from saealib.population import Population, PopulationAttribute
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    OptimizationStrategy,
+    PreSelection,
+    Proposal,
+)
 from saealib.surrogate import (
-    GlobalSurrogateManager,
-    PredictionChannel,
-    RBFSurrogate,
+    RBF,
+    PredictedQuantity,
     RegressionSurrogate,
     SurrogatePrediction,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.manager import Global
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.survivor_selection import Truncation
 
 
 def _problem() -> Problem:
@@ -358,7 +370,7 @@ def test_progress_reads_are_enforced_inside_component_methods() -> None:
 def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point(
     checked_runtime: Any,
 ) -> None:
-    class DynamicMutation(MutationPolynomial):
+    class DynamicMutation(Polynomial):
         requires_uncertainty = False
 
         @property
@@ -368,15 +380,15 @@ def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point(
     problem = _problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             )
         ),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_fe(10),
     )
     with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
@@ -394,15 +406,15 @@ def test_rebuild_warning_names_reset_attributes_and_retained_state(
     problem = _problem()
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GA(
-                CrossoverSBX(prob=0.9, eta=15),
-                MutationPolynomial(eta=20),
-                TournamentSelection(2),
-                TruncationSelection(),
+                SBX(prob=0.9, eta=15),
+                Polynomial(eta=20),
+                Tournament(2),
+                Truncation(),
             )
         ),
-        initializer=RandomInitializer(4, 4),
+        initializer=Random(4, 4),
         termination=max_gen(2),
         shared={"kept": 5},
     )
@@ -505,7 +517,7 @@ def test_optional_role_argument_is_visible_to_role_call_events(
     optimizer = Optimizer(
         problem,
         strategy=NoComparator(),
-        initializer=LHSInitializer(2, 2),
+        initializer=LHS(2, 2),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
@@ -522,7 +534,7 @@ def test_optional_role_argument_is_visible_to_role_call_events(
     assert "comparator" in propose[0].inputs
 
 
-def test_accepts_and_channels_validation_cover_class_and_instance_values() -> None:
+def test_accepts_and_quantities_validation_cover_class_and_instance_values() -> None:
     class BaseAcq(PointwiseAcquisition):
         accepts = ("objective",)
         requires_uncertainty = False
@@ -534,7 +546,7 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
             return prediction.value[:, 0]
 
     class Good(PointwiseAcquisition):
-        channels = ("objective",)
+        quantities = ("objective",)
         accepts = cast(Any, {"objective": ("objective",)})
 
         requires_uncertainty = False
@@ -557,18 +569,18 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
     with pytest.raises(ConfigurationError):
 
         class InheritedMappingMismatch(Good):
-            channels = ("objective", "constraint")
+            quantities = ("objective", "constraint")
 
     with pytest.raises(ConfigurationError):
 
-        class UnknownRequirementChannel(BaseAcq):
+        class UnknownRequirementQuantity(BaseAcq):
             requires_uncertainty = cast(Any, {"typo": True})
 
     with pytest.raises(ConfigurationError):
-        setattr(Good, "channels", "objective")
+        setattr(Good, "quantities", "objective")
 
     with pytest.raises(ConfigurationError):
-        Good().channels = ()
+        Good().quantities = ()
 
     with pytest.raises(ConfigurationError):
 
@@ -579,7 +591,7 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
         InstanceAssignedChannel()
 
     class MappingAcq(PointwiseAcquisition):
-        channels = ("objective", "constraint")
+        quantities = ("objective", "constraint")
         accepts = cast(
             Any,
             {
@@ -598,9 +610,7 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
         compute_reference = _method("compute_reference")
         score = _method("score")
 
-    composite = CompositeAcquisition(
-        {"constraint": MappingAcq()}, lambda scores: scores[0]
-    )
+    composite = Composite({"constraint": MappingAcq()}, lambda scores: scores[0])
     assert composite.requires_uncertainty is True
 
 
@@ -623,8 +633,8 @@ def test_population_change_declarations_are_validated_at_preparation() -> None:
     for algorithm in (BadAccept(), BadHook()):
         optimizer = Optimizer(
             problem,
-            strategy=DirectStrategy(algorithm=algorithm),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=algorithm),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
         _, diagnostics = preparation_diagnostics(optimizer, problem)
@@ -671,13 +681,13 @@ def test_tell_and_apply_results_must_return_the_next_population(
         assigner.propose(population, None, limit=None)
         assigner.propose(offspring, None, limit=None)
     algorithm = GA(
-        CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20),
-        SequentialSelection(),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=15),
+        Polynomial(eta=20),
+        Sequential(),
+        Truncation(),
     )
     before = population.extract(slice(None))
-    comparator = SingleObjectiveComparator()
+    comparator = SingleObjective()
     with standalone(algorithm, problem=problem):
         next_population = algorithm.tell(
             population, offspring, None, comparator=comparator
@@ -710,7 +720,7 @@ def test_tell_and_apply_results_must_return_the_next_population(
     optimizer = Optimizer(
         problem,
         strategy=ReturnsNone(),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with (
@@ -771,8 +781,8 @@ def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name(
     def run(algorithm: GA) -> tuple[Any, list[warnings.WarningMessage]]:
         child = Optimizer(
             problem.derive(),
-            strategy=DirectStrategy(1, algorithm=algorithm),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(1, algorithm=algorithm),
+            initializer=Random(2, 2),
             termination=max_gen(4),
         )
 
@@ -852,8 +862,8 @@ def test_population_change_compares_readonly_arrays_by_content_and_identity(
 
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=SwappingGA()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=SwappingGA()),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
 
@@ -903,8 +913,8 @@ def _array_swap_change_warning(
 
     child = Optimizer(
         problem.derive(),
-        strategy=DirectStrategy(1, algorithm=SwappingGA()),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(1, algorithm=SwappingGA()),
+        initializer=Random(2, 2),
         termination=max_gen(4),
     )
 
@@ -973,7 +983,7 @@ def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
     optimizer = Optimizer(
         problem,
         strategy=Duplicate(),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     with (
@@ -1006,7 +1016,7 @@ def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
     optimizer = Optimizer(
         problem,
         strategy=StaleBounds(),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
@@ -1015,9 +1025,9 @@ def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
         assert bool(runtime.result().population.get_array("in_bounds").all())
 
 
-def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> None:
-    class TwoChannels(PointwiseAcquisition):
-        channels = ("objective", "value")
+def test_secondary_declared_quantity_is_checked_and_missing_quantity_refused() -> None:
+    class TwoQuantities(PointwiseAcquisition):
+        quantities = ("objective", "value")
         accepts = cast(
             Any,
             {
@@ -1031,16 +1041,16 @@ def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> 
             return None
 
         def score(self, prediction, reference=None, rng=None):
-            return prediction.channels["value"].value[:, 0]
+            return prediction.quantities["value"].value[:, 0]
 
     prediction = SurrogatePrediction(
         {
-            "objective": PredictionChannel(np.array([[1.0], [2.0]]), kind="objective"),
-            "value": PredictionChannel(np.array([[99.0], [98.0]]), kind="score"),
+            "objective": PredictedQuantity(np.array([[1.0], [2.0]]), kind="objective"),
+            "value": PredictedQuantity(np.array([[99.0], [98.0]]), kind="score"),
         }
     )
     archive = _ArchiveStub()
-    acquisition = TwoChannels()
+    acquisition = TwoQuantities()
     with (
         standalone(acquisition, decision_count=0),
         pytest.raises(ConfigurationError) as raised,
@@ -1048,13 +1058,13 @@ def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> 
         acquisition.evaluate(np.zeros((2, 1)), prediction, archive)
     assert raised.value.code == "prediction_kind_mismatch"
     missing = SurrogatePrediction.objective(np.array([[1.0], [2.0]]))
-    acquisition = TwoChannels()
+    acquisition = TwoQuantities()
     with (
         standalone(acquisition, decision_count=0),
         pytest.raises(ConfigurationError) as raised,
     ):
         acquisition.evaluate(np.zeros((2, 1)), missing, archive)
-    assert raised.value.code == "missing_acquisition_channel"
+    assert raised.value.code == "missing_acquisition_quantity"
 
 
 class _ArchiveStub:
@@ -1196,7 +1206,7 @@ def test_missing_write_and_broken_dynamic_declaration_are_reported() -> None:
     optimizer = Optimizer(
         _problem(),
         strategy=WriteOnly(),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
         shared={"x": 0},
     )
@@ -1222,7 +1232,7 @@ def test_missing_write_and_broken_dynamic_declaration_are_reported() -> None:
     optimizer = Optimizer(
         _problem(),
         strategy=BrokenReads(),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(1),
     )
     _, diagnostics = preparation_diagnostics(optimizer, _problem())
@@ -1375,8 +1385,8 @@ def test_island_migration_refuses_accepts_population_change_false_before_run(
     islands = [
         Optimizer(
             base.derive(),
-            strategy=DirectStrategy(algorithm=Closed()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=Closed()),
+            initializer=Random(2, 2),
             termination=max_gen(1),
         )
         for _ in range(2)
@@ -1767,10 +1777,10 @@ def test_boundaries_skip_generator_probes_and_readonly_array_copies() -> None:
 
 def _simple_ga(cls: type = GA) -> GA:
     return cls(
-        CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20),
-        TournamentSelection(2),
-        TruncationSelection(),
+        SBX(prob=0.9, eta=15),
+        Polynomial(eta=20),
+        Tournament(2),
+        Truncation(),
     )
 
 
@@ -1782,8 +1792,8 @@ def test_prepared_runtime_keeps_readonly_arrays_readonly(checked_runtime: Any) -
     algorithm.frozen_pair = (frozen, frozen)
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=algorithm),
-        initializer=LHSInitializer(4, 4),
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(4, 4),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -1804,49 +1814,49 @@ def test_builtin_access_declarations_remain_with_subclass_additions(
     shared = {"k": 0} if kind == "write" else None
     if kind == "gb":
 
-        class Derived(GenerationBasedStrategy):
+        class Derived(GenerationBased):
             reads = ("progress.fe",)
 
         strategy = Derived(0, algorithm=_simple_ga())
         optimizer = Optimizer(
             problem,
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
         )
     elif kind == "ib":
 
-        class Derived(IndividualBasedStrategy):
+        class Derived(IndividualBased):
             reads = ("progress.fe",)
 
         strategy = Derived(
             0.5,
             algorithm=_simple_ga(),
-            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=Global(RBF(Gaussian())),
             acquisition=MeanPrediction(),
         )
         optimizer = Optimizer(
             problem,
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
         )
     elif kind == "ps":
 
-        class Derived(PreSelectionStrategy):
+        class Derived(PreSelection):
             reads = ("progress.fe",)
 
         strategy = Derived(
             2,
             1,
             algorithm=_simple_ga(),
-            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=Global(RBF(Gaussian())),
             acquisition=MeanPrediction(),
         )
         optimizer = Optimizer(
             problem,
             strategy=strategy,
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
         )
     elif kind == "optimizer":
@@ -1856,8 +1866,8 @@ def test_builtin_access_declarations_remain_with_subclass_additions(
 
         optimizer = DerivedOptimizer(
             problem,
-            strategy=DirectStrategy(algorithm=_simple_ga()),
-            initializer=RandomInitializer(2, 2),
+            strategy=Direct(algorithm=_simple_ga()),
+            initializer=Random(2, 2),
             termination=max_gen(2),
         )
     elif kind == "acquisition":
@@ -1867,20 +1877,18 @@ def test_builtin_access_declarations_remain_with_subclass_additions(
 
         optimizer = Optimizer(
             problem,
-            strategy=IndividualBasedStrategy(
+            strategy=IndividualBased(
                 0.5,
                 algorithm=_simple_ga(),
-                surrogate_manager=GlobalSurrogateManager(
-                    RBFSurrogate(GaussianKernel())
-                ),
+                surrogate_manager=Global(RBF(Gaussian())),
                 acquisition=DerivedAcquisition(),
             ),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
         )
     else:
 
-        class Writing(IndividualBasedStrategy):
+        class Writing(IndividualBased):
             writes = ("shared.k",)
 
             def apply_results(self, results, population, archive, *, comparator=None):
@@ -1894,12 +1902,10 @@ def test_builtin_access_declarations_remain_with_subclass_additions(
             strategy=Writing(
                 0.5,
                 algorithm=_simple_ga(),
-                surrogate_manager=GlobalSurrogateManager(
-                    RBFSurrogate(GaussianKernel())
-                ),
+                surrogate_manager=Global(RBF(Gaussian())),
                 acquisition=MeanPrediction(),
             ),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(2),
             shared=shared,
         )
@@ -1918,7 +1924,7 @@ def test_generation_based_apply_results_uses_the_given_population(
             seen.append(np.asarray(population.get_array("id")).tolist())
             return super().tell(population, offspring, feedback, comparator=comparator)
 
-    class Reducing(GenerationBasedStrategy):
+    class Reducing(GenerationBased):
         def apply_results(self, results, population, archive, *, comparator=None):
             keep = population.extract(np.arange(3))
             self.given = np.asarray(keep.get_array("id")).tolist()
@@ -1927,13 +1933,13 @@ def test_generation_based_apply_results_uses_the_given_population(
     parts: dict[str, Any] = {}
     if gen_ctrl > 0:
         parts = {
-            "surrogate_manager": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "surrogate_manager": Global(RBF(Gaussian())),
             "acquisition": MeanPrediction(),
         }
     optimizer = Optimizer(
         _problem(),
         strategy=Reducing(gen_ctrl, algorithm=_simple_ga(cls=RecordingGA), **parts),
-        initializer=LHSInitializer(6, 6),
+        initializer=LHS(6, 6),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -2269,7 +2275,7 @@ def test_caught_nested_failure_restores_shared_values() -> None:
 def test_create_runtime_warns_missing_access_declaration_before_fe(
     checked_runtime: Any,
 ) -> None:
-    class Undeclared(DirectStrategy):
+    class Undeclared(Direct):
         reads = ()
 
         def helper(self) -> int:
@@ -2278,7 +2284,7 @@ def test_create_runtime_warns_missing_access_declaration_before_fe(
     undeclared = Optimizer(
         _problem(),
         strategy=Undeclared(algorithm=_simple_ga()),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with (
@@ -2292,7 +2298,7 @@ def test_create_runtime_warns_missing_access_declaration_before_fe(
 def test_create_runtime_warns_check_problem_warning_before_fe(
     checked_runtime: Any,
 ) -> None:
-    class Advising(DirectStrategy):
+    class Advising(Direct):
         def check_problem(self, problem, population_size):
             return (
                 *super().check_problem(problem, population_size),
@@ -2307,7 +2313,7 @@ def test_create_runtime_warns_check_problem_warning_before_fe(
     advised = Optimizer(
         _problem(),
         strategy=Advising(algorithm=_simple_ga()),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with (
@@ -2451,8 +2457,8 @@ def test_failed_step_evaluation_restores_counter_and_retries(
     evaluator = ScriptedEvaluator()
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(2, algorithm=_simple_ga(cls=CountingGA)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(2, algorithm=_simple_ga(cls=CountingGA)),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
@@ -2826,7 +2832,7 @@ def test_failed_step_warns_for_excluded_model_changed_by_successful_call(
     x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     y = np.array([0.0, 1.0, 2.0, 3.0])
 
-    class FittingStrategy(DirectStrategy):
+    class FittingStrategy(Direct):
         def __init__(self) -> None:
             super().__init__(2, algorithm=_simple_ga())
             self.model = SGDRegressor(random_state=0).fit(x, y)
@@ -2843,7 +2849,7 @@ def test_failed_step_warns_for_excluded_model_changed_by_successful_call(
     optimizer = Optimizer(
         _problem(),
         strategy=FittingStrategy(),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
@@ -3071,8 +3077,8 @@ def test_failed_step_retries_after_ndarray_resize(checked_runtime: Any) -> None:
 
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(2, algorithm=_simple_ga(cls=ResizingGA)),
-        initializer=RandomInitializer(2, 2),
+        strategy=Direct(2, algorithm=_simple_ga(cls=ResizingGA)),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=1) as runtime:
@@ -3168,7 +3174,7 @@ def test_failed_call_restores_python_random_and_container_subclass_attributes() 
 def test_create_runtime_warning_points_at_the_caller() -> None:
     import inspect
 
-    class Undeclared(DirectStrategy):
+    class Undeclared(Direct):
         reads = ()
 
         def helper(self) -> int:
@@ -3177,7 +3183,7 @@ def test_create_runtime_warning_points_at_the_caller() -> None:
     optimizer = Optimizer(
         _problem(),
         strategy=Undeclared(algorithm=_simple_ga()),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(2),
     )
     with warnings.catch_warnings(record=True) as caught:
@@ -3187,6 +3193,37 @@ def test_create_runtime_warning_points_at_the_caller() -> None:
         expected_line = frame.f_lineno + 1
         runtime = optimizer.create_runtime(seed=1)
         runtime.close()
+    matching = [
+        item for item in caught if "missing_access_declaration" in str(item.message)
+    ]
+    assert matching
+    assert matching[0].filename == __file__
+    assert matching[0].lineno == expected_line
+
+
+@pytest.mark.parametrize("entry", ("minimize", "maximize"))
+def test_minimize_and_maximize_warnings_point_at_the_caller(entry: str) -> None:
+    import inspect
+
+    class Undeclared(Direct):
+        reads = ()
+
+        def helper(self) -> int:
+            return self.progress.gen
+
+    run = minimize if entry == "minimize" else maximize
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        frame = inspect.currentframe()
+        assert frame is not None
+        expected_line = frame.f_lineno + 1
+        run(
+            _problem(),
+            strategy=Undeclared(algorithm=_simple_ga()),
+            max_fe=6,
+            seed=1,
+            verbose=False,
+        )
     matching = [
         item for item in caught if "missing_access_declaration" in str(item.message)
     ]
@@ -3215,7 +3252,7 @@ def test_run_baselines_do_not_retain_copies_of_component_state(
     optimizer = Optimizer(
         _problem(),
         strategy=HoldsState(),
-        initializer=RandomInitializer(2, 2),
+        initializer=Random(2, 2),
         termination=max_gen(1),
     )
     was_tracing = tracemalloc.is_tracing()

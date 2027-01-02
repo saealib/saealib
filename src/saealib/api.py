@@ -9,31 +9,32 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _positive_int
+from saealib._migration import _wrap_keyword_member_check
 from saealib.acquisition.base import AcquisitionFunction
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._bindings import (
+from saealib.execution._composition_defaults import (
     _build_components_from_spec_static,
     _default_acquisition_spec,
     _strategy_accepts_slot,
 )
-from saealib.execution.driving import Optimizer
-from saealib.initializers import LHSInitializer
+from saealib.execution.optimizer import Optimizer
+from saealib.initializer import LHS
 from saealib.problem import Problem
 from saealib.result import Result
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
+from saealib.strategy._gb import GenerationBased
+from saealib.strategy._ib import IndividualBased
+from saealib.strategy._ps import PreSelection
 from saealib.surrogate.manager import SurrogateManager
 from saealib.termination import max_fe as max_fe_cond
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from saealib.algorithms.base import Algorithm
-    from saealib.strategies.base import OptimizationStrategy
+    from saealib.algorithm.base import Algorithm
+    from saealib.strategy.base import OptimizationStrategy
     from saealib.surrogate.base import Surrogate
     from saealib.termination import Termination, TerminationCondition
 
@@ -52,10 +53,10 @@ _UNSET = _UnsetType()
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-_STRATEGY_TYPE_NAMES = {
-    "ib": "IndividualBasedStrategy",
-    "gb": "GenerationBasedStrategy",
-    "ps": "PreSelectionStrategy",
+_STRATEGY_REGISTRY_NAMES = {
+    "ib": "strategy.IndividualBased",
+    "gb": "strategy.GenerationBased",
+    "ps": "strategy.PreSelection",
 }
 
 
@@ -113,12 +114,13 @@ def _resolve_algorithm(
         if name not in ("GA", "PSO"):
             raise ValidationError(
                 f"Unknown algorithm: {algorithm!r}. "
-                "Use 'GA', 'PSO', or an Algorithm instance."
+                "Use 'GA', 'PSO', or an algorithm.Algorithm instance."
             )
+        type_name = f"algorithm.{name}"
         spec = preset.get("algorithm")
-        if isinstance(spec, dict) and spec.get("type") == name:
+        if isinstance(spec, dict) and spec.get("type") == type_name:
             return build(_inject_params(spec, dim=problem.dim))
-        return get(name)()
+        return get(type_name)()
     return algorithm
 
 
@@ -130,7 +132,8 @@ def _resolve_surrogate(
     if surrogate is None:
         raise ValidationError(
             "surrogate=None is not supported. "
-            "Use 'rbf' or a Surrogate/SurrogateManager instance."
+            "Use 'rbf' or a surrogate.Surrogate/"
+            "surrogate.manager.SurrogateManager instance."
         )
     if isinstance(surrogate, SurrogateManager):
         from saealib.registry import build
@@ -147,7 +150,8 @@ def _resolve_surrogate(
             )
         raise ValidationError(
             f"Unknown surrogate: {surrogate!r}. "
-            "Use 'rbf' or a Surrogate/SurrogateManager instance."
+            "Use 'rbf' or a surrogate.Surrogate/"
+            "surrogate.manager.SurrogateManager instance."
         )
     return _build_components_from_spec_static(
         preset["surrogate_manager"],
@@ -167,11 +171,11 @@ def _resolve_strategy(
     if not isinstance(strategy, str):
         return strategy
     name = strategy.lower()
-    type_name = _STRATEGY_TYPE_NAMES.get(name)
+    type_name = _STRATEGY_REGISTRY_NAMES.get(name)
     if type_name is None:
         raise ValidationError(
             f"Unknown strategy: {strategy!r}. "
-            "Use 'ib', 'gb', 'ps', or an OptimizationStrategy instance."
+            "Use 'ib', 'gb', 'ps', or a strategy.OptimizationStrategy instance."
         )
     spec = preset.get("strategy")
     if isinstance(spec, dict) and spec.get("type") == type_name:
@@ -179,12 +183,12 @@ def _resolve_strategy(
 
         return build(_inject_params(spec, dim=problem.dim))
     if name == "ib":
-        return IndividualBasedStrategy()
+        return IndividualBased()
     if name == "gb":
-        return GenerationBasedStrategy(gen_ctrl=5)
+        return GenerationBased(gen_ctrl=5)
     if name == "ps":
         n_select = max(1, pop_size // 10)
-        return PreSelectionStrategy(n_candidates=pop_size, n_select=n_select)
+        return PreSelection(n_candidates=pop_size, n_select=n_select)
 
 
 def _driven_strategy_children(strategy: Component) -> Mapping[str, Any]:
@@ -214,7 +218,7 @@ def _default_strategy(bundled_preset: dict, problem: Problem) -> Any:
     spec = bundled_preset.get("strategy")
     if isinstance(spec, dict):
         return build(_inject_params(spec, dim=problem.dim))
-    return IndividualBasedStrategy()
+    return IndividualBased()
 
 
 def _run(
@@ -227,9 +231,7 @@ def _run(
     seed: int | None,
     verbose: bool,
     preset: str | Path | dict | None,
-    history_channels: Sequence[str]
-    | Mapping[str | re.Pattern[str], Sequence[str]]
-    | None,
+    record: Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None,
     evaluator: Any,
     termination: Termination | TerminationCondition | Callable | None,
     comparator: Any = None,
@@ -241,8 +243,8 @@ def _run(
     if pop_size is not None:
         pop_size = _positive_int("pop_size", pop_size)
 
-    from saealib._defaults.builtin import _default_composition
-    from saealib._defaults.presets import (
+    from saealib._defaults._builtin import _default_composition
+    from saealib._defaults._presets import (
         _PRESET_TOP_LEVEL_KEYS,
         _bind_preset_optimizer,
         _load_preset_kwargs,
@@ -363,9 +365,7 @@ def _run(
             optimizer_kwargs["strategy"] = strategy_value
         optimizer_kwargs.update(placement)
         if pop_size is not None:
-            optimizer_kwargs["initializer"] = LHSInitializer(
-                max(5 * dim, pop_size), pop_size
-            )
+            optimizer_kwargs["initializer"] = LHS(max(5 * dim, pop_size), pop_size)
         if max_fe is not None:
             optimizer_kwargs["termination"] = max_fe_cond(max_fe)
         elif termination_given:
@@ -385,7 +385,7 @@ def _run(
     with opt.create_runtime(
         seed=seed,
         evaluator=evaluator,
-        history_channels=history_channels,
+        record=record,
     ) as runtime:
         if not verbose:
             runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
@@ -413,9 +413,7 @@ def minimize(
     max_fe: int | None = None,
     pop_size: int | None = None,
     seed: int | None = None,
-    history_channels: Sequence[str]
-    | Mapping[str | re.Pattern[str], Sequence[str]]
-    | None = None,
+    record: Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     comparator: Any = None,
@@ -470,17 +468,17 @@ def minimize(
         evaluated even when there are more than ``max_fe``. Cannot be combined
         with ``termination`` or a preset ``termination``.
     pop_size : int or None
-        Population size. Uses an :class:`LHSInitializer` sized for the
+        Population size. Uses an :class:`LHS` sized for the
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
-    history_channels : sequence of str, mapping, or None
-        Execution history channels to record. ``None`` keeps the default
+    record : sequence of str, mapping, or None
+        Execution history tables to record. ``None`` keeps the default
         summary history for the outermost optimization; ``()`` records nothing.
         A sequence records the outermost optimization only. A mapping maps
         optimization position strings (as shown by ``Optimizer.describe()``) or
         ``re.compile(...)`` patterns matched against the whole position to
-        channel sequences; the first matching key wins, and a key no
+        table sequences; the first matching key wins, and a key no
         optimization uses is an error listing the optimization positions.
         Include ``"evaluation"`` to record every true evaluation result.
     evaluator : Evaluator or None
@@ -522,7 +520,7 @@ def minimize(
     if fidelity is not _UNSET:
         raise ValidationError(
             "fidelity= is not accepted; pass one objective function and use "
-            "EvaluationPlan for evaluation requests"
+            "evaluation_planner.EvaluationPlan for evaluation requests"
         )
     problem = _ensure_problem(
         func, dim, lb, ub, n_obj, direction, default_direction=-1.0
@@ -537,7 +535,7 @@ def minimize(
         seed,
         verbose,
         preset,
-        history_channels,
+        record,
         evaluator,
         termination,
         comparator,
@@ -562,9 +560,7 @@ def maximize(
     max_fe: int | None = None,
     pop_size: int | None = None,
     seed: int | None = None,
-    history_channels: Sequence[str]
-    | Mapping[str | re.Pattern[str], Sequence[str]]
-    | None = None,
+    record: Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     comparator: Any = None,
@@ -623,17 +619,17 @@ def maximize(
         evaluated even when there are more than ``max_fe``. Cannot be combined
         with ``termination`` or a preset ``termination``.
     pop_size : int or None
-        Population size. Uses an :class:`LHSInitializer` sized for the
+        Population size. Uses an :class:`LHS` sized for the
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
-    history_channels : sequence of str, mapping, or None
-        Execution history channels to record. ``None`` keeps the default
+    record : sequence of str, mapping, or None
+        Execution history tables to record. ``None`` keeps the default
         summary history for the outermost optimization; ``()`` records nothing.
         A sequence records the outermost optimization only. A mapping maps
         optimization position strings (as shown by ``Optimizer.describe()``) or
         ``re.compile(...)`` patterns matched against the whole position to
-        channel sequences; the first matching key wins, and a key no
+        table sequences; the first matching key wins, and a key no
         optimization uses is an error listing the optimization positions.
         Include ``"evaluation"`` to record every true evaluation result.
     evaluator : Evaluator or None
@@ -675,7 +671,7 @@ def maximize(
     if fidelity is not _UNSET:
         raise ValidationError(
             "fidelity= is not accepted; pass one objective function and use "
-            "EvaluationPlan for evaluation requests"
+            "evaluation_planner.EvaluationPlan for evaluation requests"
         )
     problem = _ensure_problem(
         func, dim, lb, ub, n_obj, direction, default_direction=+1.0
@@ -690,7 +686,7 @@ def maximize(
         seed,
         verbose,
         preset,
-        history_channels,
+        record,
         evaluator,
         termination,
         comparator,
@@ -698,3 +694,7 @@ def maximize(
         violation_aggregator,
         transform,
     )
+
+
+minimize = _wrap_keyword_member_check(minimize, scope="record_option", owner="minimize")
+maximize = _wrap_keyword_member_check(maximize, scope="record_option", owner="maximize")

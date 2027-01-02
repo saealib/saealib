@@ -11,14 +11,14 @@ import numpy as np
 import pytest
 from _support.problems import single_symbol_object_space
 
-from saealib.population import Archive, PopulationAttribute
-from saealib.population.genome import DenseVectorBatch, ObjectBatch
-from saealib.space import (
+from saealib.core import (
     DistanceService,
     EquivalenceService,
     FingerprintService,
-    VectorSpace,
 )
+from saealib.population import Archive, PopulationAttribute
+from saealib.population.genome import DenseVectorBatch, ObjectBatch
+from saealib.space import VectorSpace
 
 
 def _attrs() -> list[PopulationAttribute]:
@@ -31,7 +31,7 @@ def _attrs() -> list[PopulationAttribute]:
 def test_exact_index_uses_numpy_canonicalization_and_no_archive_tree(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    archive_module = importlib.import_module("saealib.population.archive")
+    archive_module = importlib.import_module("saealib.population._archive")
 
     def fail_tree(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("exact identity must not construct Archive cKDTree")
@@ -68,7 +68,7 @@ def test_canonical_fingerprint_preserves_zero_and_nan_identity() -> None:
 def test_equivalence_collection_query_is_one_pass_not_three_dimensional(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    vector_module = importlib.import_module("saealib.space.vector")
+    vector_module = importlib.import_module("saealib.space._vector")
     original_isclose = vector_module.np.isclose
     shapes: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
 
@@ -91,7 +91,7 @@ def test_equivalence_collection_query_is_one_pass_not_three_dimensional(
 def test_equivalence_bulk_query_compares_only_nearby_rows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    vector_module = importlib.import_module("saealib.space.vector")
+    vector_module = importlib.import_module("saealib.space._vector")
     original_isclose = vector_module.np.isclose
     shapes: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
 
@@ -272,7 +272,7 @@ def _full_equivalence_matches(
 def test_equivalence_bulk_query_uses_another_coordinate_when_first_is_shared(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    vector_module = importlib.import_module("saealib.space.vector")
+    vector_module = importlib.import_module("saealib.space._vector")
     original_isclose = vector_module.np.isclose
     compared_sizes: list[int] = []
 

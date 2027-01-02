@@ -17,23 +17,26 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
-from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
-from saealib.exceptions import ConfigurationError
-from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
+from saealib import (
+    max_fe,
+    max_gen,
 )
-from saealib.execution.driving import (
+from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
+from saealib.evaluator import Serial
+from saealib.exceptions import ConfigurationError
+from saealib.execution._step_execution import _Runtime
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer, Random
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategy import Proposal
 
 
 def _counted_problem(
@@ -81,19 +84,19 @@ def _drive_with_garbage_collection(runtime: _Runtime, cap: int = 200) -> int:
 def test_an_unstarted_empty_proposal_names_the_strategy(checked_runtime) -> None:
     from _support.strategy_builders import baseline_ga
 
-    from saealib import SteadyStateStrategy
+    from saealib.strategy import SteadyState
 
     problem = sphere_problem_bounded_by_five()
     optimizer = Optimizer(
         problem,
-        strategy=SteadyStateStrategy(algorithm=baseline_ga(problem)),
+        strategy=SteadyState(algorithm=baseline_ga(problem)),
         initializer=None,
         termination=max_gen(5),
     )
     with (
         pytest.raises(
             ConfigurationError,
-            match=r"SteadyStateStrategy.*population is empty.*no candidates were "
+            match=r"SteadyState.*population is empty.*no candidates were "
             r"proposed.*use an initializer, or a strategy that proposes candidates "
             r"from an empty population",
         ),
@@ -107,8 +110,8 @@ def test_a_strategy_that_proposes_candidates_from_an_empty_population_runs(
 ) -> None:
     from _support.run_components import Source
 
-    from saealib.planning import EvaluateAll
-    from saealib.strategies import OptimizationStrategy
+    from saealib.evaluation_planner import EvaluateAll
+    from saealib.strategy import OptimizationStrategy
 
     class FromNothing(OptimizationStrategy):
         _required_children = ("algorithm",)
@@ -277,9 +280,12 @@ def test_an_unstarted_empty_proposal_with_population_only_is_refused(
 def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
     checked_runtime, mode: str
 ) -> None:
-    from saealib.algorithms.base import Algorithm
-    from saealib.planning import EvaluateAll
-    from saealib.strategies import DirectStrategy, OptimizationStrategy
+    from saealib.algorithm.base import Algorithm
+    from saealib.evaluation_planner import EvaluateAll
+    from saealib.strategy import (
+        Direct,
+        OptimizationStrategy,
+    )
 
     class Idle(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -333,7 +339,7 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
                     lb=[0.0],
                     ub=[1.0],
                 )
-                kwargs["evaluator"] = SerialEvaluator()
+                kwargs["evaluator"] = Serial()
             if mode == "own_problem_with_population":
                 kwargs["population"] = population
             result = self.solve(self.template, key=0, **kwargs)
@@ -364,7 +370,7 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
         ub=[1.0],
     )
     template = Optimizer(
-        strategy=DirectStrategy(2, algorithm=Idle()),
+        strategy=Direct(2, algorithm=Idle()),
         initializer=EmptyInitializer(),
         termination=max_gen(3),
     )
@@ -398,9 +404,9 @@ def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
         if with_template:
             caller.inner = branch_template(1, 2)
         root = Optimizer(
-            strategy=caller, initializer=RandomInitializer(2, 2), termination=max_fe(50)
+            strategy=caller, initializer=Random(2, 2), termination=max_fe(50)
         )
-        runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=1)
+        runtime = _runtime_configured(root, problem, Serial(), seed=1)
         try:
             _drive(runtime, cap=20)
             return (
@@ -463,9 +469,7 @@ def test_an_empty_proposal_after_a_branch_call_advances() -> None:
 
     caller = Caller(action)
     caller.inner = template
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
-    )
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(2))
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=2)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -534,10 +538,8 @@ def test_a_child_initialization_shortfall_finishes_without_evaluating() -> None:
 
     caller = Caller(action)
     caller.inner = inner
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
-    )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4)
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(2))
+    runtime = _runtime_configured(root, problem, Serial(), seed=4)
     try:
         statuses = _drive(runtime, cap=20)
         assert statuses[-1] is StepStatus.FINISHED
@@ -563,9 +565,7 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1), initializer=ThreeRows(), termination=max_gen(2)
     )
-    runtime = _runtime_configured(
-        root, problem, SerialEvaluator(), seed=5, history_channels=("summary",)
-    )
+    runtime = _runtime_configured(root, problem, Serial(), seed=5, record=("summary",))
     events: list[Any] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -581,7 +581,7 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
         assert events == []
         history = runtime.optimization.history
         assert history is not None
-        assert not any(len(values) for values in history.channel("summary").values())
+        assert not any(len(values) for values in history.table("summary").values())
     finally:
         runtime.close()
 
@@ -590,7 +590,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
     def plain() -> Any:
         return Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(4, 4),
+            initializer=Random(4, 4),
             termination=max_gen(2),
         )
 
@@ -614,7 +614,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
 
         inner = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(4, 4),
+            initializer=Random(4, 4),
             termination=max_gen(2),
             problem=sphere_problem_bounded_by_five().derive(hard_max_fe=3),
         )
@@ -623,7 +623,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
     def island() -> Any:
         inner = Optimizer(
             strategy=ScriptedStrategy(n=2),
-            initializer=RandomInitializer(4, 4),
+            initializer=Random(4, 4),
             termination=max_gen(2),
             problem=sphere_problem_bounded_by_five().derive(hard_max_fe=3),
         )
@@ -684,10 +684,8 @@ def test_a_declared_initial_population_shortfall_skips_the_initializer() -> None
 
     caller = Caller(action)
     caller.inner = inner
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(2, 2), termination=max_gen(1)
-    )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=6)
+    root = Optimizer(strategy=caller, initializer=Random(2, 2), termination=max_gen(1))
+    runtime = _runtime_configured(root, problem, Serial(), seed=6)
     events: list[Any] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
     try:
@@ -747,10 +745,8 @@ def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
 
     caller = Caller(action)
     caller.inner = branch_template(1, 1, vary=False)
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(10)
-    )
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=9)
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(10))
+    runtime = _runtime_configured(root, problem, Serial(), seed=9)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -805,7 +801,7 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
 
         def __init__(self) -> None:
             super().__init__(n=1)
-            self.extra = RandomInitializer(1, 1, seed=3)
+            self.extra = Random(1, 1, seed=3)
 
         def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
             if self.progress.step >= 1:
@@ -829,13 +825,13 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
 
     root = Optimizer(
         strategy=CallingInitial(),
-        initializer=RandomInitializer(1, 1, seed=2),
+        initializer=Random(1, 1, seed=2),
         termination=max_gen(5),
     )
     runtime = _runtime_configured(
         root,
         sphere_problem_bounded_by_five(),
-        SerialEvaluator(),
+        Serial(),
         seed=11,
         max_pending=4,
     )
@@ -887,7 +883,7 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
 
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(5),
         problem=sphere_problem_bounded_by_five(),
     )
@@ -917,7 +913,7 @@ def test_a_planner_that_selects_nothing_warns_once_and_the_run_goes_on(
         strategy=ScriptedStrategy(
             n=1, plan_factory=lambda strategy, offspring: EvaluationPlan()
         ),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(105),
     )
     with (
@@ -950,7 +946,7 @@ def test_the_warning_is_not_repeated_when_evaluation_resumes(checked_runtime) ->
     optimizer = Optimizer(
         problem,
         strategy=ScriptedStrategy(n=1, plan_factory=plan),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(220),
     )
     with (
@@ -1005,7 +1001,7 @@ def test_a_strategy_that_evaluates_only_through_solve_does_not_warn(
     optimizer = Optimizer(
         problem,
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(105),
     )
     with checked_runtime(optimizer, seed=4) as runtime:
@@ -1035,7 +1031,7 @@ def test_solve_with_a_new_problem_every_step_does_not_warn(checked_runtime) -> N
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(105),
     )
     with checked_runtime(optimizer, seed=9) as runtime:
@@ -1062,7 +1058,7 @@ def test_branch_with_a_new_problem_every_step_does_not_warn() -> None:
             strategy.inner,
             key=f"step-{progress.step}",
             problem=new_problem(),
-            evaluator=SerialEvaluator(),
+            evaluator=Serial(),
         )
         while copied.step_once() is not StepStatus.FINISHED:
             pass
@@ -1073,10 +1069,10 @@ def test_branch_with_a_new_problem_every_step_does_not_warn() -> None:
     optimizer = Optimizer(
         problem,
         strategy=caller,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(105),
     )
-    runtime = _runtime_configured(optimizer, problem, SerialEvaluator(), seed=10)
+    runtime = _runtime_configured(optimizer, problem, Serial(), seed=10)
     try:
         steps = _drive_with_garbage_collection(runtime)
         state = runtime.optimization.observation
@@ -1142,7 +1138,7 @@ def test_committed_steps_while_an_evaluation_is_outstanding_do_not_warn(
     optimizer = Optimizer(
         problem,
         strategy=StallWhileWaiting(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(105),
     )
     evaluator = attach_limits(ScriptedEvaluator(), max_pending=2)
@@ -1170,7 +1166,7 @@ def test_an_evaluation_every_50_steps_does_not_warn(checked_runtime) -> None:
     optimizer = Optimizer(
         problem,
         strategy=ScriptedStrategy(n=1, plan_factory=plan),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(210),
     )
     with checked_runtime(optimizer, seed=5) as runtime:
@@ -1189,7 +1185,7 @@ def test_a_failed_and_retried_step_counts_once(checked_runtime) -> None:
     optimizer = Optimizer(
         problem,
         strategy=node,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(101),
     )
     with checked_runtime(optimizer, seed=6) as runtime:
@@ -1214,14 +1210,14 @@ def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
     islands = [
         Optimizer(
             strategy=ScriptedStrategy(n=1),
-            initializer=RandomInitializer(2, 2),
+            initializer=Random(2, 2),
             termination=max_gen(1),
             problem=shared.derive(),
         )
         for _ in range(2)
     ]
     root = Islands(islands, migration_interval=0)
-    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(root, base, Serial(), seed=7)
     try:
         statuses = _drive(runtime, cap=20)
         assert statuses[-1] is StepStatus.FINISHED

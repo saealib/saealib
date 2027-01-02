@@ -5,7 +5,7 @@ Tests cover:
 - CallbackManager: register, dispatch, unregister, replace
 - Event hierarchy: base class and subclass field definitions
 - Built-in handlers: logging_generation, logging_generation_hv
-- PostEvaluationEvent dispatch from IndividualBasedStrategy
+- PostEvaluationEvent dispatch from IndividualBased
 """
 
 from __future__ import annotations
@@ -34,12 +34,12 @@ from saealib.callback import (
     logging_generation,
     logging_generation_hv,
 )
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -110,7 +110,7 @@ def _make_ctx(
     return SimpleNamespace(
         problem=problem,
         n_obj=problem.n_obj,
-        comparator=SingleObjectiveComparator(),
+        comparator=SingleObjective(),
         population=pop,
         archive=arc,
         pareto_archive=_make_pareto_archive(),
@@ -330,7 +330,7 @@ class TestEventClasses:
 
     def test_post_surrogate_fit_event_fields(self) -> None:
         ctx = _make_ctx()
-        surrogate = RBFSurrogate(GaussianKernel())
+        surrogate = RBF(Gaussian())
         train_x = np.zeros((10, DIM))
         train_f = np.zeros((10, N_OBJ))
         e = PostSurrogateFitEvent(
@@ -422,6 +422,15 @@ class TestLoggingGenerationHandler:
             logging_generation(event)
         assert "Best f" in caplog.text
 
+    def test_logging_generation_uses_public_module_logger(self, caplog) -> None:
+        ctx = self._make_1obj_ctx()
+        event = GenerationStartEvent(ctx=ctx)
+        with caplog.at_level(logging.INFO, logger="saealib.callback"):
+            logging_generation(event)
+        records = [r for r in caplog.records if "Generation" in r.getMessage()]
+        assert records
+        assert {record.name for record in records} == {"saealib.callback"}
+
     def test_logging_generation_multi_obj_does_not_raise(self, caplog) -> None:
         ctx = self._make_2obj_ctx()
         event = GenerationStartEvent(ctx=ctx)
@@ -433,9 +442,9 @@ class TestLoggingGenerationHandler:
         self, caplog, monkeypatch
     ) -> None:
         sort_spy = MagicMock()
-        monkeypatch.setattr("saealib.callback.handlers._best_front_rows", sort_spy)
+        monkeypatch.setattr("saealib.callback._handlers._best_front_rows", sort_spy)
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
-        with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+        with caplog.at_level(logging.WARNING, logger="saealib.callback"):
             logging_generation(event)
         sort_spy.assert_not_called()
 
@@ -443,10 +452,10 @@ class TestLoggingGenerationHandler:
         self, caplog, monkeypatch
     ) -> None:
         hypervolume_spy = MagicMock()
-        monkeypatch.setattr("saealib.callback.handlers.hypervolume", hypervolume_spy)
+        monkeypatch.setattr("saealib.callback._handlers.hypervolume", hypervolume_spy)
         handler = logging_generation_hv(np.array([10.0, 10.0]))
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
-        with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+        with caplog.at_level(logging.WARNING, logger="saealib.callback"):
             handler(event)
         hypervolume_spy.assert_not_called()
 
@@ -569,7 +578,7 @@ def test_logging_generation_front_uses_problem_direction_and_feasibility(
 def test_logging_handlers_skip_archives_with_no_in_bounds_rows(
     caplog, monkeypatch
 ) -> None:
-    import saealib.population.population as population_module
+    import saealib.population._population as population_module
     from saealib.callback import logging_generation as log_generation
     from saealib.callback import logging_generation_hv as log_hv
 
@@ -662,7 +671,7 @@ def test_logging_generation_hv_converts_maximisation_front_and_reference(
         seen.append((np.array(front, copy=True), np.array(reference, copy=True)))
         return 0.75
 
-    monkeypatch.setattr("saealib.callback.handlers.hypervolume", fake_hypervolume)
+    monkeypatch.setattr("saealib.callback._handlers.hypervolume", fake_hypervolume)
     handler = log_hv(np.array([-1.0, -1.0]))
     with caplog.at_level(logging.INFO, logger="saealib.callback"):
         handler(GenerationStartEvent(ctx=ctx))
@@ -721,7 +730,7 @@ def test_logging_handlers_do_not_hide_selection_errors(
         raise ValidationError("selection failed")
 
     monkeypatch.setattr(
-        "saealib.callback.handlers._default_front_indices",
+        "saealib.callback._handlers._default_front_indices",
         fail,
     )
     handler = (
@@ -745,7 +754,7 @@ def test_logging_generation_does_not_hide_single_objective_selection_errors(
         del args, kwargs
         raise ValidationError("selection failed")
 
-    monkeypatch.setattr("saealib.callback.handlers._selection_indices", fail)
+    monkeypatch.setattr("saealib.callback._handlers._selection_indices", fail)
     with (
         caplog.at_level(logging.INFO, logger="saealib.callback"),
         pytest.raises(ValidationError, match="selection failed"),
@@ -803,8 +812,8 @@ def test_logging_generation_hv_does_nothing_when_info_logging_is_disabled(
 
     ctx = _two_objective_ctx()
     spy = MagicMock()
-    monkeypatch.setattr("saealib.callback.handlers.hypervolume", spy)
+    monkeypatch.setattr("saealib.callback._handlers.hypervolume", spy)
     handler = log_hv(np.array([1.0, 2.0, 3.0]))
-    with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+    with caplog.at_level(logging.WARNING, logger="saealib.callback"):
         handler(GenerationStartEvent(ctx=ctx))
     spy.assert_not_called()

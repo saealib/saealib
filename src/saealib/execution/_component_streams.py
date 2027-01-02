@@ -155,7 +155,7 @@ def _bind_tree(
     checks and the binds in this thread: the bindings this call replaces stay
     alive until the last binding is in place, and the cyclic collector is paused
     from the checks to the last binding.  The stream table and the binding store
-    of a run are driven from one thread; the collector state is process-wide, so
+    of a run are used from one thread; the collector state is process-wide, so
     one thread binds at a time.
     """
     if type(at) is not Position:

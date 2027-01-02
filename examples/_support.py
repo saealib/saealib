@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib import Problem
-from saealib.problem.constraint import InequalityConstraint
+import saealib as sl
 
 
 def _reference_problem(
@@ -14,7 +13,7 @@ def _reference_problem(
     direction: float,
     shift: float,
     constrained: bool,
-) -> Problem:
+) -> sl.Problem:
     """Build a bounded one- or two-objective quadratic problem."""
 
     def evaluate(x: np.ndarray) -> np.ndarray:
@@ -25,11 +24,15 @@ def _reference_problem(
         return values if direction < 0 else -values
 
     constraints = (
-        [InequalityConstraint(lambda x: float(np.sum(x)), threshold=0.2)]
+        [
+            sl.problem.constraint.InequalityConstraint(
+                lambda x: float(np.sum(x)), threshold=0.2
+            )
+        ]
         if constrained
         else None
     )
-    return Problem(
+    return sl.Problem(
         func=evaluate,
         dim=dim,
         n_obj=n_obj,
@@ -40,19 +43,19 @@ def _reference_problem(
     )
 
 
-def reference_problem(dim: int = 2, shift: float = 0.0) -> Problem:
+def reference_problem(dim: int = 2, shift: float = 0.0) -> sl.Problem:
     """Return the bounded quadratic problem used by the examples."""
     return _reference_problem(dim, 1, -1.0, shift, False)
 
 
-def maximize_problem(dim: int = 2, shift: float = 0.2) -> Problem:
+def maximize_problem(dim: int = 2, shift: float = 0.2) -> sl.Problem:
     """Return the maximizing counterpart of :func:`reference_problem`."""
     return _reference_problem(dim, 1, 1.0, shift, False)
 
 
 def constrained_problem(
     dim: int = 2, shift: float = 0.2, maximize: bool = False
-) -> Problem:
+) -> sl.Problem:
     """Return a constrained single-objective reference problem."""
     return _reference_problem(dim, 1, 1.0 if maximize else -1.0, shift, True)
 
@@ -62,6 +65,6 @@ def two_objective_problem(
     shift: float = 0.2,
     maximize: bool = False,
     constrained: bool = False,
-) -> Problem:
+) -> sl.Problem:
     """Return a two-objective quadratic reference problem."""
     return _reference_problem(dim, 2, 1.0 if maximize else -1.0, shift, constrained)

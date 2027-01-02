@@ -6,8 +6,8 @@ page_type: concept
 
 # NonDominatedSorter
 
-Comparators in the [ParetoComparator](comparators.md) family (`NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`) delegate sorting the population into fronts to `sorter`, a swappable argument.
-Where [Dominator](dominance.md) handles "the definition of the dominance relation between two points," `sorter` is a second, independent swap axis: "how to use that dominance relation to assign individuals to fronts."
+Comparators in the [sl.comparator.Pareto](comparators.md) family (`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`) delegate sorting the population into fronts to `sorter`, a swappable argument.
+Where [sl.comparator.dominator.Dominator](dominance.md) handles "the definition of the dominance relation between two points," `sorter` is a second, independent swap axis: "how to use that dominance relation to assign individuals to fronts."
 
 ## NonDominatedSorter's role
 
@@ -34,18 +34,18 @@ In `fronts`, each NaN row is appended as its own one-row sentinel front after th
 
 `sorter` and `dominator` are independent swap axes.
 Both `non_dominated_sort`/`dda_non_dominated_sort` merely call `dominator.dominance_matrix()` internally, and take no part in defining the dominance relation itself.
-If `dominator` is omitted, `ParetoDominator` is used as the default.
+If `dominator` is omitted, `sl.comparator.dominator.Pareto` is used as the default.
 
 ## Auxiliary functions
 
 Auxiliary functions used inside the internal implementation of Pareto-family Comparators are also available standalone as public API.
 
-**`crowding_distance(f_front)`**: Computes crowding distance within a single front. Used by `NSGA2Comparator`.
+**`crowding_distance(f_front)`**: Computes crowding distance within a single front. Used by `sl.comparator.NSGA2`.
 Boundary solutions (those achieving the minimum or maximum of each objective) are assigned `inf`.
 
 **`crowding_distance_all_fronts(f, fronts)`**: Applies `crowding_distance` to every front returned by `non_dominated_sort`.
 
-**`spea2_fitness(f, direction=None, dominator=None)`**: The fitness computation {cite}`zitzler2001spea2` used by `SPEA2Comparator`.
+**`spea2_fitness(f, direction=None, dominator=None)`**: The fitness computation {cite}`zitzler2001spea2` used by `sl.comparator.SPEA2`.
 Computed from three components: strength (the number of individuals dominated), raw fitness (the sum of the strengths of the individuals that dominate it), and density (the reciprocal of the $k$-nearest-neighbor distance).
 
 ```{warning}
@@ -59,22 +59,22 @@ Because `NonDominatedSorter` is a Protocol, writing a single function that satis
 There's no need to inherit from a base class.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import non_dominated_sort
 
 
 def logged_non_dominated_sort(f, direction=None, *, dominator=None):
     """The minimal function satisfying the Protocol, simply adding pre-processing to the existing implementation."""
     print(f"sorting {len(f)} individuals")
-    return non_dominated_sort(f, direction, dominator=dominator)
+    return sl.non_dominated_sort(f, direction, dominator=dominator)
 ```
 
-Passing it as `ParetoComparator(sorter=logged_non_dominated_sort, ...)` lets you swap the sorting scheme without changing an existing `Comparator` implementation.
+Passing it as `sl.comparator.Pareto(sorter=logged_non_dominated_sort, ...)` lets you swap the sorting scheme without changing an existing `sl.comparator.Comparator` implementation.
 
 ## Related components
 
-- [Dominator](dominance.md): The definition of the dominance relation between two points, paired with `sorter`
-- [Comparator](comparators.md): The `ParetoComparator` family of Comparators, which have a `sorter` argument
+- [sl.comparator.dominator.Dominator](dominance.md): The definition of the dominance relation between two points, paired with `sorter`
+- [sl.comparator.Comparator](comparators.md): The `sl.comparator.Pareto` family of Comparators, which have a `sorter` argument
 
 ## References
 

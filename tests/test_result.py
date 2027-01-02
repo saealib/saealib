@@ -6,25 +6,27 @@ import numpy as np
 import pytest
 
 from saealib import (
-    DirectStrategy,
-    GenomeGA,
-    GenomeInitializer,
-    LHSInitializer,
     Optimizer,
     Problem,
-    SequentialSelection,
-    TruncationSelection,
     max_gen,
     maximize,
     minimize,
 )
-from saealib.crossover import OrderCrossover
+from saealib.algorithm import GenomeGA
+from saealib.core import OptimizationState as DrivenObservation
+from saealib.crossover import Order
 from saealib.exceptions import ValidationError
-from saealib.execution.observation import OptimizationState as DrivenObservation
-from saealib.mutation import SwapMutation
+from saealib.initializer import (
+    LHS,
+    Genome,
+)
+from saealib.mutation import Swap
+from saealib.parent_selection import Sequential
 from saealib.population.genome import PermutationBatch
 from saealib.result import _result_from_observation
 from saealib.space import PermutationSpace, VectorSpace
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
 
 
 class _Archive:
@@ -148,7 +150,7 @@ def test_multi_objective_best_uses_the_first_row_of_the_default_front():
 
 
 def test_front_uses_the_criterion_sorter_like_best():
-    from saealib.comparators import ParetoComparator
+    from saealib.comparator import Pareto
 
     def inverted_sorter(f, direction=None, *, dominator=None):
         ranks = np.arange(len(f), dtype=int)[::-1]
@@ -156,7 +158,7 @@ def test_front_uses_the_criterion_sorter_like_best():
 
     state = _state([[0, 0], [1, 1], [2, 2]], [0, 0, 0], [-1, -1])
     result = _result_from_observation(state)
-    criterion = ParetoComparator(sorter=inverted_sorter)
+    criterion = Pareto(sorter=inverted_sorter)
 
     best = result.best(criterion)
     assert best is not None
@@ -195,7 +197,10 @@ def test_multi_objective_without_feasible_rows_uses_the_minimum_cv_front():
 
 
 def test_front_accepts_a_custom_criterion():
-    from saealib.comparators import ParetoComparator, WeightedSumComparator
+    from saealib.comparator import (
+        Pareto,
+        WeightedSum,
+    )
 
     state = _state(
         [[1, 9], [9, 1], [2, 2]],
@@ -204,27 +209,29 @@ def test_front_accepts_a_custom_criterion():
     )
     result = _result_from_observation(state)
 
-    from saealib.comparators import FeasibilityFirst
+    from saealib.comparator.constraint_rule import FeasibilityFirst
 
     _, relaxed = result.front(
-        ParetoComparator(
+        Pareto(
             constraint_rule=FeasibilityFirst(eps_cv=0.5),
         )
     )
     np.testing.assert_array_equal(relaxed, [[1, 9], [9, 1], [2, 2]])
 
-    best = result.best(WeightedSumComparator())
+    best = result.best(WeightedSum())
     assert best is not None
     _, scalar = best
     np.testing.assert_array_equal(scalar, [1, 9])
 
 
 def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
-    from saealib.comparators import (
+    from saealib.comparator import (
+        Pareto,
+        SingleObjective,
+    )
+    from saealib.comparator.constraint_rule import (
         ConstraintRule,
         FeasibilityFirst,
-        ParetoComparator,
-        SingleObjectiveComparator,
     )
 
     class IgnoreViolation(ConstraintRule):
@@ -237,16 +244,16 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     default_best = result.best()
     assert default_best is not None
     np.testing.assert_array_equal(default_best[1], [2.0])
-    relaxed = SingleObjectiveComparator(constraint_rule=IgnoreViolation())
+    relaxed = SingleObjective(constraint_rule=IgnoreViolation())
     relaxed_best = result.best(relaxed)
     assert relaxed_best is not None
     np.testing.assert_array_equal(relaxed_best[1], [1.0])
     # FeasibilityFirst with a wide tolerance puts both rows in tier zero.
-    tolerant = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=20.0))
+    tolerant = SingleObjective(constraint_rule=FeasibilityFirst(eps_cv=20.0))
     tolerant_best = result.best(tolerant)
     assert tolerant_best is not None
     np.testing.assert_array_equal(tolerant_best[1], [1.0])
-    strict = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=0.0))
+    strict = SingleObjective(constraint_rule=FeasibilityFirst(eps_cv=0.0))
     strict_best = result.best(strict)
     assert strict_best is not None
     np.testing.assert_array_equal(strict_best[1], [2.0])
@@ -254,7 +261,7 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     multi = _result_from_observation(
         _state([[0.0, 0.0], [5.0, 5.0]], [1.0, 0.0], [-1.0, -1.0])
     )
-    strict_front = ParetoComparator(
+    strict_front = Pareto(
         constraint_rule=FeasibilityFirst(eps_cv=0.0),
     )
     _, front_f = multi.front(strict_front)
@@ -285,7 +292,10 @@ def test_single_objective_without_feasible_rows_keeps_the_first_minimum_cv_row()
 
 
 def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
-    from saealib.comparators import SingleObjectiveComparator, WeightedSumComparator
+    from saealib.comparator import (
+        SingleObjective,
+        WeightedSum,
+    )
 
     state = _state([[100], [1]], [0.2, 0.2], [-1])
     result = _result_from_observation(state)
@@ -294,8 +304,8 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
     np.testing.assert_array_equal(first_best[1], [100])
 
     for criterion in (
-        SingleObjectiveComparator(),
-        WeightedSumComparator(),
+        SingleObjective(),
+        WeightedSum(),
     ):
         order = criterion.sort_population(state.archive)
         assert order.tolist() == [1, 0]
@@ -431,15 +441,15 @@ def test_public_runtime_result_has_no_x_for_non_dense_spaces(checked_runtime, n_
     )
     optimizer = Optimizer(
         problem,
-        strategy=DirectStrategy(
+        strategy=Direct(
             algorithm=GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
+                Order(),
+                Swap(),
+                Sequential(),
+                Truncation(),
             )
         ),
-        initializer=GenomeInitializer(8, 8),
+        initializer=Genome(8, 8),
         termination=max_gen(1),
     )
     with checked_runtime(optimizer, seed=2) as runtime:
@@ -468,7 +478,7 @@ def test_public_runtime_result_stays_stable_after_continuing(
     )
     optimizer = Optimizer(
         problem,
-        initializer=LHSInitializer(4, 4),
+        initializer=LHS(4, 4),
         termination=max_gen(2),
     )
     with checked_runtime(optimizer, seed=3) as runtime:
@@ -484,15 +494,15 @@ def test_public_runtime_result_stays_stable_after_continuing(
 
 def test_best_honours_an_overridden_sort_population() -> None:
     from saealib import (
-        DirectStrategy,
-        LHSInitializer,
         Optimizer,
         Problem,
-        SingleObjectiveComparator,
         max_fe,
     )
+    from saealib.comparator import SingleObjective
+    from saealib.initializer import LHS
+    from saealib.strategy import Direct
 
-    class Reversed(SingleObjectiveComparator):
+    class Reversed(SingleObjective):
         def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             return super().sort_population(population)[::-1]
 
@@ -506,8 +516,8 @@ def test_best_honours_an_overridden_sort_population() -> None:
     )
     with Optimizer(
         problem,
-        strategy=DirectStrategy(),
-        initializer=LHSInitializer(10, 10),
+        strategy=Direct(),
+        initializer=LHS(10, 10),
         termination=max_fe(20),
     ).create_runtime(seed=0) as runtime:
         runtime.run()

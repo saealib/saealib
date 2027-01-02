@@ -8,16 +8,16 @@ from _support.collection_helpers import FOUR_POINT_GENOMES, FOUR_POINT_VALUES
 from _support.component_fakes import archive_from_rows
 from _support.driven_runtimes import probe_context
 
-from saealib.execution.driving import StepStatus
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+from saealib.execution.step_status import StepStatus
+from saealib.surrogate import SklearnSurrogate
+from saealib.surrogate.manager import Global
 
 
 def _run(*, fail_second: bool):
     from sklearn.ensemble import RandomForestRegressor
 
     surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
-    manager = GlobalSurrogateManager(surrogate)
+    manager = Global(surrogate)
     archive = archive_from_rows(FOUR_POINT_GENOMES, f=FOUR_POINT_VALUES)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
     predictions: list[np.ndarray] = []

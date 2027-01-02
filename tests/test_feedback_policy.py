@@ -2,27 +2,21 @@ import numpy as np
 from _support.feedback_fixtures import feedback_call_arguments
 
 from saealib._observations import (
-    HUMAN,
-    IMPUTED,
-    OK,
-    SIMULATOR,
-    SURROGATE,
-    TRUE,
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
     ObservationSchema,
 )
-from saealib.evaluators import EvaluationResult
+from saealib.evaluator import EvaluationResult
 from saealib.feedback import (
     MISSING_VALUE_FALLBACK_POLICY,
     ComparatorWorstFallback,
-    MixedFeedback,
-    PredictedFeedback,
+    Mixed,
+    Predicted,
     SelectionPolicy,
-    TrueOnlyFeedback,
+    TrueOnly,
 )
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _state():
@@ -81,11 +75,11 @@ def _batch(records):
 
 def _record(
     value,
-    source=SURROGATE,
+    source="surrogate",
     *,
     candidate=10,
     quantity=("objective", 0),
-    status=OK,
+    status="ok",
 ):
     return ObservationRecord(
         subject=("candidate", np.array([candidate], dtype=np.int64)),
@@ -100,16 +94,16 @@ def _record(
 
 def test_j6_default_source_priority_preserves_measured_evidence_order():
     assert SelectionPolicy().source_priority == (
-        TRUE,
-        HUMAN,
-        SIMULATOR,
-        SURROGATE,
-        IMPUTED,
+        "true",
+        "human",
+        "simulator",
+        "surrogate",
+        "imputed",
     )
 
 
 def test_j6_total_tie_break_uses_batch_index_ascending():
-    result = MixedFeedback().build(
+    result = Mixed().build(
         _state().offspring,
         None,
         _batch([_record(7.0), _record(8.0)]),
@@ -124,9 +118,9 @@ def test_j6_true_source_precedes_surrogate():
     evaluation = EvaluationResult(
         np.array([[4.0]]), np.empty((1, 0)), candidate_ids=np.array([10])
     )
-    result = MixedFeedback().build(
+    result = Mixed().build(
         state.offspring,
-        SurrogatePrediction({"objective": PredictionChannel(np.array([[5.0], [6.0]]))}),
+        SurrogatePrediction({"objective": PredictedQuantity(np.array([[5.0], [6.0]]))}),
         evaluation,
         [],
         **feedback_call_arguments(state),
@@ -141,9 +135,9 @@ def test_j6_materialize_preserves_unsorted_candidate_order():
     evaluation = EvaluationResult(
         np.array([[4.0]]), np.empty((1, 0)), candidate_ids=np.array([10])
     )
-    result = MixedFeedback().build(
+    result = Mixed().build(
         candidates,
-        SurrogatePrediction({"objective": PredictionChannel(np.array([[6.0], [5.0]]))}),
+        SurrogatePrediction({"objective": PredictedQuantity(np.array([[6.0], [5.0]]))}),
         evaluation,
         [],
         **feedback_call_arguments(state),
@@ -158,7 +152,7 @@ def test_j6_comparator_fallback_is_imputed():
     result = ComparatorWorstFallback().build(
         state.offspring,
         SurrogatePrediction(
-            {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
+            {"objective": PredictedQuantity(np.array([[1.0], [np.nan]]))}
         ),
         None,
         [],
@@ -171,8 +165,8 @@ def test_j6_comparator_fallback_is_imputed():
 def test_j6_materializes_feedback_values():
     state = _state()
     values = np.array([[4.0], [6.0]])
-    prediction = SurrogatePrediction({"objective": PredictionChannel(values)})
-    result = MixedFeedback().build(
+    prediction = SurrogatePrediction({"objective": PredictedQuantity(values)})
+    result = Mixed().build(
         state.offspring, prediction, None, [], **feedback_call_arguments(state)
     )
     values[0, 0] = 99.0
@@ -199,7 +193,7 @@ def test_j6_materializes_f_g_cv_from_observation_batch():
         ),
         records=records,
     )
-    result = MixedFeedback().build(
+    result = Mixed().build(
         state.offspring, None, batch, [], **feedback_call_arguments(state)
     )
     np.testing.assert_array_equal(result.f, [[4.0], [6.0]])
@@ -215,20 +209,20 @@ def test_j6_existing_builders_keep_visible_behavior():
     evaluation = EvaluationResult(
         np.array([[4.0]]), np.empty((1, 0)), candidate_ids=np.array([10])
     )
-    result = TrueOnlyFeedback().build(
+    result = TrueOnly().build(
         state.offspring, None, evaluation, [], **feedback_call_arguments(state)
     )
     np.testing.assert_array_equal(result.candidate_ids, [10])
     np.testing.assert_array_equal(result.source, [0])
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[5.0], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[5.0], [6.0]]))}
     )
-    predicted = PredictedFeedback().build(
+    predicted = Predicted().build(
         state.offspring, prediction, None, [], **feedback_call_arguments(state)
     )
     np.testing.assert_array_equal(predicted.f, [[5.0], [6.0]])
     np.testing.assert_array_equal(predicted.source, [1, 1])
-    mixed = MixedFeedback().build(
+    mixed = Mixed().build(
         state.offspring, prediction, evaluation, [], **feedback_call_arguments(state)
     )
     np.testing.assert_array_equal(mixed.f, [[4.0], [6.0]])
@@ -243,9 +237,9 @@ def test_true_infinities_are_usable_but_infinite_predictions_are_not():
         candidate_ids=np.array([10, 11]),
     )
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[7.0], [8.0]]))}
+        {"objective": PredictedQuantity(np.array([[7.0], [8.0]]))}
     )
-    for builder in (TrueOnlyFeedback(), MixedFeedback()):
+    for builder in (TrueOnly(), Mixed()):
         result = builder.build(
             state.offspring,
             prediction,
@@ -259,20 +253,20 @@ def test_true_infinities_are_usable_but_infinite_predictions_are_not():
 
     batch = _batch(
         [
-            _record(np.inf, source=TRUE, candidate=10),
-            _record(-np.inf, source=TRUE, candidate=11),
+            _record(np.inf, source="true", candidate=10),
+            _record(-np.inf, source="true", candidate=11),
         ]
     )
-    observed = MixedFeedback().build(
+    observed = Mixed().build(
         state.offspring, prediction, batch, [], **feedback_call_arguments(state)
     )
     np.testing.assert_array_equal(observed.f[:, 0], [np.inf, -np.inf])
     np.testing.assert_array_equal(observed.evaluated_mask, [True, True])
 
     infinite_prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[np.inf], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[np.inf], [6.0]]))}
     )
-    predicted = MixedFeedback().build(
+    predicted = Mixed().build(
         state.offspring,
         infinite_prediction,
         None,
@@ -289,7 +283,7 @@ def test_comparator_worst_fallback_uses_the_worst_finite_population_value() -> N
     state = _state()
     state.population.update_rows(np.array([0, 1]), {"f": np.array([[1.0], [np.inf]])})
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[np.nan], [np.nan]]))}
+        {"objective": PredictedQuantity(np.array([[np.nan], [np.nan]]))}
     )
     result = ComparatorWorstFallback().build(
         state.offspring,

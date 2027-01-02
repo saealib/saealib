@@ -7,21 +7,23 @@ import math
 import numpy as np
 import pytest
 
-from saealib.exceptions import ValidationError
-from saealib.population.genome import DenseVectorBatch, ObjectBatch, PermutationBatch
-from saealib.space import (
+from saealib.core import (
     DenseNumericView,
     EquivalenceService,
     FingerprintService,
     GenomeCodec,
+    ServiceRegistry,
+    ValidationResult,
+)
+from saealib.exceptions import ValidationError
+from saealib.population.genome import DenseVectorBatch, ObjectBatch, PermutationBatch
+from saealib.space import (
     ObjectSpace,
     PermutationSpace,
     SearchSpace,
-    ServiceRegistry,
-    ValidationResult,
     VectorSpace,
 )
-from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
 
 # ---------------------------------------------------------------------------
 # Protocol runtime / static compatibility check

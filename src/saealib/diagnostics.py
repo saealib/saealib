@@ -243,7 +243,7 @@ for _name, _description in (
     ),
     (
         "constraint_count_mismatch",
-        "The weights of an acquisition function on a constraint channel do not "
+        "The weights of an acquisition function on a constraint quantity do not "
         "match the number of constraints.",
     ),
     (
@@ -262,7 +262,8 @@ for _name, _description in (
     ),
     (
         "inconsistent_evaluator_lifecycle",
-        "Evaluator submit, collect, and acknowledge methods are not consistently "
+        "evaluator.Evaluator "
+        "submit, collect, and acknowledge methods are not consistently "
         "implemented.",
     ),
     (
@@ -307,7 +308,7 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="pymoo_partial_feedback_unsupported",
         description=(
-            "A Pymoo feedback consumer requires complete batches but the "
+            "An algorithm.Pymoo feedback consumer requires complete batches but the "
             "runtime may deliver partial feedback."
         ),
     ),
@@ -349,17 +350,17 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
-    "missing_acquisition_channel",
+    "missing_acquisition_quantity",
     VocabularyDescriptor(
-        name="missing_acquisition_channel",
-        description="An acquisition channel has no matching prediction channel.",
+        name="missing_acquisition_quantity",
+        description="An acquisition quantity has no matching prediction quantity.",
     ),
 )
 DIAGNOSTIC_CODES.register(
-    "cannot_verify_acquisition_channel",
+    "cannot_verify_acquisition_quantity",
     VocabularyDescriptor(
-        name="cannot_verify_acquisition_channel",
-        description="The manager's prediction channel names cannot be determined.",
+        name="cannot_verify_acquisition_quantity",
+        description="The manager's prediction quantity names cannot be determined.",
     ),
 )
 DIAGNOSTIC_CODES.register(
@@ -367,7 +368,7 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="cannot_verify_surrogate_uncertainty",
         description=(
-            "Uncertainty support for a prediction channel cannot be determined."
+            "Uncertainty support for a prediction quantity cannot be determined."
         ),
     ),
 )
@@ -447,7 +448,7 @@ DIAGNOSTIC_CODES.register(
         name="pymoo_constraint_rule_locked",
         description=(
             "A change to the constraint rule or its parameters was refused "
-            "while a PymooAlgorithm takes part in the run."
+            "while an algorithm.Pymoo takes part in the run."
         ),
     ),
 )
@@ -456,8 +457,9 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="pymoo_unsupported_constraint_rule",
         description=(
-            "A PymooAlgorithm run requires a FeasibilityFirst or Penalty "
-            "constraint rule."
+            "An algorithm.Pymoo run requires a "
+            "comparator.constraint_rule.FeasibilityFirst or "
+            "comparator.constraint_rule.Penalty constraint rule."
         ),
     ),
 )
@@ -520,12 +522,12 @@ DIAGNOSTIC_CODES.register(
     DiagnosticCodeDescriptor(
         name="gradient_repair_integer_only",
         description=(
-            "GradientRepair finite-difference gradients cannot be used on an "
+            "repair.Gradient finite-difference gradients cannot be used on an "
             "integer-only problem."
         ),
         severity=Severity.ERROR,
         resolution=(
-            "Drop GradientRepair, or use continuous variables for the problem."
+            "Drop repair.Gradient, or use continuous variables for the problem."
         ),
     ),
 )
@@ -680,7 +682,7 @@ for _name, _severity, _description, _resolution in (
         Severity.ERROR,
         "A reserved attribute was read on a component that no run has bound, or "
         "the optimization of the component has not started.",
-        "Read rng, problem, progress, and shared only while a run drives the "
+        "Read rng, problem, progress, and shared only while a run uses the "
         "component, or through a standalone call that binds the component for "
         "the block. Start a child optimization with step_once(), and run a "
         "separate optimization copy with solve() or branch().",
@@ -778,9 +780,9 @@ for _role_name, _role_description, _role_resolution in (
     ),
     (
         "role_base_not_component",
-        "A role was registered for a class that is not a Component subclass.",
-        "Register the role for the Component subclass that declares the role "
-        "methods; the component base and a mixin cannot carry a role.",
+        "A role was registered for a class that is not a component.Component subclass.",
+        "Register the role for the component.Component subclass that declares "
+        "the role methods; the component base and a mixin cannot carry a role.",
     ),
     (
         "role_has_descendants",
@@ -835,8 +837,8 @@ for _role_name, _role_description, _role_resolution in (
 for _stream_name, _stream_description, _stream_resolution in (
     (
         "invalid_branch_id",
-        "A branch id cannot be encoded as a canonical key.",
-        "Use a branch id that can be encoded as a canonical key.",
+        "A nested optimization id cannot be encoded as a canonical key.",
+        "Use a nested optimization id that can be encoded as a canonical key.",
     ),
     (
         "invalid_stream_position",
@@ -933,13 +935,16 @@ for _runtime_name, _runtime_description in (
         "An initializer was changed after it gave the initial candidates.",
     ),
     ("branch_problem", "A Problem would be counted on both sides."),
-    ("branch_template_copy_failed", "A branch template cannot be copied."),
-    ("branch_evaluator_not_immediate", "A branch evaluator is not immediate."),
-    ("branch_key_reused", "A branch key is used twice for one template."),
+    ("branch_template_copy_failed", "A nested optimization template cannot be copied."),
+    (
+        "branch_evaluator_not_immediate",
+        "An evaluator for a nested optimization is not immediate.",
+    ),
+    ("branch_key_reused", "A nested optimization key is used twice for one template."),
     ("take_problem", "A taken observation solves a different problem."),
     ("take_unevaluated", "A taken observation has a row that was not truly evaluated."),
-    ("template_role", "A branch template lacks the optimization role."),
-    ("template_advanced", "A branch template has advanced or finished."),
+    ("template_role", "A nested optimization template lacks the optimization role."),
+    ("template_advanced", "A nested optimization template has advanced or finished."),
     (
         "runtime_reentered",
         "A call-out of a guarded run region tried to start another guarded region.",

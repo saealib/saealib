@@ -12,11 +12,11 @@ import dataclasses
 from saealib import (
     ConfigurationCommittedEvent,
 )
-from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
+from saealib.execution.history import SUPPORTED_HISTORY_TABLES
 
 
-def test_the_event_carries_no_parameters_and_adds_no_history_channel() -> None:
+def test_the_event_carries_no_parameters_and_adds_no_history_table() -> None:
     fields = {field.name for field in dataclasses.fields(ConfigurationCommittedEvent)}
 
     assert fields == {"ctx", "version", "changes"}
-    assert "configuration" not in SUPPORTED_HISTORY_CHANNELS
+    assert "configuration" not in SUPPORTED_HISTORY_TABLES

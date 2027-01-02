@@ -3,12 +3,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from saealib import (
+from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlan,
     FidelityPromotion,
-    RepeatedEvaluation,
-    TopKEvaluation,
+    Repeated,
+    TopK,
 )
 from saealib.exceptions import ValidationError
 
@@ -24,11 +24,11 @@ def test_builtin_planners_return_plans_and_repeated_requests():
     all_plan = EvaluateAll().plan(candidates, None)
     assert isinstance(all_plan, EvaluationPlan)
     assert len(all_plan.requests) == 1
-    top_plan = TopKEvaluation(2).plan(
+    top_plan = TopK(2).plan(
         candidates, SimpleNamespace(scores=np.array([1.0, 3.0, 2.0]))
     )
     assert len(top_plan.requests[0].candidate_ids) == 2
-    repeated = RepeatedEvaluation(3).plan(candidates, None)
+    repeated = Repeated(3).plan(candidates, None)
     assert isinstance(repeated, EvaluationPlan)
     assert len(repeated.requests) == 1
     assert repeated.requests[0].replicates == 3

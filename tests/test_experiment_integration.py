@@ -49,7 +49,7 @@ algorithms:
   - name: pso
     preset:
       algorithm:
-        type: PSO
+        type: algorithm.PSO
 seeds: [0, 1, 2]
 termination: {{max_fe: 20}}
 output_dir: {output_dir}
@@ -197,9 +197,13 @@ def test_experiment_integration(tmp_path: Path) -> None:
 
     assert isinstance(ga_algorithm, str)
     assert isinstance(pso_algorithm, str)
-    assert ".ga." in ga_algorithm
-    assert ".pso." in pso_algorithm
+    assert ga_algorithm == "saealib.algorithm.GA"
+    assert pso_algorithm == "saealib.algorithm.PSO"
     assert ga_algorithm != pso_algorithm
+    for optimizer in (opt_ga, opt_pso):
+        for row in optimizer.describe():
+            module_path = (row["class"] or "").rpartition(".")[0]
+            assert all(not part.startswith("_") for part in module_path.split("."))
 
     seq_results = ExperimentRunner(seq_config).run()
     _assert_experiment_layout_and_contents(seq_config, seq_results, seq_root)

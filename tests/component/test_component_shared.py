@@ -8,9 +8,14 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib import MutationPolynomial, Optimizer, runtime_parameters, standalone
+from saealib import (
+    Optimizer,
+    runtime_parameters,
+    standalone,
+)
 from saealib.component import Component, updates
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.mutation import Polynomial
 
 
 def _mutation_range() -> tuple[np.ndarray, np.ndarray]:
@@ -86,7 +91,7 @@ def test_shared_values_refuse_unsupported_kinds_with_the_entry_name(
         Optimizer(shared={"v": value})
     assert "shared value" in str(refused_optimizer.value)
 
-    component = MutationPolynomial(eta=20)
+    component = Polynomial(eta=20)
     with (
         pytest.raises(ValidationError, match="'v'"),
         standalone(component, rng=np.random.default_rng(0), shared={"v": value}),
@@ -113,7 +118,7 @@ def test_shared_container_must_be_a_dict_with_nonempty_string_names(
     with pytest.raises(ValidationError, match="shared"):
         Optimizer(shared=shared)
 
-    component = MutationPolynomial(eta=20)
+    component = Polynomial(eta=20)
     with (
         pytest.raises(ValidationError, match="shared"),
         standalone(component, rng=np.random.default_rng(0), shared=shared),
@@ -208,7 +213,7 @@ def test_shared_declarations_must_be_tuple_of_nonempty_strings_or_property(
 def test_shared_view_offers_only_declared_names() -> None:
     observed: list[tuple[Any, ...]] = []
 
-    class ViewReader(MutationPolynomial):
+    class ViewReader(Polynomial):
         reads = ("shared.b",)
         writes = ("shared.a", "shared.b")
 
@@ -244,7 +249,7 @@ def test_shared_view_offers_only_declared_names() -> None:
 
 
 def test_reading_undeclared_shared_value_refuses_with_declaration_line() -> None:
-    class UndeclaredReader(MutationPolynomial):
+    class UndeclaredReader(Polynomial):
         reads = ("shared.b",)
 
         def mutate_batch(
@@ -267,7 +272,7 @@ def test_reading_undeclared_shared_value_refuses_with_declaration_line() -> None
 
 
 def test_writing_undeclared_shared_value_refuses_with_declaration_line() -> None:
-    class UndeclaredWriter(MutationPolynomial):
+    class UndeclaredWriter(Polynomial):
         writes = ("shared.b",)
 
         def mutate_batch(
@@ -291,7 +296,7 @@ def test_writing_undeclared_shared_value_refuses_with_declaration_line() -> None
 
 
 def test_standalone_writes_shared_values_and_leaves_caller_values_unchanged() -> None:
-    class SharedWriter(MutationPolynomial):
+    class SharedWriter(Polynomial):
         reads = ("shared.v", "shared.n")
         writes = ("shared.v", "shared.n")
 

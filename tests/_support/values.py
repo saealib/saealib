@@ -14,7 +14,7 @@ from _support.values_flows import (
 )
 from _support.values_recording import NON_TRUE_CODES, TRUE_CODE
 from _support.values_recording import recorded_problem as recorded_problem
-from saealib.population.population import UNKNOWN_SOURCE_CODE as UNKNOWN_CODE
+from saealib.population._population import UNKNOWN_SOURCE_CODE as UNKNOWN_CODE
 from saealib.problem import EqualityConstraint, InequalityConstraint
 
 

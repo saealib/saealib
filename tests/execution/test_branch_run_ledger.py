@@ -20,23 +20,24 @@ from _support.runtime_control import drive_to_finish
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-import saealib.execution._driver as driver_module
+import saealib.execution._step_execution as driver_module
 from saealib import (
     InequalityConstraint,
     Problem,
-    ProblemView,
-    RandomInitializer,
-    SerialEvaluator,
     max_gen,
 )
+from saealib.core import ProblemView
+from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    Proposal,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
+from saealib.initializer import Random
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:
@@ -170,7 +171,7 @@ def test_two_branch_keys_same_genomes_do_not_take_each_others_requests(
     strategy.generator.seed = 32
     inner = Optimizer(
         strategy=strategy,
-        initializer=RandomInitializer(1, 1, seed=33),
+        initializer=Random(1, 1, seed=33),
         termination=max_gen(2),
     )
     snapshots: list[tuple[Any, Any]] = []
@@ -235,7 +236,7 @@ def test_two_branches_retry_together_without_cross_adoption() -> None:
         strategy.generator.seed = 42
         inner = Optimizer(
             strategy=strategy,
-            initializer=RandomInitializer(1, 1, seed=43),
+            initializer=Random(1, 1, seed=43),
             termination=max_gen(2),
         )
         state = {"fail": fail}
@@ -617,7 +618,7 @@ def test_a_problem_held_in_a_container_subclass_keeps_its_budget_across_copies()
     setattr(holder, "held", OrderedDict([("held", shared)]))
     template = Optimizer(
         strategy=holder,
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     results: list[Any] = []
@@ -659,7 +660,7 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
                 strategy.inner,
                 key="given",
                 problem=given_problem,
-                evaluator=SerialEvaluator(),
+                evaluator=Serial(),
             )
             after_given.append(calls["n"])
         if progress.step == 2:
@@ -686,7 +687,7 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
 
 
 def test_async_evaluator_waits_for_branch_run_requests() -> None:
-    from saealib.evaluators import AsyncEvaluator
+    from saealib.evaluator import Async
 
     problem, calls = counting_branch_problem()
     inner = branch_template(1, 1)
@@ -696,13 +697,11 @@ def test_async_evaluator_waits_for_branch_run_requests() -> None:
         if progress.step == 1:
             results.append(strategy.solve(strategy.inner, key="async"))
 
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2)
+    evaluator = Async(Serial(), max_workers=2)
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(1)),
         problem,
         evaluator,
         seed=16,
@@ -731,9 +730,7 @@ def test_scripted_out_of_order_arrivals_wait_for_branch() -> None:
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(1)),
         problem,
         evaluator,
         seed=17,
@@ -768,7 +765,7 @@ class _FixedProbeStrategy(ScriptedStrategy):
 def test_long_inner_search_work_does_not_grow_with_steps() -> None:
     inner = Optimizer(
         strategy=_FixedProbeStrategy(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(400),
     )
     problem, _ = counting_branch_problem()
@@ -858,7 +855,7 @@ def test_branch_wait_keeps_caller_pending_arrival_for_caller() -> None:
     holder: dict[str, Any] = {}
     strategy = _RefillingBranching(inner, holder)
     root = Optimizer(
-        strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(3)
+        strategy=strategy, initializer=Random(1, 1), termination=max_gen(3)
     )
     runtime = _runtime_configured(root, problem, evaluator, seed=19, max_pending=2)
     holder["runtime"] = runtime
@@ -900,9 +897,7 @@ def test_close_during_branch_wait_closes_run() -> None:
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(
-            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
-        ),
+        Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(1)),
         problem,
         evaluator,
         seed=20,
@@ -947,7 +942,7 @@ def test_retry_during_branch_wait_equals_uninterrupted(interrupt: bool) -> None:
         runtime = _runtime_configured(
             Optimizer(
                 strategy=caller,
-                initializer=RandomInitializer(1, 1),
+                initializer=Random(1, 1),
                 termination=max_gen(1),
             ),
             problem,
@@ -1036,7 +1031,7 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
         inner = branch_template(1, 1)
         outer = Optimizer(
             strategy=Nesting(inner),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
         )
         state = {"fail": fail}
@@ -1055,11 +1050,11 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
         runtime = _runtime_configured(
             Optimizer(
                 strategy=caller,
-                initializer=RandomInitializer(1, 1),
+                initializer=Random(1, 1),
                 termination=max_gen(1),
             ),
             problem,
-            SerialEvaluator(),
+            Serial(),
             seed=22,
         )
         failures: list[str] = []
@@ -1477,7 +1472,7 @@ def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
 
         outer = Optimizer(
             strategy=Nesting(inner),
-            initializer=RandomInitializer(1, 1),
+            initializer=Random(1, 1),
             termination=max_gen(1),
         )
         box: dict[str, Any] = {"attempt": 0}
@@ -1549,7 +1544,7 @@ def test_given_and_run_problem_conflicts_do_not_depend_on_branch_order() -> None
                             caller.inner,
                             key="given",
                             problem=given_problem,
-                            evaluator=SerialEvaluator(),
+                            evaluator=Serial(),
                         )
                     else:
                         caller.solve(
@@ -1600,7 +1595,7 @@ def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
     problem, _ = counting_branch_problem()
     inner = Optimizer(
         strategy=Refilling(n=1),
-        initializer=RandomInitializer(1, 1),
+        initializer=Random(1, 1),
         termination=max_gen(2),
     )
     results: list[Any] = []
@@ -1611,13 +1606,11 @@ def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
 
     caller = Caller(action)
     caller.inner = inner
-    root = Optimizer(
-        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
-    )
+    root = Optimizer(strategy=caller, initializer=Random(1, 1), termination=max_gen(2))
     runtime = _runtime_configured(
         root,
         problem,
-        SerialEvaluator(),
+        Serial(),
         seed=13,
         max_pending=2,
         failed_trial_results=failed_trial_results,

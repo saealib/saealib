@@ -7,8 +7,8 @@ from typing import Any
 import numpy as np
 
 from saealib.problem import Problem
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.base import Surrogate
-from saealib.surrogate.prediction import SurrogatePrediction
 
 
 def shared_accuracy_problem(dim: int = 2) -> Problem:

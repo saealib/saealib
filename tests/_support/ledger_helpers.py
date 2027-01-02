@@ -11,8 +11,9 @@ import numpy as np
 from _support.ledger_evaluators import LedgerScriptedEvaluator
 from _support.problems import constrained_sphere_problem
 from _support.sticky import StickyList
-from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -20,8 +21,7 @@ from saealib.evaluators import (
     EvaluationUpdate,
     Evaluator,
 )
-from saealib.execution._ledger import _EvaluationLedger
-from saealib.planning import EvaluationPlan
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 

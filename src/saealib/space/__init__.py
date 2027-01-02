@@ -1,49 +1,23 @@
-"""SearchSpace protocol, ServiceRegistry, VectorSpace, and ObjectSpace."""
+"""SearchSpace protocol and built-in spaces."""
 
-from saealib.space.object_space import ObjectSpace
-from saealib.space.permutation import PermutationSpace
-from saealib.space.sequence import SequenceSpace
-from saealib.space.services import (
-    BoundsService,
-    CloneService,
-    ComparisonService,
-    DenseNumericView,
-    DistanceService,
-    EquivalenceService,
-    FeatureEncoder,
-    FingerprintService,
-    GenomeCodec,
-    SamplingService,
-    ValidationService,
-)
-from saealib.space.space import (
-    DerivedSamplingService,
-    DerivedValidationService,
-    SearchSpace,
-    ServiceRegistry,
-    ValidationResult,
-)
-from saealib.space.vector import VectorSpace
+from saealib.space._object_space import ObjectSpace
+from saealib.space._permutation import PermutationSpace
+from saealib.space._sequence import SequenceSpace
+from saealib.space._services import FeatureEncoder
+from saealib.space._space import SearchSpace
+from saealib.space._vector import VectorSpace
 
 __all__ = [
-    "BoundsService",
-    "CloneService",
-    "ComparisonService",
-    "DenseNumericView",
-    "DerivedSamplingService",
-    "DerivedValidationService",
-    "DistanceService",
-    "EquivalenceService",
     "FeatureEncoder",
-    "FingerprintService",
-    "GenomeCodec",
     "ObjectSpace",
     "PermutationSpace",
-    "SamplingService",
     "SearchSpace",
     "SequenceSpace",
-    "ServiceRegistry",
-    "ValidationResult",
-    "ValidationService",
     "VectorSpace",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

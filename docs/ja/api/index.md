@@ -13,7 +13,7 @@ APIリファレンスは、ルートパッケージと公開名前空間を中�
 
 import経路を選ぶときは、次の公開層を使います。
 
-- **ルートの便利API**：日常的に使う入口とコンポーネントクラスです。
+- **ルートの便利API**：日常的に使う入口と共有データ型です。
 
   ```python
   import saealib as sl
@@ -24,16 +24,29 @@ import経路を選ぶときは、次の公開層を使います。
 - **公開名前空間**：責務ごとにまとめたドメインパッケージです。
 
   ```python
-  from saealib.surrogate import RBFSurrogate
-  from saealib.mutation import MutationPolynomial
-  from saealib.controllers import ThresholdController
+  import saealib as sl
+
+  surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+  mutation = sl.mutation.Polynomial(eta=20)
+  strategy = sl.strategy.IndividualBased(0.1)
   ```
 
 - **フレームワーク拡張API**：実行を拡張するためのコンポーネント、ロール、構成、ランタイム制御です。
 
   ```python
-  from saealib.component import Component, Role, runtime_parameters, standalone
-  from saealib.execution import ReplaceComponent, Runtime, SetParameter
+  import saealib as sl
+
+  extension = (
+      sl.component.Component,
+      sl.component.Role,
+      sl.component.runtime_parameters,
+      sl.component.standalone,
+  )
+  runtime = (
+      sl.execution.ReplaceComponent,
+      sl.execution.Runtime,
+      sl.execution.SetParameter,
+  )
   ```
 
 - これらのファサードより下の実装モジュールは公開APIの代わりに使うものではありません。
@@ -44,10 +57,13 @@ import経路を選ぶときは、次の公開層を使います。
 新しいルート公開名は、広く使われ、安定性が見込まれ、一般的なimportを明確に改善する場合に限ります。
 それ以外の名前は、対応する公開名前空間に置きます。
 
+以前の名前と設定は[移行ガイド](../migration.md)を参照してください。
+
 ```{toctree}
 :maxdepth: 2
 
 imports
+core
 execution
 space
 feedback
@@ -71,5 +87,9 @@ evaluation
 termination
 callbacks
 utils
+component
+controller
+diagnostics
+experiment
 ../references
 ```

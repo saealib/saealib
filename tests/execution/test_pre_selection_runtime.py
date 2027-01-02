@@ -57,67 +57,69 @@ from _support.strategy_builders import (
 )
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import (
-    PSO,
-    IndividualBasedStrategy,
-    PreSelectionStrategy,
-    SerialEvaluator,
-    max_gen,
-)
+import saealib.acquisition as _sl_acquisition
+import saealib.surrogate.manager as _sl_surrogate_manager
+from saealib import max_gen
 from saealib.acquisition import (
     AcquisitionFunction,
     AcquisitionResult,
-    CompositeAcquisition,
     CORSDistance,
     LowerConfidenceBound,
     MeanPrediction,
     ProductOfFeasibility,
-    WinRateAcquisition,
+    WinRate,
     gp_ucb_beta_schedule,
 )
-from saealib.component.position import Position
+from saealib.algorithm import PSO
+from saealib.core import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    PlannedEvaluation,
+    TopK,
+    _StrategyTopKPlanner,
+)
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
-    ProposalResults,
-    StepStatus,
-)
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
-    MixedFeedback,
+    Mixed,
     NoFeedback,
-    TrueOnlyFeedback,
+    TrueOnly,
 )
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.planning import (
-    EvaluateAll,
-    TopKEvaluation,
-    _StrategyTopKPlanner,
-)
+from saealib.initializer import Genome
+from saealib.initializer import Random as DrivenRandom
 from saealib.population import Population, PopulationAttribute
-from saealib.surrogate import (
-    CompositeSurrogateManager,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    GlobalSurrogateManager,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
-    RBFSurrogate,
-    SklearnGPRSurrogate,
-    SklearnRFCClassificationSurrogate,
-    TopKBipartitionSet,
+from saealib.strategy import (
+    IndividualBased,
+    PreSelection,
+    ProposalResults,
 )
-from saealib.surrogate.manager import product_combine
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate import (
+    RBF,
+    SklearnGPR,
+    SklearnRFCClassification,
+    SurrogatePrediction,
+)
+from saealib.surrogate.manager import (
+    Global,
+    Local,
+    Pairwise,
+    product_combine,
+)
+from saealib.surrogate.rbf_kernel import Gaussian
+from saealib.surrogate.training_set import (
+    ConstraintObjective,
+    FeasibilityClassification,
+    KNNObjective,
+    TopKBipartition,
+)
 
 
 class _ScoreAcquisition(AcquisitionFunction):
@@ -167,13 +169,13 @@ def test_topk_component_validates_selects_stable_ties_and_empty_plans() -> None:
         candidates = run.optimization.observation.archive.extract(np.arange(5))
     for bad in (-1, True, np.bool_(True), 1.5, "3", None):
         with pytest.raises(ValidationError):
-            TopKEvaluation(bad)
+            TopK(bad)
         with pytest.raises(ValidationError):
-            TopKEvaluation(bad)
-    normalized = TopKEvaluation(np.int64(2))
+            TopK(bad)
+    normalized = TopK(np.int64(2))
     assert normalized.k == 2 and type(normalized.k) is int
-    assert TopKEvaluation(0).k == 0
-    planner = TopKEvaluation(2, sanitize_nonfinite=True)
+    assert TopK(0).k == 0
+    planner = TopK(2, sanitize_nonfinite=True)
     assert planner.sanitize_nonfinite is True
     scores = AcquisitionResult(
         scores=np.array([1.0, np.nan, 3.0, 2.0, 0.5], dtype=np.float64)
@@ -196,11 +198,11 @@ def test_topk_component_validates_selects_stable_ties_and_empty_plans() -> None:
         collection_ids(candidates)[1],
         collection_ids(candidates)[2],
     ]
-    assert TopKEvaluation(0).plan(candidates, tied).requests == ()
+    assert TopK(0).plan(candidates, tied).requests == ()
     with pytest.raises(ValidationError):
-        TopKEvaluation(2, sanitize_nonfinite=False).plan(candidates, scores)
+        TopK(2, sanitize_nonfinite=False).plan(candidates, scores)
     with pytest.raises(ValidationError, match="within the score vector"):
-        TopKEvaluation(6).plan(candidates, tied)
+        TopK(6).plan(candidates, tied)
     empty = candidates.empty_like(capacity=0)
     assert planner.plan(empty, None).requests == ()
     assert _StrategyTopKPlanner(2).plan(empty, None).requests == ()
@@ -210,7 +212,7 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     problem = optional_constraint_sphere_problem()
 
     def build(*, n_candidates=10, n_select=3, planner=None):
-        return PreSelectionStrategy(
+        return PreSelection(
             n_candidates,
             n_select,
             algorithm=baseline_ga(problem),
@@ -219,8 +221,8 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
             evaluation_planner=planner,
         )
 
-    with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
-        PreSelectionStrategy(
+    with pytest.raises(ConfigurationError, match="PreSelection"):
+        PreSelection(
             10,
             3,
             algorithm=baseline_ga(problem),
@@ -230,7 +232,7 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     with pytest.raises(ConfigurationError, match="evaluation_planner"):
         build(planner=object())
     with pytest.raises(ConfigurationError, match="algorithm"):
-        PreSelectionStrategy(
+        PreSelection(
             10,
             3,
             algorithm=object(),
@@ -238,7 +240,7 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
             acquisition=MeanPrediction(),
         )
     with pytest.raises(ConfigurationError, match="acquisition"):
-        PreSelectionStrategy(
+        PreSelection(
             10,
             3,
             algorithm=baseline_ga(problem),
@@ -246,13 +248,13 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
             acquisition=object(),
         )
     with pytest.raises(ConfigurationError, match="feedback"):
-        PreSelectionStrategy(
+        PreSelection(
             10,
             3,
             algorithm=baseline_ga(problem),
             surrogate_manager=rbf_surrogate_manager(),
             acquisition=MeanPrediction(),
-            feedback_builder=object(),
+            feedback=object(),
         )
     for bad in (0, -1, True, np.bool_(True), 1.5, "3", None, np.nan, np.inf):
         with pytest.raises(ValidationError):
@@ -260,9 +262,9 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
         with pytest.raises(ValidationError):
             build(n_select=bad)
         with pytest.raises(ValidationError):
-            build(n_candidates=bad, planner=TopKEvaluation(2))
+            build(n_candidates=bad, planner=TopK(2))
         with pytest.raises(ValidationError):
-            build(n_select=bad, planner=TopKEvaluation(2))
+            build(n_select=bad, planner=TopK(2))
     normalized = build(n_candidates=np.int64(5), n_select=np.int64(2))
     assert normalized.n_candidates == 5 and type(normalized.n_candidates) is int
     assert normalized.n_select == 2 and type(normalized.n_select) is int
@@ -273,28 +275,28 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     assert isinstance(first.evaluation_planner, _StrategyTopKPlanner)
     assert first.evaluation_planner.k == 2
     assert first.evaluation_planner.sanitize_nonfinite is True
-    assert first.feedback_builder is not second.feedback_builder
-    assert isinstance(first.feedback_builder, TrueOnlyFeedback)
+    assert first.feedback is not second.feedback
+    assert isinstance(first.feedback, TrueOnly)
     assert first.supports_async_refill is False
     assert first.completion == "complete_batch"
     assert not hasattr(first, "contract")
     planner, builder = EvaluateAll(), RecordingFeedback()
     kept = build(planner=planner)
     assert kept.evaluation_planner is planner
-    kept_feedback = PreSelectionStrategy(
+    kept_feedback = PreSelection(
         10,
         3,
         algorithm=baseline_ga(problem),
         surrogate_manager=rbf_surrogate_manager(),
         acquisition=MeanPrediction(),
-        feedback_builder=builder,
+        feedback=builder,
     )
-    assert kept_feedback.feedback_builder is builder
+    assert kept_feedback.feedback is builder
 
-    class DerivedStrategy(PreSelectionStrategy):
+    class DerivedStrategy(PreSelection):
         pass
 
-    class DerivedPlanner(TopKEvaluation):
+    class DerivedPlanner(TopK):
         pass
 
     derived = DerivedStrategy(
@@ -316,7 +318,7 @@ def test_builtin_ga_rbf_run_completes_with_counts_and_generation_end() -> None:
     with strategy_runtime_context(
         problem,
         strategy,
-        evaluator=SerialEvaluator(),
+        evaluator=Serial(),
         initializer=DrivenRandom(8, 5),
         termination=max_gen(3),
         seed=17,
@@ -375,7 +377,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
             source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
         )
     assert acquisition.prepared == [(0, 0.9), (1, 0.4), (2, 0.0), (3, 0.9)]
-    local = LocalSurrogateManager(RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3))
+    local = Local(RBF(Gaussian()), KNNObjective(3))
     with strategy_runtime_context(
         problem,
         preselection_strategy(problem, manager=local),
@@ -389,19 +391,17 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
             for source in objective_source_codes(run.optimization.observation.archive)
         )
     constrained = optional_constraint_sphere_problem(constrained=True)
-    composite = CompositeSurrogateManager(
+    composite = _sl_surrogate_manager.Composite(
         {
-            "objective": GlobalSurrogateManager(SklearnGPRSurrogate()),
-            "constraint": GlobalSurrogateManager(
-                SklearnGPRSurrogate(), ConstraintObjectiveSet()
-            ),
-            "feasibility": GlobalSurrogateManager(
-                SklearnRFCClassificationSurrogate(n_estimators=4, random_state=0),
-                FeasibilityClassificationSet(),
+            "objective": Global(SklearnGPR()),
+            "constraint": Global(SklearnGPR(), ConstraintObjective()),
+            "feasibility": Global(
+                SklearnRFCClassification(n_estimators=4, random_state=0),
+                FeasibilityClassification(),
             ),
         }
     )
-    combined = CompositeAcquisition(
+    combined = _sl_acquisition.Composite(
         {
             "objective": MeanPrediction(),
             "constraint": ProductOfFeasibility(),
@@ -428,7 +428,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
                 assert collection.get_array("cv")[row] == pytest.approx(
                     max(0.0, expected)
                 )
-    pairwise = PairwiseSurrogateManager(RecordingComparison())
+    pairwise = Pairwise(RecordingComparison())
     with strategy_runtime_context(
         problem,
         preselection_strategy(
@@ -436,7 +436,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
             n_candidates=8,
             n_select=2,
             manager=pairwise,
-            acquisition=WinRateAcquisition(),
+            acquisition=WinRate(),
         ),
         termination=max_gen(1),
         seed=7,
@@ -492,7 +492,7 @@ def test_pso_tell_rules_and_candidate_pool_cap() -> None:
             algorithm=swarm,
             n_candidates=10,
             n_select=2,
-            feedback_builder=MixedFeedback(),
+            feedback=Mixed(),
         ),
         termination=max_gen(1),
         seed=23,
@@ -577,7 +577,7 @@ def test_topk_selection_cap_zero_plan_and_nonfinite_scores() -> None:
         n_candidates=6,
         n_select=2,
         acquisition=_ScoreAcquisition(nan_scores),
-        evaluation_planner=TopKEvaluation(2, sanitize_nonfinite=False),
+        evaluation_planner=TopK(2, sanitize_nonfinite=False),
     )
     with strategy_runtime_context(
         problem, strict, termination=max_gen(2), seed=11
@@ -595,7 +595,7 @@ def test_topk_selection_cap_zero_plan_and_nonfinite_scores() -> None:
         n_candidates=6,
         n_select=2,
         manager=manager,
-        evaluation_planner=TopKEvaluation(0),
+        evaluation_planner=TopK(0),
     )
     with strategy_runtime_context(
         problem, zero, evaluator, termination=max_gen(1), seed=11
@@ -611,7 +611,7 @@ def test_topk_selection_cap_zero_plan_and_nonfinite_scores() -> None:
         problem,
         n_candidates=4,
         n_select=2,
-        evaluation_planner=TopKEvaluation(5),
+        evaluation_planner=TopK(5),
     )
     with strategy_runtime_context(
         problem, too_large, termination=max_gen(2), seed=11
@@ -629,7 +629,7 @@ def test_split_reversed_and_streaming_partial_match_sync(kind: str) -> None:
         problem = optional_constraint_sphere_problem()
         algorithm = baseline_ga(problem) if kind == "ga" else PSO()
         evaluator = {
-            "sync": SerialEvaluator(),
+            "sync": Serial(),
             "reversed": ReversedDelivery(),
             "partial": PartialScriptedEvaluator(),
         }[mode]
@@ -678,7 +678,7 @@ def test_split_reversed_and_streaming_partial_match_sync(kind: str) -> None:
 def test_hard_budget_keeps_candidate_pool_for_default_planner(kind: str) -> None:
     problem = optional_constraint_sphere_problem()
     log: list[np.ndarray] = StickyList([])
-    surrogate = FaultyRBF(GaussianKernel(), log=log)
+    surrogate = FaultyRBF(Gaussian(), log=log)
     algorithm = baseline_ga(problem, cls=RecordingGA) if kind == "ga" else PSO()
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
@@ -791,7 +791,7 @@ def test_explicit_planner_refusals_before_issuing() -> None:
     evaluator = ScriptedEvaluator()
     explicit = preselection_strategy(
         problem,
-        evaluation_planner=TopKEvaluation(3),
+        evaluation_planner=TopK(3),
     )
     with strategy_runtime_context(
         problem,
@@ -866,7 +866,7 @@ def test_partial_and_full_failure_with_true_only_feedback() -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=NoFeedback(),
+            feedback=NoFeedback(),
         ),
         termination=max_gen(1),
         seed=29,
@@ -887,7 +887,7 @@ def test_mixed_feedback_falls_back_to_predictions_by_id(mode: str) -> None:
     )
     feedback = RecordingFeedback()
     predictions: list[np.ndarray] = []
-    surrogate = FaultyRBF(GaussianKernel(), outputs=predictions)
+    surrogate = FaultyRBF(Gaussian(), outputs=predictions)
     manager = rbf_surrogate_manager(surrogate, recording=True)
     algorithm = baseline_ga(problem, cls=RecordingGA)
     with strategy_runtime_context(
@@ -896,7 +896,7 @@ def test_mixed_feedback_falls_back_to_predictions_by_id(mode: str) -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         evaluator,
         termination=max_gen(2),
@@ -945,7 +945,7 @@ def test_retry_after_predict_post_fit_tell_and_end_failures() -> None:
     for failing in ("predict", "post_fit", "tell", "on_generation_end"):
         problem = optional_constraint_sphere_problem()
         algorithm = baseline_ga(problem, cls=RecordingGA)
-        surrogate = FaultyRBF(GaussianKernel())
+        surrogate = FaultyRBF(Gaussian())
         manager = rbf_surrogate_manager(surrogate)
         if failing == "predict":
             surrogate.predict_failures = StickyList([1])
@@ -1024,7 +1024,7 @@ def test_count_parameter_updates_and_explicit_planner_interaction() -> None:
         assert run.ledger.charged == 21 and algorithm.asks == [10, 6, 8, 8, 12, 7]
         assert strategy.n_candidates == 7 and type(strategy.n_candidates) is int
         assert strategy.n_select == 1 and type(strategy.n_select) is int
-    explicit = TopKEvaluation(2)
+    explicit = TopK(2)
     algorithm = baseline_ga(problem, cls=RecordingGA)
     strategy = preselection_strategy(
         problem,
@@ -1121,14 +1121,14 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         replacement_algorithm = baseline_ga(problem, cls=RecordingGA)
         replacement_manager = rbf_surrogate_manager(recording=True)
         replacement_acquisition = MeanPrediction()
-        replacement_planner = TopKEvaluation(4)
+        replacement_planner = TopK(4)
         replacement_feedback = RecordingFeedback()
         for old, new in (
             (strategy.algorithm, replacement_algorithm),
             (strategy.surrogate_manager, replacement_manager),
             (strategy.acquisition, replacement_acquisition),
             (strategy.evaluation_planner, replacement_planner),
-            (strategy.feedback_builder, replacement_feedback),
+            (strategy.feedback, replacement_feedback),
         ):
             run.request(ReplaceComponent(run.tree.position_of(old), new))
         assert run.step() is StepStatus.ADVANCED
@@ -1146,7 +1146,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
             strategy.acquisition is replacement_acquisition
             and strategy.evaluation_planner is replacement_planner
         )
-        assert strategy.feedback_builder is replacement_feedback
+        assert strategy.feedback is replacement_feedback
         assert run.ledger.charged == 15
         assert (
             len(replacement_algorithm.tells) == 1
@@ -1157,7 +1157,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ib))
         assert run.step() is StepStatus.ADVANCED
         replacement_ib = run_copy(run, replacement_ib, changed=("direction",))
-        assert root_strategy(run, IndividualBasedStrategy) is replacement_ib
+        assert root_strategy(run, IndividualBased) is replacement_ib
         assert run.ledger.charged == 17
         replacement_ps = preselection_strategy(problem, n_candidates=6, n_select=2)
         run.request(
@@ -1165,7 +1165,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         )
         assert run.step() is StepStatus.ADVANCED
         replacement_ps = run_copy(run, replacement_ps, changed=("direction",))
-        assert root_strategy(run, PreSelectionStrategy) is replacement_ps
+        assert root_strategy(run, PreSelection) is replacement_ps
         assert run.ledger.charged == 19
 
 
@@ -1297,13 +1297,13 @@ def test_non_final_delivery_comparator_guards_feedback_and_short_swarm() -> None
         is results.candidates
     )
     assert algorithm.tells == [] and manager.ends == []
-    with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
+    with pytest.raises(ConfigurationError, match="PreSelection"):
         strategy.propose(None, None, limit=None, comparator=None)
-    with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
+    with pytest.raises(ConfigurationError, match="PreSelection"):
         strategy.apply_results(results, results.candidates, None, comparator=None)
     with strategy_runtime_context(
         problem,
-        preselection_strategy(problem, feedback_builder=UnknownCandidateFeedback()),
+        preselection_strategy(problem, feedback=UnknownCandidateFeedback()),
         termination=max_gen(2),
         seed=47,
     ) as run:
@@ -1362,19 +1362,19 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert mean.direction.tolist() == [-1.0]
-    insensitive = WinRateAcquisition()
+    insensitive = WinRate()
     assert (
         preselection_strategy(problem, acquisition=insensitive).acquisition
         is insensitive
     )
     child_a, child_b = MeanPrediction(), MeanPrediction()
-    composite = CompositeAcquisition(
+    composite = _sl_acquisition.Composite(
         {"a": child_a, "b": child_b}, combine_fn=product_combine
     )
-    manager = CompositeSurrogateManager(
+    manager = _sl_surrogate_manager.Composite(
         {
-            "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-            "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "a": Global(RBF(Gaussian())),
+            "b": Global(RBF(Gaussian())),
         }
     )
     copied = preselection_strategy(problem, acquisition=composite, manager=manager)
@@ -1389,10 +1389,10 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         assert run.step() is StepStatus.ADVANCED
         for name in ("a", "b"):
             assert composite.acquisitions[name].direction.tolist() == [-1.0]
-    unchanged = CompositeAcquisition(
+    unchanged = _sl_acquisition.Composite(
         {
             "a": MeanPrediction(),
-            "b": WinRateAcquisition(),
+            "b": WinRate(),
         },
         combine_fn=product_combine,
     )
@@ -1412,7 +1412,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     undirected = LowerConfidenceBound().evaluate(x, prediction, None, rng=rng)
     maximized = preselection_strategy(
         max_problem,
-        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        manager=rbf_surrogate_manager(SklearnGPR()),
         acquisition=lcb,
     )
     with strategy_runtime_context(
@@ -1429,7 +1429,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         strategy = preselection_strategy(
             max_problem,
             algorithm=baseline_ga(max_problem, deterministic=True),
-            manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+            manager=rbf_surrogate_manager(SklearnGPR()),
             acquisition=LowerConfidenceBound(),
         )
         with strategy_runtime_context(
@@ -1472,7 +1472,7 @@ def test_permutation_run_and_default_encoder_diagnostics() -> None:
     with strategy_runtime_context(
         problem,
         strategy,
-        initializer=GenomeInitializer(6, 4),
+        initializer=Genome(6, 4),
         termination=max_gen(2),
         seed=7,
     ) as run:
@@ -1498,7 +1498,7 @@ def test_permutation_run_and_default_encoder_diagnostics() -> None:
         assert diagnostic[0].path == Position.parse("strategy")
         assert "framework default" in diagnostic[0].message
     object_problem = missing_encoder_problem()
-    strategy = PreSelectionStrategy(
+    strategy = PreSelection(
         4,
         2,
         algorithm=baseline_ga(optional_constraint_sphere_problem()),
@@ -1515,7 +1515,7 @@ def test_feature_encoder_priority_validation_and_single_encoding() -> None:
     log: list[np.ndarray] = []
     strategy = preselection_strategy(
         problem,
-        manager=rbf_surrogate_manager(FaultyRBF(GaussianKernel(), log=log)),
+        manager=rbf_surrogate_manager(FaultyRBF(Gaussian(), log=log)),
         feature_encoder=explicit,
     )
     assert strategy.feature_encoder is explicit
@@ -1564,10 +1564,8 @@ def test_feature_encoder_priority_validation_and_single_encoding() -> None:
 def test_surrogate_predict_receives_population_and_progress() -> None:
     problem = optional_constraint_sphere_problem()
     seen: list[tuple[int, int]] = []
-    surrogate = FaultyRBF(GaussianKernel(), progress_log=seen)
-    manager = GlobalSurrogateManager(
-        surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
-    )
+    surrogate = FaultyRBF(Gaussian(), progress_log=seen)
+    manager = Global(surrogate, TopKBipartition(source="population", top_ratio=0.5))
     with strategy_runtime_context(
         problem,
         preselection_strategy(problem, manager=manager),
@@ -1585,7 +1583,7 @@ def test_acquisition_receives_progress_with_beta_schedule() -> None:
     acquisition = LowerConfidenceBound(beta_schedule=gp_ucb_beta_schedule(100))
     strategy = preselection_strategy(
         problem,
-        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        manager=rbf_surrogate_manager(SklearnGPR()),
         acquisition=acquisition,
     )
     with strategy_runtime_context(

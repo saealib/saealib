@@ -14,8 +14,8 @@ import saealib
 @pytest.mark.parametrize(
     "order",
     [
-        ("saealib.diagnostics", "saealib.space.representation"),
-        ("saealib.space.representation", "saealib.diagnostics"),
+        ("saealib.diagnostics", "saealib.space._representation"),
+        ("saealib.space._representation", "saealib.diagnostics"),
     ],
 )
 def test_vocabulary_modules_import_in_either_order(order: tuple[str, str]) -> None:
@@ -27,17 +27,23 @@ def test_vocabulary_modules_import_in_either_order(order: tuple[str, str]) -> No
 
 
 @pytest.mark.parametrize(
-    ("name", "module"),
+    ("name", "module", "root_exported"),
     [
-        ("ProblemView", "saealib.problem"),
-        ("PostCrossover", "saealib.crossover"),
-        ("PostMutation", "saealib.mutation"),
-        ("PostFitSurrogate", "saealib.surrogate"),
-        ("PostFitComparisonSurrogate", "saealib.surrogate"),
+        ("ProblemView", "saealib.core", False),
+        ("Post", "saealib.crossover", False),
+        ("Post", "saealib.mutation", False),
+        ("PostFitSurrogate", "saealib.surrogate", False),
+        ("PostFitComparison", "saealib.surrogate", False),
     ],
 )
-def test_views_and_hook_wrappers_are_exported(name: str, module: str) -> None:
+def test_views_and_hook_wrappers_are_exported(
+    name: str, module: str, root_exported: bool
+) -> None:
     home = import_module(module)
     assert name in home.__all__
-    assert name in saealib.__all__
-    assert getattr(saealib, name) is getattr(home, name)
+    if root_exported:
+        assert name in saealib.__all__
+        assert getattr(saealib, name) is getattr(home, name)
+    else:
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)

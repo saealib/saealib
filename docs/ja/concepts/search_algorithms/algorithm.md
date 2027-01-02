@@ -15,7 +15,7 @@ page_type: concept
 **`ask(population, archive, *, n_offspring, comparator) -> Population`**：作業用PopulationとArchiveから新しい候補を生成します。
 `n_offspring`は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は`None`です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。{term}`ロール境界 <boundary>`がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。
 
-**`tell(population, offspring, feedback, *, comparator) -> Population`**：候補IDと届いた目的値、制約値、{term}`違反値 <violation values>`を持つ`feedback`を使って、次のPopulationを返します。渡された`population`、`offspring`、配列は変更せず、`None`を返すと拒否されます。同じ解の複数の席はPopulationの重複行ではなく、手法の状態として持ちます。
+**`tell(population, offspring, feedback, *, comparator) -> Population`**：候補IDと届いた目的値、制約値、{term}`違反値 <violation values>`を持つ`feedback`を使って、次のPopulationを返します。渡された`population`、`offspring`、配列は変更せず、`None`を返すと拒否されます。同じ解を指す複数のsubproblemはPopulationの重複行ではなく、手法の状態として持ちます。
 
 どの候補を高コストな真の評価へ送るかは`sl.algorithm.Algorithm`の外側の責務です。`sl.evaluation_planner.EvaluationPlanner`が`EvaluationPlan`を作り、Evaluatorが評価し、フィードバックビルダーが`tell()`用の`FeedbackResult`を実体化します。
 `ask()`と`tell()`は有効な比較器をキーワード専用の必須引数として受け取ります。
@@ -26,6 +26,7 @@ page_type: concept
 |---|---|
 | `sl.algorithm.GA` | 交叉と変異による遺伝的アルゴリズム |
 | `sl.algorithm.PSO` | 速度と{term}`位置 <position>`の更新による粒子群最適化 |
+| `sl.algorithm.MOEAD` | 分解に基づく多目的進化アルゴリズム |
 | `sl.algorithm.GenomeGA` | `SearchSpace`の{term}`Genome <genome>`を直接扱う遺伝的アルゴリズム |
 | `sl.algorithm.Pymoo` | pymooアルゴリズムのアダプター |
 | `saealib.algorithm.DeapGenerateUpdate` | DEAPのgenerate/update戦略のアダプター |
@@ -94,6 +95,16 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 修復は3段です。演算子が範囲の扱いを自分で行い、いちばん外側の`ask()`の出口で実行側が`Optimizer(repair=...)`の部品を各候補に1回適用し、最後に境界への切り詰めと整数・カテゴリ変数の丸めを行います。ask出口の段は、`algorithm.ask()`を自分で呼ぶ独自の戦略を含むすべての戦略で動くため、評価計画と目的関数は修復・射影後の候補だけを受け取ります。すでに`f`を持つ行は修復せず、あるアルゴリズムの`ask()`の中から別のアルゴリズムの`ask()`を呼んだ場合も内側では修復しません。`standalone`の`ask()`にも最終的な射影が掛かります。`sl.algorithm.GA`は交叉と突然変異の間で最適化の修復を呼びません。`sl.algorithm.PSO`、`pymoo`、DEAP、独自アルゴリズムも同じask出口の段を使い、非ベクトルゲノムでは{term}`準備時 <preparation>`に`repair=`が拒否されます。`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。`sl.algorithm.GA`の交叉・突然変異・親選択・生存選択の位置は、組み立て時に別のロールの部品を拒否します。
 
 `sl.algorithm.GA.ask()`が返す`x`は修復前で、ask出口で修復されます。`super().ask()`の後に返された行から独自の列を計算する`sl.algorithm.GA`の派生クラスは、`self.repair_candidate(x)`から列を計算して返す`x`は変えないか、`tell()`の中で列を書いてください。`self.repair_candidate(x)`から計算した列は決まった手順の修復には一致しますが、`sl.repair.BoundReinit`のように乱数で値を引く修復には一致しません。
+
+### MOEA/D
+
+`sl.algorithm.MOEAD(weights, variation, *, decomposition=None, n_neighbors=20, neighbor_mating_prob=1.0, max_replaced=None)`は、subproblemごとに子を1つ作り、各subproblemを解IDへ対応付けるため、複数のsubproblemが1つの個体群行を共有できます。
+`weights`はsubproblemごとに1行を持ち、`sl.algorithm.moead.GeneticVariation`と`sl.algorithm.moead.DifferentialVariation`が子を作り、`sl.decomposition.Tchebycheff`、`WeightedSum`、`PBI`が最小化フレーム`-f * direction`で目的をスカラー化します。
+ideal pointと実行可能性優先の置換ルールは`tell()`内で更新されます。`max_replaced=None`は元の無制限の近傍置換、`max_replaced=2`と`neighbor_mating_prob=0.9`の組み合わせが文書化された差分レシピです。
+`MOEAD`は`_allows_concurrent_asks = False`と`_requires_complete_batch = True`を設定するため、`sl.strategy.SteadyState`と`completion="partial_allowed"`は拒否されます。`IndividualBased`や`PreSelection`からの部分評価フィードバックは受け付けます。
+`on_population_change`は島の移住などステップ外の行変更の後で、ideal pointを保ちながらsubproblemから解への対応を再構築します。
+実行中の`decomposition`変更には`ReplaceComponent`ではなく`SetParameter("strategy.algorithm", "decomposition", new_decomposition)`を使います。近傍、ideal point、対応は保たれます。
+手順全体、`sl.uniform_weight_vectors`による重みベクトルの生成、独自分解のプリセット保存は[MOEA/D](../../algorithms/moead.md)を参照してください。
 
 ### PSO法
 
@@ -202,6 +213,7 @@ print(result.fe, result.x.shape)
 - {py:class}`sl.algorithm.Algorithm`
 - {py:class}`sl.algorithm.GA`
 - {py:class}`sl.algorithm.PSO`
+- {py:class}`sl.algorithm.MOEAD`
 - {py:class}`sl.algorithm.GenomeGA`
 - {py:class}`saealib.algorithm.Pymoo`
 - {py:class}`sl.algorithm.DuplicateElimination`

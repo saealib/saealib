@@ -35,13 +35,14 @@ surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
 acquisition = sl.acquisition.MeanPrediction()
 mutation = sl.mutation.Polynomial(eta=20)
 crossover = sl.crossover.SBX(prob=0.9, eta=15)
+decomposition = sl.decomposition.Tchebycheff()
 parent_selection = sl.parent_selection.Tournament(tournament_size=2)
 controller = sl.controller.Threshold
 evaluator = sl.evaluator.Async(sl.evaluator.Serial())
 strategy = sl.strategy.IndividualBased(0.1)
 ```
 
-公開名前空間には、`saealib.acquisition`、`saealib.algorithm`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparator`、`saealib.component`、`saealib.controller`、`saealib.core`、`saealib.crossover`、`saealib.evaluator`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializer`、`saealib.mutation`、`saealib.evaluation_planner`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.parent_selection`、`saealib.space`、`saealib.strategy`、`saealib.surrogate`、`saealib.termination`、`saealib.transition`、`saealib.variables`があります。
+公開名前空間には、`saealib.acquisition`、`saealib.algorithm`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparator`、`saealib.component`、`saealib.controller`、`saealib.core`、`saealib.crossover`、`saealib.decomposition`、`saealib.evaluator`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializer`、`saealib.mutation`、`saealib.evaluation_planner`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.parent_selection`、`saealib.space`、`saealib.strategy`、`saealib.surrogate`、`saealib.termination`、`saealib.transition`、`saealib.variables`があります。
 
 コンポーネントには種類のモジュールを、入口・イベント・コマンド・データ型にはルートまたは実行名前空間を使ってください。
 

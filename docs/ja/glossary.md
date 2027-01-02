@@ -45,6 +45,18 @@ method archive
 propose
     次のステップで評価する候補と評価計画を選ぶことです。`sl.strategy.OptimizationStrategy.propose()`は`Proposal`を返し、`apply_results()`は結果の`ProposalResults`を受け取ります。
 
+subproblem
+    MOEA/Dにおける1つのスカラー最適化問題で、重み表の1行で定義されます。`sl.algorithm.MOEAD`は各subproblemを解IDへ対応付け、候補行に`subproblem`列を保存します。
+
+ideal point
+    最小化フレーム`-f * direction`でこれまでに見つかった最良の有限な目的値です。`sl.algorithm.MOEAD`は置換前にideal pointを更新し、制約付き問題では実行可能な行だけが寄与します。既定の`IndividualBased`と`GenerationBased`では予測値もideal pointに入り、元には戻りません。
+
+weight vector
+    subproblemの係数を与える重み表の非負の行です。`sl.algorithm.MOEAD`は形状`(n_subproblems, n_obj)`の読み取り専用配列として`weights`を保持します。
+
+neighbourhood
+    ある重みベクトルに最も近い`n_neighbors`個の重み行（自身を含む）です。`sl.algorithm.MOEAD`では近傍が局所交配と置換の範囲を決め、`neighbor_mating_prob`が局所と全体の親選択を切り替えます。
+
 fidelity
     評価リクエストの精度の段階です。評価リクエストは`fidelity`を持ち、このベータでは`sl.evaluation_planner.Fidelity`は拒否されます。
 

@@ -1065,7 +1065,11 @@ def test_old_registered_names_guide_in_registry_and_spec_building() -> None:
     for old, new in _migration._OLD_TO_NEW.items():
         old_name = old.removeprefix("saealib.")
         new_name = new.removeprefix("saealib.")
-        if "." in old_name or new_name not in _BUILTIN_REGISTRY:
+        if (
+            "." in old_name
+            or old_name not in _migration._OLD_REGISTERED_NAMES
+            or new_name not in _BUILTIN_REGISTRY
+        ):
             continue
         pairs[old_name] = new_name
     assert len(pairs) == 62

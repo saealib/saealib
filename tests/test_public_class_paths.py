@@ -298,6 +298,14 @@ def _registered_component(name: str, target: type) -> object:
             parent_selection=Sequential(),
             survivor_selection=Truncation(),
         )
+    if name == "algorithm.MOEAD":
+        return target(
+            [[0.5, 0.5], [1.0, 0.0]],
+            sl.algorithm.moead.GeneticVariation(SBX(0.9, 15.0), Uniform()),
+            n_neighbors=2,
+        )
+    if name == "algorithm.moead.GeneticVariation":
+        return target(SBX(0.9, 15.0), Uniform())
     if name == "crossover.BLXAlpha":
         return target(prob=0.5, alpha=0.5)
     if name == "evaluation_planner.Ratio":

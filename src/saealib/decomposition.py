@@ -23,6 +23,8 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
+from saealib.registry import register
+
 # ---------------------------------------------------------------------------
 # Decomposition ABC
 # ---------------------------------------------------------------------------
@@ -89,6 +91,7 @@ class Decomposition(ABC):
 # ---------------------------------------------------------------------------
 
 
+@register("decomposition.WeightedSum")
 class WeightedSum(Decomposition):
     """
     Linear weighted-sum scalarization.
@@ -133,6 +136,7 @@ class WeightedSum(Decomposition):
         return np.asarray(f, dtype=float) @ np.asarray(weights, dtype=float)
 
 
+@register("decomposition.Tchebycheff")
 class Tchebycheff(Decomposition):
     """
     Tchebycheff (Chebyshev) scalarization.
@@ -187,6 +191,7 @@ class Tchebycheff(Decomposition):
         return (w * np.abs(f - z)).max(axis=1)
 
 
+@register("decomposition.PBI")
 class PBI(Decomposition):
     """
     Penalty-Based Boundary Intersection (PBI) scalarization.

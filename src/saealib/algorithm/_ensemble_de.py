@@ -16,19 +16,24 @@ from saealib.algorithm._de import (
     _TARGET_COLUMN,
     DE,
     _checked_array,
-    _checked_component,
     _checked_mutant_repair,
     _checked_population_size,
     _checked_ranking,
     _checked_survivor_indices,
     _crossover_with_rates,
     _match_unique_coordinates,
+    _multi_objective_replacement_diagnostic,
 )
 from saealib.algorithm.base import (
     _copy_population_rows,
     _driver_bounds,
 )
 from saealib.algorithm.de._allocation import Allocation
+from saealib.algorithm.de._helpers import (
+    _checked_component,
+    _default_replacement,
+    _default_survivor_selection,
+)
 from saealib.algorithm.de._replacement import Replacement, _comparison_cache
 from saealib.algorithm.de._variant import Variant, _checked_variant_configuration
 from saealib.component.parameters import updates
@@ -102,6 +107,7 @@ class EnsembleDE(DE):
     _optional_children: ClassVar[tuple[str, ...]] = ("mutant_repair",)
     _representation_requirement = RepresentationSpec(kind="vector")
     _allows_concurrent_asks = False
+    _requires_complete_batch = True
 
     def __init__(
         self,
@@ -219,6 +225,14 @@ class EnsembleDE(DE):
     def _change_population_size(self, population_size: int | None) -> None:
         self.population_size = _checked_population_size(population_size)
 
+    @updates("F")
+    def _change_f(self, F: float | None) -> None:  # noqa: N803
+        del F
+        raise ConfigurationError(
+            f"{_component_name(self)} keeps fixed F on each Variant; change the "
+            "variant's F or control instead"
+        )
+
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the per-child trial columns carried through evaluation."""
         del problem
@@ -289,6 +303,33 @@ class EnsembleDE(DE):
                     ),
                 )
             )
+        learned_count = getattr(self.allocation, "_learned_variant_count", None)
+        if callable(learned_count):
+            learned = learned_count()
+            if learned is not None and learned != len(self.variants):
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.ERROR,
+                        code="component_protocol_mismatch",
+                        message=(
+                            f"{owner} cannot change the number of variants from "
+                            f"{learned} to {len(self.variants)} after "
+                            f"{_component_name(self.allocation)} learned that "
+                            "variant count"
+                        ),
+                        path=ContractPath(components=("algorithm",)),
+                        resolutions=(
+                            "Keep the learned variant count and replace the "
+                            "variants with the same number of entries, or use a "
+                            "fresh allocation for a different count.",
+                        ),
+                    )
+                )
+        multi_objective = _multi_objective_replacement_diagnostic(
+            owner, int(problem.n_obj), getattr(self, "replacement", None)
+        )
+        if multi_objective is not None:
+            diagnostics.append(multi_objective)
         if problem.categorical_mask.any():
             diagnostics.append(
                 Diagnostic(
@@ -721,18 +762,6 @@ class EnsembleDE(DE):
                 comparator=comparator,
             )
         return next_population
-
-
-def _default_replacement() -> Replacement:
-    from saealib.algorithm.de._replacement import OneToOneReplacement
-
-    return OneToOneReplacement()
-
-
-def _default_survivor_selection() -> SurvivorSelection:
-    from saealib.survivor_selection import Truncation
-
-    return Truncation()
 
 
 __all__ = ["EnsembleDE"]

@@ -35,10 +35,13 @@ from saealib.acquisition import (
     WinRate,
 )
 from saealib.algorithm import (
+    DE,
     GA,
+    GDE3,
     PSO,
     DeapGenerateUpdate,
     DuplicateElimination,
+    EnsembleDE,
 )
 from saealib.comparator import (
     NSGA2,
@@ -129,7 +132,15 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "SMSEGO",
         "WinRate",
     ),
-    "algorithm": ("DeapGenerateUpdate", "GA", "PSO", "Pymoo"),
+    "algorithm": (
+        "DE",
+        "DeapGenerateUpdate",
+        "EnsembleDE",
+        "GDE3",
+        "GA",
+        "PSO",
+        "Pymoo",
+    ),
     "comparator": (
         "Decomposition",
         "NSGA2",
@@ -141,8 +152,11 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "comparison_surrogate": ("SklearnRFCClassification",),
     "crossover": (
         "BLXAlpha",
+        "Binomial",
         "Categorical",
+        "Exponential",
         "IntegerSBX",
+        "NoCrossover",
         "OnePoint",
         "SBX",
         "TwoPoint",
@@ -476,6 +490,10 @@ ALGORITHM_NAMES = (
     "ga_discrete",
     "ga_deap_ops",
     "ga_pymoo_ops",
+    "de_random",
+    "de_adaptive",
+    "de_ensemble",
+    "gde3",
     "pso",
     "pymoo_engine",
     "deap_strategy",
@@ -658,6 +676,34 @@ def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
 
 
 def build_algorithm(name: str, problem: Problem) -> Any:
+    de = _sl_algorithm.de
+    replacement = de.DominanceReplacement() if problem.n_obj > 1 else None
+    if name == "de_random":
+        return DE(
+            de.RandomBase(),
+            1,
+            _sl_crossover.Binomial(rate=0.9),
+            F=0.5,
+            replacement=replacement,
+        )
+    if name == "de_adaptive":
+        return DE(
+            de.CurrentToPBestBase(p=0.2),
+            1,
+            _sl_crossover.Binomial(),
+            control=de.SHADEControl(memory_size=4),
+            mutant_repair=de.MidpointToParentMutantRepair(),
+            replaced_archive=1.0,
+            replacement=replacement,
+        )
+    if name == "de_ensemble":
+        return EnsembleDE(
+            [de.Variant(de.RandomBase(), 1, _sl_crossover.Binomial(rate=0.9), F=0.5)],
+            de.CoDEAllocation(),
+            replacement=replacement,
+        )
+    if name == "gde3":
+        return GDE3(F=0.5, crossover=_sl_crossover.Binomial(rate=0.9))
     if name == "deap_strategy":
         return DeapGenerateUpdate(_deap_strategy(problem.dim), allow_partial_tell=True)
     if name == "pymoo_engine":

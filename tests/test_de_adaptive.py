@@ -25,6 +25,7 @@ from saealib.algorithm.de import (
     CoDEAllocation,
     CoDEControl,
     Control,
+    CurrentToBestBase,
     CurrentToPBestBase,
     CurrentToRandBase,
     DominanceReplacement,
@@ -644,7 +645,7 @@ def test_shade_control_terminal_crossover_option_samples_and_learns() -> None:
         )
     assert control.memory_index == 0
     assert np.isnan(control.memory_cr[1])
-    assert control.memory_f[1] == pytest.approx(0.6)
+    assert control.memory_f[1] == pytest.approx(0.4)
     assert not np.isnan(control.memory_cr[0])
     control.memory_cr[0] = np.nan
     control.memory_index = 0
@@ -659,7 +660,40 @@ def test_shade_control_terminal_crossover_option_samples_and_learns() -> None:
             comparator=SingleObjective(),
         )
     assert np.isnan(control.memory_cr[0])
-    assert control.memory_f[0] == pytest.approx(0.625)
+    assert control.memory_f[0] == pytest.approx(0.4)
+    assert control.memory_index == 1
+
+
+def test_shade_terminal_crossover_still_updates_scale_memory() -> None:
+    problem = _sphere()
+    control = SHADEControl(memory_size=2, terminal_cr=True)
+    template = DE(RandomBase(), 1, Binomial(), control=control)
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0]],
+        [[2.0], [8.0]],
+        template=template,
+    )
+    offspring = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0]],
+        [[1.0], [5.0]],
+        template=template,
+        target_idx=[0, 1],
+        ids=[10, 11],
+    )
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            population,
+            offspring,
+            parent_indices=np.array([0, 1]),
+            F=np.array([0.9, 0.3]),
+            CR=np.zeros(2),
+            accepted=np.array([True, True]),
+            comparator=SingleObjective(),
+        )
+    assert np.isnan(control.memory_cr[0])
+    assert control.memory_f[0] == pytest.approx(0.6)
     assert control.memory_index == 1
 
 
@@ -1266,7 +1300,7 @@ def test_ensemble_cde_and_sade_paper_recipes_preserve_user_variants() -> None:
     user_variant = Variant(RandomBase(), 1, Binomial(), F=0.3)
     sade_variants = [
         Variant(RandomBase(), 1, Binomial(), control=sade_control),
-        Variant(RandomToBestBase(), 2, Binomial(), control=SaDEControl(2)),
+        Variant(CurrentToBestBase(), 2, Binomial(), control=SaDEControl(2)),
         Variant(RandomBase(), 2, Binomial(), control=SaDEControl(2)),
         Variant(CurrentToRandBase(), 1, NoCrossover(), control=SaDEControl(2)),
         user_variant,
@@ -1293,7 +1327,7 @@ def test_ensemble_cde_and_sade_paper_recipes_preserve_user_variants() -> None:
     assert isinstance(rebuilt_sade, EnsembleDE)
     assert isinstance(rebuilt_sade.variants[-1].control, type(None))
     assert pytest.approx(0.3) == rebuilt_sade.variants[-1].F
-    assert isinstance(rebuilt_sade.variants[1].base, RandomToBestBase)
+    assert isinstance(rebuilt_sade.variants[1].base, CurrentToBestBase)
     assert isinstance(rebuilt_sade.variants[3].crossover, NoCrossover)
     assert isinstance(rebuilt_sade.variants[0].control, SaDEControl)
     assert rebuilt_sade.variants[0].control.learning_period == 2
@@ -1386,7 +1420,7 @@ def test_ensemble_runtime_runs_paper_code_and_sade_recipes(checked_runtime) -> N
             control=SaDEControl(learning_period=2),
         ),
         Variant(
-            RandomToBestBase(),
+            CurrentToBestBase(),
             2,
             Binomial(),
             control=SaDEControl(learning_period=2),
@@ -1812,6 +1846,43 @@ def test_ensemble_live_swaps_validate_variants_atomically(
         assert runtime.optimizer.strategy.algorithm.mutant_repair is None
         runtime.step()
         assert runtime.optimizer.observation.fe > 12
+
+
+@pytest.mark.parametrize("mode", ["continue", "stop"])
+def test_ensemble_refuses_variant_count_change_after_allocation_learned(
+    mode: str, checked_runtime
+) -> None:
+    def make_variants(count: int) -> list[Variant]:
+        return [
+            Variant(RandomBase(), 1, Binomial(rate=0.9), F=0.5) for _ in range(count)
+        ]
+
+    optimizer = Optimizer(
+        sl.benchmarks.sphere(n_var=4),
+        strategy=Direct(
+            algorithm=EnsembleDE(make_variants(2), SaDEAllocation(learning_period=2))
+        ),
+        initializer=sl.initializer.LHS(12, 12),
+        termination=sl.max_fe(120),
+    )
+    with checked_runtime(optimizer, seed=0, on_rejection=mode) as runtime:
+        for _ in range(4):
+            runtime.step()
+        algorithm = runtime.optimizer.strategy.algorithm
+        assert algorithm.allocation._learned_variant_count() == 2
+        original = list(algorithm.variants)
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.variants", make_variants(3))
+        )
+        _reject_runtime_step(runtime, mode)
+        current = runtime.optimizer.strategy.algorithm.variants
+        assert len(current) == 2
+        assert all(left is right for left, right in zip(current, original, strict=True))
+        learned = runtime.optimizer.strategy.algorithm.allocation
+        assert learned._learned_variant_count() == 2
+        runtime.step()
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 12
 
 
 def test_ensemble_validates_variant_minimum_and_current_to_rand_counts() -> None:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _positive_int, _positive_probability, _probability
+from saealib.algorithm.de._helpers import _checked_bool
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -34,12 +35,6 @@ _SADE_INITIAL_F = 0.5
 _SADE_INITIAL_CR = 0.5
 _SADE_F_STD = 0.3
 _SADE_CR_STD = 0.1
-
-
-def _checked_bool(name: str, value: object) -> bool:
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValidationError(f"{name} must be true or false, got {value!r}")
-    return bool(value)
 
 
 def _weighted_lehmer(values: np.ndarray, weights: np.ndarray) -> float:
@@ -478,10 +473,11 @@ class SHADEControl(Control):
         rates and scales, store a terminal crossover memory value as ``NaN``
         when the selected cell is already terminal or when every successful
         crossover rate in the generation is zero, and return crossover rate
-        ``0`` for candidates that select a terminal cell.  The memory index
-        still advances after a successful generation.  When false, keep the
-        weighted arithmetic crossover mean and never store a terminal value.
-        Default is ``False``.
+        ``0`` for candidates that select a terminal cell.  The scale memory is
+        updated after every successful generation, including a terminal
+        crossover update, and the memory index still advances.  When false,
+        keep the weighted arithmetic crossover mean and never store a terminal
+        value.  Default is ``False``.
 
     Notes
     -----
@@ -608,10 +604,11 @@ class SHADEControl(Control):
                 self.memory_cr[slot] = np.nan
             else:
                 self.memory_cr[slot] = _weighted_lehmer(successful_cr, weights)
-                self.memory_f[slot] = _weighted_lehmer(successful_f, weights)
         else:
             self.memory_cr[slot] = mean_cr
-            self.memory_f[slot] = mean_f
+        self.memory_f[slot] = (
+            _weighted_lehmer(successful_f, weights) if self.terminal_cr else mean_f
+        )
         self.memory_index = (slot + 1) % self.memory_size
 
 
@@ -686,8 +683,11 @@ class SaDEControl(Control):
     Parameters
     ----------
     learning_period : int, optional
-        Positive number of generations in the successful crossover-rate
-        history window. Default is ``50``.
+        Positive number of active generations in the successful crossover-rate
+        history window. A generation counts for this control only when the
+        variant received at least one child in that generation; wall-clock
+        generations without trials for the variant do not enter the window.
+        Default is ``50``.
     """
 
     def __init__(self, learning_period: int = 50) -> None:

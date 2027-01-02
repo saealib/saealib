@@ -6,6 +6,7 @@ import numpy as np
 
 from saealib._argument_checks import _probability
 from saealib._rng import _operator_rng
+from saealib.component.parameters import updates
 from saealib.crossover._crossover import Crossover
 from saealib.exceptions import ValidationError
 from saealib.registry import register
@@ -63,6 +64,10 @@ class Binomial(Crossover):
 
     def __init__(self, rate: float | None = None) -> None:
         super().__init__()
+        self.rate = _checked_rate(rate)
+
+    @updates("rate")
+    def _change_rate(self, rate: float | None) -> None:
         self.rate = _checked_rate(rate)
 
     def _effective_rate(self) -> float:
@@ -129,6 +134,10 @@ class Exponential(Crossover):
 
     def __init__(self, rate: float | None = None) -> None:
         super().__init__()
+        self.rate = _checked_rate(rate)
+
+    @updates("rate")
+    def _change_rate(self, rate: float | None) -> None:
         self.rate = _checked_rate(rate)
 
     def _effective_rate(self) -> float:

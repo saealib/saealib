@@ -306,6 +306,9 @@ class SaDEAllocation(Allocation):
         self._history: list[tuple[np.ndarray, np.ndarray]] = []
         self._probabilities: np.ndarray | None = None
 
+    def _learned_variant_count(self) -> int | None:
+        return None if self._probabilities is None else len(self._probabilities)
+
     def _initial_probabilities(self, n_variants: int) -> np.ndarray:
         if self._probabilities is None:
             self._probabilities = np.full(n_variants, 1.0 / n_variants, dtype=float)

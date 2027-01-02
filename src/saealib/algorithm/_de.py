@@ -13,12 +13,18 @@ from saealib.algorithm.base import (
     Algorithm,
     _copy_population_rows,
     _driver_bounds,
-    _require_role,
 )
 from saealib.algorithm.de._base import Base as DifferentialBase
 from saealib.algorithm.de._base import _checked_donor_requirements
 from saealib.algorithm.de._control import Control
+from saealib.algorithm.de._helpers import (
+    _checked_component,
+    _default_replacement,
+    _default_survivor_selection,
+    _supports_child_rate,
+)
 from saealib.algorithm.de._replacement import (
+    OneToOneReplacement,
     Replacement,
     _comparison_cache,
     _recorded_strict_outcome,
@@ -49,12 +55,6 @@ def _checked_population_size(value: int | None) -> int | None:
     return None if value is None else _positive_int("population_size", value)
 
 
-def _supports_child_rate(crossover: Crossover) -> bool:
-    return callable(getattr(crossover, "_crossover_batch_with_rate", None)) or callable(
-        getattr(crossover, "crossover_batch_with_rate", None)
-    )
-
-
 def _crossover_with_rates(
     crossover: Crossover,
     parents_batch: np.ndarray,
@@ -82,15 +82,6 @@ def _crossover_with_rates(
 
 def _role_names(component: object) -> frozenset[str]:
     return frozenset(role.name for role in roles_of(type(component)))
-
-
-def _checked_component(
-    component: object,
-    role: str,
-    *,
-    owner: str,
-) -> object:
-    return _require_role(component, role, owner=owner)
 
 
 def _checked_mutant_repair(component: object, *, owner: str) -> object:
@@ -204,6 +195,30 @@ def _minimum_message(
     )
 
 
+def _multi_objective_replacement_diagnostic(
+    owner: str,
+    n_obj: int,
+    replacement: object,
+) -> Diagnostic | None:
+    if n_obj <= 1 or not isinstance(replacement, OneToOneReplacement):
+        return None
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="component_protocol_mismatch",
+        message=(
+            f"{owner} cannot combine OneToOneReplacement with a multi-objective "
+            f"problem ({n_obj} objectives): a non-dominated child would replace "
+            "its parent without a strict improvement; use DominanceReplacement "
+            "(as GDE3 does) or GDE3 for multi-objective problems"
+        ),
+        path=ContractPath(components=("algorithm",)),
+        resolutions=(
+            "Set replacement=DominanceReplacement() on DE or EnsembleDE, or use "
+            "GDE3 for multi-objective problems.",
+        ),
+    )
+
+
 class DE(Algorithm):
     """Differential evolution with replaceable base, crossover, and selection parts.
 
@@ -272,6 +287,8 @@ class DE(Algorithm):
     _optional_children: ClassVar[tuple[str, ...]] = ("control", "mutant_repair")
     _representation_requirement = RepresentationSpec(kind="vector")
     _allows_concurrent_asks = False
+    _requires_complete_batch = True
+    _offspring_limited_by_population = True
 
     def __init__(
         self,
@@ -465,6 +482,19 @@ class DE(Algorithm):
     def _change_population_size(self, population_size: int | None) -> None:
         self.population_size = _checked_population_size(population_size)
 
+    @updates("F")
+    def _change_f(self, F: float | None) -> None:  # noqa: N803
+        checked = None if F is None else _finite_min("F", F, 0.0)
+        if self.control is not None:
+            if checked is not None:
+                raise ConfigurationError(
+                    f"{_component_name(self)} cannot take both F and control: the "
+                    "control supplies the scale factor for each child"
+                )
+            self.F = None
+            return
+        self.F = _DEFAULT_F if checked is None else checked
+
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the per-child trial columns carried through evaluation."""
         del problem
@@ -501,6 +531,11 @@ class DE(Algorithm):
                     ),
                 )
             )
+        multi_objective = _multi_objective_replacement_diagnostic(
+            owner, int(problem.n_obj), getattr(self, "replacement", None)
+        )
+        if multi_objective is not None:
+            diagnostics.append(multi_objective)
         if problem.categorical_mask.any():
             diagnostics.append(
                 Diagnostic(
@@ -1082,18 +1117,6 @@ def _rows_equal(
         elif not np.array_equal(left, right):
             return False
     return True
-
-
-def _default_replacement() -> Replacement:
-    from saealib.algorithm.de._replacement import OneToOneReplacement
-
-    return OneToOneReplacement()
-
-
-def _default_survivor_selection() -> SurvivorSelection:
-    from saealib.survivor_selection import Truncation
-
-    return Truncation()
 
 
 __all__ = ["DE"]

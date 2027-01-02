@@ -6,7 +6,8 @@ from abc import abstractmethod
 
 import numpy as np
 
-from saealib._argument_checks import _positive_probability
+from saealib._argument_checks import _positive_int, _positive_probability
+from saealib.algorithm.de._helpers import _checked_bool
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -89,12 +90,6 @@ def _ranking_array(ranking: np.ndarray, population_size: int) -> np.ndarray:
             "ranking must be a permutation of the population row indices"
         )
     return order
-
-
-def _checked_bool(name: str, value: object) -> bool:
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValidationError(f"{name} must be true or false, got {value!r}")
-    return bool(value)
 
 
 def _checked_archive(archive: np.ndarray, dim: int) -> np.ndarray:
@@ -271,6 +266,25 @@ class Base(Component):
             Donor vectors, shape ``(m, dim)``.
         """
 
+    def minimum_population(self, n_differences: int) -> int:
+        """Return the minimum number of population rows this policy needs.
+
+        Parameters
+        ----------
+        n_differences : int
+            Number of difference pairs requested by the variant.
+
+        Returns
+        -------
+        int
+            Smallest positive population size the donor policy can sample from.
+            The base declaration is ``1``; override it when the policy needs
+            more rows so ``DE`` and ``EnsembleDE`` refuse an impossible
+            population size before a run.
+        """
+        del n_differences
+        return 1
+
 
 register_role(
     Base,
@@ -314,6 +328,9 @@ class RandomBase(Base):
         self.first_scale_random = _checked_bool(
             "first_scale_random", first_scale_random
         )
+
+    def minimum_population(self, n_differences: int) -> int:
+        return 2 * int(n_differences) + 2
 
     def donor(
         self,
@@ -375,6 +392,9 @@ class RandomToBestBase(Base):
     def __init__(self) -> None:
         pass
 
+    def minimum_population(self, n_differences: int) -> int:
+        return 2 * int(n_differences) + 2
+
     def donor(
         self,
         x: np.ndarray,
@@ -410,6 +430,10 @@ class CurrentToRandBase(Base):
 
     def __init__(self) -> None:
         pass
+
+    def minimum_population(self, n_differences: int) -> int:
+        del n_differences
+        return 4
 
     def donor(
         self,
@@ -462,6 +486,9 @@ class BestBase(Base):
     def __init__(self) -> None:
         pass
 
+    def minimum_population(self, n_differences: int) -> int:
+        return 2 * int(n_differences) + 1
+
     def donor(
         self,
         x: np.ndarray,
@@ -491,6 +518,9 @@ class CurrentToBestBase(Base):
 
     def __init__(self) -> None:
         pass
+
+    def minimum_population(self, n_differences: int) -> int:
+        return 2 * int(n_differences) + 1
 
     def donor(
         self,
@@ -540,6 +570,9 @@ class CurrentToPBestBase(Base):
     def __init__(self, p: float = 0.1, random_p: bool = False) -> None:
         self.p = _positive_probability("p", p)
         self.random_p = _checked_bool("random_p", random_p)
+
+    def minimum_population(self, n_differences: int) -> int:
+        return 2 * int(n_differences) + 1
 
     def donor(
         self,
@@ -627,23 +660,16 @@ class CurrentToPBestBase(Base):
 def _minimum_population_size(
     base: Base, n_differences: int, replaced_archive: float = 0.0
 ) -> int:
-    """Return the smallest population the built-in donor policy can sample from.
+    """Return the smallest population a donor policy declares it can sample from.
 
     An empty replaced archive still takes the population-only sampling path,
-    so ``CurrentToPBestBase`` needs the population-only minimum before its first
-    update.  Unknown custom policies do not declare a minimum.
+    so ``CurrentToPBestBase`` declares the population-only minimum before its
+    first update.  Custom policies declare their own minimum through
+    :meth:`Base.minimum_population`.
     """
     del replaced_archive
-    pairs = int(n_differences)
-    if isinstance(base, (RandomBase, RandomToBestBase)):
-        return 2 * pairs + 2
-    if isinstance(base, (BestBase, CurrentToBestBase)):
-        return 2 * pairs + 1
-    if isinstance(base, CurrentToRandBase):
-        return 4
-    if isinstance(base, CurrentToPBestBase):
-        return 2 * pairs + 1
-    return 1
+    pairs = _positive_int("n_differences", n_differences)
+    return _positive_int("minimum_population", base.minimum_population(pairs))
 
 
 def _checked_donor_requirements(

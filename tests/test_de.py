@@ -1237,6 +1237,237 @@ def test_de_runtime_handles_constraints(checked_runtime) -> None:
         assert np.any(cv == 0.0)
 
 
+def test_de_refuses_multi_objective_one_to_one_and_accepts_dominance_or_gde3(
+    checked_runtime,
+) -> None:
+    from saealib.algorithm import EnsembleDE
+    from saealib.algorithm.de import CoDEAllocation, Variant
+    from saealib.diagnostics import Severity
+
+    problem = sl.benchmarks.zdt1(4)
+    algorithms = (
+        DE(RandomBase(), 1, Binomial(), F=0.5),
+        EnsembleDE([Variant(RandomBase(), 1, Binomial(), F=0.5)], CoDEAllocation()),
+    )
+    for algorithm in algorithms:
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=algorithm),
+            initializer=sl.initializer.LHS(4, 4),
+            termination=max_gen(1),
+        )
+        with pytest.raises(ConfigurationError) as refused:
+            optimizer.create_runtime(seed=0)
+        message = str(refused.value)
+        assert "DominanceReplacement" in message and "GDE3" in message
+        from saealib.core import ProblemView
+
+        diagnostics = algorithm.check_problem(ProblemView(problem), 4)
+        assert any(
+            item.severity is Severity.ERROR
+            and "DominanceReplacement" in item.message
+            and "GDE3" in item.message
+            for item in diagnostics
+        )
+    for algorithm in (
+        DE(
+            RandomBase(),
+            1,
+            Binomial(),
+            F=0.5,
+            replacement=DominanceReplacement(),
+        ),
+        GDE3(F=0.5, crossover=Binomial(rate=0.9)),
+    ):
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=algorithm),
+            initializer=sl.initializer.LHS(4, 4),
+            termination=max_gen(1),
+        )
+        with checked_runtime(optimizer, seed=3) as runtime:
+            runtime.run()
+            assert len(runtime.optimizer.observation.population) == 4
+
+
+def test_de_invalid_parameter_changes_warn_and_keep_running(checked_runtime) -> None:
+    problem = sphere_problem_bounded_by_five()
+    for position, name, bad, expected_f, expected_rate in (
+        ("strategy.algorithm", "F", -1.0, 0.5, None),
+        ("strategy.algorithm.crossover", "rate", 2.0, 0.5, None),
+        ("strategy.algorithm.crossover", "rate", "bad", 0.5, None),
+    ):
+        de = DE(RandomBase(), 1, Binomial(), F=0.5)
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=de),
+            initializer=sl.initializer.LHS(5, 5),
+            termination=max_gen(4),
+        )
+        with checked_runtime(optimizer, seed=6, on_rejection="continue") as runtime:
+            runtime.step()
+            runtime.step()
+            runtime.request(SetParameter(position, name, bad))
+            with pytest.warns(RuntimeWarning, match="refused a change"):
+                runtime.step()
+            algorithm = runtime.optimizer.strategy.algorithm
+            assert pytest.approx(expected_f) == algorithm.F
+            assert algorithm.crossover.rate is expected_rate
+            runtime.step()
+        assert pytest.approx(0.5) == de.F
+        if name == "F":
+            with pytest.raises(ValidationError):
+                de.set_params(F=bad)
+        else:
+            for crossover in (Binomial(), Exponential()):
+                with pytest.raises(ValidationError):
+                    crossover.set_params(rate=bad)
+
+    de = DE(RandomBase(), 1, Binomial(), F=0.5)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de),
+        initializer=sl.initializer.LHS(5, 5),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=7) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "F", 0.7))
+        runtime.request(SetParameter("strategy.algorithm.crossover", "rate", 0.4))
+        runtime.step()
+        assert pytest.approx(0.7) == runtime.optimizer.strategy.algorithm.F
+        assert pytest.approx(0.4) == runtime.optimizer.strategy.algorithm.crossover.rate
+        runtime.step()
+
+
+def test_de_requires_complete_batch_and_strategies_keep_running(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import (
+        generation_strategy,
+        individual_strategy,
+        preselection_strategy,
+    )
+
+    from saealib.feedback import TrueOnly
+    from saealib.strategy import Direct, GenerationBased, IndividualBased, PreSelection
+
+    problem = sphere_problem_bounded_by_five()
+    de = DE(RandomBase(), 1, Binomial(), F=0.5)
+    strategy = Direct(algorithm=de)
+    strategy.completion = "partial_allowed"
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=sl.initializer.LHS(4, 4),
+        termination=max_gen(1),
+    )
+    with pytest.raises(ConfigurationError, match=r"complete-batch|partial"):
+        optimizer.create_runtime(seed=0)
+
+    factories = (
+        (Direct, lambda: Direct(algorithm=DE(RandomBase(), 1, Binomial(), F=0.5))),
+        (
+            IndividualBased,
+            lambda: individual_strategy(
+                problem,
+                algorithm=DE(RandomBase(), 1, Binomial(), F=0.5),
+                feedback=TrueOnly(),
+            ),
+        ),
+        (
+            PreSelection,
+            lambda: preselection_strategy(
+                problem,
+                algorithm=DE(RandomBase(), 1, Binomial(), F=0.5),
+                n_candidates=6,
+                n_select=2,
+            ),
+        ),
+        (
+            GenerationBased,
+            lambda: generation_strategy(
+                problem,
+                gen_ctrl=0,
+                manager=None,
+                acquisition=None,
+                algorithm=DE(RandomBase(), 1, Binomial(), F=0.5),
+            ),
+        ),
+    )
+    for expected_type, factory in factories:
+        strategy = factory()
+        assert isinstance(strategy, expected_type)
+        assert strategy.completion == "complete_batch"
+        optimizer = Optimizer(
+            problem,
+            strategy=strategy,
+            initializer=sl.initializer.LHS(6, 6),
+            termination=max_gen(2),
+        )
+        with checked_runtime(optimizer, seed=11) as runtime:
+            runtime.run()
+            observation = runtime.optimizer.observation
+            assert len(observation.population) == 6
+            assert np.isfinite(observation.population.get_array("f")).all()
+
+
+def test_pre_selection_refuses_candidates_above_known_population(
+    checked_runtime,
+) -> None:
+    from _support.problems import optional_constraint_sphere_problem
+    from _support.strategy_builders import rbf_surrogate_manager
+
+    from saealib.acquisition import MeanPrediction
+    from saealib.core import ProblemView
+    from saealib.diagnostics import Severity
+    from saealib.strategy import PreSelection
+
+    problem = optional_constraint_sphere_problem()
+    algorithm = DE(RandomBase(), 1, Binomial(), F=0.5)
+    strategy = PreSelection(
+        9,
+        2,
+        algorithm=algorithm,
+        surrogate_manager=rbf_surrogate_manager(),
+        acquisition=MeanPrediction(),
+    )
+    diagnostics = strategy.check_problem(ProblemView(problem), 8)
+    assert any(
+        item.severity is Severity.ERROR
+        and "n_candidates" in item.resolutions[0]
+        and "9" in item.message
+        and "8" in item.message
+        for item in diagnostics
+    )
+    assert not any(
+        item.severity is Severity.ERROR
+        for item in strategy.check_problem(ProblemView(problem), 9)
+    )
+
+    strategy = PreSelection(
+        6,
+        2,
+        algorithm=DE(RandomBase(), 1, Binomial(), F=0.5),
+        surrogate_manager=rbf_surrogate_manager(),
+        acquisition=MeanPrediction(),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=sl.initializer.LHS(8, 8),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=5, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(SetParameter("strategy", "n_candidates", 9))
+        with pytest.raises(sl.ReplacementRejectedError):
+            runtime.step()
+        assert runtime.optimizer.strategy.n_candidates == 6
+        runtime.step()
+
+
 def test_de_runtime_population_size_change_and_invalid_value(checked_runtime) -> None:
     problem = sphere_problem_bounded_by_five()
     de = DE(RandomBase(), 1, Binomial(), population_size=5)
@@ -1584,6 +1815,107 @@ def test_de_and_gde3_live_swaps_are_validated_atomically(
     )
     with pytest.raises(ConfigurationError):
         invalid_optimizer.create_runtime(seed=0)
+
+
+def test_custom_base_declares_minimum_population_and_check_problem_checks_it() -> None:
+    from saealib.core import ProblemView
+    from saealib.diagnostics import Severity
+
+    class LimitedBase(Base):
+        def __init__(self) -> None:
+            pass
+
+        def minimum_population(self, n_differences: int) -> int:
+            return 2 * int(n_differences) + 4
+
+        def donor(
+            self,
+            x,
+            target_indices,
+            F,  # noqa: N803
+            *,
+            ranking,
+            archive,
+            n_differences,
+            rng,
+        ):
+            del F, ranking, archive, n_differences, rng
+            return np.asarray(x[target_indices], dtype=float).copy()
+
+    assert RandomBase().minimum_population(2) == 6
+    assert BestBase().minimum_population(2) == 5
+    assert CurrentToBestBase().minimum_population(2) == 5
+    assert CurrentToPBestBase().minimum_population(2) == 5
+    assert CurrentToRandBase().minimum_population(1) == 4
+    with pytest.raises(ConfigurationError, match="at least 6"):
+        DE(LimitedBase(), 1, Binomial(), population_size=5)
+    accepted = DE(LimitedBase(), 1, Binomial(), population_size=6)
+    assert accepted.population_size == 6
+    checked = DE(LimitedBase(), 1, Binomial())
+    diagnostics = checked.check_problem(ProblemView(_sphere()), 5)
+    assert any(
+        item.severity is Severity.ERROR and "at least 6" in item.message
+        for item in diagnostics
+    )
+    assert not any(
+        item.severity is Severity.ERROR
+        for item in accepted.check_problem(ProblemView(_sphere()), 6)
+    )
+
+
+def test_gde3_replaced_parent_archive_records_only_strictly_dominated_parents() -> None:
+    from saealib.algorithm.de._replacement import (
+        DominanceReplacement,
+        _comparison_cache,
+        _recorded_strict_outcome,
+    )
+
+    problem = Problem(
+        lambda x: np.array([float(x[0] ** 2), float(x[1] ** 2)]),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+    parent_x = [[1.0, 1.0], [0.6, 0.6], [0.2, 0.2]]
+    parent_f = [[1.0, 1.0], [0.6, 0.6], [0.2, 0.2]]
+    child_x = [[0.5, 0.5], [0.2, 0.8], [0.5, 0.5]]
+    child_f = [[0.5, 0.5], [0.2, 0.8], [0.5, 0.5]]
+    gde = GDE3(F=0.5, crossover=Binomial(rate=0.9), replaced_archive=1.0)
+    population = _population(
+        problem,
+        parent_x,
+        parent_f,
+        template=gde,
+        ids=[1, 2, 3],
+    )
+    offspring = _population(
+        problem,
+        child_x,
+        child_f,
+        template=gde,
+        ids=[10, 11, 12],
+        target_idx=[0, 1, 2],
+        f_scale=[0.5, 0.5, 0.5],
+        cr=[0.9, 0.9, 0.9],
+    )
+    comparator = NSGA2()
+    with _comparison_cache():
+        replacement = DominanceReplacement().replace(
+            population,
+            offspring,
+            parent_indices=np.array([0, 1, 2]),
+            comparator=comparator,
+        )
+        assert len(replacement) == 4
+        assert _recorded_strict_outcome(offspring, 0, population, 0) is True
+        assert _recorded_strict_outcome(offspring, 1, population, 1) is False
+        assert _recorded_strict_outcome(offspring, 2, population, 2) is False
+    with standalone(gde, problem=problem, rng=np.random.default_rng(0)):
+        gde.tell(population, offspring, None, comparator=comparator)
+    assert len(gde._archive_x) == 1
+    np.testing.assert_allclose(gde._archive_x[0], [1.0, 1.0])
 
 
 def test_de_assembly_rejects_impossible_donor_counts_and_minimum_size() -> None:

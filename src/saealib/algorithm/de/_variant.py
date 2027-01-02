@@ -8,16 +8,12 @@ from saealib._argument_checks import _finite_min, _positive_int
 from saealib._component_names import _component_name
 from saealib.algorithm.de._base import Base, _checked_donor_requirements
 from saealib.algorithm.de._control import Control
+from saealib.algorithm.de._helpers import _checked_component, _supports_child_rate
 from saealib.component.base import Component
+from saealib.component.parameters import updates
 from saealib.crossover._crossover import Crossover
 from saealib.exceptions import ConfigurationError
 from saealib.registry import register
-
-
-def _supports_child_rate(crossover: Crossover) -> bool:
-    return callable(getattr(crossover, "_crossover_batch_with_rate", None)) or callable(
-        getattr(crossover, "crossover_batch_with_rate", None)
-    )
 
 
 def _checked_variant_configuration(
@@ -142,6 +138,19 @@ class Variant(Component):
         self.control = checked_control
         self.F = resolved_f
 
+    @updates("F")
+    def _change_f(self, F: float | None) -> None:  # noqa: N803
+        checked = None if F is None else _finite_min("F", F, 0.0)
+        if self.control is not None:
+            if checked is not None:
+                raise ConfigurationError(
+                    f"{_component_name(self)} cannot take both F and control: the "
+                    "control supplies the scale factor for each child"
+                )
+            self.F = None
+            return
+        self.F = 0.5 if checked is None else checked
+
     def check_problem(self, problem, population_size):
         """Validate the variant parts when preparation checks this component."""
         del problem, population_size
@@ -154,17 +163,6 @@ class Variant(Component):
             owner=_component_name(self),
         )
         return ()
-
-
-def _checked_component(component: object, role: str, *, owner: str) -> object:
-    from saealib.component.roles import roles_of
-
-    if not any(role_name.name == role for role_name in roles_of(type(component))):
-        raise ConfigurationError(
-            f"{_component_name(component)} cannot take the {role!r} position of "
-            f"{owner}: it does not carry the {role!r} role"
-        )
-    return component
 
 
 __all__ = ["Variant"]

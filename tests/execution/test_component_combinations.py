@@ -95,6 +95,7 @@ from saealib.survivor_selection import Truncation
 from saealib.transform import BoundsScaling, Log, StandardScaling
 
 DISCRETE = {"single_min_integer", "single_max_categorical"}
+DE_ALGORITHMS = {"de_random", "de_adaptive", "de_ensemble", "gde3"}
 UNCERTAINTY_ACQUISITIONS = {"ei", "lcb", "maxunc", "ehvi", "smsego", "parego"}
 MULTI_OBJECTIVE_ACQUISITIONS = {"ehvi", "smsego", "parego"}
 
@@ -154,8 +155,17 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
+        lambda c: c.get("algorithm") in DE_ALGORITHMS
+        and c.get("problem") == "single_max_categorical",
+        (
+            "differential_evolution.md: DE, EnsembleDE, and GDE3 refuse categorical "
+            "variables; ConfigurationError component_protocol_mismatch"
+        ),
+    ),
+    (
         lambda c: c.get("strategy") == "steady"
-        and c.get("algorithm") in {"pso", "pymoo_engine", "deap_strategy"},
+        and c.get("algorithm")
+        in {"pso", "pymoo_engine", "deap_strategy", *DE_ALGORITHMS},
         (
             "algorithm.md: one pending ask/row-updating algorithms cannot refill; "
             "ConfigurationError from SteadyState"
@@ -439,7 +449,8 @@ def _termination(case: CaseConfig) -> Any:
 
 
 def _make_initializer(case: CaseConfig) -> Any:
-    return build_initializer(case.initializer, 2)
+    size = 4 if case.algorithm in DE_ALGORITHMS else 2
+    return build_initializer(case.initializer, size)
 
 
 class _CountingSurrogate(Surrogate):

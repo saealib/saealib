@@ -34,6 +34,7 @@ from saealib.acquisition import (
 )
 from saealib.algorithm import (
     GA,
+    MOEAD,
     PSO,
     DeapGenerateUpdate,
     DuplicateElimination,
@@ -123,7 +124,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "SMSEGO",
         "WinRate",
     ),
-    "algorithm": ("DeapGenerateUpdate", "GA", "PSO", "Pymoo"),
+    "algorithm": ("DeapGenerateUpdate", "GA", "MOEAD", "PSO", "Pymoo"),
     "comparator": (
         "Decomposition",
         "NSGA2",
@@ -162,6 +163,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "Random",
         "Sobol",
     ),
+    "moead_variation": ("DifferentialVariation", "GeneticVariation"),
     "mutation": (
         "Deap",
         "Categorical",
@@ -255,6 +257,7 @@ def _iter_public_classes() -> set[type]:
     names: set[type] = set()
     for module_name in (
         "algorithm",
+        "algorithm.moead",
         "acquisition",
         "comparator",
         "comparator.constraint_rule",
@@ -466,6 +469,8 @@ ALGORITHM_NAMES = (
     "ga_discrete",
     "ga_deap_ops",
     "ga_pymoo_ops",
+    "moead_ga",
+    "moead_de",
     "pso",
     "pymoo_engine",
     "deap_strategy",
@@ -623,7 +628,34 @@ def make_problem(name: str, path: str) -> tuple[Problem, ProblemProfile]:
     return problem, profile
 
 
+def _moead_weights(problem: Problem) -> np.ndarray:
+    n_obj = problem.n_obj
+    return np.vstack(
+        [np.ones(n_obj, dtype=float) / n_obj, np.eye(n_obj, dtype=float)[0]]
+    )
+
+
 def build_algorithm(name: str, problem: Problem) -> Any:
+    if name in {"moead_ga", "moead_de"}:
+        weights = _moead_weights(problem)
+        if name == "moead_ga":
+            variation = _sl_algorithm.moead.GeneticVariation(
+                SBX(0.9, 15.0),
+                Polynomial(eta=20.0, prob_var=0.3),
+            )
+            return MOEAD(weights, variation, neighbours=2)
+        variation = _sl_algorithm.moead.DifferentialVariation(
+            Polynomial(eta=20.0, prob_var=0.3),
+            F=0.5,
+            CR=1.0,
+        )
+        return MOEAD(
+            weights,
+            variation,
+            neighbours=2,
+            mating_nearby=0.9,
+            max_replaced=2,
+        )
     if name == "deap_strategy":
         return DeapGenerateUpdate(_deap_strategy(problem.dim), allow_partial_tell=True)
     if name == "pymoo_engine":

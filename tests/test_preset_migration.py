@@ -39,7 +39,11 @@ def _old_registered_names() -> dict[str, str]:
     for old, new in _migration._OLD_TO_NEW.items():
         old_name = old.removeprefix("saealib.")
         new_name = new.removeprefix("saealib.")
-        if "." in old_name or new_name not in _registry._BUILTIN_REGISTRY:
+        if (
+            "." in old_name
+            or old_name not in _migration._OLD_REGISTERED_NAMES
+            or new_name not in _registry._BUILTIN_REGISTRY
+        ):
             continue
         pairs[old_name] = new_name
     return pairs
@@ -66,7 +70,15 @@ def _old_ga_document() -> dict:
 def test_old_registered_names_cover_the_current_builtin_registry() -> None:
     pairs = _old_registered_names()
     assert len(pairs) == 62
-    assert set(pairs.values()) == set(_registry._BUILTIN_REGISTRY)
+    added = {
+        "algorithm.MOEAD",
+        "algorithm.moead.DifferentialVariation",
+        "algorithm.moead.GeneticVariation",
+        "decomposition.PBI",
+        "decomposition.Tchebycheff",
+        "decomposition.WeightedSum",
+    }
+    assert set(pairs.values()) == set(_registry._BUILTIN_REGISTRY) - added
     assert frozenset(pairs) == _migration._OLD_REGISTERED_NAMES
 
 

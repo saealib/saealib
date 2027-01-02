@@ -65,6 +65,7 @@ from saealib.surrogate import Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
 
 DISCRETE = {"single_min_integer", "single_max_categorical"}
+MOEAD_ALGORITHMS = {"moead_ga", "moead_de"}
 UNCERTAINTY_ACQUISITIONS = {"ei", "lcb", "maxunc", "ehvi", "smsego", "parego"}
 MULTI_OBJECTIVE_ACQUISITIONS = {"ehvi", "smsego", "parego"}
 
@@ -124,8 +125,18 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
+        lambda c: c.get("algorithm") in MOEAD_ALGORITHMS
+        and c.get("problem") is not None
+        and _n_obj(c["problem"]) < 2,
+        (
+            "algorithm.md: MOEA/D needs at least two objectives; "
+            "ConfigurationError component_protocol_mismatch"
+        ),
+    ),
+    (
         lambda c: c.get("strategy") == "steady"
-        and c.get("algorithm") in {"pso", "pymoo_engine", "deap_strategy"},
+        and c.get("algorithm")
+        in {"pso", "pymoo_engine", "deap_strategy", *MOEAD_ALGORITHMS},
         (
             "algorithm.md: one pending ask/row-updating algorithms cannot refill; "
             "ConfigurationError from SteadyState"

@@ -466,7 +466,13 @@ def test_old_public_names_live_only_in_the_migration_module():
         if set(scopes) == {"problem"}
     }
     generic_member_names = {"channel", "channels"} & member_names
-    for old in member_names - generic_member_names - problem_member_names:
+    # Current public modules and live member names cannot be treated as retired
+    # strings when bare words are scanned across the source tree.
+    live_member_names = set(saealib._SUBPACKAGES) | {"eps_cv", "surrogate_manager"}
+    retired_member_names = (
+        member_names - generic_member_names - problem_member_names - live_member_names
+    )
+    for old in retired_member_names:
         table[old] = "renamed member"
     assert table
     assert all(old != new for old, new in table.items())

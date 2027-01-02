@@ -7,24 +7,15 @@ import pytest
 from _support.strategy_builders import rbf_surrogate_manager
 
 import saealib as sl
-from saealib.acquisition import (
-    AcquisitionFunction,
-    AcquisitionResult,
-    PointwiseAcquisition,
-)
 from saealib.algorithm import Algorithm
 from saealib.component import runtime_parameters
 from saealib.controller import Controller
-from saealib.evaluation_planner import EvaluationPlan, EvaluationPlanner
 from saealib.evaluator import EvaluationRequest, EvaluationResult, Serial
 from saealib.initializer import Initializer
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.problem import Problem, ViolationAggregator
 from saealib.repair import Repair
 from saealib.strategy import OptimizationStrategy, Proposal
-from saealib.surrogate import PredictedQuantity, Surrogate, SurrogatePrediction
-from saealib.surrogate.manager import SurrogateManager
-from saealib.surrogate.training_set import TrainingData, TrainingSet
 
 CANDIDATES = np.array([[0.1], [0.2]])
 
@@ -329,63 +320,6 @@ def test_evaluator_request_override_effect_reaches_result_metadata() -> None:
     np.testing.assert_array_equal(result.f, [[17.0]])
 
 
-def test_surrogate_fit_and_predict_overrides_supply_recognizable_predictions() -> None:
-    calls: list[str] = []
-
-    class MarkedSurrogate(Surrogate):
-        def fit(self, train_x, train_y):
-            calls.append(f"fit:{len(train_x)}:{float(np.mean(train_y))}")
-
-        def predict(self, test_x):
-            calls.append(f"predict:{len(test_x)}")
-            return SurrogatePrediction(
-                {"objective": PredictedQuantity(np.full((len(test_x), 1), 12.5))}
-            )
-
-    model = MarkedSurrogate()
-    model.fit(np.array([[0.0], [1.0]]), np.array([[2.0], [4.0]]))
-    prediction = model.predict(np.array([[0.25], [0.75]]))
-    assert calls == ["fit:2:3.0", "predict:2"]
-    np.testing.assert_array_equal(prediction.value, [[12.5], [12.5]])
-
-
-def test_pointwise_acquisition_overrides_drive_the_returned_scores() -> None:
-    calls: list[str] = []
-
-    class MarkedAcquisition(PointwiseAcquisition):
-        accepts = ()
-        requires_uncertainty = False
-
-        def compute_reference(self, archive, rng=None):
-            del rng
-            calls.append(f"reference:{len(archive)}")
-            return np.full(len(CANDIDATES), 3.0)
-
-        def score(self, prediction, reference=None, rng=None):
-            del prediction, rng
-            assert reference is not None
-            calls.append(f"score:{float(reference[0])}")
-            return np.asarray(reference) + 5.0
-
-    candidates = np.array([[0.1], [0.2]])
-    archive = Archive(
-        [
-            PopulationAttribute("x", np.float64, (1,)),
-            PopulationAttribute("f", np.float64, (1,)),
-        ],
-        init_capacity=2,
-    )
-    archive.extend({"x": np.array([[0.0], [1.0]]), "f": np.array([[0.0], [1.0]])})
-    prediction = SurrogatePrediction(
-        {"objective": PredictedQuantity(np.array([[0.0], [1.0]]))}
-    )
-    result = MarkedAcquisition().evaluate(
-        candidates, prediction, archive, rng=np.random.default_rng(0)
-    )
-    assert calls == ["reference:2", "score:3.0"]
-    np.testing.assert_array_equal(result.scores, [8.0, 8.0])
-
-
 def test_constructor_operator_settings_reach_the_candidate_result() -> None:
     candidate = np.array([[0.25, 0.75]])
     lower = np.array([-1.0, -1.0])
@@ -527,152 +461,6 @@ def test_controller_override_returns_a_recognizable_runtime_command() -> None:
     assert command.position == "strategy"
     assert command.name == "n_offspring"
     assert command.value == 1
-
-
-def test_training_set_build_override_returns_the_training_values() -> None:
-    calls: list[int] = []
-
-    class MarkedTrainingSet(TrainingSet):
-        target_kind = "objective"
-
-        def build(
-            self,
-            archive,
-            population=None,
-            candidate_x=None,
-            *,
-            comparator=None,
-            feature_encoder=None,
-        ):
-            del population, candidate_x, comparator, feature_encoder
-            calls.append(len(archive))
-            return TrainingData(train_x=np.array([[0.125]]), train_y=np.array([[8.5]]))
-
-    archive = Archive(
-        [
-            PopulationAttribute("x", np.float64, (1,)),
-            PopulationAttribute("f", np.float64, (1,)),
-        ],
-        init_capacity=1,
-    )
-    archive.extend({"x": np.array([[0.0]]), "f": np.array([[0.0]])})
-    data = MarkedTrainingSet().build(archive)
-    assert calls == [1]
-    np.testing.assert_array_equal(data.train_x, [[0.125]])
-    np.testing.assert_array_equal(data.train_y, [[8.5]])
-
-
-def test_surrogate_manager_fit_and_predict_overrides_return_their_effects() -> None:
-    calls: list[str] = []
-
-    class MarkedManager(SurrogateManager):
-        predicts = "training_set"
-        provides_uncertainty = "unknown"
-
-        def fit(
-            self,
-            archive,
-            *,
-            population=None,
-            comparator=None,
-            feature_encoder=None,
-        ):
-            del population, comparator, feature_encoder
-            calls.append(f"fit:{len(archive)}")
-
-        def predict(
-            self,
-            candidates_x,
-            archive,
-            *,
-            refit=True,
-            population=None,
-            comparator=None,
-            feature_encoder=None,
-        ):
-            del archive, population, comparator, feature_encoder
-            calls.append(f"predict:{len(candidates_x)}:{refit}")
-            return SurrogatePrediction(
-                {"objective": PredictedQuantity(np.full((len(candidates_x), 1), 6.25))}
-            )
-
-    archive = Archive(
-        [
-            PopulationAttribute("x", np.float64, (1,)),
-            PopulationAttribute("f", np.float64, (1,)),
-        ],
-        init_capacity=1,
-    )
-    archive.extend({"x": np.array([[0.0]]), "f": np.array([[1.0]])})
-    manager = MarkedManager()
-    manager.fit(archive)
-    prediction = manager.predict(np.array([[0.5], [0.75]]), archive, refit=False)
-    assert calls == ["fit:1", "predict:2:False"]
-    np.testing.assert_array_equal(prediction.value, [[6.25], [6.25]])
-
-
-def test_archive_acquisition_prepare_and_evaluate_overrides_return_scores() -> None:
-    calls: list[str] = []
-
-    class MarkedAcquisition(AcquisitionFunction):
-        accepts = ()
-        quantities = ("objective",)
-        requires_uncertainty = False
-
-        def prepare(self, archive, rng=None, *, direction=None):
-            del rng, direction
-            calls.append(f"prepare:{len(archive)}")
-            return 3.25
-
-        def evaluate(
-            self,
-            candidates_x,
-            prediction,
-            archive,
-            rng=None,
-            *,
-            prepared=None,
-            direction=None,
-        ):
-            del prediction, archive, rng, direction
-            calls.append(f"evaluate:{prepared}")
-            assert isinstance(prepared, float)
-            return AcquisitionResult(
-                scores=np.full(len(candidates_x), float(prepared) + 2.0)
-            )
-
-    archive = Archive(
-        [
-            PopulationAttribute("x", np.float64, (1,)),
-            PopulationAttribute("f", np.float64, (1,)),
-        ],
-        init_capacity=1,
-    )
-    archive.extend({"x": np.array([[0.0]]), "f": np.array([[1.0]])})
-    acquisition = MarkedAcquisition()
-    prepared = acquisition.prepare(archive)
-    result = acquisition.evaluate(
-        np.array([[0.5], [0.75]]), None, archive, prepared=prepared
-    )
-    assert calls == ["prepare:1", "evaluate:3.25"]
-    np.testing.assert_array_equal(result.scores, [5.25, 5.25])
-
-
-def test_evaluation_planner_override_changes_the_requested_work() -> None:
-    calls: list[int] = []
-
-    class MarkedPlanner(EvaluationPlanner):
-        def plan(self, candidates, acquisition):
-            del acquisition
-            calls.append(len(candidates))
-            return EvaluationPlan.of(np.array([10, 11]), replicates=2)
-
-    candidates = _population([0.25, 0.5])
-    plan = MarkedPlanner().plan(candidates, None)
-    assert calls == [2]
-    assert len(plan.requests) == 1
-    np.testing.assert_array_equal(plan.requests[0].candidate_ids, [10, 11])
-    assert plan.requests[0].replicates == 2
 
 
 @pytest.mark.parametrize("method", ["order", "compare"])

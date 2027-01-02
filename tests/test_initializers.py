@@ -695,6 +695,63 @@ def test_an_initializer_inheriting_the_removed_hook_from_a_later_base_is_guided(
     assert "initial_candidates(population, archive, *, limit)" in message
 
 
+@pytest.mark.parametrize(
+    "initializer_class",
+    [Genome, LHS, Random, Sobol],
+    ids=["genome", "lhs", "random", "sobol"],
+)
+def test_a_bundled_initializer_subclass_with_an_unrelated_initialize_helper_runs(
+    checked_runtime, initializer_class
+) -> None:
+    class WithHelper(initializer_class):
+        def initialize(self):
+            self.ready = True
+
+    optimizer = Optimizer(
+        _make_problem(),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=WithHelper(2, 2, seed=0),
+        termination=max_fe(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 2
+
+
+@pytest.mark.parametrize("with_helper", [False, True], ids=["plain", "helper"])
+def test_an_initializer_without_initial_candidates_names_the_missing_method(
+    checked_runtime, with_helper: bool
+) -> None:
+    if with_helper:
+
+        class Missing(Initializer):
+            def initialize(self):
+                self.ready = True
+
+    else:
+
+        class Missing(Initializer):
+            pass
+
+    optimizer = Optimizer(
+        _unbounded_problem(),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=Missing(),
+        termination=max_fe(2),
+    )
+    with (
+        pytest.raises(NotImplementedError) as raised,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    message = str(raised.value)
+    assert (
+        "Missing must implement initial_candidates(population, archive, *, limit) "
+        "-> Population" in message
+    )
+    assert "removed 0.1.0" not in message
+
+
 def test_a_custom_initializer_that_does_not_sample_bounds_keeps_working(
     checked_runtime,
 ) -> None:

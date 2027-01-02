@@ -119,3 +119,18 @@ def test_resume_cli_exits_nonzero_with_message_on_stderr(tmp_path):
     assert "saealib resume" in completed.stderr
     assert MESSAGE in completed.stderr
     assert list(tmp_path.iterdir()) == []
+
+
+def test_cli_help_hides_resume(tmp_path):
+    completed = subprocess.run(
+        [sys.executable, "-m", "saealib.experiment._cli", "--help"],
+        check=False,
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+
+    assert completed.returncode == 0
+    assert "run" in completed.stdout
+    assert "resume" not in completed.stdout
+    assert completed.stderr == ""

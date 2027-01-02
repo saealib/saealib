@@ -94,12 +94,18 @@ _SAVED_PRESETS = Path(__file__).parent / "fixtures" / "saved_presets"
 def test_saved_experiment_config_loads_preset_and_runs(tmp_path, monkeypatch):
     config = ExperimentConfig.from_yaml(_SAVED_PRESETS / "experiment_config.yaml")
 
-    assert config.record == ("summary", "evaluation")
-    assert config.termination == {"max_fe": 8}
+    assert config.problems == ((_SAVED_PRESETS / "sphere_problem.py").resolve(),)
+    assert config.algorithms[0].name == "ga_typed"
     assert (
         config.algorithms[0].preset
         == (_SAVED_PRESETS / "ga_typed_operators.yaml").resolve()
     )
+    assert config.seeds == (0,)
+    assert config.output_dir == (_SAVED_PRESETS / "experiment_output").resolve()
+    assert config.n_workers == 1
+    assert config.record == ("summary", "evaluation")
+    assert config.result_format == "csv"
+    assert config.termination == {"max_fe": 8}
     with checked_public_entry(monkeypatch):
         results = ExperimentRunner(replace(config, output_dir=tmp_path / "out")).run()
         generated = ExperimentRunner(

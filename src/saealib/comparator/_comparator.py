@@ -362,6 +362,7 @@ class Comparator(_Directed, Component, ABC):
 
     aligns_population_to_reference_points: bool = False
     accepts_extra_values: bool = False
+    _saealib_member_scope = "comparator"
     _always_apply_parameter_writes: bool = True
     _volatile_key_attributes: frozenset[str] = frozenset()
 

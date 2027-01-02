@@ -31,11 +31,80 @@ _MEMBER_RENAMES: dict[str, dict[str, _Rename]] = {
             "feedback",
             frozenset({"read", "write", "declare", "keyword", "parameter"}),
         ),
+        "optimizer": _Rename(
+            "Optimizer(problem, strategy=...(... feedback=...)) or "
+            "runtime.request(ReplaceComponent('strategy.feedback', ...))",
+            frozenset({"read", "write"}),
+        ),
         "saved_document": _Rename("feedback", frozenset({"key"})),
     },
     "history_channels": {
         "record_option": _Rename("record", frozenset({"read", "keyword"})),
+        "optimizer": _Rename(
+            "Optimizer.create_runtime(record=...) or minimize(..., record=...)",
+            frozenset({"read", "write"}),
+        ),
         "saved_document": _Rename("record", frozenset({"key"})),
+    },
+    "algorithm": {
+        "optimizer": _Rename(
+            "Optimizer(problem, algorithm=...) or "
+            "runtime.request(ReplaceComponent('strategy.algorithm', ...))",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "evaluation_planner": {
+        "optimizer": _Rename(
+            "Optimizer(problem, strategy=...(... evaluation_planner=...)) or "
+            "runtime.request(ReplaceComponent('strategy.evaluation_planner', ...))",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "acquisition": {
+        "optimizer": _Rename(
+            "Optimizer(problem, acquisition=...) or "
+            "runtime.request(ReplaceComponent('strategy.acquisition', ...))",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "surrogate_manager": {
+        "optimizer": _Rename(
+            "Optimizer(problem, surrogate=...) or "
+            "runtime.request(ReplaceComponent('strategy.surrogate_manager', ...))",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "surrogate": {
+        "optimizer": _Rename(
+            "Optimizer(problem, surrogate=...) or "
+            "runtime.request(ReplaceComponent('strategy.surrogate_manager', ...))",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "evaluator": {
+        "optimizer": _Rename(
+            "Optimizer.create_runtime(evaluator=...) or minimize(..., evaluator=...)",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "async_evaluation_scheduler": {
+        "optimizer": _Rename(
+            "Optimizer.create_runtime(evaluator=evaluator.Async(...)) with "
+            "strategy.SteadyState",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "cbmanager": {
+        "optimizer": _Rename(
+            "runtime.callbacks (register handlers on Runtime.callbacks)",
+            frozenset({"read", "write"}),
+        ),
+    },
+    "instance_name": {
+        "optimizer": _Rename(
+            "remove instance_name; a run has no instance name",
+            frozenset({"read", "write"}),
+        ),
     },
     "channels": {
         "acquisition": _Rename(
@@ -93,6 +162,11 @@ _MEMBER_RENAMES: dict[str, dict[str, _Rename]] = {
             "comparator rule of Optimizer(problem, comparator=...), or register "
             "controller.EpsilonSchedule with Runtime.add_controller()",
             frozenset({"read", "write", "keyword", "parameter"}),
+        ),
+        "comparator": _Rename(
+            "comparator.constraint_rule.FeasibilityFirst(eps_cv=...), or "
+            "controller.EpsilonSchedule with Runtime.add_controller()",
+            frozenset({"read", "write"}),
         ),
     },
     "eps_obj": {

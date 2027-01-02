@@ -7,15 +7,20 @@ from typing import Any
 import numpy as np
 import pytest
 
+from saealib import Optimizer
 from saealib._deprecation import (
     _stacklevel_outside_package,
     deprecated_argument_alias,
     deprecated_function,
     warn_deprecated,
 )
-from saealib.exceptions import ValidationError
+from saealib.comparator import SingleObjective
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.initializer import LHS
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.strategy import Direct
+from saealib.termination import max_fe
 
 
 def test_warn_deprecated_includes_release_and_replacement() -> None:
@@ -280,3 +285,144 @@ def test_removed_problem_guidance_names_resolve_in_current_api() -> None:
     assert {"repair", "violation_aggregator", "comparator"} <= set(
         inspect.signature(sl.Optimizer).parameters
     )
+
+
+@pytest.fixture
+def removable_optimizer() -> Optimizer:
+    return Optimizer(
+        Problem(
+            lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0],
+            ub=[1.0],
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("attribute", "expected"),
+    [
+        ("algorithm", ("Optimizer(problem, algorithm=...)", "strategy.algorithm")),
+        (
+            "evaluation_planner",
+            (
+                "evaluation_planner",
+                "ReplaceComponent('strategy.evaluation_planner', ...)",
+            ),
+        ),
+        (
+            "feedback_builder",
+            ("feedback", "ReplaceComponent('strategy.feedback', ...)"),
+        ),
+        (
+            "acquisition",
+            ("acquisition", "ReplaceComponent('strategy.acquisition', ...)"),
+        ),
+        (
+            "surrogate_manager",
+            (
+                "Optimizer(problem, surrogate=...)",
+                "ReplaceComponent('strategy.surrogate_manager', ...)",
+            ),
+        ),
+        (
+            "evaluator",
+            ("create_runtime(evaluator=...)", "minimize(..., evaluator=...)"),
+        ),
+        ("history_channels", ("create_runtime(record=...)", "record")),
+        (
+            "async_evaluation_scheduler",
+            ("evaluator.Async", "strategy.SteadyState"),
+        ),
+        ("cbmanager", ("Runtime.callbacks",)),
+        ("instance_name", ("remove instance_name",)),
+        (
+            "surrogate",
+            (
+                "Optimizer(problem, surrogate=...)",
+                "ReplaceComponent('strategy.surrogate_manager', ...)",
+            ),
+        ),
+    ],
+)
+def test_removed_optimizer_attributes_refuse_assignment_with_current_guidance(
+    removable_optimizer: Optimizer, attribute: str, expected: tuple[str, ...]
+) -> None:
+    with pytest.raises(ConfigurationError) as assigned:
+        setattr(removable_optimizer, attribute, object())
+    assert assigned.value.code == "unknown_declared_value"
+    message = str(assigned.value)
+    assert attribute in message
+    for fragment in expected:
+        assert fragment in message
+    assert attribute not in dir(removable_optimizer)
+    assert attribute not in vars(removable_optimizer)
+    assert not hasattr(removable_optimizer, attribute)
+    assert attribute not in dir(Optimizer)
+    assert not hasattr(Optimizer, attribute)
+    with pytest.raises(AttributeError) as read:
+        getattr(removable_optimizer, attribute)
+    assert attribute in str(read.value)
+    for fragment in expected:
+        assert fragment in str(read.value)
+
+
+def test_removed_optimizer_attribute_assignment_is_refused_on_subclasses() -> None:
+    class DerivedOptimizer(Optimizer):
+        pass
+
+    optimizer = DerivedOptimizer(
+        Problem(
+            lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0],
+            ub=[1.0],
+        )
+    )
+    with pytest.raises(ConfigurationError) as assigned:
+        optimizer.algorithm = object()
+    assert "algorithm" in str(assigned.value)
+    assert "strategy.algorithm" in str(assigned.value)
+
+
+def test_optimizer_keeps_working_child_attribute_assignments(
+    removable_optimizer: Optimizer,
+) -> None:
+    strategy = Direct(2)
+    comparator = SingleObjective()
+    termination = max_fe(3)
+    initializer = LHS(2, 2, seed=0)
+
+    removable_optimizer.strategy = strategy
+    removable_optimizer.comparator = comparator
+    removable_optimizer.termination = termination
+    removable_optimizer.initializer = initializer
+
+    assert removable_optimizer.strategy is strategy
+    assert removable_optimizer.comparator is comparator
+    assert removable_optimizer.termination is termination
+    assert removable_optimizer.initializer is initializer
+
+
+def test_removed_comparator_eps_cv_assignment_guides_to_constraint_rule() -> None:
+    comparator = SingleObjective()
+    with pytest.raises(ConfigurationError) as assigned:
+        comparator.eps_cv = 0.5
+    assert assigned.value.code == "unknown_declared_value"
+    message = str(assigned.value)
+    assert "eps_cv" in message
+    assert "comparator.constraint_rule.FeasibilityFirst(eps_cv=...)" in message
+    assert "controller.EpsilonSchedule" in message
+    assert "eps_cv" not in dir(comparator)
+    assert "eps_cv" not in vars(comparator)
+    assert not hasattr(comparator, "eps_cv")
+    with pytest.raises(AttributeError) as read:
+        getattr(comparator, "eps_cv")
+    assert "eps_cv" in str(read.value)
+    assert "comparator.constraint_rule.FeasibilityFirst" in str(read.value)
+    comparator.constraint_rule.eps_cv = 0.25
+    assert comparator.constraint_rule.eps_cv == 0.25

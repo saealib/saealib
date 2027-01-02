@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import TYPE_CHECKING, Any
 
 from saealib.component.base import Component
@@ -25,6 +26,32 @@ def _removed_initialize_message(cls: type) -> str:
         "initializer hook; implement initial_candidates(population, "
         "archive, *, limit) -> Population instead"
     )
+
+
+def _is_removed_initialize_hook(function: Any) -> bool:
+    try:
+        parameters = list(inspect.signature(function).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    if len(parameters) != 3 or parameters[0].name != "self":
+        return False
+    if any(
+        parameter.kind
+        not in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        )
+        for parameter in parameters
+    ):
+        return False
+    return [parameter.name for parameter in parameters[1:]] == ["provider", "problem"]
+
+
+def _first_initialize(cls: type) -> Any | None:
+    for base in cls.__mro__:
+        if "initialize" in base.__dict__:
+            return base.__dict__["initialize"]
+    return None
 
 
 def _initialize_hook_removed(
@@ -55,6 +82,8 @@ class Initializer(Component):
             None,
         )
         if initialize_at is None:
+            return
+        if not _is_removed_initialize_hook(mro[initialize_at].__dict__["initialize"]):
             return
         candidates_at = next(
             index
@@ -90,7 +119,8 @@ class Initializer(Component):
             ``Repeated`` planner.
         """
         cls = type(self)
-        if any("initialize" in base.__dict__ for base in cls.__mro__):
+        initialize = _first_initialize(cls)
+        if initialize is not None and _is_removed_initialize_hook(initialize):
             raise NotImplementedError(_removed_initialize_message(cls))
         raise NotImplementedError(
             f"{cls.__name__} must implement initial_candidates(population, "

@@ -248,6 +248,7 @@ class Optimizer(Component):
     """
 
     _required_children: ClassVar[tuple[str, ...]] = ("strategy",)
+    _saealib_member_scope = "optimizer"
     reads = ("progress.step",)
     #: The slots that take one component and no container of components.
     _single_children: ClassVar[tuple[str, ...]] = (

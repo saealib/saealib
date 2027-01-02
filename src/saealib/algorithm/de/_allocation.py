@@ -219,7 +219,9 @@ class CoDEAllocation(Allocation):
     For ``n`` parent rows and ``k`` variants the allocation returns ``n * k``
     pairs: variant ``0`` for all parents, then variant ``1`` for all parents,
     and so on.  Learning is a no-op because every variant is tried for every
-    parent.
+    parent.  Attach :class:`~saealib.algorithm.de.CoDEControl` to each variant
+    to draw the paper's random parameter pairing; user-provided variants keep
+    their own bases, crossovers, and controls unchanged.
     """
 
     def __init__(self) -> None:
@@ -319,13 +321,25 @@ class SaDEAllocation(Allocation):
         *,
         rng: np.random.Generator,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Assign one variant to each parent from the current probabilities."""
+        """Assign one variant to each parent with stochastic universal selection."""
         count = _positive_int("population_size", population_size)
         variants = _positive_int("n_variants", n_variants)
         probabilities = self._initial_probabilities(variants)
-        choices = np.asarray(
-            rng.choice(variants, count, p=probabilities), dtype=np.intp
-        )
+        start = np.asarray(rng.random(), dtype=float)
+        if (
+            start.ndim != 0
+            or not np.isfinite(float(start))
+            or float(start) < 0.0
+            or float(start) >= 1.0
+        ):
+            raise ValidationError(
+                "the random generator returned an invalid selection pointer"
+            )
+        points = (float(start) + np.arange(count, dtype=float)) / float(count)
+        cumulative = np.cumsum(probabilities)
+        cumulative[-1] = 1.0
+        choices = np.searchsorted(cumulative, points, side="right")
+        choices = np.minimum(choices, variants - 1).astype(np.intp)
         if choices.shape != (count,):
             raise ValidationError(
                 "the random generator returned an unexpected number of variants"

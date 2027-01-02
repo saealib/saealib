@@ -40,6 +40,8 @@ related_layers: [layer3]
    saealib.algorithm.de.BestBase
    saealib.algorithm.de.CurrentToBestBase
    saealib.algorithm.de.CurrentToPBestBase
+   saealib.algorithm.de.CurrentToRandBase
+   saealib.algorithm.de.RandomToBestBase
    saealib.algorithm.de.Replacement
    saealib.algorithm.de.OneToOneReplacement
    saealib.algorithm.de.DominanceReplacement
@@ -49,6 +51,8 @@ related_layers: [layer3]
    saealib.algorithm.de.JDEControl
    saealib.algorithm.de.JADEControl
    saealib.algorithm.de.SHADEControl
+   saealib.algorithm.de.CoDEControl
+   saealib.algorithm.de.SaDEControl
    saealib.algorithm.de.Allocation
    saealib.algorithm.de.CoDEAllocation
    saealib.algorithm.de.SaDEAllocation

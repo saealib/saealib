@@ -10,12 +10,16 @@ from saealib.algorithm.de._base import (
     BestBase,
     CurrentToBestBase,
     CurrentToPBestBase,
+    CurrentToRandBase,
     RandomBase,
+    RandomToBestBase,
 )
 from saealib.algorithm.de._control import (
+    CoDEControl,
     Control,
     JADEControl,
     JDEControl,
+    SaDEControl,
     SHADEControl,
 )
 from saealib.algorithm.de._mutant_repair import (
@@ -34,9 +38,11 @@ __all__ = [
     "Base",
     "BestBase",
     "CoDEAllocation",
+    "CoDEControl",
     "Control",
     "CurrentToBestBase",
     "CurrentToPBestBase",
+    "CurrentToRandBase",
     "DominanceReplacement",
     "JADEControl",
     "JDEControl",
@@ -44,9 +50,11 @@ __all__ = [
     "MutantRepair",
     "OneToOneReplacement",
     "RandomBase",
+    "RandomToBestBase",
     "Replacement",
     "SHADEControl",
     "SaDEAllocation",
+    "SaDEControl",
     "Variant",
 ]
 

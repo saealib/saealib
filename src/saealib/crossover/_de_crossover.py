@@ -179,4 +179,47 @@ class Exponential(Crossover):
         )
 
 
-__all__ = ["Binomial", "Exponential"]
+@register("crossover.NoCrossover")
+class NoCrossover(Crossover):
+    """Return the donor unchanged without consuming random material.
+
+    Trial-generation strategies that combine the target and donor inside their
+    base policy, such as current-to-rand, use this pass-through crossover.
+    It accepts a per-child rate so that parameter controls can be attached, but
+    the rate is ignored.
+    """
+
+    n_children = 1
+    _representation_requirement = RepresentationSpec(kind="vector")
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    def _crossover_batch_with_rate(
+        self,
+        parents_batch: np.ndarray,
+        rate: object,
+        bounds: tuple[np.ndarray, np.ndarray] | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        del rate, bounds, rng
+        parents = np.asarray(parents_batch, dtype=float)
+        if parents.ndim != 3 or parents.shape[1] != 2:
+            raise ValidationError(
+                "NoCrossover expects parents_batch with shape (n, 2, dim)"
+            )
+        return parents[:, 1:2, :].copy()
+
+    def crossover_batch(
+        self,
+        parents_batch: np.ndarray,
+        bounds: tuple[np.ndarray, np.ndarray] | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """Return the donor parent as the child."""
+        return self._crossover_batch_with_rate(
+            parents_batch, _DEFAULT_RATE, bounds, rng
+        )
+
+
+__all__ = ["Binomial", "Exponential", "NoCrossover"]

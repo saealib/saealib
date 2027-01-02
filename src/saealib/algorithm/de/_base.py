@@ -295,10 +295,19 @@ class RandomBase(Base):
 
     Every target draws all base and difference rows as distinct population rows
     different from the target.
+
+    Parameters
+    ----------
+    first_scale_random : bool, optional
+        When true, scale the first difference pair by an independent uniform
+        draw from ``[0, 1]`` for each target and scale remaining pairs by ``F``.
+        Default is ``False``.
     """
 
-    def __init__(self) -> None:
-        pass
+    def __init__(self, first_scale_random: bool = False) -> None:
+        self.first_scale_random = _checked_bool(
+            "first_scale_random", first_scale_random
+        )
 
     def donor(
         self,
@@ -316,11 +325,128 @@ class RandomBase(Base):
         values = np.asarray(x, dtype=float)
         targets = np.asarray(target_indices, dtype=np.intp)
         scale = _checked_scale(F, len(targets))
+        if self.first_scale_random:
+            first_scales = np.asarray(rng.random(len(targets)), dtype=float)
+            if (
+                first_scales.shape != (len(targets),)
+                or not np.all(np.isfinite(first_scales))
+                or np.any(first_scales < 0.0)
+                or np.any(first_scales > 1.0)
+            ):
+                raise ValidationError(
+                    "the random generator returned an invalid first difference scale"
+                )
+        else:
+            first_scales = None
+        count = 2 * int(n_differences) + 1
+        drawn = _distinct_indices(rng, len(values), targets, count)
+        base = values[drawn[:, 0]]
+        if first_scales is None:
+            differences = _difference_sum(values, drawn[:, 1:], int(n_differences))
+            return base + scale[:, np.newaxis] * differences
+        if int(n_differences) < 1:
+            raise ValidationError(
+                "random first difference scaling needs at least one difference pair"
+            )
+        first_pair = values[drawn[:, 1]] - values[drawn[:, 2]]
+        differences = first_scales[:, np.newaxis] * first_pair
+        if int(n_differences) > 1:
+            differences += scale[:, np.newaxis] * _difference_sum(
+                values, drawn[:, 3:], int(n_differences) - 1
+            )
+        return base + differences
+
+
+@register("algorithm.de.RandomToBestBase")
+class RandomToBestBase(Base):
+    """Random-to-best donor ``x_r0 + F * (x_best - x_r0 + sum(x_r1 - x_r2))``.
+
+    Every target draws the base row and every difference row as distinct
+    population rows different from the target.  The best row comes from the
+    population ranking.
+    """
+
+    def __init__(self) -> None:
+        pass
+
+    def donor(
+        self,
+        x: np.ndarray,
+        target_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        *,
+        ranking: np.ndarray,
+        archive: np.ndarray,
+        n_differences: int,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Return random-to-best donors for the target rows."""
+        del archive
+        values = np.asarray(x, dtype=float)
+        targets = np.asarray(target_indices, dtype=np.intp)
+        scale = _checked_scale(F, len(targets))
+        order = _ranking_array(ranking, len(values))
         count = 2 * int(n_differences) + 1
         drawn = _distinct_indices(rng, len(values), targets, count)
         base = values[drawn[:, 0]]
         differences = _difference_sum(values, drawn[:, 1:], int(n_differences))
-        return base + scale[:, np.newaxis] * differences
+        best = values[order[0]]
+        return base + scale[:, np.newaxis] * (best - base + differences)
+
+
+@register("algorithm.de.CurrentToRandBase")
+class CurrentToRandBase(Base):
+    """Current-to-random donor ``x_i + K * (x_r1 - x_i) + F * sum(x_r2 - x_r3)``.
+
+    ``K`` is drawn uniformly from ``[0, 1]`` for each target.  The strategy has
+    one difference pair; pair it with :class:`~saealib.crossover.NoCrossover`.
+    """
+
+    def __init__(self) -> None:
+        pass
+
+    def donor(
+        self,
+        x: np.ndarray,
+        target_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        *,
+        ranking: np.ndarray,
+        archive: np.ndarray,
+        n_differences: int,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Return current-to-random trial vectors for the target rows."""
+        del ranking, archive
+        if int(n_differences) != 1:
+            raise ValidationError("current-to-rand needs exactly one difference pair")
+        values = np.asarray(x, dtype=float)
+        targets = np.asarray(target_indices, dtype=np.intp)
+        if targets.ndim != 1:
+            raise ValidationError("target_indices must be one-dimensional")
+        size = _checked_population_size(len(values))
+        if len(targets) and (targets.min() < 0 or targets.max() >= size):
+            raise ValidationError(f"target_indices must lie in [0, {size})")
+        scale = _checked_scale(F, len(targets))
+        mixing = np.asarray(rng.random(len(targets)), dtype=float)
+        if (
+            mixing.shape != (len(targets),)
+            or not np.all(np.isfinite(mixing))
+            or np.any(mixing < 0.0)
+            or np.any(mixing > 1.0)
+        ):
+            raise ValidationError(
+                "the random generator returned an invalid mixing coefficient"
+            )
+        drawn = _distinct_indices(rng, size, targets, 3)
+        current = values[targets]
+        random_base = values[drawn[:, 0]]
+        difference = values[drawn[:, 1]] - values[drawn[:, 2]]
+        return (
+            current
+            + mixing[:, np.newaxis] * (random_base - current)
+            + scale[:, np.newaxis] * difference
+        )
 
 
 @register("algorithm.de.BestBase")
@@ -497,5 +623,7 @@ __all__ = [
     "BestBase",
     "CurrentToBestBase",
     "CurrentToPBestBase",
+    "CurrentToRandBase",
     "RandomBase",
+    "RandomToBestBase",
 ]

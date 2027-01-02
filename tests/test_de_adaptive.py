@@ -15,19 +15,23 @@ from saealib.algorithm import DE, EnsembleDE
 from saealib.algorithm.de import (
     Base,
     CoDEAllocation,
+    CoDEControl,
     Control,
     CurrentToPBestBase,
+    CurrentToRandBase,
     JADEControl,
     JDEControl,
     MidpointToParentMutantRepair,
     RandomBase,
+    RandomToBestBase,
     SaDEAllocation,
+    SaDEControl,
     SHADEControl,
     Variant,
 )
 from saealib.comparator import SingleObjective
 from saealib.controller import ParameterSchedule
-from saealib.crossover import Binomial, Exponential
+from saealib.crossover import Binomial, Exponential, NoCrossover
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
@@ -138,9 +142,20 @@ class _SamplingRNG:
 
 
 class _RecordingChoiceRNG:
-    def __init__(self, choices: list[list[int]] | None = None) -> None:
+    def __init__(
+        self,
+        choices: list[list[int]] | None = None,
+        *,
+        pointer: float = 0.1,
+    ) -> None:
         self.probabilities: list[np.ndarray] = []
+        self.pointer = float(pointer)
+        self.pointer_calls = 0
         self._choices = [list(batch) for batch in (choices or [])]
+
+    def random(self) -> float:
+        self.pointer_calls += 1
+        return self.pointer
 
     def choice(self, a: int, size: int | None = None, p: Any = None) -> np.ndarray:
         assert size is not None
@@ -151,6 +166,53 @@ class _RecordingChoiceRNG:
             batch = self._choices.pop(0)
             return np.asarray(batch, dtype=np.intp)
         return np.zeros(size, dtype=np.intp)
+
+
+class _TapeRNG:
+    def __init__(
+        self,
+        *,
+        uniforms: list[Any] | None = None,
+        choices: list[list[int]] | None = None,
+        integers: list[list[int]] | None = None,
+        normals: list[list[float]] | None = None,
+    ) -> None:
+        self._uniforms = list(uniforms or [])
+        self._choices = [list(batch) for batch in (choices or [])]
+        self._integers = [list(batch) for batch in (integers or [])]
+        self._normals = [list(batch) for batch in (normals or [])]
+        self._normal_index = 0
+
+    def random(self, size: tuple[int, ...] | int | None = None) -> Any:
+        value = self._uniforms.pop(0)
+        if size is None:
+            return np.asarray(value, dtype=float).reshape(())
+        return np.asarray(value, dtype=float).reshape(size)
+
+    def choice(
+        self, a: int, size: int | None = None, replace: bool = True
+    ) -> np.ndarray:
+        del a
+        assert not replace
+        batch = self._choices.pop(0)
+        if size is not None:
+            assert len(batch) == size
+        return np.asarray(batch, dtype=np.int64)
+
+    def integers(
+        self, low: int, high: int | None = None, size: int | None = None
+    ) -> Any:
+        del low, high
+        batch = self._integers.pop(0)
+        values = np.asarray(batch, dtype=np.int64)
+        if size is None:
+            return values.reshape(-1)[0]
+        return values.reshape(size)
+
+    def standard_normal(self, size: int | None = None) -> np.ndarray:
+        batch = self._normals[self._normal_index]
+        self._normal_index += 1
+        return np.asarray(batch, dtype=float)
 
 
 class _RecordingControl(Control):
@@ -214,6 +276,32 @@ def _candidate_population(
         f_scale=f_scale,
         cr=cr,
     )
+
+
+def _donor(
+    base: Base,
+    x: np.ndarray,
+    targets: np.ndarray,
+    f_values: np.ndarray,
+    *,
+    ranking: np.ndarray,
+    archive: np.ndarray,
+    n_differences: int,
+    rng: Any,
+    problem: Problem,
+) -> np.ndarray:
+    with standalone(base, problem=problem, rng=np.random.default_rng(0)):
+        return np.asarray(
+            base.donor(
+                x,
+                targets,
+                f_values,
+                ranking=ranking,
+                archive=archive,
+                n_differences=n_differences,
+                rng=rng,
+            )
+        )
 
 
 def test_jde_control_samples_thresholds_and_inherits_row_values() -> None:
@@ -843,11 +931,11 @@ def test_ensemble_uses_variant_specific_fixed_parameters_and_roundtrips() -> Non
 
 def test_sade_allocation_learns_probabilities_after_learning_period() -> None:
     allocation = SaDEAllocation(learning_period=2)
-    rng = _RecordingChoiceRNG()
+    rng = _RecordingChoiceRNG(pointer=0.1)
     parents, variants = allocation.pairs(2, 3, rng=rng)
     np.testing.assert_array_equal(parents, [0, 1])
-    np.testing.assert_array_equal(variants, [0, 0])
-    np.testing.assert_allclose(rng.probabilities[-1], [1 / 3, 1 / 3, 1 / 3])
+    np.testing.assert_array_equal(variants, [0, 1])
+    np.testing.assert_allclose(allocation._probabilities, [1 / 3, 1 / 3, 1 / 3])
 
     problem = _sphere()
     template = DE(RandomBase(), 1, Binomial())
@@ -870,7 +958,7 @@ def test_sade_allocation_learns_probabilities_after_learning_period() -> None:
             comparator=SingleObjective(),
         )
     allocation.pairs(1, 3, rng=rng)
-    np.testing.assert_allclose(rng.probabilities[-1], [1 / 3, 1 / 3, 1 / 3])
+    np.testing.assert_allclose(allocation._probabilities, [1 / 3, 1 / 3, 1 / 3])
 
     with standalone(allocation, problem=problem, rng=np.random.default_rng(0)):
         allocation.learn(
@@ -883,11 +971,13 @@ def test_sade_allocation_learns_probabilities_after_learning_period() -> None:
             accepted=np.array([True, True, True, False]),
             comparator=SingleObjective(),
         )
-    allocation.pairs(1, 3, rng=rng)
+    rng = _RecordingChoiceRNG(pointer=0.99)
+    _, variants = allocation.pairs(2, 3, rng=rng)
+    np.testing.assert_array_equal(variants, [0, 2])
     rates = np.array([1.0, 0.5, 0.0])
     adjusted = rates + 0.01
     expected = adjusted / adjusted.sum()
-    np.testing.assert_allclose(rng.probabilities[-1], expected)
+    np.testing.assert_allclose(allocation._probabilities, expected)
 
     with standalone(allocation, problem=problem, rng=np.random.default_rng(0)):
         allocation.learn(
@@ -900,13 +990,422 @@ def test_sade_allocation_learns_probabilities_after_learning_period() -> None:
             accepted=np.array([False, False, True, True]),
             comparator=SingleObjective(),
         )
-    allocation.pairs(1, 3, rng=rng)
     rates = np.array([2.0 / 3.0, 0.5, 2.0 / 3.0])
     adjusted = rates + 0.01
-    np.testing.assert_allclose(rng.probabilities[-1], adjusted / adjusted.sum())
+    np.testing.assert_allclose(allocation._probabilities, adjusted / adjusted.sum())
     for bad in (0, -1, 1.5, True):
         with pytest.raises(ValidationError):
             SaDEAllocation(learning_period=bad)
+
+
+def test_code_control_samples_fixed_parameter_pairs() -> None:
+    problem = _sphere()
+    population = _population(problem, [[0.0, 0.0]], [[1.0]])
+    control = CoDEControl()
+    rng = _TapeRNG(integers=[[0, 2, 1]])
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        f_values, cr_values = control.sample(population, np.array([0, 0, 0]), rng=rng)
+    np.testing.assert_allclose(f_values, [1.0, 0.8, 1.0])
+    np.testing.assert_allclose(cr_values, [0.1, 0.2, 0.9])
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        empty_f, empty_cr = control.sample(
+            population, np.empty(0, dtype=np.int64), rng=_TapeRNG()
+        )
+    assert empty_f.shape == (0,) and empty_cr.shape == (0,)
+    bad = _TapeRNG(integers=[[0, 3]])
+    with (
+        standalone(control, problem=problem, rng=np.random.default_rng(0)),
+        pytest.raises(ValidationError),
+    ):
+        control.sample(population, np.array([0, 0]), rng=bad)
+
+
+def test_random_base_first_scale_random_uses_uniform_first_pair() -> None:
+    problem = _sphere()
+    x = np.arange(12, dtype=float).reshape(6, 2)
+    targets = np.array([2], dtype=np.int64)
+    F = np.array([0.4])
+    ranking = np.arange(6, dtype=np.int64)
+    rng = _TapeRNG(uniforms=[np.array([0.25])], choices=[[0, 1, 2, 3, 4]])
+    donor = _donor(
+        RandomBase(first_scale_random=True),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=2,
+        rng=rng,
+        problem=problem,
+    )
+    expected = x[0] + 0.25 * (x[1] - x[3]) + 0.4 * (x[4] - x[5])
+    np.testing.assert_allclose(donor[0], expected)
+    default_rng = _TapeRNG(choices=[[0, 1, 2, 3, 4]])
+    default_donor = _donor(
+        RandomBase(),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=2,
+        rng=default_rng,
+        problem=problem,
+    )
+    expected_default = x[0] + 0.4 * (x[1] - x[3] + x[4] - x[5])
+    np.testing.assert_allclose(default_donor[0], expected_default)
+    with pytest.raises(ValidationError):
+        RandomBase(first_scale_random=1)  # type: ignore[arg-type]
+
+
+def test_random_to_best_base_formula_and_distinct_parents() -> None:
+    problem = _sphere()
+    x = np.arange(12, dtype=float).reshape(6, 2)
+    targets = np.array([2], dtype=np.int64)
+    F = np.array([0.5])
+    ranking = np.array([4, 1, 2, 0, 3, 5], dtype=np.int64)
+    rng = _TapeRNG(choices=[[0, 1, 2, 3, 4]])
+    donor = _donor(
+        RandomToBestBase(),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=2,
+        rng=rng,
+        problem=problem,
+    )
+    expected = x[0] + 0.5 * (x[4] - x[0] + (x[1] - x[3]) + (x[4] - x[5]))
+    np.testing.assert_allclose(donor[0], expected)
+    small = x[:5]
+    with pytest.raises(ValidationError):
+        _donor(
+            RandomToBestBase(),
+            small,
+            targets,
+            F,
+            ranking=np.arange(5, dtype=np.int64),
+            archive=np.empty((0, 2)),
+            n_differences=2,
+            rng=_TapeRNG(),
+            problem=problem,
+        )
+
+
+def test_current_to_rand_base_formula_and_no_crossover_passthrough() -> None:
+    problem = _sphere()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [-1.0, -1.0]])
+    targets = np.array([1], dtype=np.int64)
+    F = np.array([0.5])
+    rng = _TapeRNG(uniforms=[np.array([0.25])], choices=[[0, 1, 2]])
+    donor = _donor(
+        CurrentToRandBase(),
+        x,
+        targets,
+        F,
+        ranking=np.arange(4, dtype=np.int64),
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=rng,
+        problem=problem,
+    )
+    expected = x[1] + 0.25 * (x[0] - x[1]) + 0.5 * (x[2] - x[3])
+    np.testing.assert_allclose(donor[0], expected)
+    with pytest.raises(ValidationError):
+        _donor(
+            CurrentToRandBase(),
+            x,
+            targets,
+            F,
+            ranking=np.arange(4, dtype=np.int64),
+            archive=np.empty((0, 2)),
+            n_differences=2,
+            rng=_TapeRNG(),
+            problem=problem,
+        )
+    crossover = NoCrossover()
+    parents = np.stack([x[:2], np.array([[9.0, 9.0], [8.0, 8.0]])], axis=1)
+    with standalone(crossover, problem=problem, rng=np.random.default_rng(0)):
+        out = crossover.crossover_batch(parents, rng=_TapeRNG())
+        out_rate = crossover._crossover_batch_with_rate(
+            parents, np.array([0.1, 0.9]), rng=_TapeRNG()
+        )
+    np.testing.assert_allclose(out[:, 0, :], parents[:, 1, :])
+    np.testing.assert_allclose(out_rate[:, 0, :], parents[:, 1, :])
+    assert isinstance(crossover, NoCrossover)
+    assert get("crossover.NoCrossover") is NoCrossover
+
+
+def test_sade_control_samples_and_learns_median_cr_per_window() -> None:
+    problem = _sphere()
+    control = SaDEControl(learning_period=2)
+    population = _population(problem, [[0.0, 0.0]], [[1.0]])
+    sample_rng = _TapeRNG(normals=[[0.0, 1.0], [0.0, -1.0]])
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        f_values, cr_values = control.sample(
+            population, np.array([0, 0]), rng=sample_rng
+        )
+    np.testing.assert_allclose(f_values, [0.5, 0.8])
+    np.testing.assert_allclose(cr_values, [0.5, 0.4])
+    clipped = _TapeRNG(normals=[[100.0, -100.0], [100.0, -100.0]])
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        f_values, cr_values = control.sample(population, np.array([0, 0]), rng=clipped)
+    np.testing.assert_allclose(f_values, [1.0, 0.0])
+    np.testing.assert_allclose(cr_values, [1.0, 0.0])
+
+    template = DE(RandomBase(), 1, Binomial())
+    offspring = _population(
+        problem,
+        [[0.0, 0.0], [0.1, 0.1]],
+        [[0.5], [0.5]],
+        template=template,
+    )
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            population,
+            offspring,
+            parent_indices=np.array([0, 0]),
+            F=np.array([0.5, 0.5]),
+            CR=np.array([0.2, 0.8]),
+            accepted=np.array([True, False]),
+            comparator=SingleObjective(),
+        )
+    assert control.median_cr == pytest.approx(0.5)
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            population,
+            offspring,
+            parent_indices=np.array([0, 0]),
+            F=np.array([0.5, 0.5]),
+            CR=np.array([0.4, 0.6]),
+            accepted=np.array([True, True]),
+            comparator=SingleObjective(),
+        )
+    assert control.median_cr == pytest.approx(0.4)
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            population,
+            offspring.extract([0]),
+            parent_indices=np.array([0]),
+            F=np.array([0.5]),
+            CR=np.array([0.9]),
+            accepted=np.array([False]),
+            comparator=SingleObjective(),
+        )
+    assert control.median_cr == pytest.approx(0.5)
+    for bad_rng in (
+        _TapeRNG(normals=[[0.0, 0.0], [0.0]]),
+        _TapeRNG(normals=[[float("nan"), 0.0], [0.0, 0.0]]),
+    ):
+        with (
+            standalone(control, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError),
+        ):
+            control.sample(population, np.array([0, 0]), rng=bad_rng)
+    for bad in (0, -1, 1.5, True):
+        with pytest.raises(ValidationError):
+            SaDEControl(learning_period=bad)
+
+
+def test_ensemble_cde_and_sade_paper_recipes_preserve_user_variants() -> None:
+    problem = _sphere()
+    code_variants = [
+        Variant(RandomBase(), 1, Binomial(), control=CoDEControl()),
+        Variant(
+            RandomBase(first_scale_random=True),
+            2,
+            Binomial(),
+            control=CoDEControl(),
+        ),
+        Variant(CurrentToRandBase(), 1, NoCrossover(), control=CoDEControl()),
+    ]
+    code = EnsembleDE(code_variants, CoDEAllocation())
+    population = _population(
+        problem,
+        [
+            [1.5, 0.0],
+            [0.0, 1.5],
+            [0.5, 0.5],
+            [0.25, 0.25],
+            [-1.5, 0.5],
+            [0.75, -1.25],
+        ],
+        [[10.0]] * 6,
+        template=code,
+    )
+    with standalone(code, problem=problem, rng=np.random.default_rng(5)):
+        candidate = code.ask(
+            population,
+            Archive(_attrs(problem, code)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+    assert len(candidate) == 18
+    settings = {(1.0, 0.1), (1.0, 0.9), (0.8, 0.2)}
+    pairs = zip(candidate.get_array("F"), candidate.get_array("CR"))
+    assert all((round(float(f), 6), round(float(cr), 6)) in settings for f, cr in pairs)
+
+    sade_control = SaDEControl(learning_period=2)
+    user_variant = Variant(RandomBase(), 1, Binomial(), F=0.3)
+    sade_variants = [
+        Variant(RandomBase(), 1, Binomial(), control=sade_control),
+        Variant(RandomToBestBase(), 2, Binomial(), control=SaDEControl(2)),
+        Variant(RandomBase(), 2, Binomial(), control=SaDEControl(2)),
+        Variant(CurrentToRandBase(), 1, NoCrossover(), control=SaDEControl(2)),
+        user_variant,
+    ]
+    sade = EnsembleDE(
+        sade_variants,
+        SaDEAllocation(learning_period=2),
+        replaced_archive=1.0,
+    )
+    assert pytest.approx(0.3) == sade.variants[-1].F
+    assert isinstance(sade.variants[-1].control, type(None))
+    np.testing.assert_allclose(sade.variants[0].control.median_cr, 0.5)
+    rebuilt_random = build(to_spec(RandomBase(first_scale_random=True)))
+    assert isinstance(rebuilt_random, RandomBase)
+    assert rebuilt_random.first_scale_random is True
+    assert isinstance(build(to_spec(RandomToBestBase())), RandomToBestBase)
+    assert isinstance(build(to_spec(CurrentToRandBase())), CurrentToRandBase)
+    assert isinstance(build(to_spec(NoCrossover())), NoCrossover)
+    assert isinstance(build(to_spec(CoDEControl())), CoDEControl)
+    rebuilt_sa_control = build(to_spec(SaDEControl(learning_period=3)))
+    assert isinstance(rebuilt_sa_control, SaDEControl)
+    assert rebuilt_sa_control.learning_period == 3
+    rebuilt_sade = build(to_spec(sade))
+    assert isinstance(rebuilt_sade, EnsembleDE)
+    assert isinstance(rebuilt_sade.variants[-1].control, type(None))
+    assert pytest.approx(0.3) == rebuilt_sade.variants[-1].F
+    assert isinstance(rebuilt_sade.variants[1].base, RandomToBestBase)
+    assert isinstance(rebuilt_sade.variants[3].crossover, NoCrossover)
+    assert isinstance(rebuilt_sade.variants[0].control, SaDEControl)
+    assert rebuilt_sade.variants[0].control.learning_period == 2
+
+
+def test_code_and_sade_controls_reject_malformed_learning_inputs() -> None:
+    problem = _sphere()
+    template = DE(RandomBase(), 1, Binomial())
+    parent_pop = _population(problem, [[0.0, 0.0]], [[1.0]], template=template)
+    offspring = _population(
+        problem,
+        [[0.0, 0.0], [0.1, 0.1]],
+        [[0.0], [0.0]],
+        template=template,
+    )
+    for control in (CoDEControl(), SaDEControl(learning_period=2)):
+        with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+            for kwargs in (
+                {
+                    "F": np.array([0.5]),
+                    "CR": np.array([0.9, 0.8]),
+                    "accepted": [True, False],
+                },
+                {
+                    "F": np.array([0.5, 0.5]),
+                    "CR": np.array([1.5, 0.8]),
+                    "accepted": [True, False],
+                },
+                {
+                    "F": np.array([0.5, 0.5]),
+                    "CR": np.array([0.9, 0.8]),
+                    "accepted": [True],
+                },
+                {
+                    "F": np.array([0.5, 0.5]),
+                    "CR": np.array([0.9, 0.8]),
+                    "accepted": [True, False],
+                    "parent_indices": [0, 2],
+                },
+            ):
+                call = {
+                    "parent_indices": np.array([0, 0]),
+                    **kwargs,
+                }
+                with pytest.raises(ValidationError):
+                    control.learn(
+                        parent_pop,
+                        offspring,
+                        parent_indices=np.asarray(call["parent_indices"], dtype=int),
+                        F=call["F"],
+                        CR=call["CR"],
+                        accepted=np.asarray(call["accepted"]),
+                        comparator=SingleObjective(),
+                    )
+    control = SaDEControl(learning_period=2)
+    with (
+        standalone(control, problem=problem, rng=np.random.default_rng(0)),
+        pytest.raises(ValidationError),
+    ):
+        control.learn(
+            parent_pop,
+            offspring,
+            parent_indices=np.array([0, 0]),
+            F=np.array([np.nan, 0.5]),
+            CR=np.array([0.5, 0.5]),
+            accepted=np.array([True, False]),
+            comparator=SingleObjective(),
+        )
+    assert control.median_cr == pytest.approx(0.5)
+    assert len(control._cr_history) == 0
+
+
+def test_ensemble_runtime_runs_paper_code_and_sade_recipes(checked_runtime) -> None:
+    problem = sphere_problem_bounded_by_five()
+    code_variants = [
+        Variant(RandomBase(), 1, Binomial(), control=CoDEControl()),
+        Variant(
+            RandomBase(first_scale_random=True),
+            2,
+            Binomial(),
+            control=CoDEControl(),
+        ),
+        Variant(CurrentToRandBase(), 1, NoCrossover(), control=CoDEControl()),
+    ]
+    sade_variants = [
+        Variant(
+            RandomBase(),
+            1,
+            Binomial(),
+            control=SaDEControl(learning_period=2),
+        ),
+        Variant(
+            RandomToBestBase(),
+            2,
+            Binomial(),
+            control=SaDEControl(learning_period=2),
+        ),
+        Variant(
+            RandomBase(),
+            2,
+            Binomial(),
+            control=SaDEControl(learning_period=2),
+        ),
+        Variant(
+            CurrentToRandBase(),
+            1,
+            NoCrossover(),
+            control=SaDEControl(learning_period=2),
+        ),
+    ]
+    for algorithm in (
+        EnsembleDE(code_variants, CoDEAllocation()),
+        EnsembleDE(sade_variants, SaDEAllocation(learning_period=2)),
+    ):
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=algorithm),
+            initializer=sl.initializer.LHS(6, 6),
+            termination=max_gen(2),
+        )
+        with checked_runtime(optimizer, seed=24) as runtime:
+            runtime.run()
+            observation = runtime.optimizer.observation
+            population = observation.population
+            assert len(population) == 6
+            ids = population.get_array("id")
+            assert len(set(ids.tolist())) == len(ids)
+            assert np.isfinite(population.get_array("f")).all()
 
 
 def test_ensemble_rejects_wrong_parts_and_handles_categorical_problem() -> None:

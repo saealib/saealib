@@ -88,7 +88,7 @@ variant
     One trial-generation recipe in a differential-evolution ensemble: its base donor policy, number of difference pairs, crossover, and fixed or adaptive scale and crossover rate. `sl.algorithm.de.Variant` is passed in the `variants` list of `sl.algorithm.EnsembleDE`.
 
 allocation
-    The part of a differential-evolution ensemble that assigns parent rows and variants to the children of one generation and learns from their acceptance. `sl.algorithm.de.CoDEAllocation` tries every variant for every parent, and `sl.algorithm.de.SaDEAllocation` follows recent variant success rates.
+    The part of a differential-evolution ensemble that assigns parent rows and variants to the children of one generation and learns from their acceptance. `sl.algorithm.de.CoDEAllocation` tries every variant for every parent, and `sl.algorithm.de.SaDEAllocation` follows recent variant success rates with stochastic universal selection.
 
 history channel
     Renamed to {term}`history table`.

@@ -29,6 +29,11 @@ _INITIAL_F = 0.5
 _INITIAL_CR = 0.9
 _JDE_LOWER_F = 0.1
 _JDE_SPAN_F = 0.9
+_CODE_SETTINGS = ((1.0, 0.1), (1.0, 0.9), (0.8, 0.2))
+_SADE_INITIAL_F = 0.5
+_SADE_INITIAL_CR = 0.5
+_SADE_F_STD = 0.3
+_SADE_CR_STD = 0.1
 
 
 def _checked_bool(name: str, value: object) -> bool:
@@ -600,9 +605,146 @@ class SHADEControl(Control):
         self.memory_index = (slot + 1) % self.memory_size
 
 
+@register("algorithm.de.CoDEControl")
+class CoDEControl(Control):
+    """Sample control parameters from the composite DE candidate pool.
+
+    Each child draws uniformly from the three fixed parameter settings
+    ``(F=1.0, CR=0.1)``, ``(F=1.0, CR=0.9)``, and ``(F=0.8, CR=0.2)``.  The
+    controller is stateless; attach a separate instance to every strategy
+    variant so each variant selects its own setting for each target.
+    """
+
+    def __init__(self) -> None:
+        pass
+
+    def sample(
+        self,
+        population: Population,
+        parent_indices: np.ndarray,
+        *,
+        rng: np.random.Generator,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return one randomly paired scale and crossover rate per child."""
+        targets = _checked_target_indices(population, parent_indices)
+        count = len(targets)
+        if count == 0:
+            return np.zeros(0, dtype=float), np.zeros(0, dtype=float)
+        raw = np.asarray(
+            rng.integers(0, len(_CODE_SETTINGS), size=count), dtype=np.intp
+        )
+        if (
+            raw.shape != (count,)
+            or np.any(raw < 0)
+            or np.any(raw >= len(_CODE_SETTINGS))
+        ):
+            raise ValidationError(
+                "the random generator returned an invalid parameter setting"
+            )
+        settings = np.asarray(_CODE_SETTINGS, dtype=float)
+        return settings[raw, 0].copy(), settings[raw, 1].copy()
+
+    def learn(
+        self,
+        population: Population,
+        offspring: Population,
+        *,
+        parent_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        CR: np.ndarray,  # noqa: N803
+        accepted: np.ndarray,
+        comparator: Comparator,
+    ) -> None:
+        """Validate the learning input; composite DE parameter pairing is fixed."""
+        del comparator
+        _checked_learning_arrays(population, offspring, parent_indices, F, CR, accepted)
+
+
+@register("algorithm.de.SaDEControl")
+class SaDEControl(Control):
+    """Adaptive parameter control for one strategy of a SaDE ensemble.
+
+    Scale factors are drawn from a normal distribution with mean ``0.5`` and
+    standard deviation ``0.3`` and clipped to ``[0, 1]``.  Crossover rates are
+    drawn from a normal distribution around the strategy's median successful
+    crossover rate with standard deviation ``0.1``, clipped to ``[0, 1]``.  The
+    median during the learning period is ``0.5``; before each generation after
+    the learning period it becomes the median of successful crossover rates
+    from the last ``learning_period`` generations.  Each strategy variant needs
+    its own instance so the medians are kept per variant.
+
+    Parameters
+    ----------
+    learning_period : int, optional
+        Positive number of generations in the successful crossover-rate
+        history window. Default is ``50``.
+    """
+
+    def __init__(self, learning_period: int = 50) -> None:
+        self.learning_period = _positive_int("learning_period", learning_period)
+        self.median_cr = _SADE_INITIAL_CR
+        self._cr_history: list[np.ndarray] = []
+
+    def sample(
+        self,
+        population: Population,
+        parent_indices: np.ndarray,
+        *,
+        rng: np.random.Generator,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Draw per-child scales and crossover rates around the current median."""
+        targets = _checked_target_indices(population, parent_indices)
+        count = len(targets)
+        if count == 0:
+            return np.zeros(0, dtype=float), np.zeros(0, dtype=float)
+        f_draws = np.asarray(rng.standard_normal(count), dtype=float)
+        cr_draws = np.asarray(rng.standard_normal(count), dtype=float)
+        if f_draws.shape != (count,) or cr_draws.shape != (count,):
+            raise ValidationError(
+                "the random generator returned an unexpected number of draws"
+            )
+        if not np.all(np.isfinite(f_draws)) or not np.all(np.isfinite(cr_draws)):
+            raise ValidationError(
+                "the random generator returned non-finite normal draws"
+            )
+        f_values = np.clip(_SADE_INITIAL_F + _SADE_F_STD * f_draws, 0.0, 1.0)
+        cr_values = np.clip(self.median_cr + _SADE_CR_STD * cr_draws, 0.0, 1.0)
+        return (
+            np.array(f_values, dtype=float),
+            np.array(cr_values, dtype=float),
+        )
+
+    def learn(
+        self,
+        population: Population,
+        offspring: Population,
+        *,
+        parent_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        CR: np.ndarray,  # noqa: N803
+        accepted: np.ndarray,
+        comparator: Comparator,
+    ) -> None:
+        """Record successful crossover rates and update the median after LP."""
+        del comparator
+        _, _, cr_values, accepted_values = _checked_learning_arrays(
+            population, offspring, parent_indices, F, CR, accepted
+        )
+        self._cr_history.append(cr_values[accepted_values].copy())
+        if len(self._cr_history) > self.learning_period:
+            self._cr_history.pop(0)
+        if len(self._cr_history) < self.learning_period:
+            return
+        successful = [values for values in self._cr_history if len(values) > 0]
+        if successful:
+            self.median_cr = float(np.median(np.concatenate(successful)))
+
+
 __all__ = [
+    "CoDEControl",
     "Control",
     "JADEControl",
     "JDEControl",
     "SHADEControl",
+    "SaDEControl",
 ]

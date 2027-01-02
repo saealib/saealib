@@ -88,7 +88,7 @@ variant
     差分進化の混成で使う1つの試料生成の組み合わせです。基底の方針、差分の数、交叉、固定または適応の倍率と交叉率を持ちます。`sl.algorithm.EnsembleDE`の `variants` に `sl.algorithm.de.Variant` を渡します。
 
 allocation
-    差分進化の混成で、1世代の子に親の行と変種を割り当て、受け入れ結果から学習する部品です。`sl.algorithm.de.CoDEAllocation`はすべての親に全変種を試し、`sl.algorithm.de.SaDEAllocation`は最近の変種ごとの成功率に従います。
+    差分進化の混成で、1世代の子に親の行と変種を割り当て、受け入れ結果から学習する部品です。`sl.algorithm.de.CoDEAllocation`はすべての親に全変種を試し、`sl.algorithm.de.SaDEAllocation`は最近の変種ごとの成功率に従って確率比例系統抽出で選びます。
 
 history channel
     {term}`history table`に改名されました。

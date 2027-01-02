@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.strategy_builders import rbf_surrogate_manager
 
 import saealib as sl
 from saealib.acquisition import (
@@ -14,12 +15,9 @@ from saealib.acquisition import (
 from saealib.algorithm import Algorithm
 from saealib.component import runtime_parameters
 from saealib.controller import Controller
-from saealib.crossover import Crossover
 from saealib.evaluation_planner import EvaluationPlan, EvaluationPlanner
 from saealib.evaluator import EvaluationRequest, EvaluationResult, Serial
 from saealib.initializer import Initializer
-from saealib.mutation import Mutation
-from saealib.parent_selection import ParentSelection
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.problem import Problem, ViolationAggregator
 from saealib.repair import Repair
@@ -27,9 +25,243 @@ from saealib.strategy import OptimizationStrategy, Proposal
 from saealib.surrogate import PredictedQuantity, Surrogate, SurrogatePrediction
 from saealib.surrogate.manager import SurrogateManager
 from saealib.surrogate.training_set import TrainingData, TrainingSet
-from saealib.survivor_selection import SurvivorSelection
 
 CANDIDATES = np.array([[0.1], [0.2]])
+
+
+_ROLE_EFFECT_ROWS = [
+    ("crossover", "crossover_batch", "batch", 0.375),
+    ("crossover", "crossover", "sequential", 0.375),
+    ("mutation", "mutate_batch", "batch", 0.625),
+    ("mutation", "mutate", "sequential", 0.625),
+    ("parent_selection", "select", "batch", 0.5),
+    ("survivor_selection", "select", "batch", "chosen_ids"),
+    ("repair", "repair", "batch", "affine"),
+    ("violation_aggregator", "aggregate", "batch", 4.25),
+]
+
+
+@pytest.mark.parametrize(
+    ("role", "method", "execution", "expected", "strategy_kind"),
+    [
+        (*row, strategy_kind)
+        for row in _ROLE_EFFECT_ROWS
+        for strategy_kind in ("direct", "generation", "individual")
+    ],
+)
+def test_role_effect_table_is_observed_downstream(
+    checked_runtime,
+    role: str,
+    method: str,
+    execution: str,
+    expected: float | str,
+    strategy_kind: str,
+) -> None:
+    calls: list[str] = []
+    evaluated_x: list[np.ndarray] = []
+    selected_parent_x: list[np.ndarray] = []
+    repaired_inputs: list[np.ndarray] = []
+    selected_survivor_ids: list[list[int]] = []
+    truncation_ids: list[int] = []
+    next_ask_ids: list[list[int]] = []
+
+    if role == "crossover":
+
+        class Probe(sl.crossover.BLXAlpha):
+            if method == "crossover_batch":
+
+                def crossover_batch(self, parents_batch, bounds=None, rng=None):
+                    del bounds, rng
+                    calls.append(method)
+                    return np.full((len(parents_batch), 2, 1), float(expected))
+            else:
+
+                def crossover(self, parent, bounds=None, rng=None):
+                    del bounds, rng
+                    calls.append(method)
+                    return np.full((2, 1), float(expected))
+
+        crossover = Probe(prob=1.0, alpha=0.5)
+    else:
+        crossover = sl.crossover.BLXAlpha(prob=0.0, alpha=0.5)
+
+    if role == "mutation":
+
+        class Probe(sl.mutation.Uniform):
+            if method == "mutate_batch":
+
+                def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+                    del mutate_range, rng
+                    calls.append(method)
+                    return np.full_like(np.asarray(candidates_batch), float(expected))
+            else:
+
+                def mutate(self, p, mutate_range, rng=None):
+                    del mutate_range, rng
+                    calls.append(method)
+                    return np.full_like(np.asarray(p), float(expected))
+
+        mutation = Probe(prob=1.0, prob_var=1.0)
+    else:
+        mutation = sl.mutation.Uniform(prob=0.0, prob_var=0.0)
+
+    if role == "parent_selection":
+
+        class Parents(sl.parent_selection.Sequential):
+            def select(self, population, n_pair, n_parents, rng=None, *, comparator):
+                del rng, comparator
+                indices = np.full(
+                    (n_pair, n_parents), len(population) - 1, dtype=np.intp
+                )
+                selected_parent_x[:] = [
+                    np.asarray(population.get_array("x")[-1]).copy()
+                ]
+                calls.append(method)
+                return indices
+
+        parents = Parents()
+    else:
+        parents = sl.parent_selection.Sequential()
+
+    if role == "survivor_selection":
+
+        class Survivors(sl.survivor_selection.Truncation):
+            def select(
+                self, pool, n_survivors, rng=None, *, first_child=None, comparator
+            ):
+                del rng
+                indices = np.arange(len(pool) - n_survivors, len(pool), dtype=np.intp)
+                selected = [int(value) for value in pool.get_array("id")[indices]]
+                selected_survivor_ids.append(selected)
+                default_indices = sl.survivor_selection.Truncation().select(
+                    pool,
+                    n_survivors,
+                    comparator=comparator,
+                    first_child=first_child,
+                )
+                truncation_ids[:] = [
+                    int(value) for value in pool.get_array("id")[default_indices]
+                ]
+                calls.append(method)
+                return indices
+
+        survivors = Survivors()
+    else:
+        survivors = sl.survivor_selection.Truncation()
+
+    if role == "repair":
+
+        class RepairProbe(Repair):
+            def repair(self, x, *, constraints, lb, ub):
+                del constraints, lb, ub
+                calls.append(method)
+                assert np.asarray(x).ndim == 1
+                repaired_inputs.append(np.asarray(x, dtype=float).copy())
+                return np.asarray(x, dtype=float) * 0.25 + 0.25
+
+        repair = RepairProbe()
+    else:
+        repair = None
+
+    if role == "violation_aggregator":
+
+        class Aggregator(ViolationAggregator):
+            def aggregate(self, violations, x, g):
+                del x, g
+                calls.append(method)
+                return np.full(len(violations), float(expected))
+
+        aggregator = Aggregator()
+        problem = sl.Problem(
+            func=lambda x: float(np.sum(np.asarray(x, dtype=float))),
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-2.0],
+            ub=[2.0],
+            constraints=[
+                sl.problem.InequalityConstraint(lambda x: float(np.asarray(x)[0]))
+            ],
+        )
+    else:
+        aggregator = None
+        problem = _problem()
+
+    class Algorithm(sl.algorithm.GA):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            if selected_survivor_ids:
+                next_ask_ids.append(
+                    [int(value) for value in population.get_array("id")]
+                )
+            return super().ask(
+                population, archive, n_offspring=n_offspring, comparator=comparator
+            )
+
+    algorithm = Algorithm(
+        variation_execution=execution,
+        crossover=crossover,
+        mutation=mutation,
+        parent_selection=parents,
+        survivor_selection=survivors,
+    )
+
+    class Evaluator(Serial):
+        def evaluate_batch(self, x, problem):
+            del problem
+            evaluated_x.extend(np.asarray(x, dtype=float).reshape(-1, 1))
+            return EvaluationResult(
+                f=np.ones((len(x), 1)),
+                g=np.zeros((len(x), 1 if role == "violation_aggregator" else 0)),
+            )
+
+    if strategy_kind == "direct":
+        strategy = sl.strategy.Direct(n_offspring=2, algorithm=algorithm)
+    elif strategy_kind == "generation":
+        strategy = sl.strategy.GenerationBased(
+            1,
+            algorithm=algorithm,
+            surrogate_manager=rbf_surrogate_manager(),
+            acquisition=sl.acquisition.MeanPrediction(),
+        )
+    else:
+        strategy = sl.strategy.IndividualBased(
+            0.5,
+            algorithm=algorithm,
+            surrogate_manager=rbf_surrogate_manager(),
+            acquisition=sl.acquisition.MeanPrediction(),
+        )
+    optimizer = sl.Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=sl.initializer.Random(3, 3),
+        termination=sl.max_fe(12 if role == "survivor_selection" else 8),
+        repair=repair,
+        violation_aggregator=aggregator,
+    )
+    with checked_runtime(optimizer, seed=4, evaluator=Evaluator()) as runtime:
+        runtime.run()
+        result = runtime.result()
+
+    assert calls and method in calls
+    if role == "crossover" or role == "mutation":
+        assert any(np.array_equal(row, [float(expected)]) for row in evaluated_x)
+    elif role == "parent_selection":
+        np.testing.assert_array_equal(
+            evaluated_x[3:5], np.repeat(selected_parent_x[0][None, :], 2, axis=0)
+        )
+    elif role == "survivor_selection":
+        assert any(ids in next_ask_ids for ids in selected_survivor_ids)
+        assert selected_survivor_ids[-1] != truncation_ids
+    elif role == "repair":
+        assert evaluated_x
+        assert all(
+            any(
+                np.allclose(row, original * 0.25 + 0.25) for original in repaired_inputs
+            )
+            for row in evaluated_x
+        )
+    else:
+        np.testing.assert_array_equal(result.archive.get_array("cv"), expected)
 
 
 def _problem() -> Problem:
@@ -56,65 +288,6 @@ def _population(rows: list[float]) -> Population:
     )
     population.extend({"x": np.asarray(rows, dtype=float)[:, None]})
     return population
-
-
-@pytest.mark.parametrize("entry", ["batch", "single"])
-def test_crossover_override_effect_reaches_the_candidate_result(entry: str) -> None:
-    calls: list[tuple[str, int]] = []
-
-    class MarkedBatch(Crossover):
-        n_parents = 2
-        n_children = 2
-
-        def crossover_batch(self, parents_batch, bounds=None, rng=None):
-            del bounds, rng
-            calls.append(("batch", len(parents_batch)))
-            return np.full((len(parents_batch), 2, 1), 0.625)
-
-    class MarkedSingle(sl.crossover.BLXAlpha):
-        def crossover(self, parent, bounds=None, rng=None):
-            del bounds, rng
-            calls.append(("single", len(parent)))
-            return np.full((2, 1), 0.875)
-
-    parents = np.array([[[0.0], [1.0]], [[1.0], [2.0]]])
-    if entry == "batch":
-        operator = MarkedBatch()
-        result = operator.crossover_batch(parents)
-        np.testing.assert_array_equal(result, np.full((2, 2, 1), 0.625))
-        assert calls == [("batch", 2)]
-    else:
-        operator = MarkedSingle(prob=1.0, alpha=0.5)
-        result = operator.crossover(parents[0])
-        np.testing.assert_array_equal(result, np.full((2, 1), 0.875))
-        assert calls == [("single", 2)]
-
-
-@pytest.mark.parametrize("entry", ["batch", "single"])
-def test_mutation_override_effect_reaches_the_candidate_result(entry: str) -> None:
-    calls: list[str] = []
-
-    class MarkedBatch(Mutation):
-        def mutate_batch(self, candidates_batch, mutate_range, rng=None):
-            del mutate_range, rng
-            calls.append("batch")
-            return np.full_like(np.asarray(candidates_batch, dtype=float), 0.375)
-
-    class MarkedSingle(sl.mutation.Uniform):
-        def mutate(self, p, mutate_range, rng=None):
-            del mutate_range, rng
-            calls.append("single")
-            return np.full_like(np.asarray(p, dtype=float), 0.875)
-
-    candidates = np.array([[0.0, 1.0]])
-    if entry == "batch":
-        result = MarkedBatch().mutate_batch(candidates, ([-1.0, -1.0], [1.0, 1.0]))
-        np.testing.assert_array_equal(result, [[0.375, 0.375]])
-        assert calls == ["batch"]
-    else:
-        result = MarkedSingle().mutate(candidates[0], ([-1.0, -1.0], [1.0, 1.0]))
-        np.testing.assert_array_equal(result, [0.875, 0.875])
-        assert calls == ["single"]
 
 
 def test_evaluator_batch_override_flows_through_request_entrypoint() -> None:
@@ -154,89 +327,6 @@ def test_evaluator_request_override_effect_reaches_result_metadata() -> None:
     result = MarkedRequest().evaluate_request(request, _problem())
     assert calls == [17]
     np.testing.assert_array_equal(result.f, [[17.0]])
-
-
-def test_parent_selection_override_controls_the_selected_parent_indices() -> None:
-    calls: list[tuple[int, int]] = []
-
-    class MarkedSelection(ParentSelection):
-        def select(self, population, n_pair, n_parents, rng=None, *, comparator):
-            del rng, comparator
-            calls.append((n_pair, n_parents))
-            return np.full((n_pair, n_parents), len(population) - 1, dtype=np.intp)
-
-    result = MarkedSelection().select(
-        _population([0.0, 1.0, 2.0]),
-        2,
-        2,
-        comparator=sl.comparator.Pareto(),
-    )
-    assert calls == [(2, 2)]
-    np.testing.assert_array_equal(result, [[2, 2], [2, 2]])
-
-
-def test_survivor_selection_override_controls_the_selected_survivor_indices() -> None:
-    calls: list[tuple[int, int | None]] = []
-
-    class MarkedSelection(SurvivorSelection):
-        def select(
-            self,
-            pool,
-            n_survivors,
-            rng=None,
-            *,
-            first_child=None,
-            comparator,
-        ):
-            del rng, comparator
-            calls.append((n_survivors, first_child))
-            return np.arange(len(pool) - n_survivors, len(pool), dtype=np.intp)
-
-    result = MarkedSelection().select(
-        _population([0.0, 1.0, 2.0]),
-        1,
-        first_child=1,
-        comparator=sl.comparator.Pareto(),
-    )
-    assert calls == [(1, 1)]
-    np.testing.assert_array_equal(result, [2])
-
-
-def test_violation_aggregator_override_changes_the_reported_violation() -> None:
-    calls: list[int] = []
-
-    class MarkedAggregator(ViolationAggregator):
-        def aggregate(self, violations, x, g):
-            del x, g
-            calls.append(len(violations))
-            return np.full(len(violations), 4.25)
-
-    values = MarkedAggregator().aggregate(
-        np.array([[0.0], [2.0]]),
-        np.array([[0.1], [0.2]]),
-        np.array([[0.0], [2.0]]),
-    )
-    assert calls == [2]
-    np.testing.assert_array_equal(values, [4.25, 4.25])
-
-
-def test_repair_override_changes_the_candidate_values() -> None:
-    calls: list[int] = []
-
-    class MarkedRepair(Repair):
-        def repair(self, x, *, constraints, lb, ub):
-            del constraints, lb, ub
-            calls.append(len(x))
-            return np.full_like(np.asarray(x, dtype=float), 0.625)
-
-    result = MarkedRepair().repair(
-        np.array([[0.0], [1.0]]),
-        constraints=(),
-        lb=np.array([-1.0]),
-        ub=np.array([1.0]),
-    )
-    assert calls == [2]
-    np.testing.assert_array_equal(result, [[0.625], [0.625]])
 
 
 def test_surrogate_fit_and_predict_overrides_supply_recognizable_predictions() -> None:

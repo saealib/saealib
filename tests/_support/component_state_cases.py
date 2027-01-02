@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import functools
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -25,6 +26,8 @@ from saealib.surrogate import Surrogate, SurrogatePrediction
 
 STATE_CALLS: list[int] = []
 FAIL_NEXT_STATE_CALL: list[bool] = [False]
+MUTATION_TRACE: list[tuple[int, float, np.ndarray, np.ndarray]] = []
+SURROGATE_PREDICTIONS: list[np.ndarray] = []
 DEFAULT_OBJECT_MARKER = object()
 
 
@@ -38,12 +41,26 @@ class StateMutation(Mutation):
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         del rng
         self.count += 1
+        STATE_CALLS.append(self.count)
+        if FAIL_NEXT_STATE_CALL[0]:
+            FAIL_NEXT_STATE_CALL[0] = False
+            raise RuntimeError("the mutation failed once")
         low, high = mutate_range
-        return np.clip(
-            np.asarray(candidates_batch, dtype=float) + self.shift + self.count,
+        candidates = np.asarray(candidates_batch, dtype=float)
+        result = np.clip(
+            candidates + self.shift + self.count,
             low,
             high,
         )
+        MUTATION_TRACE.append(
+            (
+                self.count,
+                self.shift,
+                np.array(candidates, copy=True),
+                np.array(result, copy=True),
+            )
+        )
+        return result
 
 
 class FailingStateMutation(StateMutation):
@@ -82,28 +99,28 @@ register_role(
 
 
 class ContainerStateMutation(StateMutation):
-    def __init__(self, child: Child) -> None:
-        super().__init__(0.25)
+    def __init__(self, child: Child, *, shift: float = 0.25) -> None:
+        super().__init__(shift)
         self.values = {"child": [child], "count": Counter(a=3)}
 
 
 class SharedStateMutation(StateMutation):
-    def __init__(self) -> None:
-        super().__init__(0.5)
+    def __init__(self, shift: float = 0.5) -> None:
+        super().__init__(shift)
         value = [1, 2]
         self.left = value
         self.right = value
 
 
 class DynamicChildrenMutation(StateMutation):
-    def __init__(self, children: list[Child]) -> None:
-        super().__init__(0.625)
+    def __init__(self, children: list[Child], *, shift: float = 0.625) -> None:
+        super().__init__(shift)
         self.children = children
 
 
 class BoundStateMutation(StateMutation):
-    def __init__(self, child: Child) -> None:
-        super().__init__(0.75)
+    def __init__(self, child: Child, *, shift: float = 0.75) -> None:
+        super().__init__(shift)
         self.child = child
         self.method = self.child.bump
         self.partial = functools.partial(self.child.bump)
@@ -112,24 +129,24 @@ class BoundStateMutation(StateMutation):
 class SlotsStateMutation(StateMutation):
     __slots__ = ("slot_value",)
 
-    def __init__(self) -> None:
-        super().__init__(1.0)
+    def __init__(self, shift: float = 1.0) -> None:
+        super().__init__(shift)
         self.slot_value = [3, 4]
 
 
 class SlotsAliasMutation(StateMutation):
     __slots__ = ("slot_value",)
 
-    def __init__(self) -> None:
-        super().__init__(1.125)
+    def __init__(self, shift: float = 1.125) -> None:
+        super().__init__(shift)
         marker = object()
         self.slot_value = marker
         self.values = {marker}
 
 
 class DefaultChildMutation(StateMutation):
-    def __init__(self, child: Child = Child(17)) -> None:
-        super().__init__(1.375)
+    def __init__(self, child: Child = Child(17), *, shift: float = 1.375) -> None:
+        super().__init__(shift)
         self.child = child
 
 
@@ -146,22 +163,33 @@ class ChildResetMutation(StateMutation):
 @dataclass
 class DataclassStateMutation(StateMutation):
     label: str = "dataclass"
+    shift: float = 1.25
 
     def __post_init__(self) -> None:
-        StateMutation.__init__(self, 1.25)
+        StateMutation.__init__(self, self.shift)
         self.extra = [5, 6]
 
 
-class CustomCopyStateMutation(StateMutation):
-    def __init__(self) -> None:
-        super().__init__(1.5)
+class CompleteCopyStateMutation(StateMutation):
+    def __init__(self, shift: float = 1.5) -> None:
+        super().__init__(shift)
         self.state = [8, 9]
 
     def __copy__(self):
-        result = type(self)()
+        result = type(self)(shift=self.shift)
         result.state = self.state.copy()
         result.count = self.count
         return result
+
+    def __getstate__(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+
+
+class CustomCopyStateMutation(CompleteCopyStateMutation):
+    """Custom state hooks that omit the construction record from ``__dict__``."""
 
     def __getstate__(self) -> dict[str, Any]:
         return {"shift": self.shift, "count": self.count, "state": self.state}
@@ -173,10 +201,10 @@ class CustomCopyStateMutation(StateMutation):
 
 
 class ExternalModelStateMutation(StateMutation):
-    def __init__(self) -> None:
+    def __init__(self, shift: float = 1.625) -> None:
         from sklearn.linear_model import LinearRegression
 
-        super().__init__(1.625)
+        super().__init__(shift)
         self.model = LinearRegression()
         self.model.fit(np.array([[1.0], [2.0]]), np.array([5.0, 8.0]))
 
@@ -199,16 +227,26 @@ class Marker(Enum):
 
 class DefaultStateMutation(StateMutation):
     def __init__(
-        self, marker: Marker = Marker.DEFAULT, values: list[int] | None = None
+        self,
+        marker: Marker = Marker.DEFAULT,
+        values: list[int] | None = None,
+        child: Child = Child(17),
+        *,
+        shift: float = 2.25,
     ):
-        super().__init__(2.25)
+        super().__init__(shift)
         self.marker = marker
         self.values = [] if values is None else values
+        self.child = child
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        self.child.bump()
+        return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
 class PostConstructedAttributeMutation(StateMutation):
-    def __init__(self) -> None:
-        super().__init__(2.375)
+    def __init__(self, shift: float = 2.375) -> None:
+        super().__init__(shift)
 
 
 def post_constructed_mutation() -> PostConstructedAttributeMutation:
@@ -276,6 +314,7 @@ class StateSurrogate(Surrogate):
         value = np.broadcast_to(
             self.mean + self.offset, (len(test_x), len(self.mean))
         ).copy()
+        SURROGATE_PREDICTIONS.append(np.array(value, copy=True))
         return SurrogatePrediction.objective(value=value, x=test_x)
 
 
@@ -299,6 +338,109 @@ class StateCrossover(Crossover):
 
 def constructor_mutation() -> ConvertedArgumentMutation:
     return ConvertedArgumentMutation(70.0, 1)
+
+
+@dataclass(frozen=True)
+class StateWay:
+    name: str
+    build: Callable[[], StateMutation]
+    setting_name: str
+    setting_value: Any
+    initial_shift: float
+    expected_shift: float
+    setting_changes_constructor: bool
+
+
+STATE_WAYS: tuple[StateWay, ...] = (
+    StateWay("ordinary-values", StateMutation, "shift", 9.0, 0.0, 9.0, True),
+    StateWay(
+        "child-in-containers",
+        lambda: ContainerStateMutation(Child(7)),
+        "shift",
+        9.0,
+        0.25,
+        9.0,
+        False,
+    ),
+    StateWay("shared-value", SharedStateMutation, "shift", 9.0, 0.5, 9.0, True),
+    StateWay(
+        "bound-methods",
+        lambda: BoundStateMutation(Child(11)),
+        "shift",
+        9.0,
+        0.75,
+        9.0,
+        True,
+    ),
+    StateWay(
+        "dynamic-children",
+        lambda: DynamicChildrenMutation([Child(3), Child(4)]),
+        "shift",
+        9.0,
+        0.625,
+        9.0,
+        True,
+    ),
+    StateWay(
+        "external-model", ExternalModelStateMutation, "shift", 9.0, 1.625, 9.0, True
+    ),
+    StateWay("slots", SlotsStateMutation, "shift", 9.0, 1.0, 9.0, True),
+    StateWay("dataclass", DataclassStateMutation, "label", "changed", 1.25, 1.25, True),
+    StateWay(
+        "custom-copy-and-pickle",
+        CompleteCopyStateMutation,
+        "shift",
+        9.0,
+        1.5,
+        9.0,
+        True,
+    ),
+    StateWay(
+        "renamed-argument",
+        lambda: RenamedArgumentMutation(1.75),
+        "stored",
+        9.0,
+        1.75,
+        1.75,
+        False,
+    ),
+    StateWay(
+        "position-only",
+        lambda: PositionalOnlyMutation(3.0),
+        "shift",
+        9.0,
+        3.0,
+        9.0,
+        True,
+    ),
+    StateWay(
+        "enum-default", DefaultStateMutation, "marker", Marker.OTHER, 2.25, 2.25, True
+    ),
+    StateWay(
+        "post-construction-attribute",
+        post_constructed_mutation,
+        "shift",
+        9.0,
+        2.375,
+        9.0,
+        True,
+    ),
+    StateWay(
+        "converted-argument",
+        constructor_mutation,
+        "setting",
+        2,
+        0.7,
+        0.006999999999999999,
+        True,
+    ),
+)
+
+CONFORMING_STATE_WAYS: tuple[StateWay, ...] = tuple(
+    way
+    for way in STATE_WAYS
+    if way.name not in {"child-in-containers", "renamed-argument", "converted-argument"}
+)
 
 
 def draw(component: Mutation) -> np.ndarray:

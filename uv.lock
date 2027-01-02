@@ -2208,7 +2208,6 @@ dependencies = [
     { name = "pyyaml" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "typing-extensions" },
 ]
 
 [package.optional-dependencies]
@@ -2305,8 +2304,8 @@ requires-dist = [
     { name = "deap", marker = "extra == 'deap'", specifier = ">=1.4" },
     { name = "h5py", marker = "python_full_version < '3.15' and extra == 'all'", specifier = ">=3.0" },
     { name = "h5py", marker = "python_full_version < '3.15' and extra == 'hdf5'", specifier = ">=3.0" },
-    { name = "joblib", marker = "extra == 'all'", specifier = ">=1.0.0" },
-    { name = "joblib", marker = "extra == 'parallel'", specifier = ">=1.0.0" },
+    { name = "joblib", marker = "extra == 'all'", specifier = ">=1.2.0" },
+    { name = "joblib", marker = "extra == 'parallel'", specifier = ">=1.2.0" },
     { name = "lightgbm", marker = "extra == 'all'", specifier = ">=3.0.0" },
     { name = "lightgbm", marker = "extra == 'lightgbm'", specifier = ">=3.0.0" },
     { name = "matplotlib", marker = "extra == 'all'", specifier = ">=3.5.0" },
@@ -2319,12 +2318,11 @@ requires-dist = [
     { name = "rich", marker = "extra == 'rich'", specifier = ">=13.0" },
     { name = "scikit-learn", marker = "extra == 'all'", specifier = ">=1.0.0" },
     { name = "scikit-learn", marker = "extra == 'sklearn'", specifier = ">=1.0.0" },
-    { name = "scipy", specifier = ">=1.0.0" },
+    { name = "scipy", specifier = ">=1.15" },
     { name = "torch", marker = "extra == 'all'", specifier = ">=2.0.0" },
     { name = "torch", marker = "extra == 'torch'", specifier = ">=2.0.0" },
     { name = "tqdm", marker = "extra == 'all'", specifier = ">=4.60" },
     { name = "tqdm", marker = "extra == 'tqdm'", specifier = ">=4.60" },
-    { name = "typing-extensions", specifier = ">=4.15.0" },
     { name = "xgboost", marker = "extra == 'all'", specifier = ">=1.7.0" },
     { name = "xgboost", marker = "extra == 'xgboost'", specifier = ">=1.7.0" },
 ]

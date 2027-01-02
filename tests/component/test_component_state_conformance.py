@@ -78,8 +78,19 @@ def test_deepcopy_and_pickle_keep_component_state(way: Any) -> None:
     assert draw(component)[0, 0] == component.shift + 1
 
     shallow, deep, loaded, _ = copy_round_trip(component, include_spec=False)
-    for rebuilt in (shallow, deep, loaded):
-        assert draw(rebuilt)[0, 0] == component.shift + 2
+    before = component.held_state()
+    assert draw(deep)[0, 0] == component.shift + 2
+    deep_after = deep.held_state()
+    assert deep_after != before
+    assert component.held_state() == before
+    assert draw(loaded)[0, 0] == component.shift + 2
+    loaded_after = loaded.held_state()
+    assert loaded_after != before
+    assert deep.held_state() == deep_after
+    assert component.held_state() == before
+    assert draw(component)[0, 0] == component.shift + 2
+    assert deep.held_state() == deep_after
+    assert loaded.held_state() == loaded_after
 
     if isinstance(component, SharedStateMutation):
         assert deep.left is deep.right
@@ -89,8 +100,8 @@ def test_deepcopy_and_pickle_keep_component_state(way: Any) -> None:
         assert deep.method.__self__ is deep.child
         assert loaded.method.__self__ is loaded.child
     if isinstance(component, SlotsStateMutation):
-        np.testing.assert_array_equal(deep.slot_value, [3, 4])
-        np.testing.assert_array_equal(loaded.slot_value, [3, 4])
+        np.testing.assert_array_equal(deep.slot_value, [3, 4, 3, 4])
+        np.testing.assert_array_equal(loaded.slot_value, [3, 4, 3, 4])
         assert deep.slot_marker is next(iter(deep.values))
         assert loaded.slot_marker is next(iter(loaded.values))
     if isinstance(component, SlotsAliasMutation):
@@ -98,14 +109,18 @@ def test_deepcopy_and_pickle_keep_component_state(way: Any) -> None:
         assert loaded.slot_value is next(iter(loaded.values))
     if isinstance(component, ExternalModelStateMutation):
         for rebuilt in (deep, loaded):
-            np.testing.assert_array_equal(rebuilt.model.predict([[1.0]]), [5.0])
+            intercept = np.asarray(rebuilt.model.intercept_).reshape(-1)[0]
+            expected = intercept + rebuilt.model.coef_[0]
+            np.testing.assert_array_equal(rebuilt.model.predict([[1.0]]), [expected])
     if isinstance(component, DefaultStateMutation):
         assert deep.child is not component.child
         assert deep.child.calls == component.child.calls
         assert loaded.child.calls == component.child.calls
     if isinstance(component, PostConstructedAttributeMutation):
-        assert deep.extra == [13]
-        assert loaded.extra == [13]
+        assert deep.extra == [13, 2, 3]
+        assert loaded.extra == [13, 2, 3]
+
+    assert draw(shallow)[0, 0] == component.shift + 2
 
 
 def test_dataclass_crossover_setting_changes_the_output() -> None:
@@ -190,7 +205,9 @@ def test_undeclared_change_rebuilds_the_mutation_and_changes_evaluated_rows(
     )
     with checked_runtime(optimizer, seed=7) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
         old = runtime.optimizer.strategy.algorithm.mutation
+        assert old.count > 0
         before = len(recorder.objective_calls)
         with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
             runtime.request(SetParameter("strategy.algorithm.mutation", "shift", 100.0))
@@ -302,6 +319,7 @@ def test_transition_carries_component_state_into_the_replacement(
     class CarryMutationState(Transition):
         def apply(self, tctx: Any) -> Any:
             tctx.incoming.count = tctx.outgoing.count
+            tctx.outgoing.transfer_held_state_to(tctx.incoming)
             yield from ()
 
     with checked_runtime(optimizer, seed=8) as runtime:
@@ -321,6 +339,10 @@ def test_transition_carries_component_state_into_the_replacement(
         current = runtime.optimizer.strategy.algorithm.mutation
         assert current is not old
         assert current.count == old.count + 1
+        assert current.held_state() != old.held_state()
+        expected = copy.deepcopy(old)
+        expected.mutate_batch(np.zeros((1, 1)), (-1_000.0, 1_000.0))
+        assert current.held_state() == expected.held_state()
         assert replacement.count == 0
         assert replacement.shift == 0.25
 
@@ -525,10 +547,19 @@ def test_converted_constructor_argument_cells_keep_the_measured_numbers() -> Non
 
 
 @pytest.mark.parametrize(
-    ("parameter", "value", "expected_shift", "expected_count", "refused"),
+    (
+        "parameter",
+        "value",
+        "expected_shift",
+        "expected_count",
+        "expected_extra",
+        "refused",
+    ),
     [
-        pytest.param("label", "changed", 1.25, 1, False, id="dataclass-field"),
-        pytest.param("count", 9, 1.25, 1, True, id="non-field-attribute"),
+        pytest.param(
+            "label", "changed", 1.25, 1, (5, 6, 3), False, id="dataclass-field"
+        ),
+        pytest.param("count", 9, 1.25, 2, (5, 6, 3, 4), True, id="non-field-attribute"),
     ],
 )
 def test_dataclass_set_parameter_distinguishes_field_and_other_attribute(
@@ -537,6 +568,7 @@ def test_dataclass_set_parameter_distinguishes_field_and_other_attribute(
     value: Any,
     expected_shift: float,
     expected_count: int,
+    expected_extra: tuple[int, ...],
     refused: bool,
 ) -> None:
     MUTATION_TRACE.clear()
@@ -556,6 +588,9 @@ def test_dataclass_set_parameter_distinguishes_field_and_other_attribute(
     )
     with checked_runtime(optimizer, seed=12) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        before_count = runtime.optimizer.strategy.algorithm.mutation.count
+        assert before_count > 0
         before = len(MUTATION_TRACE)
         if refused:
             with pytest.raises(ConfigurationError, match="does not declare"):
@@ -572,6 +607,7 @@ def test_dataclass_set_parameter_distinguishes_field_and_other_attribute(
         assert current.count == expected_count
         assert len(MUTATION_TRACE) > before
         assert MUTATION_TRACE[before][1] == expected_shift
+        assert MUTATION_TRACE[before][4] == expected_extra
 
 
 def _state_optimizer(way: Any) -> Optimizer:
@@ -591,17 +627,31 @@ def _state_optimizer(way: Any) -> Optimizer:
     )
 
 
+def _expected_held_state_after(component: Any, calls: int) -> Any:
+    expected = copy.deepcopy(component)
+    for _ in range(calls):
+        expected.count += 1
+        expected.change_held_state()
+    return expected.held_state()
+
+
 def _run_state_operation(
     way: Any, checked_runtime: Any, operation: str
-) -> tuple[list[Any], Any]:
+) -> tuple[list[Any], Any, Any]:
     """Run a state operation through the same short checked optimizer run."""
     MUTATION_TRACE.clear()
     STATE_CALLS.clear()
     FAIL_NEXT_STATE_CALL[0] = False
     with checked_runtime(_state_optimizer(way), seed=17) as runtime:
+        component = runtime.optimizer.strategy.algorithm.mutation
+        initial_state = component.held_state()
         assert runtime.step() is StepStatus.ADVANCED
-        if operation in {"replacement", "failure"}:
+        if operation in {"parameter", "replacement", "failure"}:
             assert runtime.step() is StepStatus.ADVANCED
+        state_before_operation = component.held_state()
+        assert state_before_operation != initial_state
+        if operation == "parameter":
+            assert component.count > 0
         if operation == "parameter":
             if way.setting_changes_constructor:
                 runtime.request(
@@ -611,6 +661,7 @@ def _run_state_operation(
                         way.setting_value,
                     )
                 )
+                expected_state = None
             else:
                 with pytest.raises(ConfigurationError):
                     runtime.request(
@@ -620,10 +671,24 @@ def _run_state_operation(
                             way.setting_value,
                         )
                     )
+                parameter_target = runtime.optimizer.strategy.algorithm.mutation
+                assert parameter_target is component
+                expected_state = _expected_held_state_after(parameter_target, 1)
             assert runtime.step() is StepStatus.ADVANCED
+            trace = MUTATION_TRACE.copy()
+            if expected_state is not None:
+                assert trace[-1][4] == expected_state
+            return (
+                trace,
+                runtime.optimizer.strategy.algorithm.mutation,
+                state_before_operation,
+            )
         elif operation == "replacement":
-            old_count = MUTATION_TRACE[-1][0]
+            outgoing = runtime.optimizer.strategy.algorithm.mutation
+            old_count = outgoing.count
+            expected_state = _expected_held_state_after(outgoing, 1)
             replacement = way.build()
+            replacement_state = replacement.held_state()
             runtime.request(
                 ReplaceComponent(
                     "strategy.algorithm.mutation",
@@ -633,31 +698,63 @@ def _run_state_operation(
             )
             assert runtime.step() is StepStatus.ADVANCED
             assert replacement.count == 0
-            return MUTATION_TRACE.copy(), old_count
+            assert replacement.held_state() == replacement_state
+            trace = MUTATION_TRACE.copy()
+            assert trace[-1][4] == expected_state
+            assert trace[-1][4] != state_before_operation
+            return trace, old_count, state_before_operation
         elif operation == "failure":
             before_failure_count = MUTATION_TRACE[-1][0]
+            before_failure = copy.deepcopy(
+                runtime.optimizer.strategy.algorithm.mutation
+            )
             FAIL_NEXT_STATE_CALL[0] = True
-            with pytest.raises(RuntimeError, match="the mutation failed once"):
-                runtime.step()
+            current = runtime.optimizer.strategy.algorithm.mutation
+            if way.name == "external-model":
+                with (
+                    pytest.warns(
+                        RuntimeWarning,
+                        match="state held by excluded modules was not restored",
+                    ),
+                    pytest.raises(RuntimeError, match="the mutation failed once"),
+                ):
+                    runtime.step()
+                assert current.held_state() != before_failure.held_state()
+            else:
+                with pytest.raises(RuntimeError, match="the mutation failed once"):
+                    runtime.step()
+                assert current.held_state() == before_failure.held_state()
             failed_count = STATE_CALLS[-1]
             assert failed_count == before_failure_count + 1
             assert runtime.step() is StepStatus.ADVANCED
-            return MUTATION_TRACE.copy(), (before_failure_count, failed_count)
+            calls_after_failure = 2 if way.name == "external-model" else 1
+            expected_state = _expected_held_state_after(
+                before_failure, calls_after_failure
+            )
+            trace = MUTATION_TRACE.copy()
+            assert trace[-1][4] == expected_state
+            assert trace[-1][4] != state_before_operation
+            return trace, (before_failure_count, failed_count), state_before_operation
         else:
             raise AssertionError(f"unknown operation: {operation}")
-        return MUTATION_TRACE.copy(), runtime.optimizer.strategy.algorithm.mutation
+        return (
+            MUTATION_TRACE.copy(),
+            runtime.optimizer.strategy.algorithm.mutation,
+            state_before_operation,
+        )
 
 
 class CarryMutationState(Transition):
     def apply(self, tctx: Any) -> Any:
         tctx.incoming.count = tctx.outgoing.count
+        tctx.outgoing.transfer_held_state_to(tctx.incoming)
         yield from ()
 
 
 def _assert_mutation_effect(
     trace: Any, expected_shift: float, expected_count: int
 ) -> None:
-    count, shift, candidates, result = trace
+    count, shift, candidates, result, _held_state = trace
     assert count == expected_count
     assert shift == expected_shift
     np.testing.assert_array_equal(
@@ -671,8 +768,11 @@ def _assert_mutation_effect(
 def test_parameter_change_matrix_runs_the_expected_mutation(
     way: Any, checked_runtime: Any
 ) -> None:
-    trace, current = _run_state_operation(way, checked_runtime, "parameter")
-    _assert_mutation_effect(trace[-1], way.expected_shift, 1)
+    trace, current, _state_before = _run_state_operation(
+        way, checked_runtime, "parameter"
+    )
+    expected_count = 2 if not way.setting_changes_constructor else 1
+    _assert_mutation_effect(trace[-1], way.expected_shift, expected_count)
     if way.name == "dataclass":
         assert current.label == "changed"
     if way.name == "enum-default":
@@ -687,7 +787,7 @@ def test_parameter_change_matrix_runs_the_expected_mutation(
 def test_transition_replacement_matrix_carries_state_and_changes_output(
     way: Any, checked_runtime: Any
 ) -> None:
-    trace, old_count = _run_state_operation(way, checked_runtime, "replacement")
+    trace, old_count, _ = _run_state_operation(way, checked_runtime, "replacement")
     _assert_mutation_effect(trace[-1], way.initial_shift, old_count + 1)
 
 
@@ -697,7 +797,7 @@ def test_transition_replacement_matrix_carries_state_and_changes_output(
 def test_failure_retry_matrix_restores_state_and_repeats_output(
     way: Any, checked_runtime: Any
 ) -> None:
-    trace, counts = _run_state_operation(way, checked_runtime, "failure")
+    trace, counts, _ = _run_state_operation(way, checked_runtime, "failure")
     before_failure_count, failed_count = counts
     assert failed_count == before_failure_count + 1
     _assert_mutation_effect(trace[-1], way.initial_shift, failed_count)
@@ -714,7 +814,7 @@ def test_failure_retry_matrix_restores_state_and_repeats_output(
 def test_known_cell_transition_replacement_matrix_still_carries_state(
     way: Any, checked_runtime: Any
 ) -> None:
-    trace, old_count = _run_state_operation(way, checked_runtime, "replacement")
+    trace, old_count, _ = _run_state_operation(way, checked_runtime, "replacement")
     _assert_mutation_effect(trace[-1], way.initial_shift, old_count + 1)
 
 
@@ -729,7 +829,7 @@ def test_known_cell_transition_replacement_matrix_still_carries_state(
 def test_known_cell_failure_retry_matrix_restores_state_and_repeats_output(
     way: Any, checked_runtime: Any
 ) -> None:
-    trace, counts = _run_state_operation(way, checked_runtime, "failure")
+    trace, counts, _ = _run_state_operation(way, checked_runtime, "failure")
     _, failed_count = counts
     _assert_mutation_effect(trace[-1], way.initial_shift, failed_count)
 
@@ -752,18 +852,20 @@ def test_known_setting_change_results_remain_separate_from_conforming_cells(
     way_name: str, expected_shift: float, checked_runtime: Any
 ) -> None:
     way = next(item for item in STATE_WAYS if item.name == way_name)
-    trace, current = _run_state_operation(way, checked_runtime, "parameter")
+    trace, current, _state_before = _run_state_operation(
+        way, checked_runtime, "parameter"
+    )
+    expected_count = 1 if way_name == "converted-argument" else 2
+    _assert_mutation_effect(trace[-1], expected_shift, expected_count)
     assert trace
     if way_name == "converted-argument":
         assert current.amount == expected_shift
-        _assert_mutation_effect(trace[-1], expected_shift, 1)
     else:
         if way_name == "renamed-argument":
             assert current.stored == expected_shift
             assert current.shift == expected_shift
         else:
             assert current.values["child"][0].value == 7
-        _assert_mutation_effect(trace[-1], expected_shift, 1)
 
 
 def test_partial_custom_state_record_refuses_parameter_change(
@@ -778,6 +880,8 @@ def test_partial_custom_state_record_refuses_parameter_change(
         1.5,
         False,
     )
-    trace, current = _run_state_operation(way, checked_runtime, "parameter")
+    trace, current, _ = _run_state_operation(way, checked_runtime, "parameter")
+    assert current.count == 2
     assert current.shift == 1.5
-    _assert_mutation_effect(trace[-1], 1.5, 1)
+    _assert_mutation_effect(trace[-1], 1.5, 2)
+    assert trace[-1][4] == (8, 9, 3, 4)

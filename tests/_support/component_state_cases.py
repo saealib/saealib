@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -26,7 +26,7 @@ from saealib.surrogate import Surrogate, SurrogatePrediction
 
 STATE_CALLS: list[int] = []
 FAIL_NEXT_STATE_CALL: list[bool] = [False]
-MUTATION_TRACE: list[tuple[int, float, np.ndarray, np.ndarray]] = []
+MUTATION_TRACE: list[tuple[int, float, np.ndarray, np.ndarray, Any]] = []
 SURROGATE_PREDICTIONS: list[np.ndarray] = []
 DEFAULT_OBJECT_MARKER = object()
 
@@ -38,10 +38,20 @@ class StateMutation(Mutation):
         self.shift = shift
         self.count = 0
 
+    def change_held_state(self) -> None:
+        pass
+
+    def held_state(self) -> Any:
+        return self.count
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        del target
+
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         del rng
         self.count += 1
         STATE_CALLS.append(self.count)
+        self.change_held_state()
         if FAIL_NEXT_STATE_CALL[0]:
             FAIL_NEXT_STATE_CALL[0] = False
             raise RuntimeError("the mutation failed once")
@@ -58,6 +68,7 @@ class StateMutation(Mutation):
                 self.shift,
                 np.array(candidates, copy=True),
                 np.array(result, copy=True),
+                self.held_state(),
             )
         )
         return result
@@ -101,7 +112,24 @@ register_role(
 class ContainerStateMutation(StateMutation):
     def __init__(self, child: Child, *, shift: float = 0.25) -> None:
         super().__init__(shift)
-        self.values = {"child": [child], "count": Counter(a=3)}
+        self.values: dict[str, Any] = {"child": [child], "count": Counter(a=3)}
+
+    def change_held_state(self) -> None:
+        self.values["child"][0].bump()
+        self.values["count"]["a"] += 1
+
+    def held_state(self) -> Any:
+        child = self.values["child"][0]
+        return child.value, child.calls, self.values["count"]["a"]
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, ContainerStateMutation)
+        outgoing_child = self.values["child"][0]
+        incoming_child = target.values["child"][0]
+        incoming_child.value = outgoing_child.value
+        incoming_child.calls = outgoing_child.calls
+        target.values["count"].clear()
+        target.values["count"].update(self.values["count"])
 
 
 class SharedStateMutation(StateMutation):
@@ -111,11 +139,35 @@ class SharedStateMutation(StateMutation):
         self.left = value
         self.right = value
 
+    def change_held_state(self) -> None:
+        self.left.append(len(self.left) + 1)
+
+    def held_state(self) -> Any:
+        return tuple(self.left), self.left is self.right
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, SharedStateMutation)
+        target.left, target.right = copy.deepcopy((self.left, self.right))
+
 
 class DynamicChildrenMutation(StateMutation):
     def __init__(self, children: list[Child], *, shift: float = 0.625) -> None:
         super().__init__(shift)
         self.children = children
+
+    def change_held_state(self) -> None:
+        for child in self.children:
+            child.bump()
+
+    def held_state(self) -> Any:
+        return tuple((child.value, child.calls) for child in self.children)
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, DynamicChildrenMutation)
+        assert len(target.children) == len(self.children)
+        for incoming_child, outgoing_child in zip(target.children, self.children):
+            incoming_child.value = outgoing_child.value
+            incoming_child.calls = outgoing_child.calls
 
 
 class BoundStateMutation(StateMutation):
@@ -125,9 +177,21 @@ class BoundStateMutation(StateMutation):
         self.method = self.child.bump
         self.partial = functools.partial(self.child.bump)
 
+    def change_held_state(self) -> None:
+        self.method()
+        self.partial()
+
+    def held_state(self) -> Any:
+        return self.child.value, self.child.calls
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, BoundStateMutation)
+        target.child.value = self.child.value
+        target.child.calls = self.child.calls
+
 
 class SlotsStateMutation(StateMutation):
-    __slots__ = ("slot_value", "slot_marker")
+    __slots__ = ("slot_marker", "slot_value")
 
     def __init__(self, shift: float = 1.0) -> None:
         super().__init__(shift)
@@ -135,6 +199,18 @@ class SlotsStateMutation(StateMutation):
         marker = object()
         self.slot_marker = marker
         self.values = {marker}
+
+    def change_held_state(self) -> None:
+        self.slot_value.append(len(self.slot_value) + 1)
+
+    def held_state(self) -> Any:
+        return tuple(self.slot_value), self.slot_marker is next(iter(self.values))
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, SlotsStateMutation)
+        target.slot_value, target.slot_marker, target.values = copy.deepcopy(
+            (self.slot_value, self.slot_marker, self.values)
+        )
 
 
 class SlotsAliasMutation(StateMutation):
@@ -172,11 +248,32 @@ class DataclassStateMutation(StateMutation):
         StateMutation.__init__(self, self.shift)
         self.extra = [5, 6]
 
+    def change_held_state(self) -> None:
+        if hasattr(self, "extra"):
+            self.extra.append(len(self.extra) + 1)
+
+    def held_state(self) -> Any:
+        return tuple(self.extra) if hasattr(self, "extra") else None
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, DataclassStateMutation)
+        target.extra = self.extra.copy()
+
 
 class CompleteCopyStateMutation(StateMutation):
     def __init__(self, shift: float = 1.5) -> None:
         super().__init__(shift)
         self.state = [8, 9]
+
+    def change_held_state(self) -> None:
+        self.state.append(len(self.state) + 1)
+
+    def held_state(self) -> Any:
+        return tuple(self.state)
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, CompleteCopyStateMutation)
+        target.state = self.state.copy()
 
     def __copy__(self):
         result = type(self)(shift=self.shift)
@@ -211,6 +308,16 @@ class ExternalModelStateMutation(StateMutation):
         self.model = LinearRegression()
         self.model.fit(np.array([[1.0], [2.0]]), np.array([5.0, 8.0]))
 
+    def change_held_state(self) -> None:
+        self.model.coef_[0] += 1.0
+
+    def held_state(self) -> Any:
+        return tuple(float(value) for value in self.model.coef_)
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, ExternalModelStateMutation)
+        target.model = copy.deepcopy(self.model)
+
 
 class RenamedArgumentMutation(StateMutation):
     def __init__(self, amount: float = 1.75) -> None:
@@ -242,14 +349,36 @@ class DefaultStateMutation(StateMutation):
         self.values = [] if values is None else values
         self.child = child
 
-    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+    def change_held_state(self) -> None:
         self.child.bump()
-        return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    def held_state(self) -> Any:
+        return self.marker.value, tuple(self.values), self.child.value, self.child.calls
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, DefaultStateMutation)
+        target.marker = self.marker
+        target.values = self.values.copy()
+        target.child.value = self.child.value
+        target.child.calls = self.child.calls
 
 
 class PostConstructedAttributeMutation(StateMutation):
     def __init__(self, shift: float = 2.375) -> None:
         super().__init__(shift)
+
+    def change_held_state(self) -> None:
+        if hasattr(self, "extra"):
+            extra = cast(list[int], self.extra)
+            extra.append(len(extra) + 1)
+
+    def held_state(self) -> Any:
+        return tuple(cast(list[int], self.extra)) if hasattr(self, "extra") else None
+
+    def transfer_held_state_to(self, target: StateMutation) -> None:
+        assert isinstance(target, PostConstructedAttributeMutation)
+        if hasattr(self, "extra"):
+            target.extra = cast(list[int], self.extra).copy()
 
 
 def post_constructed_mutation() -> PostConstructedAttributeMutation:
@@ -352,10 +481,20 @@ class StateWay:
     initial_shift: float
     expected_shift: float
     setting_changes_constructor: bool
+    documented_false: tuple[str, ...] = ()
 
 
 STATE_WAYS: tuple[StateWay, ...] = (
-    StateWay("ordinary-values", StateMutation, "shift", 9.0, 0.0, 9.0, True),
+    StateWay(
+        "ordinary-values",
+        StateMutation,
+        "shift",
+        9.0,
+        0.0,
+        9.0,
+        True,
+        ("copy", "pickle", "Transition replacement"),
+    ),
     StateWay(
         "child-in-containers",
         lambda: ContainerStateMutation(Child(7)),
@@ -364,8 +503,18 @@ STATE_WAYS: tuple[StateWay, ...] = (
         0.25,
         9.0,
         False,
+        ("copy", "pickle", "Transition replacement"),
     ),
-    StateWay("shared-value", SharedStateMutation, "shift", 9.0, 0.5, 9.0, True),
+    StateWay(
+        "shared-value",
+        SharedStateMutation,
+        "shift",
+        9.0,
+        0.5,
+        9.0,
+        True,
+        ("copy", "pickle", "Transition replacement"),
+    ),
     StateWay(
         "bound-methods",
         lambda: BoundStateMutation(Child(11)),
@@ -374,6 +523,7 @@ STATE_WAYS: tuple[StateWay, ...] = (
         0.75,
         9.0,
         True,
+        ("copy", "pickle", "Transition replacement"),
     ),
     StateWay(
         "dynamic-children",
@@ -383,12 +533,38 @@ STATE_WAYS: tuple[StateWay, ...] = (
         0.625,
         9.0,
         True,
+        ("copy", "pickle", "Transition replacement"),
     ),
     StateWay(
-        "external-model", ExternalModelStateMutation, "shift", 9.0, 1.625, 9.0, True
+        "external-model",
+        ExternalModelStateMutation,
+        "shift",
+        9.0,
+        1.625,
+        9.0,
+        True,
+        ("copy", "pickle", "Transition replacement"),
     ),
-    StateWay("slots", SlotsStateMutation, "shift", 9.0, 1.0, 9.0, True),
-    StateWay("dataclass", DataclassStateMutation, "label", "changed", 1.25, 1.25, True),
+    StateWay(
+        "slots",
+        SlotsStateMutation,
+        "shift",
+        9.0,
+        1.0,
+        9.0,
+        True,
+        ("copy", "pickle", "Transition replacement"),
+    ),
+    StateWay(
+        "dataclass",
+        DataclassStateMutation,
+        "label",
+        "changed",
+        1.25,
+        1.25,
+        True,
+        ("copy", "pickle", "Transition replacement"),
+    ),
     StateWay(
         "custom-copy-and-pickle",
         CompleteCopyStateMutation,
@@ -397,6 +573,7 @@ STATE_WAYS: tuple[StateWay, ...] = (
         1.5,
         9.0,
         True,
+        ("copy", "pickle", "Transition replacement"),
     ),
     StateWay(
         "renamed-argument",
@@ -406,6 +583,7 @@ STATE_WAYS: tuple[StateWay, ...] = (
         1.75,
         1.75,
         False,
+        ("copy", "pickle", "Transition replacement"),
     ),
     StateWay(
         "position-only",
@@ -415,9 +593,17 @@ STATE_WAYS: tuple[StateWay, ...] = (
         3.0,
         9.0,
         True,
+        ("copy", "pickle", "Transition replacement"),
     ),
     StateWay(
-        "enum-default", DefaultStateMutation, "marker", Marker.OTHER, 2.25, 2.25, True
+        "enum-default",
+        DefaultStateMutation,
+        "marker",
+        Marker.OTHER,
+        2.25,
+        2.25,
+        True,
+        ("Transition replacement",),
     ),
     StateWay(
         "post-construction-attribute",
@@ -427,6 +613,7 @@ STATE_WAYS: tuple[StateWay, ...] = (
         2.375,
         9.0,
         True,
+        ("copy", "pickle", "Transition replacement"),
     ),
     StateWay(
         "converted-argument",
@@ -436,8 +623,18 @@ STATE_WAYS: tuple[StateWay, ...] = (
         0.7,
         0.006999999999999999,
         True,
+        ("copy", "pickle", "Transition replacement"),
     ),
 )
+
+
+def undocumented_state_cells() -> tuple[tuple[str, str], ...]:
+    return tuple(
+        (way.name, operation)
+        for way in STATE_WAYS
+        for operation in way.documented_false
+    )
+
 
 CONFORMING_STATE_WAYS: tuple[StateWay, ...] = tuple(
     way

@@ -7,6 +7,8 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.de_fixtures import population_attrs as _attrs
+from _support.de_fixtures import sphere_problem as _sphere
 from _support.problems import sphere_problem_bounded_by_five
 
 import saealib as sl
@@ -47,31 +49,6 @@ from saealib.population import Archive, Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
 from saealib.strategy import Direct
 from saealib.survivor_selection import Truncation
-
-
-def _sphere(*, direction: float = -1.0) -> Problem:
-    return Problem(
-        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([direction]),
-        lb=[-2.0, -2.0],
-        ub=[2.0, 2.0],
-    )
-
-
-def _attrs(
-    problem: Problem, template: DE | EnsembleDE | None = None
-) -> list[PopulationAttribute]:
-    attrs = [
-        PopulationAttribute("x", np.float64, (problem.dim,)),
-        PopulationAttribute("f", np.float64, (problem.n_obj,)),
-        PopulationAttribute("g", np.float64, (problem.n_constraints,)),
-        PopulationAttribute("cv", np.float64, ()),
-        PopulationAttribute("id", np.int64, (), -1),
-    ]
-    algorithm = DE(RandomBase(), 1, Binomial()) if template is None else template
-    return attrs + algorithm.get_required_attrs(problem)
 
 
 def _population(
@@ -2363,3 +2340,168 @@ def test_ensemble_ranking_permutations_are_checked_before_indexing() -> None:
                 n_offspring=None,
                 comparator=BrokenRanking(mode),
             )
+
+
+def test_jde_first_sample_without_population_parameter_columns() -> None:
+    problem = _sphere()
+    population = Population(
+        [
+            PopulationAttribute("x", np.float64, (problem.dim,)),
+            PopulationAttribute("f", np.float64, (problem.n_obj,)),
+            PopulationAttribute("g", np.float64, (problem.n_constraints,)),
+            PopulationAttribute("cv", np.float64, ()),
+            PopulationAttribute("id", np.int64, (), -1),
+        ],
+        init_capacity=2,
+    )
+    population._extend_internal(
+        {
+            "x": np.array([[0.0, 0.0], [1.0, 1.0]]),
+            "f": np.array([[0.0], [1.0]]),
+            "g": np.zeros((2, problem.n_constraints)),
+            "cv": np.zeros(2),
+            "id": np.array([0, 1], dtype=np.int64),
+        },
+        preserve_ids=True,
+    )
+    control = JDEControl(tau_f=0.0, tau_cr=0.0)
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        f_values, cr_values = control.sample(
+            population, np.array([0, 1]), rng=np.random.default_rng(0)
+        )
+    np.testing.assert_array_equal(f_values, [0.5, 0.5])
+    np.testing.assert_array_equal(cr_values, [0.9, 0.9])
+    assert "F" not in population.schema and "CR" not in population.schema
+
+
+def test_shade_zero_fallback_and_empty_learning_leave_memory_unchanged() -> None:
+    problem = _sphere()
+    template = DE(RandomBase(), 1, Binomial(), control=SHADEControl(memory_size=2))
+    population = _population(
+        problem,
+        [[1.0, 0.0], [2.0, 0.0]],
+        [[1.0], [4.0]],
+        template=template,
+    )
+    offspring = _population(
+        problem,
+        [[0.0, 0.0]],
+        [[0.0]],
+        template=template,
+        ids=[10],
+        target_idx=[0],
+        f_scale=[0.0],
+        cr=[0.0],
+    )
+    control = SHADEControl(memory_size=2)
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            population,
+            offspring,
+            parent_indices=np.array([0]),
+            F=np.array([0.0]),
+            CR=np.array([0.0]),
+            accepted=np.array([True]),
+            comparator=SingleObjective(),
+        )
+        before_f = control.memory_f.copy()
+        before_cr = control.memory_cr.copy()
+        control.learn(
+            population,
+            offspring.extract(np.empty(0, dtype=np.int64)),
+            parent_indices=np.empty(0, dtype=np.int64),
+            F=np.empty(0),
+            CR=np.empty(0),
+            accepted=np.empty(0, dtype=bool),
+            comparator=SingleObjective(),
+        )
+    assert control.memory_index == 1
+    assert control.memory_f[0] == 0.0
+    np.testing.assert_array_equal(control.memory_f[1:], before_f[1:])
+    np.testing.assert_array_equal(control.memory_cr[1:], before_cr[1:])
+
+
+def test_ensemble_empty_offspring_returns_before_allocation_learning() -> None:
+    class RejectEmptyLearning(SaDEAllocation):
+        def learn(
+            self,
+            population,
+            offspring,
+            *,
+            parent_indices,
+            variant_indices,
+            F,  # noqa: N803
+            CR,  # noqa: N803
+            accepted,
+            comparator,
+        ) -> None:
+            del (
+                population,
+                offspring,
+                parent_indices,
+                variant_indices,
+                F,
+                CR,
+                accepted,
+                comparator,
+            )
+            raise AssertionError(
+                "empty offspring must return before allocation learning"
+            )
+
+    problem = _sphere()
+    ensemble = EnsembleDE(
+        [Variant(RandomBase(), 1, Binomial(), F=0.5)], RejectEmptyLearning()
+    )
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+        [[0.0], [1.0], [1.0]],
+        template=ensemble,
+    )
+    empty = population.extract(np.empty(0, dtype=np.int64))
+    comparator = SingleObjective()
+    with (
+        standalone(ensemble, problem=problem, rng=np.random.default_rng(0)),
+        standalone(comparator, problem=problem),
+    ):
+        updated = ensemble.tell(population, empty, None, comparator=comparator)
+    np.testing.assert_array_equal(updated.get_array("x"), population.get_array("x"))
+
+
+def test_sade_empty_learning_preserves_initial_and_zero_trial_probabilities() -> None:
+    problem = _sphere()
+    allocation = SaDEAllocation(learning_period=1)
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 0.0]],
+        [[0.0], [1.0]],
+    )
+    empty = population.extract(np.empty(0, dtype=np.int64))
+    comparator = SingleObjective()
+    with standalone(allocation, problem=problem, rng=np.random.default_rng(0)):
+        allocation.learn(
+            population,
+            empty,
+            parent_indices=np.empty(0, dtype=np.int64),
+            variant_indices=np.empty(0, dtype=np.int64),
+            F=np.empty(0),
+            CR=np.empty(0),
+            accepted=np.empty(0, dtype=bool),
+            comparator=comparator,
+        )
+        assert allocation._probabilities is None
+        assert allocation._history == []
+        allocation.pairs(2, 2, rng=np.random.default_rng(1))
+        allocation.learn(
+            population,
+            empty,
+            parent_indices=np.empty(0, dtype=np.int64),
+            variant_indices=np.empty(0, dtype=np.int64),
+            F=np.empty(0),
+            CR=np.empty(0),
+            accepted=np.empty(0, dtype=bool),
+            comparator=comparator,
+        )
+    np.testing.assert_allclose(allocation._probabilities, [0.5, 0.5])
+    assert len(allocation._history) == 1

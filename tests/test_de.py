@@ -7,6 +7,8 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.component_fixtures import FixedRows
+from _support.de_fixtures import population_attrs as _attrs
+from _support.de_fixtures import sphere_problem as _sphere
 from _support.problems import (
     optional_constraint_sphere_problem,
     sphere_problem_bounded_by_five,
@@ -23,10 +25,11 @@ from saealib import (
     max_gen,
     standalone,
 )
-from saealib.algorithm import DE, GDE3
+from saealib.algorithm import DE, GDE3, EnsembleDE
 from saealib.algorithm.de import (
     Base,
     BestBase,
+    CoDEAllocation,
     Control,
     CurrentToBestBase,
     CurrentToPBestBase,
@@ -38,7 +41,10 @@ from saealib.algorithm.de import (
     OneToOneReplacement,
     RandomBase,
     RandomToBestBase,
+    SaDEAllocation,
+    SaDEControl,
     SHADEControl,
+    Variant,
 )
 from saealib.comparator import NSGA2, SingleObjective
 from saealib.component.roles import roles_of
@@ -49,29 +55,6 @@ from saealib.registry import build, get, to_spec
 from saealib.repair import BoundReflect
 from saealib.strategy import Direct
 from saealib.survivor_selection import Truncation
-
-
-def _sphere(*, direction: float = -1.0) -> Problem:
-    return Problem(
-        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([direction]),
-        lb=[-2.0, -2.0],
-        ub=[2.0, 2.0],
-    )
-
-
-def _attrs(problem: Problem, template: DE | None = None) -> list[PopulationAttribute]:
-    attrs = [
-        PopulationAttribute("x", np.float64, (problem.dim,)),
-        PopulationAttribute("f", np.float64, (problem.n_obj,)),
-        PopulationAttribute("g", np.float64, (problem.n_constraints,)),
-        PopulationAttribute("cv", np.float64, ()),
-        PopulationAttribute("id", np.int64, (), -1),
-    ]
-    algorithm = DE(RandomBase(), 1, Binomial()) if template is None else template
-    return attrs + algorithm.get_required_attrs(problem)
 
 
 def _population(
@@ -2350,3 +2333,362 @@ def test_de_ranking_permutations_are_checked_before_indexing() -> None:
                 n_offspring=None,
                 comparator=BrokenRanking(mode),
             )
+
+
+def test_de_tell_matches_pending_children_without_optional_metadata() -> None:
+    problem = _sphere()
+    de = DE(RandomBase(), 1, Binomial(), F=0.5)
+    population = Population(
+        [
+            PopulationAttribute("x", np.float64, (problem.dim,)),
+            PopulationAttribute("f", np.float64, (problem.n_obj,)),
+            PopulationAttribute("g", np.float64, (problem.n_constraints,)),
+            PopulationAttribute("cv", np.float64, ()),
+            PopulationAttribute("id", np.int64, (), -1),
+        ],
+        init_capacity=4,
+    )
+    population._extend_internal(
+        {
+            "x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]),
+            "f": np.array([[0.0], [1.0], [1.0], [2.0]]),
+            "g": np.zeros((4, problem.n_constraints)),
+            "cv": np.zeros(4),
+            "id": np.arange(4, dtype=np.int64),
+        },
+        preserve_ids=True,
+    )
+    comparator = SingleObjective()
+    with (
+        standalone(de, problem=problem, rng=np.random.default_rng(2)),
+        standalone(comparator, problem=problem),
+    ):
+        asked = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=1,
+            comparator=comparator,
+        )
+        child = Population(
+            [
+                PopulationAttribute("x", np.float64, (problem.dim,)),
+                PopulationAttribute("f", np.float64, (problem.n_obj,)),
+                PopulationAttribute("g", np.float64, (problem.n_constraints,)),
+                PopulationAttribute("cv", np.float64, ()),
+                PopulationAttribute("id", np.int64, (), -1),
+            ],
+            init_capacity=1,
+        )
+        child._extend_internal(
+            {
+                "x": asked.get_array("x").copy(),
+                "f": np.array([[0.0]]),
+                "g": np.zeros((1, problem.n_constraints)),
+                "cv": np.zeros(1),
+                "id": np.array([-1], dtype=np.int64),
+            },
+            preserve_ids=True,
+        )
+        updated = de.tell(population, child, None, comparator=comparator)
+    assert len(updated) == len(population)
+    assert "F" not in child.schema and "CR" not in child.schema
+
+
+def test_de_control_setter_accepts_none_and_missing_de_attribute_refuses() -> None:
+    de = DE(RandomBase(), 1, Binomial(), control=JDEControl())
+    de.set_params(F=None)
+    assert de.F is None
+    with pytest.raises(AttributeError, match="not_a_component"):
+        getattr(sl.algorithm.de, "not_a_component")
+
+
+class _ScalarHighRNG:
+    def __init__(self) -> None:
+        self.choice_calls = 0
+        self.random_values = iter([0.0, 1.0])
+
+    def choice(self, a: int, size: int, replace: bool) -> np.ndarray:
+        del replace
+        self.choice_calls += 1
+        return np.zeros(size, dtype=np.int64)
+
+    def random(self, size: int) -> np.ndarray:
+        return np.asarray([next(self.random_values) for _ in range(size)])
+
+    def integers(self, low: int, high: int) -> int:
+        assert low == 0
+        return high - 1
+
+
+def test_current_to_pbest_random_p_uses_scalar_integer_high() -> None:
+    rng = _ScalarHighRNG()
+    values = np.arange(40, dtype=float).reshape(20, 2)
+    donor = _reference_donor(
+        CurrentToPBestBase(random_p=True),
+        values,
+        np.array([0, 1]),
+        np.array([0.5, 0.5]),
+        ranking=np.arange(20, dtype=np.int64),
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    assert donor.shape == (2, 2)
+    assert rng.choice_calls == 2
+
+
+def test_de_tell_with_empty_offspring_returns_parent_copy() -> None:
+    class RejectEmptyLearning(JDEControl):
+        def learn(
+            self,
+            population,
+            offspring,
+            *,
+            parent_indices,
+            F,  # noqa: N803
+            CR,  # noqa: N803
+            accepted,
+            comparator,
+        ) -> None:
+            del population, offspring, parent_indices, F, CR, accepted, comparator
+            raise AssertionError("empty offspring must return before learning")
+
+    problem = _sphere()
+    de = DE(RandomBase(), 1, Binomial(), control=RejectEmptyLearning())
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
+        [[0.0], [1.0], [1.0], [2.0]],
+        template=de,
+    )
+    empty = population.extract(np.empty(0, dtype=np.int64))
+    comparator = SingleObjective()
+    with (
+        standalone(de, problem=problem, rng=np.random.default_rng(1)),
+        standalone(comparator, problem=problem),
+    ):
+        updated = de.tell(population, empty, None, comparator=comparator)
+    np.testing.assert_array_equal(updated.get_array("x"), population.get_array("x"))
+    assert updated is not population
+
+
+def test_de_control_infers_acceptance_when_replacement_child_has_no_id() -> None:
+    problem = _sphere()
+    control = SHADEControl(memory_size=2)
+    de = DE(RandomBase(), 1, Binomial(), control=control)
+    attrs = [attr for attr in _attrs(problem, de) if attr.name != "id"]
+
+    def idless_population(xs, fs, **columns) -> Population:
+        population = Population(attrs, init_capacity=len(xs))
+        values = {
+            "x": np.asarray(xs, dtype=float),
+            "f": np.asarray(fs, dtype=float),
+            "g": np.zeros((len(xs), problem.n_constraints)),
+            "cv": np.zeros(len(xs)),
+            **columns,
+        }
+        population._extend_internal(values, preserve_ids=True)
+        return population
+
+    population = idless_population(
+        [[1.0, 0.0], [2.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
+        [[1.0], [4.0], [1.0], [2.0]],
+    )
+    offspring = idless_population(
+        [[0.0, 0.0]],
+        [[0.0]],
+        target_idx=np.array([0]),
+        F=np.array([0.5]),
+        CR=np.array([0.25]),
+    )
+    comparator = SingleObjective()
+    with (
+        standalone(de, problem=problem, rng=np.random.default_rng(0)),
+        standalone(comparator, problem=problem),
+    ):
+        updated = de.tell(population, offspring, None, comparator=comparator)
+    assert "id" not in updated.schema
+    assert control.memory_index == 1
+    assert updated.get_array("f")[0, 0] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("factory", "error", "field"),
+    [
+        (lambda: DE(RandomBase(), 0, Binomial()), ValidationError, "n_differences"),
+        (
+            lambda: DE(RandomBase(), 1, Binomial(), population_size=0),
+            ValidationError,
+            "population_size",
+        ),
+    ],
+)
+def test_de_constructor_refusals_report_argument(factory, error, field) -> None:
+    with pytest.raises(error, match=field):
+        factory()
+
+
+@pytest.mark.parametrize(
+    ("factory", "error", "field"),
+    [
+        (lambda: EnsembleDE([], CoDEAllocation()), ValidationError, "variant"),
+        (
+            lambda: EnsembleDE(
+                [Variant(RandomBase(), 1, Binomial(), F=0.5)],
+                OneToOneReplacement(),
+            ),
+            ConfigurationError,
+            "allocation",
+        ),
+    ],
+)
+def test_ensemble_de_constructor_refusals_report_argument(
+    factory, error, field
+) -> None:
+    with pytest.raises(error, match=field):
+        factory()
+
+
+@pytest.mark.parametrize(
+    ("factory", "error", "field"),
+    [
+        (lambda: CurrentToPBestBase(p=0.0), ValidationError, "p"),
+        (
+            lambda: RandomBase(first_scale_random=1),
+            ValidationError,
+            "first_scale_random",
+        ),
+    ],
+)
+def test_de_base_refusals_report_argument(factory, error, field) -> None:
+    with pytest.raises(error, match=field):
+        factory()
+
+
+@pytest.mark.parametrize(
+    ("factory", "error", "field"),
+    [
+        (lambda: JDEControl(tau_f=1.1), ValidationError, "tau_f"),
+        (lambda: JADEControl(c=0.0), ValidationError, "c"),
+        (lambda: SHADEControl(memory_size=0), ValidationError, "memory_size"),
+        (lambda: SaDEControl(learning_period=0), ValidationError, "learning_period"),
+    ],
+)
+def test_de_control_refusals_report_argument(factory, error, field) -> None:
+    with pytest.raises(error, match=field):
+        factory()
+
+
+@pytest.mark.parametrize(
+    ("factory", "error", "field"),
+    [(lambda: SaDEAllocation(learning_period=0), ValidationError, "learning_period")],
+)
+def test_de_allocation_refusals_report_argument(factory, error, field) -> None:
+    with pytest.raises(error, match=field):
+        factory()
+
+
+@pytest.mark.parametrize("replacement", [OneToOneReplacement, DominanceReplacement])
+def test_de_replacement_refusals_report_parent_indices(replacement) -> None:
+    problem = _sphere()
+    de = DE(RandomBase(), 1, Binomial())
+    population = _population(problem, [[1.0, 0.0]], [[1.0]], template=de)
+    offspring = _population(problem, [[0.0, 0.0]], [[0.0]], template=de)
+    component = replacement()
+    comparator = SingleObjective()
+    with (
+        standalone(component, problem=problem),
+        standalone(comparator, problem=problem),
+        pytest.raises(ValidationError, match="parent_indices"),
+    ):
+        component.replace(
+            population,
+            offspring,
+            parent_indices=np.array([0.5]),
+            comparator=comparator,
+        )
+
+
+def test_de_custom_replacement_records_strict_archive_with_object_key_cache() -> None:
+    class RecordingReplacement(OneToOneReplacement):
+        def __init__(self) -> None:
+            self.calls = 0
+            self.result: Population | None = None
+
+        def replace(
+            self,
+            population,
+            offspring,
+            *,
+            parent_indices,
+            comparator,
+        ) -> Population:
+            self.calls += 1
+            self.result = super().replace(
+                population,
+                offspring,
+                parent_indices=parent_indices,
+                comparator=comparator,
+            )
+            return self.result
+
+    class CountingComparator(SingleObjective):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls = 0
+
+        def compare_population(
+            self, population, idx_a, idx_b, *, direction=None
+        ) -> int:
+            self.calls += 1
+            return super().compare_population(
+                population, idx_a, idx_b, direction=direction
+            )
+
+    problem = _sphere()
+    replacement = RecordingReplacement()
+    de = DE(
+        RandomBase(),
+        1,
+        Binomial(),
+        control=SHADEControl(memory_size=2),
+        replacement=replacement,
+        replaced_archive=1.0,
+    )
+    attrs = [attr for attr in _attrs(problem, de) if attr.name != "id"]
+
+    def idless_population(xs, fs, **columns) -> Population:
+        population = Population(attrs, init_capacity=len(xs))
+        values = {
+            "x": np.asarray(xs, dtype=float),
+            "f": np.asarray(fs, dtype=float),
+            "g": np.zeros((len(xs), problem.n_constraints)),
+            "cv": np.zeros(len(xs)),
+            **columns,
+        }
+        population._extend_internal(values, preserve_ids=True)
+        return population
+
+    population = idless_population(
+        [[1.0, 0.0], [2.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
+        [[1.0], [4.0], [1.0], [2.0]],
+    )
+    offspring = idless_population(
+        [[0.0, 0.0]],
+        [[0.0]],
+        target_idx=np.array([0]),
+        F=np.array([0.5]),
+        CR=np.array([0.25]),
+    )
+    comparator = CountingComparator()
+    with (
+        standalone(de, problem=problem, rng=np.random.default_rng(0)),
+        standalone(comparator, problem=problem),
+    ):
+        de.tell(population, offspring, None, comparator=comparator)
+    assert replacement.calls == 1
+    assert replacement.result is not None
+    assert "id" not in replacement.result.schema
+    assert comparator.calls == 1
+    np.testing.assert_array_equal(de._archive_x, [[1.0, 0.0]])

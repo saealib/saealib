@@ -299,3 +299,31 @@ def test_builtin_crossovers_accept_rates_keyword(base) -> None:
         parents, rates=np.array([0.2, 0.8]), rng=np.random.default_rng(0)
     )
     assert child.shape == (2, 1, 4)
+
+
+@pytest.mark.parametrize("operator", [Binomial(), Exponential()])
+def test_de_crossover_scalar_rate_and_zero_dim(operator) -> None:
+    parents = _parents(3, 4)
+    scalar = operator.crossover_batch_with_rate(
+        parents, rates=0.25, rng=np.random.default_rng(20)
+    )
+    vector = operator.crossover_batch_with_rate(
+        parents, rates=np.full(3, 0.25), rng=np.random.default_rng(20)
+    )
+    np.testing.assert_array_equal(scalar, vector)
+    empty_dim = operator.crossover_batch_with_rate(
+        np.empty((3, 2, 0)), rates=0.25, rng=np.random.default_rng(20)
+    )
+    assert empty_dim.shape == (3, 1, 0)
+
+
+@pytest.mark.parametrize(
+    ("factory", "error", "field"),
+    [
+        (lambda: Binomial(rate=1.1), ValidationError, "rate"),
+        (lambda: Exponential(rate=-0.1), ValidationError, "rate"),
+    ],
+)
+def test_de_crossover_refusals_report_rate(factory, error, field) -> None:
+    with pytest.raises(error, match=field):
+        factory()

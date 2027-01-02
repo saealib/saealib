@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Glossary &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Glossary &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=36d7725e"></script>
+    <script src="_static/documentation_options.js?v=37700d03"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -599,6 +599,10 @@ It lists words that have a meaning specific to saealib; general optimization and
 </dd>
 <dt id="term-collection">collection<a class="headerlink" href="#term-collection" title="Link to this term">#</a></dt><dd><p>The population and named archives that make up the state of an optimization and are exposed through read-only views. <code class="docutils literal notranslate"><span class="pre">state.population</span></code>, <code class="docutils literal notranslate"><span class="pre">state.archive</span></code>, and <code class="docutils literal notranslate"><span class="pre">state.pareto_archive</span></code> are the published collections of an observation.</p>
 </dd>
+<dt id="term-named-archive">named archive<a class="headerlink" href="#term-named-archive" title="Link to this term">#</a></dt><dd><p>One of the archives an optimization exposes through <code class="docutils literal notranslate"><span class="pre">self.archives</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.core.OptimizationState.archives</span></code>: the library archives <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto</span></code>, and <code class="docutils literal notranslate"><span class="pre">evaluations</span></code>, plus method archives declared by components. Components declare <code class="docutils literal notranslate"><span class="pre">archives.&lt;name&gt;</span></code> in <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">writes</span></code>; library archives are read-only to them.</p>
+</dd>
+<dt id="term-method-archive">method archive<a class="headerlink" href="#term-method-archive" title="Link to this term">#</a></dt><dd><p>A named archive owned by the components that declare it. It starts empty, holds copied rows and <code class="docutils literal notranslate"><span class="pre">objective_source</span></code>, and a component replaces it as a whole with <code class="docutils literal notranslate"><span class="pre">self.archives[name]</span> <span class="pre">=</span> <span class="pre">rows</span></code>.</p>
+</dd>
 <dt id="term-propose">propose<a class="headerlink" href="#term-propose" title="Link to this term">#</a></dt><dd><p>To choose the candidates and evaluation plan for the next step. <code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code> returns a <code class="docutils literal notranslate"><span class="pre">Proposal</span></code>, and <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code> receives the resulting <code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>.</p>
 </dd>
 <dt id="term-fidelity">fidelity<a class="headerlink" href="#term-fidelity" title="Link to this term">#</a></dt><dd><p>The accuracy level of an evaluation request, such as a low or high fidelity evaluation. Evaluation requests carry <code class="docutils literal notranslate"><span class="pre">fidelity</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code> is refused in this beta.</p>
@@ -610,6 +614,8 @@ It lists words that have a meaning specific to saealib; general optimization and
 <dt id="term-boundary">boundary<a class="headerlink" href="#term-boundary" title="Link to this term">#</a></dt><dd><p>The wrapper around a role-method call where the runtime observes reads, writes, events, and rollback. <code class="docutils literal notranslate"><span class="pre">sl.core.RoleCallEvent</span></code> is delivered at the role boundary.</p>
 </dd>
 <dt id="term-binding">binding<a class="headerlink" href="#term-binding" title="Link to this term">#</a></dt><dd><p>Linking a component to the problem, random stream, progress, shared values, and archives of a run. <code class="docutils literal notranslate"><span class="pre">sl.component.standalone()</span></code> binds a component and its children for a block outside a run.</p>
+</dd>
+<dt id="term-shared-value">shared value<a class="headerlink" href="#term-shared-value" title="Link to this term">#</a></dt><dd><p>A named value that components of one optimization read and write through <code class="docutils literal notranslate"><span class="pre">self.shared[name]</span></code>. Start values are passed with <code class="docutils literal notranslate"><span class="pre">sl.Optimizer(shared=...)</span></code> or <code class="docutils literal notranslate"><span class="pre">standalone(...,</span> <span class="pre">shared=...)</span></code>, and components declare dotted <code class="docutils literal notranslate"><span class="pre">shared.&lt;name&gt;</span></code> names in <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">writes</span></code>.</p>
 </dd>
 <dt id="term-provenance">provenance<a class="headerlink" href="#term-provenance" title="Link to this term">#</a></dt><dd><p>The record of whether a value or component setting came from the user or from a framework default. <code class="docutils literal notranslate"><span class="pre">sl.Optimizer.describe()</span></code> and <code class="docutils literal notranslate"><span class="pre">diagnose()</span></code> report framework-default provenance.</p>
 </dd>

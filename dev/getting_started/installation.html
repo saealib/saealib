@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Installation &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Installation &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -593,47 +593,54 @@
 </ul>
 <p>See <a class="reference external" href="https://github.com/saealib/saealib/blob/main/pyproject.toml">pyproject.toml</a> for the exact versions of the dependencies.</p>
 </section>
-<section id="installing">
-<h2>Installing<a class="headerlink" href="#installing" title="Link to this heading">#</a></h2>
-<p>Install with pip as follows.
-This installs only the minimal dependencies.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>saealib
+<section id="installing-the-beta">
+<h2>Installing the beta<a class="headerlink" href="#installing-the-beta" title="Link to this heading">#</a></h2>
+<p>The current beta, <code class="docutils literal notranslate"><span class="pre">0.2.0b1</span></code>, is published as a pre-release. In a fresh environment, pin this beta first; an exact version installs without <code class="docutils literal notranslate"><span class="pre">--pre</span></code> and installs only the minimal dependencies.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
 </pre></div>
 </div>
-<p>To install with all dependencies:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]"</span>
+<p>Using <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code> without a pin installs the latest pre-release, but <code class="docutils literal notranslate"><span class="pre">--pre</span></code> also allows pre-releases of dependencies: at the time of writing it selected <code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code> instead of the stable <code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">1.18.1</span></code>.
+To install with all dependencies:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]==0.2.0b1"</span>
 </pre></div>
 </div>
-<p>See <a class="reference internal" href="#install-options">here</a> for the available options.</p>
+<p>If 0.1.0 is already installed, upgrade it; the unpinned <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code> can leave 0.1.0 installed because it already satisfies the requirement:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
+<span class="c1"># or follow the latest eligible pre-release (this also allows dependency pre-releases)</span>
+pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>--pre<span class="w"> </span>saealib
+</pre></div>
+</div>
+<p>On a fresh install, <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">saealib</span></code> without <code class="docutils literal notranslate"><span class="pre">--pre</span></code> installs the latest stable release (0.1.0), not this beta.
+See <a class="reference internal" href="#install-options">here</a> for the available options.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Public names and APIs of this beta may change across beta releases. The Fidelity planners (<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.FidelityPromotion</span></code>) are refused before a run, and saving or resuming a run is not supported; <code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">--help</span></code> lists only <code class="docutils literal notranslate"><span class="pre">run</span></code>, while <code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code> is still accepted and refused with the same message. <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is a soft limit that a started step can exceed; <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code> is a strict limit that is never exceeded.</p>
+</div>
 </section>
 <section id="specifying-a-version">
 <h2>Specifying a version<a class="headerlink" href="#specifying-a-version" title="Link to this heading">#</a></h2>
 <p>Specify a version as follows.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==X.Y.Z"</span>
-<span class="c1"># example:</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.1.0"</span>
+<span class="c1"># example for this beta:</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
 </pre></div>
 </div>
-<p>Specify the latest pre-release version as follows.</p>
+<p>Specify the latest pre-release version as follows. Add <code class="docutils literal notranslate"><span class="pre">--upgrade</span></code> to either command when an older version is already installed. An unpinned <code class="docutils literal notranslate"><span class="pre">--pre</span></code> also allows pre-releases of dependencies, such as <code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code>.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span>saealib
 </pre></div>
-</div>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>The API of pre-release versions may change or be removed without notice.</p>
 </div>
 </section>
 <section id="install-options">
 <span id="specifying-options"></span><h2>Specifying options<a class="headerlink" href="#install-options" title="Link to this heading">#</a></h2>
 <p>Some packages are enabled by adding extra dependencies.
 Install these dependencies at the same time by specifying options as follows.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[opt1,opt2,...]"</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[opt1,opt2,...]==0.2.0b1"</span>
 <span class="c1"># example:</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[sklearn,parallel]"</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[sklearn,parallel]==0.2.0b1"</span>
 </pre></div>
 </div>
 <p>To install all dependencies:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]"</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]==0.2.0b1"</span>
 </pre></div>
 </div>
 <p>All options are shown in the following table.</p>
@@ -684,6 +691,12 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saea
 </table>
 </div>
 <p>On Python 3.15, the <code class="docutils literal notranslate"><span class="pre">hdf5</span></code> extra omits <code class="docutils literal notranslate"><span class="pre">h5py</span></code> because no h5py wheel for Python 3.15 is available yet.</p>
+</section>
+<section id="optional-packages-for-examples">
+<h2>Optional packages for examples<a class="headerlink" href="#optional-packages-for-examples" title="Link to this heading">#</a></h2>
+<p>Examples that use <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code> (EGO, GP-UCB, and MaxUnc) require the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;saealib[sklearn]==0.2.0b1&quot;</span></code>).
+The example scripts under <code class="docutils literal notranslate"><span class="pre">examples/</span></code> that import <code class="docutils literal notranslate"><span class="pre">opfunu</span></code> (<code class="docutils literal notranslate"><span class="pre">sample_custom_evaluator.py</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_initial_evaluation_callbacks.py</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_gb.py</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_ib.py</span></code>, <code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_novelty_ensemble.py</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_ps.py</span></code>) require <code class="docutils literal notranslate"><span class="pre">opfunu&gt;=1.2.0</span></code>.
+<code class="docutils literal notranslate"><span class="pre">opfunu</span></code> is a development-only dependency in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, and no extra, including <code class="docutils literal notranslate"><span class="pre">all</span></code>, installs it; install it separately in that environment.</p>
 </section>
 <section id="verifying-the-installation">
 <h2>Verifying the installation<a class="headerlink" href="#verifying-the-installation" title="Link to this heading">#</a></h2>
@@ -746,9 +759,10 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saea
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#requirements">Requirements</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installing">Installing</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installing-the-beta">Installing the beta</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#specifying-a-version">Specifying a version</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#install-options">Specifying options</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optional-packages-for-examples">Optional packages for examples</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#verifying-the-installation">Verifying the installation</a></li>
 </ul>
   </nav></div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SMS-EMOA (S Metric Selection EMOA) &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>SMS-EMOA (S Metric Selection EMOA) &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1151,7 +1151,7 @@ In NSGA-II, <code class="docutils literal notranslate"><span class="pre">sl.comp
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">async_evaluator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Async</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Serial</span><span class="p">(),</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_pending</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-<span class="n">async_opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">async_opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>

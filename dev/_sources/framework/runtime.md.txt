@@ -163,7 +163,7 @@ A component taken from the optimizer that created the run is a new component to 
 ```python
 import saealib as sl
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(4),
     initializer=sl.initializer.Random(8, 8),

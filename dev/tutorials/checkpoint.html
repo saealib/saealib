@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Reproducibility and Checkpointing &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Reproducibility and Checkpointing &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -672,7 +672,7 @@ The seed belongs to the run. With serial evaluation, a deterministic objective, 
 <h2>Checkpoint support in this version<a class="headerlink" href="#checkpoint-support-in-this-version" title="Link to this heading">#</a></h2>
 <p>The current runtime does not support saving or resuming a run.
 <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code> is exported for compatibility but constructing it raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>, and <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> has no <code class="docutils literal notranslate"><span class="pre">save</span></code> or <code class="docutils literal notranslate"><span class="pre">load</span></code> method.
-<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> also has no <code class="docutils literal notranslate"><span class="pre">run_from</span></code> or <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> arguments.</p>
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> also has no <code class="docutils literal notranslate"><span class="pre">run_from</span></code> or <code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code> arguments. The <code class="docutils literal notranslate"><span class="pre">saealib</span></code> command-line help lists only <code class="docutils literal notranslate"><span class="pre">run</span></code>, but the direct <code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code> command exits with a configuration error because resume is not supported in this version.</p>
 <p>To rerun an experiment with the same configuration, rebuild the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> with the same component settings and create a new runtime with the same seed as shown above.
 <code class="docutils literal notranslate"><span class="pre">Result.history_series()</span></code> and the History tables recorded during a run remain available for analyzing a completed run; they are not a resume format.</p>
 </section>

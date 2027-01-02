@@ -213,8 +213,11 @@ optimizer = sl.Optimizer(
 `sl.repair.Repair`は1つのメソッドを持つコンポーネントの{term}`ロール <role>`です。
 
 ```python
+import numpy as np
 import saealib as sl
-class Repair(Component):
+
+
+class Repair(sl.component.Component):
     def repair(self, x, *, constraints, lb, ub) -> np.ndarray: ...
 ```
 

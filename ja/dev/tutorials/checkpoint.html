@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -673,7 +673,7 @@
 <h2>このバージョンのチェックポイント対応<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p>現在のランタイムは実行の保存と再開に対応していません。
 <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>は互換性のために公開されていますが、構築すると<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。また<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>には<code class="docutils literal notranslate"><span class="pre">save</span></code>や<code class="docutils literal notranslate"><span class="pre">load</span></code>メソッドがありません。
-<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>にも<code class="docutils literal notranslate"><span class="pre">run_from</span></code>や<code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code>引数はありません。</p>
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>にも<code class="docutils literal notranslate"><span class="pre">run_from</span></code>や<code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code>引数はありません。<code class="docutils literal notranslate"><span class="pre">saealib</span></code>のコマンドラインヘルプに表示されるのは<code class="docutils literal notranslate"><span class="pre">run</span></code>だけですが、<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code>を直接実行すると、このバージョンでは再開に対応していないという設定エラーで終了します。</p>
 <p>同じ構成で実験を再実行するには、同じコンポーネント設定で<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作り直し、上記のように同じシードで新しいruntimeを作ります。
 実行中に記録した<code class="docutils literal notranslate"><span class="pre">Result.history_series()</span></code>やHistoryテーブルは完了した実行の解析に利用できますが、再開用の形式ではありません。</p>
 </section>

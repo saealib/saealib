@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>High-Level API &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>High-Level API &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1047,11 +1047,13 @@ individual-based).</p></li>
 <li><p><strong>preset</strong> (<em>str</em><em>, </em><em>Path</em><em>, </em><em>dict</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) – A preset (YAML file path or dict) providing component configuration.
 See <code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.load_preset()</span></code>. Passing a preset key
 together with an explicit argument for the same part is an error.</p></li>
-<li><p><strong>max_fe</strong> (<em>int</em><em> or </em><em>None</em>) – Loose limit on true function evaluations, as the soft termination
+<li><p><strong>max_fe</strong> (<em>int</em><em> or </em><em>None</em>) – Soft limit on true function evaluations, as the termination
 <code class="docutils literal notranslate"><span class="pre">max_fe(max_fe)</span></code> checked between steps. A step that has begun is
 finished and can exceed the limit, and all initial candidates are
-evaluated even when there are more than <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>. Cannot be combined
-with <code class="docutils literal notranslate"><span class="pre">termination</span></code> or a preset <code class="docutils literal notranslate"><span class="pre">termination</span></code>.</p></li>
+evaluated even when there are more than <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>. This is not a hard
+budget: set <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code> for a strict limit that is never
+exceeded. Cannot be combined with <code class="docutils literal notranslate"><span class="pre">termination</span></code> or a preset
+<code class="docutils literal notranslate"><span class="pre">termination</span></code>.</p></li>
 <li><p><strong>pop_size</strong> (<em>int</em><em> or </em><em>None</em>) – Population size. Uses an <code class="xref py py-class docutils literal notranslate"><span class="pre">LHS</span></code> sized for the
 population and authoritative archive when given.</p></li>
 <li><p><strong>seed</strong> (<em>int</em><em> or </em><em>None</em>) – Random seed of the run’s stream table.</p></li>
@@ -1130,11 +1132,13 @@ individual-based).</p></li>
 <li><p><strong>preset</strong> (<em>str</em><em>, </em><em>Path</em><em>, </em><em>dict</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) – A preset (YAML file path or dict) providing component configuration.
 See <code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.load_preset()</span></code>. Passing a preset key
 together with an explicit argument for the same part is an error.</p></li>
-<li><p><strong>max_fe</strong> (<em>int</em><em> or </em><em>None</em>) – Loose limit on true function evaluations, as the soft termination
+<li><p><strong>max_fe</strong> (<em>int</em><em> or </em><em>None</em>) – Soft limit on true function evaluations, as the termination
 <code class="docutils literal notranslate"><span class="pre">max_fe(max_fe)</span></code> checked between steps. A step that has begun is
 finished and can exceed the limit, and all initial candidates are
-evaluated even when there are more than <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>. Cannot be combined
-with <code class="docutils literal notranslate"><span class="pre">termination</span></code> or a preset <code class="docutils literal notranslate"><span class="pre">termination</span></code>.</p></li>
+evaluated even when there are more than <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>. This is not a hard
+budget: set <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code> for a strict limit that is never
+exceeded. Cannot be combined with <code class="docutils literal notranslate"><span class="pre">termination</span></code> or a preset
+<code class="docutils literal notranslate"><span class="pre">termination</span></code>.</p></li>
 <li><p><strong>pop_size</strong> (<em>int</em><em> or </em><em>None</em>) – Population size. Uses an <code class="xref py py-class docutils literal notranslate"><span class="pre">LHS</span></code> sized for the
 population and authoritative archive when given.</p></li>
 <li><p><strong>seed</strong> (<em>int</em><em> or </em><em>None</em>) – Random seed of the run’s stream table.</p></li>

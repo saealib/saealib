@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Multi-Objective Optimization &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Multi-Objective Optimization &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -701,7 +701,7 @@ An explicitly passed comparator takes precedence over the default, and the compa
 <span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code> was removed; passing the argument or assigning <code class="docutils literal notranslate"><span class="pre">problem.comparator</span></code> raises an error naming <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...)</span></code> was removed; passing it or assigning <code class="docutils literal notranslate"><span class="pre">problem.comparator</span> <span class="pre">=</span> <span class="pre">...</span></code> after construction raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> naming <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code> or <code class="docutils literal notranslate"><span class="pre">minimize(comparator=...)</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize(comparator=...)</span></code>. Pass the comparator to one of those arguments instead.</p>
 </section>
 <section id="extract-the-pareto-front">
 <h2>Extract the Pareto front<a class="headerlink" href="#extract-the-pareto-front" title="Link to this heading">#</a></h2>

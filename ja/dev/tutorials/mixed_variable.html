@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>混合変数最適化 &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>混合変数最適化 &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -689,7 +689,7 @@
     <span class="n">categorical_mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
 <span class="p">)</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="n">ga</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="n">ga</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>各演算子の詳細は<a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>を参照してください。</p>

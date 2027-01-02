@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1142,7 +1142,7 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 条件は、実行が公開した観測値を受け取ります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 <span class="n">termination</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">Termination</span><span class="p">(</span>
-    <span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
     <span class="k">lambda</span> <span class="n">state</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -1182,7 +1182,7 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
     D --&gt; E{&quot;終了条件を満たす?&quot;}
     E -- いいえ --&gt; D
     E -- はい --&gt; F[&quot;Result&quot;]
-    </pre><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
+    </pre><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="n">runtime</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>

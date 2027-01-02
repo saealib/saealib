@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -695,7 +695,7 @@
 Plannerがスコアを必要とする場合（<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK</span></code>）や、FeedbackBuilderが予測を必要とする場合（<code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code>）、<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（<a class="reference internal" href="../surrogate_modeling/training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>を参照）。<code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code>では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
 <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は提出する評価行の上限です。戦略は、残りの予算に収めるために、アルゴリズムが作った候補やPlannerが選んだ計画を切り詰めません。計画を作った後、評価数（複製を含む）が残りの予算を超える場合は、その世代を評価せず、<code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>で終了し、<code class="docutils literal notranslate"><span class="pre">tell</span></code>には値を渡しません。予算にちょうど収まる計画は全体を評価して課金します。そのため、<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK</span></code>や<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code>の組み合わせでは、選んだ計画が収まらないときに予算が使われずに残ることがあります。
 <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>はサロゲートを一切使わない比較対象です。
-定常状態の非同期実行では、<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>を組み合わせ、<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡します。</p>
+定常状態の非同期実行では、<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>を組み合わせ、<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡します。<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>は、保留中のaskが1つしかないアルゴリズムや作業中の個体群の全行を更新するアルゴリズム（<code class="docutils literal notranslate"><span class="pre">PSO</span></code>など）を拒否します。そのようなアルゴリズムには<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>を使います。</p>
 </section>
 <section id="id3">
 <h2>どのStrategyを選ぶか<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>

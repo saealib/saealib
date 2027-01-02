@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>移行ガイド &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>移行ガイド &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -579,13 +579,723 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>移行ガイド<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>このページは、以前の<code class="docutils literal notranslate"><span class="pre">0.2.0</span></code>ベータ（基準コミット<code class="docutils literal notranslate"><span class="pre">df97a8bb7</span></code>）の公開APIと現在の公開APIの対応を示します。コンポーネント、基底クラス、コントローラーは単数形の種類モジュールに置かれ、<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">saealib</span> <span class="pre">as</span> <span class="pre">sl</span></code>を使って<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>のように参照します（以前の<code class="docutils literal notranslate"><span class="pre">sl.CrossoverSBX</span></code>や<code class="docutils literal notranslate"><span class="pre">sl.crossover.CrossoverSBX</span></code>の代わりです）。入口、イベント、コマンド、問題定義、終了条件、例外、共有データ型はルートに残ります。</p>
-<p>Pythonの旧名には動作するエイリアスがありません。古いモジュールパスをimportしたり<code class="docutils literal notranslate"><span class="pre">importlib.util.find_spec()</span></code>で調べたりすると、新しい場所を示す<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code>になり、移動先がない場合は公開をやめたことを示します。<code class="docutils literal notranslate"><span class="pre">from</span></code>による古い名前のimportも同様です。古い属性やメソッドを読むと<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になり、組み込みコンポーネントの古い属性への代入や宣言は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>、<code class="docutils literal notranslate"><span class="pre">feedback_builder=</span></code>、<code class="docutils literal notranslate"><span class="pre">history_channels=</span></code>、<code class="docutils literal notranslate"><span class="pre">channels=</span></code>のような古いコンストラクタ・関数のキーワード引数は<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>になり、いずれも現在の綴りを示します。レジストリ名の参照やspecの構築は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になり、現在の登録名または移動先を示します。移動先のない名前（以前の<code class="docutils literal notranslate"><span class="pre">saealib.space.representation</span></code>の名前など）は、行き先を示さず公開をやめたことを示すエラーになります。以前の<code class="docutils literal notranslate"><span class="pre">0.2.0</span></code>ベータで登録されていた62個の短いレジストリ名は歴史的な組み込み名です。修飾のない名前が変換されるのはこの62個だけで、<code class="docutils literal notranslate"><span class="pre">register()</span></code>はそれらを拒否してモジュール修飾された組み込み名を示します。独自コンポーネントは自分のクラス名、モジュールパス、引数、属性を保ちます。</p>
-<p>組み込みのログメッセージは、公開モジュール名のロガー<code class="docutils literal notranslate"><span class="pre">saealib.surrogate</span></code>（サロゲートの数値警告とデバッグメッセージ）と<code class="docutils literal notranslate"><span class="pre">saealib.callback</span></code>（世代の進捗と警告メッセージ）を使います。これらのロガーを設定してください。以前のモジュール名<code class="docutils literal notranslate"><span class="pre">saealib.surrogate.rbf</span></code>または<code class="docutils literal notranslate"><span class="pre">saealib.callback.handlers</span></code>に設定しても効果はありません。</p>
-<p>保存済みプリセットは別です。<code class="docutils literal notranslate"><span class="pre">load_preset()</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize()</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize()</span></code>、<code class="docutils literal notranslate"><span class="pre">Optimizer.from_problem_file(...,</span> <span class="pre">preset=...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">schema_version</span></code>が1、2、3のプリセット文書（省略時は1として扱う）を読み込み、検証の前に読み込み境界で一度だけ<code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">4</span></code>の現在の形に変換します。変換で直すのは下の生成された表に載る名前だけで、引数を改名した戦略のコンストラクタでは移動した<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>キーも<code class="docutils literal notranslate"><span class="pre">feedback</span></code>に移します。通常の文字列値、<code class="docutils literal notranslate"><span class="pre">$literal</span></code>のキーと素の文字列値、利用者のモジュールパス、<code class="docutils literal notranslate"><span class="pre">shared</span></code>の値は書かれたまま残ります。修飾のないコンポーネント名は62個の歴史的な登録名だけを変換するため、改名された名前と似た名前の利用者コンポーネントは自分の名前を保ちます。スキーマバージョン4の文書は書かれたまま使い、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は現在の形と<code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">4</span></code>を書きます。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。乱数ストリームはコンポーネント木の中の位置から作られるため、乱数を使う独自のフィードバックは、位置が<code class="docutils literal notranslate"><span class="pre">strategy.feedback_builder</span></code>から<code class="docutils literal notranslate"><span class="pre">strategy.feedback</span></code>に変わったことで同じシードでも異なる値を返すことがあります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">ExperimentConfig.from_yaml()</span></code>が読む実験設定YAMLと、<code class="docutils literal notranslate"><span class="pre">read_hdf5_trial()</span></code>が読むHDF5試行のメタデータは、読み込み境界で以前のトップレベルの<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>キーを<code class="docutils literal notranslate"><span class="pre">record</span></code>に変換します。どちらも<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>と<code class="docutils literal notranslate"><span class="pre">record</span></code>の両方を含む文書は拒否します。実験から参照するプリセットは、試行のオプティマイザーを組み立てるときに同じプリセット変換を通ります。新しい実験設定ファイル、試行の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>、HDF5メタデータは<code class="docutils literal notranslate"><span class="pre">record</span></code>を書き、ライブラリは既存の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>を読まず変換もしません。</p>
-<p>単独の出力は変換しません。<code class="docutils literal notranslate"><span class="pre">Configuration.to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">registry.to_spec()</span></code>はスキーマバージョンを持たず、現在の公開パスまたは登録名を使うspecを出力します。<code class="docutils literal notranslate"><span class="pre">build_from_spec()</span></code>、<code class="docutils literal notranslate"><span class="pre">registry.build()</span></code>、<code class="docutils literal notranslate"><span class="pre">registry.get()</span></code>は以前の名前を変換せず、既知の以前の名前では現在の移動先を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出し、それ以外は未知の名前またはパスとして報告します。ルートから公開されていた文字列定数は、それぞれの文字列リテラルに置き換わります。</p>
-<p>下の表は基準コミットの公開APIと現在のソースから生成しています。変更された公開モジュール、名前、パス、レジストリ名、シグネチャとキーワード引数、メンバーと診断、保存設定、削除された文字列定数を扱います。旧形式の例はこのページにだけ置いています。</p>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>このページは、saealib 0.1.0から0.2.0b1へ移行するための手引きです。以前の0.2.0開発スナップショットで使われた名前の対応表も末尾に残しています。</p>
+<p>新しい環境では、まずこのベータをバージョン固定でインストールします。バージョンを固定すれば<code class="docutils literal notranslate"><span class="pre">--pre</span></code>なしで入ります：<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;saealib==0.2.0b1&quot;</span></code>。既存の0.1.0インストールは<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--upgrade</span> <span class="pre">&quot;saealib==0.2.0b1&quot;</span></code>でアップグレードします。バージョンを固定しない<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code>と<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--upgrade</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code>は最新の対象プレリリースを追いますが、<code class="docutils literal notranslate"><span class="pre">--pre</span></code>は依存関係のプレリリースも許可します。執筆時点では安定版の<code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">1.18.1</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code>が選ばれました。0.1.0がすでに入っている環境で<code class="docutils literal notranslate"><span class="pre">--upgrade</span></code>を付けずに<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code>を実行すると、要件をすでに満たす0.1.0が残ることもあります。</p>
+<p>0.2.0ではPython 3.10のサポートを終了します（Python 3.10は2026年10月にEOL）。0.2.0はPython 3.11から3.15までをサポートするため、Python 3.10の利用者は0.1.0にとどまってください。</p>
+<p>0.2.0b1は破壊的な変更を含むリリースです。0.1.0のパイプラインとステージによる組み立てを、コンポーネントの役割、コンストラクターで構成する<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>、コミットポイントで変更を反映する<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>に置き換えます。コンポーネントはルートパッケージから種類別モジュールに移り、<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">saealib</span> <span class="pre">as</span> <span class="pre">sl</span></code>を使って参照します。たとえば<code class="docutils literal notranslate"><span class="pre">sl.GA</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>に、<code class="docutils literal notranslate"><span class="pre">sl.CrossoverSBX</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>に、<code class="docutils literal notranslate"><span class="pre">sl.RBFSurrogate</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>になります。入口、イベント、コマンド、問題定義、終了条件、例外はルートに残ります。共有フレームワーク型は<code class="docutils literal notranslate"><span class="pre">saealib.core</span></code>（例：<code class="docutils literal notranslate"><span class="pre">sl.core.OptimizationState</span></code>）、評価器のインターフェース型は<code class="docutils literal notranslate"><span class="pre">saealib.evaluator</span></code>（例：<code class="docutils literal notranslate"><span class="pre">sl.evaluator.EvaluationResult</span></code>）、トランジション型は<code class="docutils literal notranslate"><span class="pre">saealib.transition</span></code>にあります。廃止されたPython名に動作するエイリアスはありません。</p>
+<section id="api">
+<h2>高レベルAPIから始める<a class="headerlink" href="#api" title="Link to this heading">#</a></h2>
+<p>通常の問題では<code class="docutils literal notranslate"><span class="pre">minimize()</span></code>と<code class="docutils literal notranslate"><span class="pre">maximize()</span></code>の呼び出し方は変わりません。0.1.0のREADMEクイックスタートは0.2.0b1でもそのまま実行できますが、同じシードの結果は変わります。<a class="reference internal" href="#changes-without-error">エラーにならずに変わること</a>を参照してください。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+    <span class="n">sphere</span><span class="p">,</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">history_channels=</span></code>は<code class="docutils literal notranslate"><span class="pre">record=</span></code>に置き換えます。<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>はステップの合間に確認する緩い上限で、始まったステップはそれを超えることがあり、初期候補が<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>より多い場合もすべての初期候補を評価します。決して超えない厳密な上限には<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>を設定します。0.1.0では<code class="docutils literal notranslate"><span class="pre">saealib.FidelityEvaluation</span></code>と<code class="docutils literal notranslate"><span class="pre">saealib.FidelityPromotion</span></code>がルートと<code class="docutils literal notranslate"><span class="pre">saealib.policies</span></code>から公開されていました。現在は<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.FidelityPromotion</span></code>で、importはできますが、それらを含む構成は実行前に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>（<code class="docutils literal notranslate"><span class="pre">fidelity_planner_unavailable</span></code>）で拒否されます。置き換えまでは独自の<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner</span></code>を使います。</p>
+</section>
+<section id="optimizerruntime">
+<h2>OptimizerとRuntime<a class="headerlink" href="#optimizerruntime" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>はコンポーネントをコンストラクター引数で受け取り、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>が実行の設定を受け取ります。これらをオプティマイザーに設定していた0.1.0のメソッドは削除されました。<code class="docutils literal notranslate"><span class="pre">strategy</span></code>、<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">termination</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">repair</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">shared</span></code>を<code class="docutils literal notranslate"><span class="pre">Optimizer(...)</span></code>に渡し、<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...,</span> <span class="pre">evaluator=...,</span> <span class="pre">record=...)</span></code>でRuntimeを作り、<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>で結果を読みます。保存済みプリセットの書き出しには<code class="docutils literal notranslate"><span class="pre">saealib.save_preset(optimizer,</span> <span class="pre">path)</span></code>を使います。読み込みは<code class="docutils literal notranslate"><span class="pre">sl.load_preset(preset)</span></code>で得た引数を<code class="docutils literal notranslate"><span class="pre">Optimizer(...)</span></code>に渡し、問題ファイルには<code class="docutils literal notranslate"><span class="pre">Optimizer.from_problem_file(path,</span> <span class="pre">preset=...)</span></code>を使います。次の表は削除された0.1.0の各メソッドを対応付けます。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>0.1.0のメソッド</p></th>
+<th class="head"><p>0.2.0b1での置き換え</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_algorithm()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_surrogate_manager()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_acquisition()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_strategy()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_initializer()</span></code>、<code class="docutils literal notranslate"><span class="pre">set_termination()</span></code></p></td>
+<td><p>コンポーネントを<code class="docutils literal notranslate"><span class="pre">Optimizer(...)</span></code>に渡します：<code class="docutils literal notranslate"><span class="pre">strategy=</span></code>、<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer=</span></code>、<code class="docutils literal notranslate"><span class="pre">termination=</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_surrogate(surrogate,</span> <span class="pre">n_neighbors=50)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(...,</span> <span class="pre">surrogate=sl.surrogate.manager.Local(surrogate,</span> <span class="pre">training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)),</span> <span class="pre">acquisition=sl.acquisition.MeanPrediction())</span></code>。0.1.0ではこのメソッドが<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>の両方を設定していました。</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_evaluation_planner(planner)</span></code></p></td>
+<td><p>戦略のコンストラクターに<code class="docutils literal notranslate"><span class="pre">evaluation_planner=planner</span></code>を渡します</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_feedback_builder(builder)</span></code></p></td>
+<td><p>戦略のコンストラクターに<code class="docutils literal notranslate"><span class="pre">feedback=builder</span></code>を渡します</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_seed(seed)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(seed=seed)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_evaluator(evaluator)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(evaluator=evaluator)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_history(tables)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(record=tables)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_async_evaluation_scheduler(scheduler)</span></code></p></td>
+<td><p>補充対応の戦略と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>を使います。例：<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">strategy=sl.strategy.SteadyState(...)).create_runtime(evaluator=sl.evaluator.Async(sl.evaluator.Serial(),</span> <span class="pre">max_workers=...,</span> <span class="pre">max_pending=...))</span></code>。補充対応の<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>は、保留中のaskが1つしかないアルゴリズムや作業中の個体群の全行を更新するアルゴリズム（<code class="docutils literal notranslate"><span class="pre">PSO</span></code>など）を拒否します。拒否の文は、提案を待ってそのようなアルゴリズムを実行できる<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code>を示します。<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async(...)</span></code>を組み合わせます</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_preset(preset)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.load_preset(preset)</span></code>は<code class="docutils literal notranslate"><span class="pre">Optimizer(...)</span></code>のキーワード引数（トップレベルのoptimizerプリセットでは<code class="docutils literal notranslate"><span class="pre">{&quot;optimizer&quot;:</span> <span class="pre">...}</span></code>）を返します。問題ファイルには<code class="docutils literal notranslate"><span class="pre">Optimizer.from_problem_file(path,</span> <span class="pre">preset=...)</span></code>を使います</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">save_preset()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.save_preset(optimizer,</span> <span class="pre">path)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_instance_name(name)</span></code></p></td>
+<td><p>削除。置き換えはありません</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run()</span></code>、<code class="docutils literal notranslate"><span class="pre">iterate()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>で作ったRuntimeの<code class="docutils literal notranslate"><span class="pre">runtime.run()</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.iterate()</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.step()</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run_from()</span></code>、<code class="docutils literal notranslate"><span class="pre">iterate_from()</span></code></p></td>
+<td><p>チェックポイントの保存と再開とともに削除。新しい実行は<code class="docutils literal notranslate"><span class="pre">runtime.run()</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.iterate()</span></code>で始めます</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resolve_defaults()</span></code></p></td>
+<td><p>削除。<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>が既定値を埋めて構成を準備し、<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>と<code class="docutils literal notranslate"><span class="pre">diagnose()</span></code>が結果を報告します</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>たとえば<code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(seed=0,</span> <span class="pre">evaluator=sl.evaluator.Serial(),</span> <span class="pre">record=[&quot;summary&quot;,</span> <span class="pre">&quot;evaluation&quot;])</span></code>が<code class="docutils literal notranslate"><span class="pre">set_seed(0)</span></code>、<code class="docutils literal notranslate"><span class="pre">set_evaluator(SerialEvaluator())</span></code>、<code class="docutils literal notranslate"><span class="pre">set_history([&quot;summary&quot;,</span> <span class="pre">&quot;evaluation&quot;])</span></code>を置き換えます。</p>
+<p>変更前（0.1.0）:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GA</span><span class="p">,</span>
+    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
+    <span class="n">MeanPrediction</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">Termination</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.operators</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
+    <span class="n">MutationUniform</span><span class="p">,</span>
+    <span class="n">SequentialSelection</span><span class="p">,</span>
+    <span class="n">TruncationSelection</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">LocalSurrogateManager</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">set_algorithm</span><span class="p">(</span>
+        <span class="n">GA</span><span class="p">(</span>
+            <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+            <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">),</span>
+            <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
+            <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">set_surrogate_manager</span><span class="p">(</span>
+        <span class="n">LocalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
+    <span class="p">)</span>
+    <span class="o">.</span><span class="n">set_acquisition</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">())</span>
+    <span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">set_termination</span><span class="p">(</span><span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">)))</span>
+<span class="p">)</span>
+<span class="n">state</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>変更後（0.2.0b1）:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">algorithm</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+        <span class="n">crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
+        <span class="n">mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+        <span class="n">parent_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+        <span class="n">survivor_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
+    <span class="p">),</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Local</span><span class="p">(</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">())</span>
+    <span class="p">),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">Termination</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">)),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">runtime.run()</span></code>は最後の観測を返し、<code class="docutils literal notranslate"><span class="pre">runtime.iterate()</span></code>は進行する各観測を順に返し、<code class="docutils literal notranslate"><span class="pre">runtime.step()</span></code>は1ステップ進めます。コンポーネントやパラメータの変更は<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending</span></code>、または<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(...)</span></code>で登録したコントローラーで行い、次のコミットポイントで反映されます。</p>
+</section>
+<section id="id2">
+<h2>0.1.0のモジュールパス<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<p>次の0.1.0のパスは変更または削除されました。モジュールが残ると書いた行以外は、0.2.0b1ではimportできません。4つの0.1.0の親パス<code class="docutils literal notranslate"><span class="pre">saealib.operators</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.policies</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.evaluator</span></code>はimport finderに登録されているため、保存済みプリセットが使う61個の0.1.0クラスパスを含め、これらの下のパスをimportすると現在の公開移動先を示す<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code>になります。表にあるその他の0.1.0だけのモジュールパスは登録されておらず、移動先を示さない通常の<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code>になります。表の現在のパスを使ってください。このページの後半の表は、<code class="docutils literal notranslate"><span class="pre">saealib.acquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.callback</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.comparators</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.strategies</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.operators</span></code>の中の0.1.0の名前も扱います。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>0.1.0のパス</p></th>
+<th class="head"><p>現在のパス</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.optimizer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.optimizer</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.policies</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.evaluation_planner</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.feedback</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.policies.evaluation</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.evaluation_planner</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.policies.feedback</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.feedback</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.stages</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.pipeline</span></code></p></td>
+<td><p>削除。コンポーネントの役割、戦略、コントローラー、トランジション、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>を使います</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.context</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.core.OptimizationState</span></code>（<code class="docutils literal notranslate"><span class="pre">Result.ctx</span></code>もあります）</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.defaults</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.load_preset</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.save_preset</span></code>。同梱プリセットは内部実装です</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.operators</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.crossover</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.mutation</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.parent_selection</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.survivor_selection</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.repair</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.operators.crossover</span></code>、<code class="docutils literal notranslate"><span class="pre">deap_crossover</span></code>、<code class="docutils literal notranslate"><span class="pre">pymoo_crossover</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.crossover</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.operators.mutation</span></code>、<code class="docutils literal notranslate"><span class="pre">deap_mutation</span></code>、<code class="docutils literal notranslate"><span class="pre">pymoo_mutation</span></code>、<code class="docutils literal notranslate"><span class="pre">representation</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.mutation</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.operators.selection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.parent_selection</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.survivor_selection</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.operators.dedup</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.algorithm</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.operators.repair</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.repair</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.islands</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.execution.Islands</span></code>（<code class="docutils literal notranslate"><span class="pre">saealib.Islands</span></code>もあります）</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.profiles</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.profiles.vector</span></code></p></td>
+<td><p>削除。標準のベクトル動作は組み込みになりました</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.utils.indicators</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.indicators</span></code>（<code class="docutils literal notranslate"><span class="pre">saealib.hypervolume</span></code>などのルート関数もあります）</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.utils.weight_vectors</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">saealib.indicators</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.uniform_weight_vectors</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.core.contracts</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.core.compiler</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.core.state</span></code></p></td>
+<td><p>公開をやめました。<code class="docutils literal notranslate"><span class="pre">saealib.component</span></code>の役割と<code class="docutils literal notranslate"><span class="pre">saealib.core</span></code>の共有型を使います</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">saealib.checkpoint</span></code></p></td>
+<td><p>モジュールは残りますが、保存と再開には対応しません</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>たとえば、<code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">saealib.operators</span> <span class="pre">import</span> <span class="pre">CrossoverSBX,</span> <span class="pre">MutationPolynomial,</span> <span class="pre">SequentialSelection,</span> <span class="pre">TruncationSelection</span></code>は、<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Sequential</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code>に置き換えます。</p>
+</section>
+<section id="id3">
+<h2>0.1.0からのその他のAPI変更<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>、<code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code>、<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>、<code class="docutils literal notranslate"><span class="pre">GradientRepairHandler</span></code>は削除されました。<code class="docutils literal notranslate"><span class="pre">Problem</span></code>に<code class="docutils literal notranslate"><span class="pre">handler=</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator=</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv=</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj=</span></code>を渡すと、置き換え先を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。構築後に同じ属性へ代入すること（<code class="docutils literal notranslate"><span class="pre">problem.comparator</span> <span class="pre">=</span> <span class="pre">...</span></code>、<code class="docutils literal notranslate"><span class="pre">problem.eps_cv</span> <span class="pre">=</span> <span class="pre">...</span></code>、<code class="docutils literal notranslate"><span class="pre">problem.handler</span> <span class="pre">=</span> <span class="pre">...</span></code>、<code class="docutils literal notranslate"><span class="pre">problem.eps_obj</span> <span class="pre">=</span> <span class="pre">...</span></code>）も<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>で拒否されます。代わりに<code class="docutils literal notranslate"><span class="pre">comparator=</span></code>、<code class="docutils literal notranslate"><span class="pre">repair=</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code>を<code class="docutils literal notranslate"><span class="pre">Optimizer(...)</span></code>または<code class="docutils literal notranslate"><span class="pre">minimize()</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize()</span></code>へ渡し、<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>と<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>はコンパレーターに設定します。</p></li>
+</ul>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>0.1.0</p></th>
+<th class="head"><p>0.2.0b1</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConstraintHandler</span></code>、<code class="docutils literal notranslate"><span class="pre">StaticToleranceHandler</span></code></p></td>
+<td><p>ハンドラーは省略します。制約が各自の許容幅を持ち（<code class="docutils literal notranslate"><span class="pre">EqualityConstraint(tolerance=...)</span></code>の既定は<code class="docutils literal notranslate"><span class="pre">1e-4</span></code>、以前は<code class="docutils literal notranslate"><span class="pre">1e-6</span></code>）、コンパレーターの規則の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>の既定は<code class="docutils literal notranslate"><span class="pre">0</span></code>、以前は<code class="docutils literal notranslate"><span class="pre">1e-6</span></code>です。追加設定は<code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...,</span> <span class="pre">violation_aggregator=...,</span> <span class="pre">comparator=...)</span></code>で行います</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler(schedule)</span></code></p></td>
+<td><p>コンパレーターの<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>に<code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)</span></code>を設定し、<code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>で<code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code>を登録します。<code class="docutils literal notranslate"><span class="pre">linear_epsilon_schedule</span></code>と<code class="docutils literal notranslate"><span class="pre">exponential_epsilon_schedule</span></code>は残ります。以前の`</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GradientRepairHandler()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(repair=sl.repair.Gradient(...))</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Problem(comparator=...,</span> <span class="pre">eps_cv=...,</span> <span class="pre">eps_obj=...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(comparator=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize(comparator=...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">maximize(comparator=...)</span></code>。そのコンパレーターに<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>と<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>を設定します</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>ステージ、パイプライン、グラフ拡張のAPI（<code class="docutils literal notranslate"><span class="pre">Stage</span></code>、<code class="docutils literal notranslate"><span class="pre">Pipeline</span></code>、<code class="docutils literal notranslate"><span class="pre">Branch</span></code>、<code class="docutils literal notranslate"><span class="pre">Loop</span></code>、<code class="docutils literal notranslate"><span class="pre">Repeat</span></code>、<code class="docutils literal notranslate"><span class="pre">Condition</span></code>、<code class="docutils literal notranslate"><span class="pre">stage_component</span></code>、各ステージクラス）は削除されました。<code class="docutils literal notranslate"><span class="pre">sl.component.Component</span></code>を継承し、役割のメソッドを実装します：<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>、<code class="docutils literal notranslate"><span class="pre">Initializer.initial_candidates()</span></code>、<code class="docutils literal notranslate"><span class="pre">Surrogate.fit()</span></code>/<code class="docutils literal notranslate"><span class="pre">predict()</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare()</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>、<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder.build()</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan()</span></code>、<code class="docutils literal notranslate"><span class="pre">Repair.repair()</span></code>。実行中の変更には<code class="docutils literal notranslate"><span class="pre">sl.transition</span></code>の型と<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>へのリクエストを使います。0.1.0の古い<code class="docutils literal notranslate"><span class="pre">initialize(self,</span> <span class="pre">provider,</span> <span class="pre">problem)</span></code>フックだけを定義した独自の初期化器は動作しません。そのフックだけを定義している場合、<code class="docutils literal notranslate"><span class="pre">initialize()</span></code>と置き換え先<code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code>を示す<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を実装してください。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">IslandModel</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.execution.Islands</span></code>（<code class="docutils literal notranslate"><span class="pre">sl.Islands</span></code>もあります）に改名されました。<code class="docutils literal notranslate"><span class="pre">ThreadPoolEvaluator</span></code>は削除されました。<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async(sl.evaluator.Serial())</span></code>か<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Joblib</span></code>を使います。その他の評価器の名前は、後半の表のとおり<code class="docutils literal notranslate"><span class="pre">saealib.evaluator</span></code>に移ります。</p></li>
+<li><p>評価器は生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>は<code class="docutils literal notranslate"><span class="pre">cv</span></code>を持たなくなり、実行が<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>で<code class="docutils literal notranslate"><span class="pre">cv</span></code>を導出します。<code class="docutils literal notranslate"><span class="pre">Problem.evaluate()</span></code>は生の目的値を返し、<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints()</span></code>は生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を返します。</p></li>
+<li><p>方向は<code class="docutils literal notranslate"><span class="pre">Problem.direction</span></code>だけです。コンパレーター、獲得関数、<code class="docutils literal notranslate"><span class="pre">default_comparator</span></code>はコンストラクターで<code class="docutils literal notranslate"><span class="pre">direction</span></code>を受け取らなくなりました。実行外の直接呼び出しでは、<code class="docutils literal notranslate"><span class="pre">sort_population()</span></code>、<code class="docutils literal notranslate"><span class="pre">rank_population()</span></code>、<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>に<code class="docutils literal notranslate"><span class="pre">direction=</span></code>を渡します。<code class="docutils literal notranslate"><span class="pre">weights</span></code>は目的の重要度で、非負です。<code class="docutils literal notranslate"><span class="pre">weights=[-2.0,</span> <span class="pre">1.0]</span></code>は<code class="docutils literal notranslate"><span class="pre">weights=[2.0,</span> <span class="pre">1.0]</span></code>に置き換え、方向は<code class="docutils literal notranslate"><span class="pre">Problem</span></code>に設定します。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Uniform</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Gaussian</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.mutation.IntegerUniform</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Categorical</span></code>では、<code class="docutils literal notranslate"><span class="pre">prob</span></code>はキーワード専用で、<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>は変数ごとの確率です。<code class="docutils literal notranslate"><span class="pre">MutationUniform(0.3)</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.mutation.Uniform(prob=0.3)</span></code>に置き換え、各変数を選んだ確率で変更する場合は<code class="docutils literal notranslate"><span class="pre">prob_var=</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">sl.mutation.Swap</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.mutation.Sequence</span></code>は<code class="docutils literal notranslate"><span class="pre">prob</span></code>を位置指定で受け取り、<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>キーワードを持ちません。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">History(channels=)</span></code>、<code class="docutils literal notranslate"><span class="pre">History.channel()</span></code>、履歴メソッドの<code class="docutils literal notranslate"><span class="pre">channel=</span></code>は、<code class="docutils literal notranslate"><span class="pre">History(tables=)</span></code>、<code class="docutils literal notranslate"><span class="pre">History.table()</span></code>、<code class="docutils literal notranslate"><span class="pre">table=</span></code>になります。<code class="docutils literal notranslate"><span class="pre">history_channels=</span></code>と保存される実験のキーは<code class="docutils literal notranslate"><span class="pre">record</span></code>です。<code class="docutils literal notranslate"><span class="pre">Result.history_series(channel=)</span></code>と<code class="docutils literal notranslate"><span class="pre">plot_history(channel=)</span></code>は<code class="docutils literal notranslate"><span class="pre">table=</span></code>を取ります。</p></li>
+<li><p>予測の<code class="docutils literal notranslate"><span class="pre">channels</span></code>は<code class="docutils literal notranslate"><span class="pre">quantities</span></code>、<code class="docutils literal notranslate"><span class="pre">PredictionChannel</span></code>は<code class="docutils literal notranslate"><span class="pre">PredictedQuantity</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.select_channel()</span></code>は<code class="docutils literal notranslate"><span class="pre">select_quantity()</span></code>です。戦略の引数<code class="docutils literal notranslate"><span class="pre">feedback_builder=</span></code>と位置<code class="docutils literal notranslate"><span class="pre">strategy.feedback_builder</span></code>は、<code class="docutils literal notranslate"><span class="pre">feedback=</span></code>と<code class="docutils literal notranslate"><span class="pre">strategy.feedback</span></code>です。</p></li>
+<li><p>独自の学習セットは<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>（<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>）を宣言します。独自の獲得関数は<code class="docutils literal notranslate"><span class="pre">accepts</span></code>と<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>を宣言し、<code class="docutils literal notranslate"><span class="pre">quantities</span></code>は読む予測量の名前を指定します（既定は<code class="docutils literal notranslate"><span class="pre">(&quot;objective&quot;,)</span></code>）。<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を定義する独自のサロゲートマネージャーは<code class="docutils literal notranslate"><span class="pre">predicts</span></code>と<code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>を宣言します。独自のコンパレーターは<code class="docutils literal notranslate"><span class="pre">accepts_extra_values</span> <span class="pre">=</span> <span class="pre">True</span></code>で追加の制約値列を受け付けます。</p></li>
+<li><p>サロゲート、近傍学習セット、獲得関数は既定で境界によってスケールされた変数を読み、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code>はスケールされた目的値を読みます。問題の単位を保つには<code class="docutils literal notranslate"><span class="pre">with_transform(x=None,</span> <span class="pre">f=None)</span></code>または<code class="docutils literal notranslate"><span class="pre">minimize(transform={&quot;x&quot;:</span> <span class="pre">None,</span> <span class="pre">&quot;f&quot;:</span> <span class="pre">None})</span></code>を使います。</p></li>
+<li><p>乱数ストリームはコンポーネントの位置から作られます。同じシードの既定の結果も0.1.0とは変わります。<a class="reference internal" href="#changes-without-error">エラーにならずに変わること</a>を参照してください。乱数を使う独自のフィードバックは、<code class="docutils literal notranslate"><span class="pre">strategy.feedback_builder</span></code>から<code class="docutils literal notranslate"><span class="pre">strategy.feedback</span></code>への移動により、同じシードでも異なる値を返すことがあります。コンポーネントの<code class="docutils literal notranslate"><span class="pre">seed</span></code>、コントローラーの<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>、ラップしたpymooエンジンのseedはそれぞれ別のストリームに影響します。</p></li>
+<li><p>0.2.0b1の新しい動作には、名前付きアーカイブ（<code class="docutils literal notranslate"><span class="pre">main</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluations</span></code>、手法のアーカイブ）、コンポーネント間の共有値（<code class="docutils literal notranslate"><span class="pre">Optimizer(shared=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">self.shared</span></code>）、読み取り専用のコンポーネントの<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>カウンター、制約を考慮した獲得関数の参照、計算制約、<code class="docutils literal notranslate"><span class="pre">Result.feasible</span></code>、<code class="docutils literal notranslate"><span class="pre">Result.best()</span></code>/<code class="docutils literal notranslate"><span class="pre">front()</span></code>、失敗した役割呼び出しとステップのロールバックがあります。全体の一覧は<code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>を参照してください。</p></li>
+</ul>
+</section>
+<section id="changes-without-error">
+<span id="id4"></span><h2>エラーにならずに変わること<a class="headerlink" href="#changes-without-error" title="Link to this heading">#</a></h2>
+<p>次の変更は、エラーも警告も出さずに有効になります。値は同じコードと同じシードに対するものです。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>変わること</p></th>
+<th class="head"><p>0.1.0</p></th>
+<th class="head"><p>0.2.0b1</p></th>
+<th class="head"><p>備考と再現方法</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>同じシードでのREADMEクイックスタートの結果</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.0049</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.0029</span></code></p></td>
+<td><p>球関数で<code class="docutils literal notranslate"><span class="pre">dim=5</span></code>、<code class="docutils literal notranslate"><span class="pre">lb=[-5.0]*5</span></code>、<code class="docutils literal notranslate"><span class="pre">ub=[5.0]*5</span></code>、<code class="docutils literal notranslate"><span class="pre">max_fe=500</span></code>、<code class="docutils literal notranslate"><span class="pre">seed=0</span></code>のとき、<code class="docutils literal notranslate"><span class="pre">result.f</span></code>は0.1.0で<code class="docutils literal notranslate"><span class="pre">[0.00492286]</span></code>、0.2.0b1で<code class="docutils literal notranslate"><span class="pre">[0.00288361]</span></code>です。再現性はバージョン内のもので、同じバージョン同士で結果を比べます。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>の許容幅</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1e-6</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1e-4</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.EqualityConstraint(lambda</span> <span class="pre">x:</span> <span class="pre">x[0]</span> <span class="pre">-</span> <span class="pre">0.5).tolerance</span></code>は<code class="docutils literal notranslate"><span class="pre">0.0001</span></code>で、<code class="docutils literal notranslate"><span class="pre">violation_from_value(5e-5)</span></code>は<code class="docutils literal notranslate"><span class="pre">4.9e-5</span></code>から<code class="docutils literal notranslate"><span class="pre">0.0</span></code>に変わります。<code class="docutils literal notranslate"><span class="pre">sl.PymooProblem(...,</span> <span class="pre">eq_tolerance=...)</span></code>も同じ既定です。0.1.0の動作を保つには<code class="docutils literal notranslate"><span class="pre">tolerance=1e-6</span></code>または<code class="docutils literal notranslate"><span class="pre">eq_tolerance=1e-6</span></code>を渡します。</p></td>
+</tr>
+<tr class="row-even"><td><p>制約違反の許容幅<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Problem.eps_cv</span> <span class="pre">=</span> <span class="pre">1e-6</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)</span></code></p></td>
+<td><p>値はコンパレーターの<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>に移りました：<code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst().eps_cv</span> <span class="pre">==</span> <span class="pre">0.0</span></code>。0.1.0の動作を保つには<code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-6)</span></code>を渡します。</p></td>
+</tr>
+<tr class="row-odd"><td><p>整数だけの問題で関数に渡る配列</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float64</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">int64</span></code></p></td>
+<td><p>すべての変数が<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>のとき、目的関数と制約関数は整数配列を受け取ります。<code class="docutils literal notranslate"><span class="pre">x[0]</span> <span class="pre">=</span> <span class="pre">x[0]</span> <span class="pre">+</span> <span class="pre">0.5</span></code>は切り捨てられ、下の例は<code class="docutils literal notranslate"><span class="pre">x=[1.,</span> <span class="pre">0.,</span> <span class="pre">1.]</span></code>、<code class="docutils literal notranslate"><span class="pre">f=[2.]</span></code>を返します。同じ点を切り捨てずに評価すると<code class="docutils literal notranslate"><span class="pre">f=[3.25]</span></code>です。小数の計算が必要なら<code class="docutils literal notranslate"><span class="pre">x</span></code>を浮動小数にコピーするか、連続変数を使います。</p></td>
+</tr>
+<tr class="row-even"><td><p>制約付き問題の既定のサロゲート</p></td>
+<td><p>目的値だけを学習</p></td>
+<td><p>目的値と制約値を学習</p></td>
+<td><p>既定の<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>/<code class="docutils literal notranslate"><span class="pre">minimize</span></code>の管理部品は<code class="docutils literal notranslate"><span class="pre">targets=['f',</span> <span class="pre">'g']</span></code>に解決されます。目的値だけを学習する明示的な<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local(...)</span></code>はその設定どおりに動きますが、準備が<code class="docutils literal notranslate"><span class="pre">constraints_not_learned</span></code>を報告します。結果と計算時間が変わります。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>の集約の置き換え</p></td>
+<td><p>等式は<code class="docutils literal notranslate"><span class="pre">|h|</span></code>、不等式は<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g</span> <span class="pre">-</span> <span class="pre">threshold)**2</span></code>を合計</p></td>
+<td><p>制約ごとの違反量（<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>と<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g</span> <span class="pre">-</span> <span class="pre">threshold)</span></code>）の合計</p></td>
+<td><p>生の値<code class="docutils literal notranslate"><span class="pre">h=0.2</span></code>、<code class="docutils literal notranslate"><span class="pre">g=0.2</span></code>では、以前の集約は<code class="docutils literal notranslate"><span class="pre">0.24</span></code>、新しい既定の合計は許容幅<code class="docutils literal notranslate"><span class="pre">1e-4</span></code>で<code class="docutils literal notranslate"><span class="pre">0.3999</span></code>です。同じスケジュールは<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule.eps_cv</span></code>を書き換え、緩め方が変わります。以前の集約には生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む<code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code>を使います。例は<a class="reference internal" href="concepts/problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>にあります。</p></td>
+</tr>
+<tr class="row-even"><td><p>明示した<code class="docutils literal notranslate"><span class="pre">length_scale</span></code>の単位</p></td>
+<td><p>問題の変数の単位</p></td>
+<td><p>変数の範囲を1にした単位</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Gaussian(length_scale=2.0)</span></code>は新しいスケール単位で<code class="docutils literal notranslate"><span class="pre">f=[0.00051952]</span></code>になります。問題の単位（または<code class="docutils literal notranslate"><span class="pre">transform={&quot;x&quot;:</span> <span class="pre">None,</span> <span class="pre">&quot;f&quot;:</span> <span class="pre">None}</span></code>）では<code class="docutils literal notranslate"><span class="pre">f=[0.01039741]</span></code>です。幅10の変数では、スケール後の<code class="docutils literal notranslate"><span class="pre">length_scale=0.2</span></code>が以前の<code class="docutils literal notranslate"><span class="pre">2.0</span></code>に当たります。保存済みの0.1.0の値は変換されず新しい単位で読まれます。</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f_target</span></code>と<code class="docutils literal notranslate"><span class="pre">stalled</span></code></p></td>
+<td><p>アーカイブの全行を見る</p></td>
+<td><p>実行可能な行だけを見る</p></td>
+<td><p>目的値の低い領域が実行不可能な制約付き問題では、<code class="docutils literal notranslate"><span class="pre">f_target(0.5)</span> <span class="pre">|</span> <span class="pre">max_fe(100)</span></code>は0.1.0で実行不可能な行により<code class="docutils literal notranslate"><span class="pre">fe=10</span></code>で止まり、0.2.0b1では<code class="docutils literal notranslate"><span class="pre">fe=100</span></code>まで続きます。<code class="docutils literal notranslate"><span class="pre">stalled</span></code>は実行可能な行が現れるまでfalseを返し履歴を記録しません。どちらも<code class="docutils literal notranslate"><span class="pre">max_fe(...)</span></code>などの上限と組み合わせます。</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation(3)</span></code>の初期候補</p></td>
+<td><p>1回ずつ評価</p></td>
+<td><p>3回ずつ評価</p></td>
+<td><p>初期候補4個と<code class="docutils literal notranslate"><span class="pre">max_fe(4)</span></code>では、<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Repeated(1)</span></code>は<code class="docutils literal notranslate"><span class="pre">fe=4</span></code>、<code class="docutils literal notranslate"><span class="pre">Repeated(3)</span></code>は<code class="docutils literal notranslate"><span class="pre">fe=12</span></code>を使います。0.1.0はどちらも<code class="docutils literal notranslate"><span class="pre">fe=4</span></code>でした。ハード上限が複製回数より小さい場合は拒否されます。</p></td>
+</tr>
+<tr class="row-odd"><td><p>実行の外で<code class="docutils literal notranslate"><span class="pre">MeanPrediction().score()</span></code>を呼ぶ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[1.,</span> <span class="pre">2.,</span> <span class="pre">3.]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[-1.,</span> <span class="pre">-2.,</span> <span class="pre">-3.]</span></code></p></td>
+<td><p>方向のないコンポーネントの直接の<code class="docutils literal notranslate"><span class="pre">score()</span></code>はすべての目的を最小化として扱います：<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(np.array([[1.],</span> <span class="pre">[2.],</span> <span class="pre">[3.]]))</span></code>のスコアは<code class="docutils literal notranslate"><span class="pre">[-1.,</span> <span class="pre">-2.,</span> <span class="pre">-3.]</span></code>です。実行内では問題の方向が使われ、直接呼び出しでは<code class="docutils literal notranslate"><span class="pre">evaluate(...,</span> <span class="pre">direction=...)</span></code>を使います。</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>2、4、7、10行目を再現します：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">EqualityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">)</span><span class="o">.</span><span class="n">tolerance</span><span class="p">)</span>  <span class="c1"># 0.0001</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">g</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mf">0.5</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+    <span class="n">g</span><span class="p">,</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">variables</span><span class="o">=</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">IntegerVariable</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>  <span class="c1"># [1. 0. 1.] [2.]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">length_scale</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+        <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+        <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+        <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+        <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
+        <span class="n">problem</span><span class="p">,</span>
+        <span class="n">max_fe</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">surrogate</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span>
+            <span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">(</span><span class="n">length_scale</span><span class="o">=</span><span class="n">length_scale</span><span class="p">)</span>
+        <span class="p">),</span>
+        <span class="o">**</span><span class="n">options</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">f</span>
+
+
+<span class="nb">print</span><span class="p">(</span><span class="n">run</span><span class="p">(</span><span class="mf">2.0</span><span class="p">))</span>  <span class="c1"># [0.00051952]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">run</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">transform</span><span class="o">=</span><span class="p">{</span><span class="s2">"x"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"f"</span><span class="p">:</span> <span class="kc">None</span><span class="p">}))</span>  <span class="c1"># [0.01039741]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">run</span><span class="p">(</span><span class="mf">0.2</span><span class="p">))</span>  <span class="c1"># [0.01039741]</span>
+
+<span class="n">prediction</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">SurrogatePrediction</span><span class="o">.</span><span class="n">objective</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">]]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">prediction</span><span class="p">))</span>  <span class="c1"># [-1. -2. -3.]</span>
+</pre></div>
+</div>
+<p>8、9行目を再現します：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">])],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">f_target</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span> <span class="o">|</span> <span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>  <span class="c1"># 100</span>
+
+<span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+        <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)),</span>
+        <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+        <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
+        <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
+    <span class="p">)</span>
+    <span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
+        <span class="n">problem</span><span class="p">,</span>
+        <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">Direct</span><span class="p">(</span>
+            <span class="n">evaluation_planner</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">Repeated</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+        <span class="p">),</span>
+        <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+        <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>  <span class="c1"># 1 4、続いて 3 12</span>
+</pre></div>
+</div>
+</section>
+<section id="id5">
+<h2>エラーになる変更<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>目的関数または制約関数が<code class="docutils literal notranslate"><span class="pre">NaN</span></code>を返すと、評価が<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>で失敗し、設定されていれば<code class="docutils literal notranslate"><span class="pre">on_failure</span></code>と<code class="docutils literal notranslate"><span class="pre">retry_limit</span></code>に従います。0.1.0の<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>は最後まで進み、<code class="docutils literal notranslate"><span class="pre">nan</span></code>を返すことがありました。<code class="docutils literal notranslate"><span class="pre">NaN</span></code>の制約値は満たされたことにならなくなりました。無限大は有効なままです。</p></li>
+</ul>
+<section id="optimizercomparator">
+<h3>拒否される<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>と<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>の代入<a class="headerlink" href="#optimizercomparator" title="Link to this heading">#</a></h3>
+<p>削除された<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の属性<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code>、<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate_manager</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluator</span></code>、<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>、<code class="docutils literal notranslate"><span class="pre">async_evaluation_scheduler</span></code>、<code class="docutils literal notranslate"><span class="pre">cbmanager</span></code>、<code class="docutils literal notranslate"><span class="pre">instance_name</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>へ代入すると、置き換え先を示す<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>（<code class="docutils literal notranslate"><span class="pre">unknown_declared_value</span></code>）になります。<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>への代入も<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>（<code class="docutils literal notranslate"><span class="pre">unknown_declared_value</span></code>）になります。値を移す場所は次の表のとおりです。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>拒否される代入</p></th>
+<th class="head"><p>正しい設定場所</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.algorithm</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">algorithm=...)</span></code>、または戦略の<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.evaluation_planner</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">strategy=...(...</span> <span class="pre">evaluation_planner=...))</span></code>、または戦略のコンストラクターの<code class="docutils literal notranslate"><span class="pre">evaluation_planner=</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.feedback_builder</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">strategy=...(...</span> <span class="pre">feedback=...))</span></code>、または戦略のコンストラクターの<code class="docutils literal notranslate"><span class="pre">feedback=</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.acquisition</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">acquisition=...)</span></code>、またはその子を持つ戦略の<code class="docutils literal notranslate"><span class="pre">acquisition=</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.surrogate_manager</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">surrogate=...)</span></code>、またはその子を持つ戦略の<code class="docutils literal notranslate"><span class="pre">surrogate_manager=</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.evaluator</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(evaluator=...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">evaluator=...)</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">evaluator=...)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.history_channels</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(record=...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">record=...)</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">record=...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.async_evaluation_scheduler</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p>補充対応の戦略と<code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(evaluator=sl.evaluator.Async(...))</span></code>（<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>など）。補充対応の戦略が拒否するアルゴリズムには<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code>を使います</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.cbmanager</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code>と<code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.instance_name</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p>削除。実行にインスタンス名はなく、置き換えはありません</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.surrogate</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">surrogate=...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">comparator.eps_cv</span> <span class="pre">=</span> <span class="pre">...</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=sl.comparator.SingleObjective(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)))</span></code>、または<code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code> / 実行中の<code class="docutils literal notranslate"><span class="pre">runtime.request(sl.SetParameter(&quot;comparator.constraint_rule&quot;,</span> <span class="pre">&quot;eps_cv&quot;,</span> <span class="pre">...))</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>への<code class="docutils literal notranslate"><span class="pre">strategy</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">termination</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer</span></code>の代入は引き続き許可され、新しいRuntimeを作るときに反映されます。実行中は、オプティマイザーや束縛済みコンポーネントへの直接代入が拒否されます。変更するには、<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>、またはコントローラーを使います。特に、実行中のアルゴリズムは<code class="docutils literal notranslate"><span class="pre">runtime.request(sl.ReplaceComponent(&quot;strategy.algorithm&quot;,</span> <span class="pre">...))</span></code>で置き換え、緩和は<code class="docutils literal notranslate"><span class="pre">runtime.request(sl.SetParameter(&quot;comparator.constraint_rule&quot;,</span> <span class="pre">&quot;eps_cv&quot;,</span> <span class="pre">...))</span></code>で変更します。<code class="docutils literal notranslate"><span class="pre">Problem</span></code>では、<code class="docutils literal notranslate"><span class="pre">problem.comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">problem.eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">problem.eps_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">problem.handler</span></code>への代入が上記のとおり<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
+<p>たとえば、次のように構築時とRuntime作成時に渡します：</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span>
+        <span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
+        <span class="n">algorithm</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">(),</span>
+        <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+        <span class="n">evaluation_planner</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">EvaluateAll</span><span class="p">(),</span>
+        <span class="n">feedback</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">feedback</span><span class="o">.</span><span class="n">TrueOnly</span><span class="p">(),</span>
+    <span class="p">),</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Local</span><span class="p">(</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">())</span>
+    <span class="p">),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">SingleObjective</span><span class="p">(</span>
+        <span class="n">constraint_rule</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">FeasibilityFirst</span><span class="p">(</span><span class="n">eps_cv</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">)</span>
+    <span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Serial</span><span class="p">(),</span> <span class="n">record</span><span class="o">=</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">]</span>
+<span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">callback</span><span class="o">.</span><span class="n">RunStartEvent</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">event</span><span class="p">:</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="id6">
+<h2>置き換えが必要なアクセス経路<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<p>次の一般的な0.1.0の書き方はエラーになります。代わりに置き換え先の経路を使います。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>0.1.0の書き方</p></th>
+<th class="head"><p>0.2.0b1のエラー</p></th>
+<th class="head"><p>置き換え</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.cbmanager.register(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'Optimizer'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'cbmanager'</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(...)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">optimizer.surrogate_manager.last_accuracy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'Optimizer'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'surrogate_manager'</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>などその子を持つ戦略では<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.strategy.surrogate_manager.last_accuracy</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rng</span></code>引数を直接使う独自の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>または<code class="docutils literal notranslate"><span class="pre">Crossover</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'NoneType'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'random'</span></code></p></td>
+<td><p>実行内では演算子のロールメソッドに<code class="docutils literal notranslate"><span class="pre">rng=None</span></code>が渡ります。<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>、または<code class="docutils literal notranslate"><span class="pre">rng</span> <span class="pre">if</span> <span class="pre">rng</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">None</span> <span class="pre">else</span> <span class="pre">self.rng</span></code>を使います</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">IslandModel(...).run()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">module</span> <span class="pre">'saealib'</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'IslandModel'</span></code>、<code class="docutils literal notranslate"><span class="pre">'Islands'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'run'</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">islands</span> <span class="pre">=</span> <span class="pre">sl.Islands([...],</span> <span class="pre">problem=problem)</span></code>とし、各自が予算を持つ島ごとに<code class="docutils literal notranslate"><span class="pre">problem.derive()</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">islands.create_runtime(seed=0)</span> <span class="pre">as</span> <span class="pre">runtime:</span> <span class="pre">runtime.run()</span></code>で実行します</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">problem.eps_cv</span></code>を読む</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Problem</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'eps_cv';</span> <span class="pre">use</span> <span class="pre">comparator.constraint_rule.FeasibilityFirst(eps_cv=...)</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">comparator</span> <span class="pre">rule</span> <span class="pre">of</span> <span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...),</span> <span class="pre">or</span> <span class="pre">register</span> <span class="pre">controller.EpsilonSchedule</span> <span class="pre">with</span> <span class="pre">Runtime.add_controller()</span></code></p></td>
+<td><p><a class="reference internal" href="tutorials/constraints.html"><span class="std std-doc">制約のチュートリアル</span></a>のように<code class="docutils literal notranslate"><span class="pre">result.feasible</span></code>または制約ごとの<code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>で実行可能性を判定します。探索側の緩和は<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule.eps_cv</span></code>です</p></td>
+</tr>
+<tr class="row-odd"><td><p>コールバックやコンポーネントで<code class="docutils literal notranslate"><span class="pre">ctx.lb</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx.ub</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx.dim</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx.rng</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx.history</span></code>を読む</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'OptimizationState'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'lb'</span></code>（および<code class="docutils literal notranslate"><span class="pre">ub</span></code>、<code class="docutils literal notranslate"><span class="pre">dim</span></code>、<code class="docutils literal notranslate"><span class="pre">rng</span></code>、<code class="docutils literal notranslate"><span class="pre">history</span></code>）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">state.problem.lb</span></code>、<code class="docutils literal notranslate"><span class="pre">state.problem.ub</span></code>、<code class="docutils literal notranslate"><span class="pre">state.problem.dim</span></code>、コンポーネントでは<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>、履歴は<code class="docutils literal notranslate"><span class="pre">result.history</span></code>を使います。コールバックの<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は同じ<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>の観測で、ロールメソッドは<code class="docutils literal notranslate"><span class="pre">ctx</span></code>引数を受け取らなくなりました</p></td>
+</tr>
+<tr class="row-even"><td><p>コールバックで<code class="docutils literal notranslate"><span class="pre">event.archive.delete(...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">published</span> <span class="pre">collection</span> <span class="pre">view</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'delete'</span></code></p></td>
+<td><p>置き換えはありません。観測と公開されたコレクションは読み取り専用です。作業中のコレクションは公開前にコンポーネント、戦略、トランジション、<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">pending</span></code>で変更します</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>各自が<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>を持つ島には<code class="docutils literal notranslate"><span class="pre">problem.derive()</span></code>で作った問題のコピーが必要です。すべての島に同じ<code class="docutils literal notranslate"><span class="pre">problem</span></code>を渡すと<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+<span class="n">p</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">island</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">i</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
+        <span class="n">q</span><span class="p">,</span>
+        <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">Direct</span><span class="p">(</span>
+            <span class="n">n_offspring</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">()</span>
+        <span class="p">),</span>
+        <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">i</span><span class="p">),</span>
+        <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">Islands</span><span class="p">([</span><span class="n">island</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">problem</span><span class="o">=</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="k">except</span> <span class="n">sl</span><span class="o">.</span><span class="n">ConfigurationError</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"same problem refused"</span><span class="p">)</span>
+
+<span class="k">with</span> <span class="n">sl</span><span class="o">.</span><span class="n">Islands</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">island</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">derive</span><span class="p">(),</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">problem</span><span class="o">=</span><span class="n">p</span>
+<span class="p">)</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="role-method-arguments">
+<span id="id7"></span><h2>ロールメソッドの引数<a class="headerlink" href="#role-method-arguments" title="Link to this heading">#</a></h2>
+<p>表のシグネチャの多くは、クラス定義時に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>（<code class="docutils literal notranslate"><span class="pre">role_signature_mismatch</span></code>）で拒否されます。一方、次のものは定義時には拒否されず、実行時に失敗するか無視されます：0.1.0の古い<code class="docutils literal notranslate"><span class="pre">initialize(self,</span> <span class="pre">provider,</span> <span class="pre">problem)</span></code>フックだけを定義した初期化器は、実行が初期候補を求めるときに<code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span></code>を案内する<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">step(self,</span> <span class="pre">ctx,</span> <span class="pre">provider)</span></code>だけを実装した独自の<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>は空の<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>になり、組み込みの戦略の派生クラスで<code class="docutils literal notranslate"><span class="pre">build_graph(provider)</span></code>を書き換えたものは黙って無視されます。<code class="docutils literal notranslate"><span class="pre">rng</span></code>引数を直接呼ぶ<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>または<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>は<code class="docutils literal notranslate"><span class="pre">'NoneType'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">...</span></code>で失敗します（上記参照）。<code class="docutils literal notranslate"><span class="pre">Surrogate.post_fit</span></code>フックは<code class="docutils literal notranslate"><span class="pre">ctx.fe</span></code>を読むものはそのまま動き、<code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code>を読むものは<code class="docutils literal notranslate"><span class="pre">'Progress'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">attribute</span> <span class="pre">'archive'</span></code>になります。<code class="docutils literal notranslate"><span class="pre">ctx.fe</span></code>を読む<code class="docutils literal notranslate"><span class="pre">TerminationCondition.__call__(self,</span> <span class="pre">ctx)</span></code>もそのまま動きます。<code class="docutils literal notranslate"><span class="pre">ctx</span></code>はロールメソッドから削除されました。代わりに<code class="docutils literal notranslate"><span class="pre">self.problem</span></code>、<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>、<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>、<code class="docutils literal notranslate"><span class="pre">self.shared</span></code>、<code class="docutils literal notranslate"><span class="pre">self.archives</span></code>を使います。次の表は0.1.0の基底クラスのシグネチャと0.2.0b1のシグネチャを比べます。末尾の任意引数は、<a class="reference internal" href="tutorials/custom_components.html"><span class="std std-doc">独自コンポーネント</span></a>に書くとおり省略するか<code class="docutils literal notranslate"><span class="pre">**kwargs</span></code>で受け取れます。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>ロールまたはメソッド</p></th>
+<th class="head"><p>0.1.0</p></th>
+<th class="head"><p>0.2.0b1</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.ask</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ask(self,</span> <span class="pre">request,</span> <span class="pre">state)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ask(self,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">n_offspring,</span> <span class="pre">comparator)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.tell</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tell(self,</span> <span class="pre">feedback,</span> <span class="pre">state)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tell(self,</span> <span class="pre">population,</span> <span class="pre">offspring,</span> <span class="pre">feedback,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">initialize(self,</span> <span class="pre">provider,</span> <span class="pre">problem)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">initial_candidates(self,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">select(self,</span> <span class="pre">ctx,</span> <span class="pre">population,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=np.random.default_rng())</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">select(self,</span> <span class="pre">population,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">select(self,</span> <span class="pre">ctx,</span> <span class="pre">pool,</span> <span class="pre">n_survivors)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">select(self,</span> <span class="pre">pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">build(self,</span> <span class="pre">archive,</span> <span class="pre">population,</span> <span class="pre">ctx,</span> <span class="pre">candidate_x=None)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">build(self,</span> <span class="pre">archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">FeedbackBuilder.build</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">build(self,</span> <span class="pre">candidates,</span> <span class="pre">prediction,</span> <span class="pre">evaluation,</span> <span class="pre">evaluated_indices,</span> <span class="pre">ctx)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">build(self,</span> <span class="pre">candidates,</span> <span class="pre">prediction,</span> <span class="pre">evaluation,</span> <span class="pre">evaluated_indices,</span> <span class="pre">problem=None,</span> <span class="pre">*,</span> <span class="pre">population,</span> <span class="pre">comparator)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plan(self,</span> <span class="pre">candidates,</span> <span class="pre">acquisition,</span> <span class="pre">ctx)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">plan(self,</span> <span class="pre">candidates,</span> <span class="pre">acquisition)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">compare(self,</span> <span class="pre">fa,</span> <span class="pre">cv_a,</span> <span class="pre">fb,</span> <span class="pre">cv_b)</span></code>、<code class="docutils literal notranslate"><span class="pre">compare_population(self,</span> <span class="pre">population,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span></code>、コンストラクターは<code class="docutils literal notranslate"><span class="pre">weights</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>と任意の<code class="docutils literal notranslate"><span class="pre">direction</span></code>を受け取る</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">order(self,</span> <span class="pre">group)</span></code>、<code class="docutils literal notranslate"><span class="pre">compare(self,</span> <span class="pre">group,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span></code>、<code class="docutils literal notranslate"><span class="pre">compare_population(...,</span> <span class="pre">*,</span> <span class="pre">direction=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">sort_population(...,</span> <span class="pre">*,</span> <span class="pre">direction=None)</span></code>、コンストラクターは<code class="docutils literal notranslate"><span class="pre">weights</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>とキーワード専用の<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>を受け取り、<code class="docutils literal notranslate"><span class="pre">direction</span></code>と<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を持たない</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step(self,</span> <span class="pre">ctx,</span> <span class="pre">provider)</span></code>、<code class="docutils literal notranslate"><span class="pre">build_pipeline(provider)</span></code>、<code class="docutils literal notranslate"><span class="pre">build_graph(provider)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">propose(self,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit,</span> <span class="pre">comparator=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">apply_results(self,</span> <span class="pre">results,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">comparator=None)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">prepare(self,</span> <span class="pre">archive,</span> <span class="pre">ctx=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluate(self,</span> <span class="pre">candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">ctx=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">prepare(self,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">direction=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluate(self,</span> <span class="pre">candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...,</span> <span class="pre">direction=None)</span></code>、宣言属性<code class="docutils literal notranslate"><span class="pre">accepts</span></code>、<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>、<code class="docutils literal notranslate"><span class="pre">quantities</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fit(self,</span> <span class="pre">archive,</span> <span class="pre">ctx=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">predict(self,</span> <span class="pre">candidates_x,</span> <span class="pre">archive,</span> <span class="pre">ctx=None,</span> <span class="pre">*,</span> <span class="pre">refit=True)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fit(self,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">predict(self,</span> <span class="pre">candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Surrogate.post_fit</span></code>フック</p></td>
+<td><p>3番目の引数は<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>（<code class="docutils literal notranslate"><span class="pre">ctx</span></code>）</p></td>
+<td><p>3番目の引数は<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>（<code class="docutils literal notranslate"><span class="pre">Progress</span></code>）</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Repair.repair</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GradientRepairHandler</span></code>などのハンドラークラス</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">repair(self,</span> <span class="pre">x,</span> <span class="pre">*,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">__call__(self,</span> <span class="pre">ctx)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">is_terminated(self,</span> <span class="pre">state)</span></code>。<code class="docutils literal notranslate"><span class="pre">condition(ctx)</span></code>はstateをそのまま渡す通常の入口として残る</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Mutation</span></code> / <code class="docutils literal notranslate"><span class="pre">Crossover</span></code>の<code class="docutils literal notranslate"><span class="pre">rng</span></code>引数</p></td>
+<td><p>既定は新しい<code class="docutils literal notranslate"><span class="pre">np.random.default_rng()</span></code></p></td>
+<td><p>既定は<code class="docutils literal notranslate"><span class="pre">None</span></code>で、演算子に結び付けられた<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>から引く</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>次の0.1.0の公開名は0.2.0b1で削除されました：<code class="docutils literal notranslate"><span class="pre">AsyncEvaluationScheduler</span></code>、<code class="docutils literal notranslate"><span class="pre">AskTellAlgorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">Proposer</span></code>、<code class="docutils literal notranslate"><span class="pre">ProposalRequest</span></code>、<code class="docutils literal notranslate"><span class="pre">FeedbackConsumer</span></code>、<code class="docutils literal notranslate"><span class="pre">PollResult</span></code>、<code class="docutils literal notranslate"><span class="pre">RuntimeFactory</span></code>、<code class="docutils literal notranslate"><span class="pre">RuntimeRegistry</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanState</span></code>、<code class="docutils literal notranslate"><span class="pre">StatePatch</span></code>、<code class="docutils literal notranslate"><span class="pre">dump_preset</span></code>、<code class="docutils literal notranslate"><span class="pre">load_defaults</span></code>。非同期評価には補充対応の戦略と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>を（補充対応の戦略が拒否する<code class="docutils literal notranslate"><span class="pre">PSO</span></code>などのアルゴリズムには<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code>を）使い、プリセットの書き出しには<code class="docutils literal notranslate"><span class="pre">saealib.save_preset(optimizer,</span> <span class="pre">path)</span></code>を使います。それ以外の名前には置き換えがなく、削除された基底クラスとプロトコルの名前は現在のロールメソッドが置き換えます。</p>
+</section>
+<section id="id8">
+<h2>保存ファイル、検索エラー、ログ<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<p>0.1.0の保存済みプリセット（<code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">1</span></code>または省略）と、以前の0.2.0開発スナップショットのスキーマバージョン2および3は、<code class="docutils literal notranslate"><span class="pre">load_preset()</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize()</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize()</span></code>、<code class="docutils literal notranslate"><span class="pre">Optimizer.from_problem_file(...,</span> <span class="pre">preset=...)</span></code>が検証前に読み込み境界で一度だけ<code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">4</span></code>に変換します。変換は下の表のコンポーネント名と、<code class="docutils literal notranslate"><span class="pre">saealib.operators</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.policies</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.evaluator</span></code>の下の61個すべての0.1.0クラスパス、および引数を改名した戦略のコンストラクターの移動した<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>キーを扱います。通常の文字列、<code class="docutils literal notranslate"><span class="pre">$literal</span></code>のキーと素の文字列値、利用者のモジュールパス、<code class="docutils literal notranslate"><span class="pre">shared</span></code>の値は書かれたまま残ります。そのため、型付きの整数・カテゴリ演算子を使った0.1.0のGA実行が保存したプリセットも0.2.0b1で読み込め、<code class="docutils literal notranslate"><span class="pre">prob</span></code>などの引数の値も保たれます。学習セットに削除された<code class="docutils literal notranslate"><span class="pre">rng</span></code>引数を保存した0.1.0のプリセット（<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>など）は、<code class="docutils literal notranslate"><span class="pre">rng</span></code>を名指す検証エラーで失敗します。保存された引数を削除してください。修飾のない組み込み名は下に載る歴史的な短い登録名だけを変換し、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は<code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">4</span></code>を書き、直すのは名前だけです。変更された引数や振る舞いは従来どおり通常のエラーになります。スキーマバージョン4の文書は書かれたまま使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">ExperimentConfig.from_yaml()</span></code>と<code class="docutils literal notranslate"><span class="pre">read_hdf5_trial()</span></code>は、読み込み境界で以前のトップレベルの<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>キーを<code class="docutils literal notranslate"><span class="pre">record</span></code>に変換し、両方を含む文書は拒否します。実験から参照するプリセットは同じプリセット変換を通ります。新しい実験設定ファイル、試行の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>、HDF5メタデータは<code class="docutils literal notranslate"><span class="pre">record</span></code>を書き、ライブラリは既存の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>を読まず変換もしません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">saealib.core.Configuration.to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">saealib.registry.to_spec()</span></code>はスキーマバージョンを持たず、現在の公開パスまたは名前を使うspecを出力し、以前の名前を変換しません。<code class="docutils literal notranslate"><span class="pre">saealib.core.build_from_spec()</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.registry.build()</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.registry.get()</span></code>は以前の名前を変換せず、既知の以前の名前では現在の移動先を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。廃止された名前に動作するエイリアスはありません。下の生成表に載る以前の0.2.0開発スナップショットの名前では、廃止されたモジュールパスをimportしたり<code class="docutils literal notranslate"><span class="pre">importlib.util.find_spec()</span></code>で調べたりすると、新しい場所を示すか公開をやめたことを示す<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code>になり、廃止された属性やメソッドを読むと<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になります。4つの0.1.0の親パス<code class="docutils literal notranslate"><span class="pre">saealib.operators</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.policies</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">saealib.execution.evaluator</span></code>はimport finderで対応付けられ、現在の移動先を示す<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code>になります。前の表にあるその他の0.1.0のモジュールパスは対応付けられておらず、移動先を示さない通常の<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code>になります。組み込みコンポーネントの廃止された属性への代入や宣言は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>、廃止されたコンストラクターや関数のキーワードは<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>になります。移動先のない名前（以前の<code class="docutils literal notranslate"><span class="pre">saealib.space.representation</span></code>の名前など）は公開をやめたことを示します。<code class="docutils literal notranslate"><span class="pre">register()</span></code>は歴史的な短い組み込み名を拒否し、モジュール修飾された名前を示します。</p>
+<p>組み込みのログメッセージは、公開モジュール名のロガー<code class="docutils literal notranslate"><span class="pre">saealib.surrogate</span></code>（サロゲートの数値警告とデバッグメッセージ）と<code class="docutils literal notranslate"><span class="pre">saealib.callback</span></code>（世代の進捗と警告メッセージ）を使います。これらのロガーを設定してください。<code class="docutils literal notranslate"><span class="pre">saealib.surrogate.rbf</span></code>または<code class="docutils literal notranslate"><span class="pre">saealib.callback.handlers</span></code>への設定は効果がありません。</p>
+</section>
+<section id="b1">
+<h2>0.2.0b1の制限<a class="headerlink" href="#b1" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.FidelityPromotion</span></code>（0.1.0のルート名<code class="docutils literal notranslate"><span class="pre">saealib.FidelityEvaluation</span></code>と<code class="docutils literal notranslate"><span class="pre">saealib.FidelityPromotion</span></code>から改名）は公開されていますが、それらを含む構成は実行前に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>（<code class="docutils literal notranslate"><span class="pre">fidelity_planner_unavailable</span></code>）で拒否されます。置き換えまでは独自の<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner</span></code>を使います。</p></li>
+<li><p>実行の保存と再開には対応していません。<code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>、<code class="docutils literal notranslate"><span class="pre">experiment.latest_checkpoint()</span></code>、<code class="docutils literal notranslate"><span class="pre">experiment.resume_trial()</span></code>、<code class="docutils literal notranslate"><span class="pre">ExperimentConfig</span></code>と<code class="docutils literal notranslate"><span class="pre">run_trial()</span></code>の<code class="docutils literal notranslate"><span class="pre">checkpoint_interval</span></code>オプションは<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。削除された<code class="docutils literal notranslate"><span class="pre">OptimizationState.save()</span></code>/<code class="docutils literal notranslate"><span class="pre">load()</span></code>と<code class="docutils literal notranslate"><span class="pre">Optimizer.save_pickle()</span></code>/<code class="docutils literal notranslate"><span class="pre">load_pickle()</span></code>は存在せず、<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になります。0.1.0のチェックポイントファイルは移行されません。<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">--help</span></code>に表示されるのは<code class="docutils literal notranslate"><span class="pre">run</span></code>だけで、<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code>を直接実行した場合は受理されたうえで、このバージョンのランタイムが保存と再開に対応していないという設定エラーで終了します。</p></li>
+<li><p>公開名とAPIは0.2.0のベータリリース間で変わる可能性があります。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>はステップの合間に確認する緩い上限で、始まったステップが超えることがあります。<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は決して超えない厳密な上限です。</p></li>
+<li><p>実行時の追加コスト：5変数の球関数を<code class="docutils literal notranslate"><span class="pre">max_fe=100</span></code>（実際の真の評価回数は両バージョンとも101回）で計測した5回の中央値は、CPU時間が約1.3〜1.4秒で、0.1.0の約0.8秒に対して約1.7倍でした。目的関数が軽いほど相対的な追加コストは目立ちます。時間はマシンとPython環境によって変わります。</p></li>
+</ul>
+</section>
+<section id="id9">
+<h2>以前の0.2.0開発版の対応<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<p>下の生成表は、以前の0.2.0開発スナップショットの公開モジュール、名前、パス、レジストリ名、シグネチャ、メンバー、保存キー、削除された定数を現在のAPIに対応付けます。これらの変更で短縮または移動した0.1.0の名前も含みます。旧形式の例はこのページにだけ置いています。</p>
+<p>以前の0.2.0開発スナップショットは<code class="docutils literal notranslate"><span class="pre">minimize()</span></code>と<code class="docutils literal notranslate"><span class="pre">maximize()</span></code>で<code class="docutils literal notranslate"><span class="pre">fidelity=</span></code>を受け付け、15個の文字列定数をルートから公開していました（下の生成表に載る定数です）。どちらも0.1.0にはありませんでした。0.1.0の高レベル関数は<code class="docutils literal notranslate"><span class="pre">fidelity=</span></code>を受け取らず、それらの定数も公開していませんでした。0.2.0b1では<code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">fidelity=...)</span></code>と<code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">fidelity=...)</span></code>は削除を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になり、それらの定数名は公開されません。表に載る文字列リテラルを使ってください。</p>
 <p>変更前:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GA</span><span class="p">,</span> <span class="n">CrossoverSBX</span><span class="p">,</span> <span class="n">MutationPolynomial</span><span class="p">,</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
 
@@ -610,8 +1320,9 @@
 </div>
 <p>現在の公開層は<a class="reference internal" href="api/imports.html"><span class="std std-doc">標準インポート</span></a>を参照してください。</p>
 <!-- BEGIN GENERATED MIGRATION TABLES -->
-<section id="id2">
-<h2>公開モジュール<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+</section>
+<section id="id10">
+<h2>公開モジュール<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p>以前の公開モジュールパスのうち、現在は公開モジュールとして存在しないものと、その公開先です。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -864,8 +1575,8 @@
 </table>
 </div>
 </section>
-<section id="id3">
-<h2>公開名<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>公開名<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <p>名前または置き場所が変わった公開名と、現在の公開パスです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -1481,8 +2192,8 @@
 </table>
 </div>
 </section>
-<section id="id4">
-<h2>公開パス<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="id12">
+<h2>公開パス<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <p>ルートと公開モジュールにあった旧パスと、現在の公開パスです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -3460,8 +4171,8 @@
 </table>
 </div>
 </section>
-<section id="id5">
-<h2>レジストリ名<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id13">
+<h2>レジストリ名<a class="headerlink" href="#id13" title="Link to this heading">#</a></h2>
 <p>組み込みコンポーネントの旧レジストリ名と、現在のモジュール修飾名です。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -3660,8 +4371,8 @@
 </table>
 </div>
 </section>
-<section id="id6">
-<h2>シグネチャとキーワード引数<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id14">
+<h2>シグネチャとキーワード引数<a class="headerlink" href="#id14" title="Link to this heading">#</a></h2>
 <p>引数名やキーワード位置が変わった公開呼び出し可能オブジェクトとメソッドです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -3735,8 +4446,8 @@
 </table>
 </div>
 </section>
-<section id="id7">
-<h2>メンバー、属性、診断<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id15">
+<h2>メンバー、属性、診断<a class="headerlink" href="#id15" title="Link to this heading">#</a></h2>
 <p>改名されたメソッド、属性、引数、診断コードです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -3811,8 +4522,8 @@
 </table>
 </div>
 </section>
-<section id="id8">
-<h2>設定と保存ファイル<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<section id="id16">
+<h2>設定と保存ファイル<a class="headerlink" href="#id16" title="Link to this heading">#</a></h2>
 <p>プリセット、レジストリ、実験設定、履歴、保存ファイルで使うキーと設定の変更です。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -3841,7 +4552,7 @@
 <tr class="row-odd"><td><p>実験設定</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">history_channels</span> <span class="pre">key</span> <span class="pre">in</span> <span class="pre">experiment</span> <span class="pre">YAML,</span> <span class="pre">trial</span> <span class="pre">meta.json,</span> <span class="pre">and</span> <span class="pre">HDF5</span> <span class="pre">attributes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">record</span> <span class="pre">key</span></code></p></td>
-<td><p>古い実験ファイルは読み込み境界で変換され、新しいファイルはrecordを保存します。ExperimentConfigはrecord属性を持ちます。</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ExperimentConfig.from_yaml()</span></code>と<code class="docutils literal notranslate"><span class="pre">read_hdf5_trial()</span></code>は読み込み境界で以前のトップレベルの<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>キーを<code class="docutils literal notranslate"><span class="pre">record</span></code>に変換し、両方を含む文書は拒否します。新しい実験YAML、試行の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>、HDF5メタデータは<code class="docutils literal notranslate"><span class="pre">record</span></code>を書き、既存の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>は読み込みも変換も行いません。ExperimentConfigはrecord属性を持ちます。</p></td>
 </tr>
 <tr class="row-even"><td><p>呼び出し</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">strategy</span> <span class="pre">keyword</span> <span class="pre">feedback_builder=...</span> <span class="pre">and</span> <span class="pre">position</span> <span class="pre">strategy.feedback_builder</span></code></p></td>
@@ -3867,8 +4578,8 @@
 </table>
 </div>
 </section>
-<section id="id9">
-<h2>文字列リテラルになった定数<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id17">
+<h2>文字列リテラルになった定数<a class="headerlink" href="#id17" title="Link to this heading">#</a></h2>
 <p>ルートから公開されていた文字列定数と、代わりに使う文字列リテラルです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -3976,14 +4687,28 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">公開モジュール</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">公開名</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">公開パス</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">レジストリ名</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">シグネチャとキーワード引数</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">メンバー、属性、診断</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">設定と保存ファイル</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">文字列リテラルになった定数</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#api">高レベルAPIから始める</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimizerruntime">OptimizerとRuntime</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">0.1.0のモジュールパス</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">0.1.0からのその他のAPI変更</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changes-without-error">エラーにならずに変わること</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">エラーになる変更</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#optimizercomparator">拒否される<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>と<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>の代入</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">置き換えが必要なアクセス経路</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#role-method-arguments">ロールメソッドの引数</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">保存ファイル、検索エラー、ログ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#b1">0.2.0b1の制限</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">以前の0.2.0開発版の対応</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">公開モジュール</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">公開名</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">公開パス</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id13">レジストリ名</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id14">シグネチャとキーワード引数</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id15">メンバー、属性、診断</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id16">設定と保存ファイル</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id17">文字列リテラルになった定数</a></li>
 </ul>
   </nav></div>
 

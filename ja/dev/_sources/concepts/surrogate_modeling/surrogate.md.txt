@@ -91,7 +91,7 @@ scikit-learn互換API経由の回帰サロゲートには`Sklearn`という接�
 | `sl.surrogate.Torch` | PyTorchベースのモデル（`torch` 追加機能） |
 
 `sl.surrogate.SklearnGPR`は`return_std=True`でGPカーネルから標準偏差を計算し、`provides_uncertainty=True`を返します。
-`kernel`を省略した場合は固定カーネル`ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")`を使い、少数のスケール済み行で学習が潰れないようにします。学習するには自由な境界を持つ`kernel`を渡し、scikit-learn自身の既定を使うには`kernel=None`を渡します。
+`kernel`を省略した場合は固定カーネル`ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")`を使い、学習に使う解が少ないときに、全ての予測が同じ値になるのを防ぎます。学習するには自由な境界を持つ`kernel`を渡し、scikit-learn自身の既定を使うには`kernel=None`を渡します。
 
 実行可能性予測向けの分類サロゲートには次のクラスがあります。
 

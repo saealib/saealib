@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/documentation_options.js?v=37700d03"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -717,8 +717,8 @@ An acquisition function or training set of your own that looks for the best row 
 <h2>Implementing a custom Initializer<a class="headerlink" href="#implementing-a-custom-initializer" title="Link to this heading">#</a></h2>
 <p>To add a custom sampling scheme, subclass <code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code> and implement <code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>.
 Return a <code class="docutils literal notranslate"><span class="pre">Population</span></code> with the same schema as the argument <code class="docutils literal notranslate"><span class="pre">population</span></code>, for example with <code class="docutils literal notranslate"><span class="pre">population.empty_like(capacity=...)</span></code> and <code class="docutils literal notranslate"><span class="pre">extend({&quot;x&quot;:</span> <span class="pre">rows})</span></code>.
-A subclass that defines only the removed 0.1.0 <code class="docutils literal notranslate"><span class="pre">initialize(provider,</span> <span class="pre">problem)</span></code> hook, including a subclass of a bundled initializer, raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> naming <code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span></code> when the run requests initial candidates.
-An <code class="docutils literal notranslate"><span class="pre">initialize()</span></code> helper with other parameters does not replace the inherited <code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>, and a subclass that implements <code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code> uses that implementation, even when it also defines the removed hook.</p>
+A subclass that defines only the old 0.1.0 <code class="docutils literal notranslate"><span class="pre">initialize(self,</span> <span class="pre">provider,</span> <span class="pre">problem)</span></code> hook, including a subclass of a bundled initializer, raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> naming <code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span></code> when the run requests initial candidates.
+A subclass that implements <code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code> uses that implementation, even when it also defines the old hook.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 

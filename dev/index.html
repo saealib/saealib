@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>saealib &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=36d7725e"></script>
+    <script src="_static/documentation_options.js?v=37700d03"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -542,6 +542,27 @@
 It combines a model that approximates the objective from past evaluations with direct evaluation to reduce the number of expensive evaluations.</p>
 <p><a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-primary sd-shadow-sm sd-mr-2 reference internal" href="getting_started/quickstart.html"><span class="doc">Quickstart</span></a></p>
 <p><a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary reference internal" href="getting_started/what_is_saealib.html"><span class="doc">What is saealib?</span></a></p>
+<section id="beta-release">
+<h2>Beta release<a class="headerlink" href="#beta-release" title="Link to this heading">#</a></h2>
+<p>This <code class="docutils literal notranslate"><span class="pre">0.2.0b1</span></code> beta is installed as a pre-release. In a fresh environment, pin this beta first; an exact version installs without <code class="docutils literal notranslate"><span class="pre">--pre</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code> installs the latest pre-release, but <code class="docutils literal notranslate"><span class="pre">--pre</span></code> also allows pre-releases of dependencies such as <code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code>.</p>
+<p>If 0.1.0 is already installed, upgrade it with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
+<span class="c1"># or follow the latest eligible pre-release (this also allows dependency pre-releases)</span>
+pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>--pre<span class="w"> </span>saealib
+</pre></div>
+</div>
+<p>The Fidelity planners (<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.FidelityPromotion</span></code>)
+are refused before a run, and saving or resuming a run is not supported; <code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">--help</span></code>
+lists only <code class="docutils literal notranslate"><span class="pre">run</span></code>, while <code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code> is still accepted and refused with the
+same message. Public names and APIs
+may change across beta releases. <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> is a soft limit that a started step can exceed, while
+<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code> is a strict limit that is never exceeded. See the <a class="reference internal" href="migration.html"><span class="std std-doc">migration guide</span></a>
+for changes from 0.1.0.</p>
+</section>
 <section id="documentation">
 <h2>Documentation<a class="headerlink" href="#documentation" title="Link to this heading">#</a></h2>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
@@ -676,6 +697,7 @@ See <a class="reference internal" href="getting_started/what_is_saealib.html"><s
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#beta-release">Beta release</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#documentation">Documentation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#minimal-example">Minimal example</a></li>
 </ul>

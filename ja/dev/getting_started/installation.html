@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>インストール &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>インストール &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -595,44 +595,52 @@
 <p>依存パッケージの正確なバージョンは<a class="reference external" href="https://github.com/saealib/saealib/blob/main/pyproject.toml">pyproject.toml</a>を参照してください。</p>
 </section>
 <section id="id3">
-<h2>インストール方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>pipによるインストールは次のように行います。このインストールでは最小の依存関係のみインストールします。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>saealib
+<h2>ベータ版のインストール<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>現在のベータ<code class="docutils literal notranslate"><span class="pre">0.2.0b1</span></code>はプレリリースとして公開されています。新しい環境では、まずこのベータをバージョン固定でインストールします。バージョンを固定すれば<code class="docutils literal notranslate"><span class="pre">--pre</span></code>なしで入り、最小の依存関係のみインストールします。</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
 </pre></div>
 </div>
-<p>すべての依存関係をフルインストールする場合は次のように行います。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]"</span>
+<p>バージョンを固定せずに<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code>を実行すると最新のプレリリースが入りますが、<code class="docutils literal notranslate"><span class="pre">--pre</span></code>は依存関係のプレリリースも許可します。執筆時点では安定版の<code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">1.18.1</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code>が選ばれました。
+すべての依存関係をフルインストールする場合は次のように行います。</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]==0.2.0b1"</span>
 </pre></div>
 </div>
-<p>オプションの指定については<a class="reference internal" href="#install-options">こちら</a>を参照してください。</p>
+<p>0.1.0がすでにインストールされている場合はアップグレードします。<code class="docutils literal notranslate"><span class="pre">--pre</span></code>を付けただけの<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code>は、すでに要件を満たす0.1.0を残すことがあります。</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
+<span class="c1"># 最新の対象プレリリースを追う場合（依存関係のプレリリースも許可されます）</span>
+pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>--pre<span class="w"> </span>saealib
+</pre></div>
+</div>
+<p>新しい環境で<code class="docutils literal notranslate"><span class="pre">--pre</span></code>を付けない<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">saealib</span></code>を実行すると、最新の安定版（0.1.0）がインストールされ、このベータはインストールされません。
+オプションの指定については<a class="reference internal" href="#install-options">こちら</a>を参照してください。</p>
+<div class="admonition warning">
+<p class="admonition-title">警告</p>
+<p>このベータの公開名とAPIはベータリリース間で変わる可能性があります。Fidelityプランナー（<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.FidelityPromotion</span></code>）は実行前に拒否され、実行の保存と再開には対応していません。<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">--help</span></code>に表示されるのは<code class="docutils literal notranslate"><span class="pre">run</span></code>だけで、<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code>を直接実行した場合は同じメッセージで拒否されます。<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>は開始したステップが超えることのある緩い上限で、<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は決して超えない厳密な上限です。</p>
+</div>
 </section>
 <section id="id4">
 <h2>バージョンの指定<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>バージョンの指定は次のように行います。</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==X.Y.Z"</span>
-<span class="c1"># example:</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.1.0"</span>
+<span class="c1"># example for this beta:</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
 </pre></div>
 </div>
-<p>最新のプレリリースバージョンは次のように指定します。</p>
+<p>最新のプレリリースバージョンは次のように指定します。古いバージョンがすでにインストールされている場合は、どちらのコマンドにも<code class="docutils literal notranslate"><span class="pre">--upgrade</span></code>を付けます。バージョンを固定しない<code class="docutils literal notranslate"><span class="pre">--pre</span></code>は、<code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code>のような依存関係のプレリリースも許可します。</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span>saealib
 </pre></div>
-</div>
-<div class="admonition warning">
-<p class="admonition-title">警告</p>
-<p>プレリリースバージョンのAPIは予告なく変更または削除される可能性があります。</p>
 </div>
 </section>
 <section id="install-options">
 <span id="id5"></span><h2>オプションの指定<a class="headerlink" href="#install-options" title="Link to this heading">#</a></h2>
 <p>一部のパッケージは依存関係を追加することで有効になります。依存関係のインストールは次のようにオプションを指定することで同時にインストールできます。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[opt1,opt2,...]"</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[opt1,opt2,...]==0.2.0b1"</span>
 <span class="c1"># example:</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[sklearn,parallel]"</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[sklearn,parallel]==0.2.0b1"</span>
 </pre></div>
 </div>
 <p>すべての依存関係をインストールする場合は次のように指定します。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]"</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]==0.2.0b1"</span>
 </pre></div>
 </div>
 <p>すべてのオプションは次の表に示す通りです。</p>
@@ -685,7 +693,13 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saea
 <p>Python 3.15向けのh5pyホイールがまだないため、Python 3.15では<code class="docutils literal notranslate"><span class="pre">hdf5</span></code>オプションはh5pyをインストールしません。</p>
 </section>
 <section id="id6">
-<h2>インストールの確認<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<h2>例で使う追加パッケージ<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>を使う例（EGO、GP-UCB、MaxUnc）では<code class="docutils literal notranslate"><span class="pre">sklearn</span></code>追加機能が必要です（<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;saealib[sklearn]==0.2.0b1&quot;</span></code>）。
+<code class="docutils literal notranslate"><span class="pre">examples/</span></code>の中で<code class="docutils literal notranslate"><span class="pre">opfunu</span></code>をimportする例（<code class="docutils literal notranslate"><span class="pre">sample_custom_evaluator.py</span></code>、<code class="docutils literal notranslate"><span class="pre">sample_initial_evaluation_callbacks.py</span></code>、<code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_gb.py</span></code>、<code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_ib.py</span></code>、<code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_novelty_ensemble.py</span></code>、<code class="docutils literal notranslate"><span class="pre">sample_saga_rbf_ps.py</span></code>）では<code class="docutils literal notranslate"><span class="pre">opfunu&gt;=1.2.0</span></code>が必要です。
+<code class="docutils literal notranslate"><span class="pre">opfunu</span></code>は<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>の開発用の依存関係で、<code class="docutils literal notranslate"><span class="pre">all</span></code>を含むどの追加機能でもインストールされません。その環境に<code class="docutils literal notranslate"><span class="pre">opfunu</span></code>を別途インストールしてください。</p>
+</section>
+<section id="id7">
+<h2>インストールの確認<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p>インストールが完了したら、次のコマンドでバージョンを確認できます。</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import saealib; print(saealib.__version__)"</span>
 </pre></div>
@@ -745,10 +759,11 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saea
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">動作要件</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">インストール方法</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">ベータ版のインストール</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">バージョンの指定</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#install-options">オプションの指定</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">インストールの確認</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">例で使う追加パッケージ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">インストールの確認</a></li>
 </ul>
   </nav></div>
 

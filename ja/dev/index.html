@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>saealib &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -544,7 +544,22 @@
 <p><a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-primary sd-shadow-sm sd-mr-2 reference internal" href="getting_started/quickstart.html"><span class="doc">クイックスタート</span></a></p>
 <p><a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary reference internal" href="getting_started/what_is_saealib.html"><span class="doc">saealibとは</span></a></p>
 <section id="id1">
-<h2>ドキュメント<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<h2>ベータ版<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<p>この<code class="docutils literal notranslate"><span class="pre">0.2.0b1</span></code>ベータはプレリリースとして公開されています。新しい環境では、まずこのベータをバージョン固定でインストールします。バージョンを固定すれば<code class="docutils literal notranslate"><span class="pre">--pre</span></code>なしで入ります。</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--pre</span> <span class="pre">saealib</span></code>は最新のプレリリースをインストールしますが、<code class="docutils literal notranslate"><span class="pre">--pre</span></code>は<code class="docutils literal notranslate"><span class="pre">scipy</span> <span class="pre">2.0.0rc1</span></code>のような依存関係のプレリリースも許可します。</p>
+<p>0.1.0がすでにインストールされている場合は、次のようにアップグレードします。</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span><span class="s2">"saealib==0.2.0b1"</span>
+<span class="c1"># 最新の対象プレリリースを追う場合（依存関係のプレリリースも許可されます）</span>
+pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>--pre<span class="w"> </span>saealib
+</pre></div>
+</div>
+<p>Fidelityプランナー（<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.FidelityPromotion</span></code>）は実行前に拒否され、実行の保存と再開には対応していません。<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">--help</span></code>に表示されるのは<code class="docutils literal notranslate"><span class="pre">run</span></code>だけで、<code class="docutils literal notranslate"><span class="pre">saealib</span> <span class="pre">resume</span> <span class="pre">--run</span> <span class="pre">...</span></code>を直接実行した場合は同じメッセージで拒否されます。公開名とAPIはベータリリース間で変わる可能性があります。<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>は開始したステップが超えることのある緩い上限で、<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は決して超えない厳密な上限です。0.1.0からの変更は<a class="reference internal" href="migration.html"><span class="std std-doc">移行ガイド</span></a>を参照してください。</p>
+</section>
+<section id="id2">
+<h2>ドキュメント<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-2 sd-row-cols-md-2 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
 <div class="sd-col sd-d-flex-row docutils">
@@ -622,8 +637,8 @@
 </div>
 </div>
 </section>
-<section id="id2">
-<h2>最小例<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<section id="id3">
+<h2>最小例<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">benchmarks</span><span class="o">.</span><span class="n">rastrigin</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
@@ -677,8 +692,9 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">ドキュメント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">最小例</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">ベータ版</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">ドキュメント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">最小例</a></li>
 </ul>
   </nav></div>
 

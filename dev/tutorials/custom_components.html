@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -670,7 +670,8 @@ Similar names do not imply identical contracts, so a method from another compone
 <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> receives arrays and returns a <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code> built from <code class="docutils literal notranslate"><span class="pre">PredictedQuantity</span></code> values.
 <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator.evaluate_batch(x,</span> <span class="pre">problem)</span></code> returns an <code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code> in request order; the runtime assigns candidate IDs to requests, and provided result <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code> must match the request’s IDs in order.</p>
 <p>Components subclass <code class="docutils literal notranslate"><span class="pre">Component</span></code>; the run binds the reserved <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code> attributes and uses <code class="docutils literal notranslate"><span class="pre">pending</span></code> for changes held until a commit point.
-Pass through <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor arguments, or replace a component at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.</p>
+Pass through <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor arguments, or replace a component at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.
+When porting a 0.1.0 component, the 0.1.0 role signatures and their 0.2.0b1 replacements are listed under <a class="reference internal" href="../migration.html#role-method-arguments"><span class="std std-ref">Role method arguments</span></a>. An initializer implements <code class="docutils literal notranslate"><span class="pre">initial_candidates(...)</span></code>; an initializer that defines only the old 0.1.0 <code class="docutils literal notranslate"><span class="pre">initialize(self,</span> <span class="pre">provider,</span> <span class="pre">problem)</span></code> hook does not run and raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> naming the replacement.</p>
 <p>For a default that means “not given”, use <code class="docutils literal notranslate"><span class="pre">None</span></code> or an <code class="docutils literal notranslate"><span class="pre">enum</span></code> member, not <code class="docutils literal notranslate"><span class="pre">object()</span></code>; see “Construction time and use time” in <a class="reference internal" href="../framework/component.html"><span class="std std-doc">Component</span></a>.</p>
 </section>
 <section id="extend-an-evaluator">

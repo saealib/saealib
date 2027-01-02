@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/documentation_options.js?v=37700d03"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -676,7 +676,7 @@ An exception that cannot be sent back from a worker process fails its row as an 
 With <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>, a worker process that dies fails every row of its request, because the row that caused it is unknown; a retry runs in a new worker. <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code> does not notice a dead worker, and the request never ends, so use <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code> when the evaluation can crash.
 In configurations using multiple <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Joblib</span></code>s at once, such as an island model, CPU cores can end up over-reserved.
 Choose each evaluator’s <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> so that their sum fits the available cores. A surrounding <code class="docutils literal notranslate"><span class="pre">joblib.parallel_backend</span></code> does not change the number of workers, because the evaluator passes its own <code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>.</p>
-<p>For asynchronous evaluation, pass an <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> wrapping a batch evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code> together with a refilling strategy such as <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>.
+<p>For asynchronous evaluation, pass an <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> wrapping a batch evaluator to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code> together with a refilling strategy such as <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>. A refilling strategy refuses an algorithm that has a single pending ask or updates every row of the working population, such as <code class="docutils literal notranslate"><span class="pre">PSO</span></code>; use <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> for such an algorithm.
 Each candidate is managed as a pending request while the runtime applies updates to the Population and Archive as they arrive.
 Because results are applied as they arrive, a different completion order can change population updates and later proposals even with the same seed. For runs that must be reproducible, use serial evaluation and a deterministic objective; <a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a> gives the full conditions.
 The evaluator exposes <code class="docutils literal notranslate"><span class="pre">submit</span></code>, <code class="docutils literal notranslate"><span class="pre">collect</span></code>, <code class="docutils literal notranslate"><span class="pre">acknowledge</span></code>, <code class="docutils literal notranslate"><span class="pre">cancel</span></code>, <code class="docutils literal notranslate"><span class="pre">detach</span></code>, and <code class="docutils literal notranslate"><span class="pre">evaluation_limits</span></code> for custom asynchronous integrations.

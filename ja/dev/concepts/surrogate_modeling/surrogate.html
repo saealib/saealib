@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -789,7 +789,7 @@
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>は<code class="docutils literal notranslate"><span class="pre">return_std=True</span></code>でGPカーネルから標準偏差を計算し、<code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>を返します。
-<code class="docutils literal notranslate"><span class="pre">kernel</span></code>を省略した場合は固定カーネル<code class="docutils literal notranslate"><span class="pre">ConstantKernel(1.0,</span> <span class="pre">&quot;fixed&quot;)</span> <span class="pre">*</span> <span class="pre">RBF(1.0,</span> <span class="pre">&quot;fixed&quot;)</span></code>を使い、少数のスケール済み行で学習が潰れないようにします。学習するには自由な境界を持つ<code class="docutils literal notranslate"><span class="pre">kernel</span></code>を渡し、scikit-learn自身の既定を使うには<code class="docutils literal notranslate"><span class="pre">kernel=None</span></code>を渡します。</p>
+<code class="docutils literal notranslate"><span class="pre">kernel</span></code>を省略した場合は固定カーネル<code class="docutils literal notranslate"><span class="pre">ConstantKernel(1.0,</span> <span class="pre">&quot;fixed&quot;)</span> <span class="pre">*</span> <span class="pre">RBF(1.0,</span> <span class="pre">&quot;fixed&quot;)</span></code>を使い、学習に使う解が少ないときに、全ての予測が同じ値になるのを防ぎます。学習するには自由な境界を持つ<code class="docutils literal notranslate"><span class="pre">kernel</span></code>を渡し、scikit-learn自身の既定を使うには<code class="docutils literal notranslate"><span class="pre">kernel=None</span></code>を渡します。</p>
 <p>実行可能性予測向けの分類サロゲートには次のクラスがあります。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>

@@ -34,7 +34,7 @@ Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返しま�
 
 `sl.evaluator.Joblib`を使うには`parallel`追加機能（`pip install saealib[parallel]`）が必要で、未インストールなら構築時に`ImportError`が発生します。`backend`の既定値`"loky"`はcloudpickleでシリアライズするプロセスプールですが、`"threading"`、`"multiprocessing"`と、`"dask"`や`"ray"`のようにjoblibに登録したサードパーティ製バックエンドの名前も指定できます。saealibのテストの対象は最初の3つだけです。ワーカーが2つ以上の`"multiprocessing"`には`pickle`でシリアライズできる問題が必要なので、関数をモジュール直下に定義してください。それ以外の問題は`ValidationError`で拒否されます。LinuxのPython 3.14以降では、複数プロセスを使うスクリプトに`if __name__ == "__main__":`ガードが必要で、独自コンポーネントはモジュールレベルで登録する必要があります。ワーカープロセスから送り返せない例外は、型名とメッセージを持つ`EvaluationError`としてその行の失敗になります。`"loky"`でワーカープロセスが異常終了した場合は、原因の行が分からないためリクエストの全行が失敗になり、再試行は新しいワーカーで実行されます。`"multiprocessing"`はワーカーの異常終了を検出せず、リクエストが終わらなくなるため、評価が異常終了しうる場合は`"loky"`を使ってください。複数の`sl.evaluator.Joblib`を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。`n_jobs`の合計が使えるコア数に収まるように、各Evaluatorの`n_jobs`を決めてください。Evaluatorは自身の`n_jobs`を渡すため、外側の`joblib.parallel_backend`ではワーカー数は変わりません。
 
-非同期評価では、バッチEvaluatorを包んだ`sl.evaluator.Async`を`Optimizer.create_runtime(evaluator=...)`に渡し、`sl.strategy.SteadyState`のような補充対応の戦略と組み合わせます。
+非同期評価では、バッチEvaluatorを包んだ`sl.evaluator.Async`を`Optimizer.create_runtime(evaluator=...)`に渡し、`sl.strategy.SteadyState`のような補充対応の戦略と組み合わせます。補充対応の戦略は、保留中のaskが1つしかないアルゴリズムや作業中の個体群の全行を更新するアルゴリズム（`PSO`など）を拒否します。そのようなアルゴリズムには`sl.strategy.Direct()`と`sl.evaluator.Async`を使います。
 各候補は保留中のリクエストとして管理され、結果は届いた順にPopulationとArchiveへ反映されます。
 結果は到着順に反映されるため、同じシードでも完了順が変わるとPopulationの更新とその後の{term}`提案 <propose>`が変わることがあります。再現が必要な実行には直列評価と決定的な目的関数を使ってください。条件の全体は[Runtime](../../framework/runtime.md)を参照してください。
 Evaluatorは独自の非同期統合のために`submit`、`collect`、`acknowledge`、`cancel`、`detach`、`evaluation_limits`を公開します。

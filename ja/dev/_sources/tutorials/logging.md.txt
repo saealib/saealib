@@ -47,7 +47,7 @@ import logging
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-result = minimize(
+result = sl.minimize(
     expensive_func, dim=DIM, lb=[-5.0] * DIM, ub=[5.0] * DIM, max_fe=100, seed=0
 )
 # Generation 0 started. fe: 25. Best f: [14.04274116]
@@ -60,7 +60,7 @@ result = minimize(
 進捗をまったく記録したくない場合は、`verbose=False`を指定してハンドラーを登録しないようにします。
 
 ```python
-result = minimize(
+result = sl.minimize(
     expensive_func,
     dim=DIM,
     lb=[-5.0] * DIM,
@@ -85,7 +85,7 @@ saealib_logger = logging.getLogger("saealib")
 saealib_logger.addHandler(file_handler)
 saealib_logger.setLevel(logging.INFO)
 
-result = minimize(
+result = sl.minimize(
     expensive_func, dim=DIM, lb=[-5.0] * DIM, ub=[5.0] * DIM, max_fe=100, seed=0
 )
 ```

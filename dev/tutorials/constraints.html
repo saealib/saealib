@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constrained Optimization &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>Constrained Optimization &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../_static/documentation_options.js?v=37700d03"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -691,6 +691,7 @@ True evaluation values remain in the archive.
 The default criterion of <code class="docutils literal notranslate"><span class="pre">result.best()</span></code> and <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> uses that decision as well: feasible solutions come first and are then filtered by Pareto dominance.
 When no solution is feasible, the default criterion uses the first row with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem, and <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> for a multi-objective problem returns the non-dominated solutions among the rows with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code>.
 A supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Problem.eps_cv</span></code> from 0.1.0 no longer exists; the constraint definitions decide reported feasibility (<code class="docutils literal notranslate"><span class="pre">result.feasible</span></code> or the per-constraint check above), and the search-side relaxation is <code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)</span></code>.</p>
 </section>
 <section id="customize-violation-aggregation-and-repair">
 <h2>Customize violation aggregation and repair<a class="headerlink" href="#customize-violation-aggregation-and-repair" title="Link to this heading">#</a></h2>

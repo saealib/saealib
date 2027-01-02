@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev282+g9defba227 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/documentation_options.js?v=ae6ab6ad"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -718,8 +718,8 @@
 <h2>独自Initializerの実装方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p>独自のサンプリング方式を追加する場合は、<code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を実装します。
 引数の<code class="docutils literal notranslate"><span class="pre">population</span></code>と同じスキーマの<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返します。例えば<code class="docutils literal notranslate"><span class="pre">population.empty_like(capacity=...)</span></code>を作り、<code class="docutils literal notranslate"><span class="pre">extend({&quot;x&quot;:</span> <span class="pre">rows})</span></code>します。
-削除された0.1.0の<code class="docutils literal notranslate"><span class="pre">initialize(provider,</span> <span class="pre">problem)</span></code>フックだけを定義したサブクラスは、組み込みInitializerのサブクラスも含め、実行が初期候補を求めるときに<code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span></code>を案内する<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>を送出します。
-他の引数の<code class="docutils literal notranslate"><span class="pre">initialize()</span></code>ヘルパーは継承した<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を置き換えず、<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を実装したサブクラスは削除されたフックも定義している場合でもその実装を使います。</p>
+0.1.0の古い<code class="docutils literal notranslate"><span class="pre">initialize(self,</span> <span class="pre">provider,</span> <span class="pre">problem)</span></code>フックだけを定義したサブクラスは、組み込みInitializerのサブクラスも含め、実行が初期候補を求めるときに<code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span></code>を案内する<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>を送出します。
+<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を実装したサブクラスは、古いフックも定義している場合でもその実装を使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 

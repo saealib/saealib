@@ -108,7 +108,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(state.comparator is not None, result.fe)
 ```
 
-`Problem(comparator=...)` was removed; passing the argument or assigning `problem.comparator` raises an error naming `Optimizer(problem, comparator=...)`.
+`Problem(comparator=...)` was removed; passing it or assigning `problem.comparator = ...` after construction raises `ValidationError` naming `Optimizer(problem, comparator=...)` or `minimize(comparator=...)`/`maximize(comparator=...)`. Pass the comparator to one of those arguments instead.
 
 ## Extract the Pareto front
 

@@ -36,6 +36,12 @@ publication
 collection
     最適化の状態を作る集団と名前付きアーカイブで、読み取り専用のビューとして公開されます。`state.population`、`state.archive`、`state.pareto_archive`が観測の公開コレクションです。
 
+named archive
+    最適化が`self.archives`と`sl.core.OptimizationState.archives`で公開するアーカイブの1つです。ライブラリのアーカイブ`main`、`pareto`、`evaluations`と、コンポーネントが宣言する手法のアーカイブがあります。コンポーネントは`reads`と`writes`に`archives.<name>`を宣言し、ライブラリのアーカイブは読み取り専用です。
+
+method archive
+    宣言したコンポーネントが所有する名前付きアーカイブです。空から始まり、写した行と`objective_source`を保持し、コンポーネントは`self.archives[name] = rows`で全体を置き換えます。
+
 propose
     次のステップで評価する候補と評価計画を選ぶことです。`sl.strategy.OptimizationStrategy.propose()`は`Proposal`を返し、`apply_results()`は結果の`ProposalResults`を受け取ります。
 
@@ -53,6 +59,9 @@ boundary
 
 binding
     コンポーネントを実行の問題、乱数ストリーム、進捗、共有値、アーカイブへ結び付けることです。`sl.component.standalone()`は実行の外でブロックの間だけコンポーネントとその子を結び付けます。
+
+shared value
+    1つの最適化のコンポーネントが`self.shared[name]`で読み書きする名前付きの値です。初期値は`sl.Optimizer(shared=...)`または`standalone(..., shared=...)`で渡し、コンポーネントは`reads`と`writes`にドット付きの`shared.<name>`を宣言します。
 
 provenance
     値やコンポーネントの設定が、利用者の指定かフレームワークの既定値かを記録した情報です。`sl.Optimizer.describe()`と`diagnose()`はフレームワーク既定のprovenanceを報告します。

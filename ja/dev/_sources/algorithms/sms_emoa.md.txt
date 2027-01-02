@@ -100,7 +100,7 @@ _, pareto_f = result.front()
 import saealib as sl
 
 async_evaluator = sl.evaluator.Async(sl.evaluator.Serial(), max_workers=2, max_pending=2)
-async_opt = Optimizer(
+async_opt = sl.Optimizer(
     problem,
     comparator=sl.comparator.Hypervolume(),
     algorithm=algorithm,

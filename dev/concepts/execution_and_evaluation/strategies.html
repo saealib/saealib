@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev282+g9defba227 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/documentation_options.js?v=37700d03"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -694,7 +694,7 @@ The number of candidates (<code class="docutils literal notranslate"><span class
 <code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code> also predicts the candidates of the last generation when its planner needs scores (<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK</span></code>) or its feedback builder needs predictions (<code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code>), and scores them when the planner needs it. With <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> the surrogate must predict objective values, not labels, ranks, or constraint values (see <a class="reference internal" href="../surrogate_modeling/training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>). With <code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code> it fits the surrogate first. A planner that needs scores requires a surrogate manager and an acquisition function.
 <code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code> is a hard limit on submitted evaluation rows. A strategy never truncates the candidates produced by its algorithm or the plan selected by its planner to fit the remaining budget. After the plan is built, if its evaluation count (including replicates) exceeds the remaining budget, the generation is not evaluated: the step finishes with <code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code> and no values are passed to <code class="docutils literal notranslate"><span class="pre">tell</span></code>. An exactly fitting plan is evaluated and charged in full. <code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code> can therefore leave budget unused when the selected plan does not fit.
 <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code> is the comparison baseline that uses no surrogate at all.
-For steady-state asynchronous execution, combine <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> and pass it to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>.</p>
+For steady-state asynchronous execution, combine <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> and pass it to <code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>. <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> refuses an algorithm that has a single pending ask or updates every row of the working population, such as <code class="docutils literal notranslate"><span class="pre">PSO</span></code>; use <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct()</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> for such an algorithm.</p>
 </section>
 <section id="which-strategy-to-choose">
 <h2>Which Strategy to choose<a class="headerlink" href="#which-strategy-to-choose" title="Link to this heading">#</a></h2>

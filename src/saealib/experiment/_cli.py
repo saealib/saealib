@@ -20,14 +20,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Returns 0 for success, 2 for configuration errors, and 1 for trial errors.
     """
-    parser = _parser()
-    args = parser.parse_args(argv)
-    if args.command == "resume":
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == ["resume"]:
         print(
             f"configuration error: {_checkpoint_unsupported('saealib resume')}",
             file=sys.stderr,
         )
         return 2
+    parser = _parser()
+    args = parser.parse_args(arguments)
     try:
         config = ExperimentConfig.from_yaml(args.config)
         if args.workers is not None:
@@ -60,8 +61,6 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--workers", type=int)
     run.add_argument("--progress", choices=("silent", "tqdm", "rich"), default="silent")
     run.add_argument("--overwrite", action="store_true")
-    resume = commands.add_parser("resume")
-    resume.add_argument("--run", type=Path, required=True)
     return parser
 
 

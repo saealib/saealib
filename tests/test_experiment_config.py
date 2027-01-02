@@ -1,13 +1,16 @@
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
+from _support.invariants import checked_public_entry
 
 from saealib import max_fe
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.experiment import (
     AlgorithmEntry,
     ExperimentConfig,
+    ExperimentRunner,
     TrialSpec,
     build_termination,
 )
@@ -83,6 +86,45 @@ def test_saved_config_with_history_channels_key_loads_the_record(tmp_path):
     config = ExperimentConfig.from_yaml(path)
 
     assert config.record == ("front", "summary")
+
+
+_SAVED_PRESETS = Path(__file__).parent / "fixtures" / "saved_presets"
+
+
+def test_saved_experiment_config_loads_preset_and_runs(tmp_path, monkeypatch):
+    config = ExperimentConfig.from_yaml(_SAVED_PRESETS / "experiment_config.yaml")
+
+    assert config.problems == ((_SAVED_PRESETS / "sphere_problem.py").resolve(),)
+    assert config.algorithms[0].name == "ga_typed"
+    assert (
+        config.algorithms[0].preset
+        == (_SAVED_PRESETS / "ga_typed_operators.yaml").resolve()
+    )
+    assert config.seeds == (0,)
+    assert config.output_dir == (_SAVED_PRESETS / "experiment_output").resolve()
+    assert config.n_workers == 1
+    assert config.record == ("summary", "evaluation")
+    assert config.result_format == "csv"
+    assert config.termination == {"max_fe": 8}
+    with checked_public_entry(monkeypatch):
+        results = ExperimentRunner(replace(config, output_dir=tmp_path / "out")).run()
+        generated = ExperimentRunner(
+            replace(
+                config,
+                output_dir=tmp_path / "generated",
+                termination={"max_fe": 40},
+            )
+        ).run()
+
+    assert len(results) == 1
+    assert results[0].fe >= 8
+    assert results[0].output_dir is not None
+    assert (results[0].output_dir / "archive.csv").exists()
+    assert len(generated) == 1
+    assert generated[0].gen > 0
+    assert generated[0].fe > results[0].fe
+    assert generated[0].output_dir is not None
+    assert (generated[0].output_dir / "archive.csv").exists()
 
 
 def test_config_with_history_channels_and_record_is_refused(tmp_path):

@@ -1,0 +1,53 @@
+schema_version: 1
+algorithm:
+  type: GA
+  params:
+    crossover:
+      type: CrossoverBLXAlpha
+      params:
+        prob: 0.7
+        alpha: 0.4
+    mutation:
+      type: MutationUniform
+      params:
+        prob: 0.3
+        prob_var: null
+    parent_selection:
+      type: SequentialSelection
+      params: {}
+    survivor_selection:
+      type: TruncationSelection
+      params:
+        randomize_ties: false
+    duplicate_elimination: null
+    variation_execution: batch
+    integer_crossover:
+      type: saealib.operators.crossover.CrossoverIntegerSBX
+      params:
+        prob: 0.7
+        eta: 20.0
+        prob_var: 0.5
+    integer_mutation:
+      type: saealib.operators.mutation.MutationIntegerUniform
+      params:
+        prob: 1.0
+        prob_var: null
+    categorical_crossover:
+      type: saealib.operators.crossover.CrossoverCategorical
+      params:
+        prob: 0.7
+    categorical_mutation:
+      type: saealib.operators.mutation.MutationCategorical
+      params:
+        prob: 1.0
+        prob_var: null
+strategy:
+  type: saealib.strategies.direct.DirectStrategy
+  params:
+    n_offspring: 4
+termination:
+  type: Termination
+  params:
+  - type: max_fe
+    params:
+      value: 8

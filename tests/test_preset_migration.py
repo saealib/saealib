@@ -10,12 +10,17 @@ from typing import Any
 
 import numpy as np
 import pytest
+import yaml
+from _support.invariants import checked_public_entry
+from _support.values import recorded_problem
 
 from saealib import (
     Optimizer,
     Problem,
     TerminationCondition,
     load_preset,
+    max_fe,
+    minimize,
     save_preset,
 )
 from saealib.acquisition import MeanPrediction
@@ -491,6 +496,67 @@ def test_unsupported_preset_schema_version_is_refused(version: object) -> None:
 _SAVED_PRESETS = Path(__file__).parent / "fixtures" / "saved_presets"
 
 
+def _saved_current_type(name: str) -> set[str]:
+    old = name if name.startswith("saealib.") else f"saealib.{name}"
+    mapped = _migration._replacement_for(old) or old
+    return {mapped, mapped.removeprefix("saealib.")}
+
+
+def _assert_saved_values(
+    saved: Any,
+    actual: Any,
+    path: str,
+    *,
+    skip: frozenset[str] = frozenset(),
+) -> None:
+    if path in skip or path.removeprefix("converted.") in skip:
+        return
+    if isinstance(saved, dict):
+        assert isinstance(actual, dict), path
+        if "type" in saved:
+            assert actual["type"] in _saved_current_type(saved["type"]), path
+        for key, value in saved.items():
+            if key == "type":
+                continue
+            actual_key = key
+            if key not in actual and key == "feedback_builder":
+                actual_key = "feedback"
+            assert actual_key in actual, f"{path}.{key}"
+            _assert_saved_values(value, actual[actual_key], f"{path}.{key}", skip=skip)
+        return
+    if isinstance(saved, list):
+        assert isinstance(actual, list) and len(actual) == len(saved), path
+        for index, (saved_item, actual_item) in enumerate(zip(saved, actual)):
+            _assert_saved_values(saved_item, actual_item, f"{path}[{index}]", skip=skip)
+        return
+    assert actual == saved, f"{path}: {actual!r} != {saved!r}"
+
+
+def _assert_saved_preset_values(
+    path: Path, loaded: dict[str, Any], *, skip: frozenset[str] = frozenset()
+) -> None:
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    converted = _migration._converted_preset_document(saved)
+    for key, value in saved.items():
+        if key == "schema_version":
+            continue
+        if key in ("algorithm", "feedback_builder"):
+            actual_key = "feedback" if key == "feedback_builder" else key
+            _assert_saved_values(
+                value,
+                converted["strategy"]["params"][actual_key],
+                f"converted.strategy.{actual_key}",
+                skip=skip,
+            )
+            actual = to_spec(loaded["strategy"])["params"][actual_key]
+            _assert_saved_values(value, actual, f"strategy.{actual_key}", skip=skip)
+        else:
+            assert key in converted, key
+            _assert_saved_values(value, converted[key], f"converted.{key}", skip=skip)
+            assert key in loaded, key
+            _assert_saved_values(value, to_spec(loaded[key]), key, skip=skip)
+
+
 @pytest.mark.parametrize(
     ("file_name", "class_name"),
     [
@@ -504,6 +570,7 @@ def test_saved_initializer_preset_files_load_with_current_names(
     file_name: str, class_name: str
 ) -> None:
     loaded = load_preset(_SAVED_PRESETS / file_name)
+    _assert_saved_preset_values(_SAVED_PRESETS / file_name, loaded)
 
     initializer = loaded["initializer"]
     assert type(initializer).__name__ == class_name
@@ -513,7 +580,9 @@ def test_saved_initializer_preset_files_load_with_current_names(
 
 
 def test_saved_transform_preset_file_converts_nested_step_names() -> None:
-    loaded = load_preset(_SAVED_PRESETS / "rbf_log_transform.yaml")
+    path = _SAVED_PRESETS / "rbf_log_transform.yaml"
+    loaded = load_preset(path)
+    _assert_saved_preset_values(path, loaded)
 
     surrogate = loaded["strategy"].surrogate_manager.surrogate
     assert type(surrogate).__name__ == "RBF"
@@ -523,7 +592,9 @@ def test_saved_transform_preset_file_converts_nested_step_names() -> None:
 
 
 def test_saved_sklearn_surrogate_preset_file_loads_with_current_names() -> None:
-    loaded = load_preset(_SAVED_PRESETS / "sklearn_gpr_surrogate.yaml")
+    path = _SAVED_PRESETS / "sklearn_gpr_surrogate.yaml"
+    loaded = load_preset(path)
+    _assert_saved_preset_values(path, loaded)
 
     strategy = loaded["strategy"]
     assert type(strategy).__name__ == "IndividualBased"
@@ -538,15 +609,138 @@ def test_saved_sklearn_surrogate_preset_file_loads_with_current_names() -> None:
 def test_saved_torch_surrogate_preset_file_loads_with_fill() -> None:
     torch = pytest.importorskip("torch")
     model = torch.nn.Linear(2, 1)
+    path = _SAVED_PRESETS / "torch_surrogate.yaml"
     loaded = load_preset(
-        _SAVED_PRESETS / "torch_surrogate.yaml",
+        path,
         fill={"strategy.surrogate_manager.surrogate.model": model},
+    )
+    _assert_saved_preset_values(
+        path,
+        loaded,
+        skip=frozenset(
+            {"strategy.params.surrogate_manager.params.surrogate.params.model"}
+        ),
     )
 
     surrogate = loaded["strategy"].surrogate_manager.surrogate
     assert type(surrogate).__name__ == "Torch"
     assert surrogate.epochs == 3
     assert isinstance(surrogate.model, torch.nn.Module)
+
+
+def _saved_preset_problem() -> Problem:
+    return Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * 3,
+        ub=[5.0] * 3,
+    )
+
+
+def _assert_saved_preset_runs_a_generation(checked_runtime, loaded) -> None:
+    wrapped, recorder = recorded_problem(_saved_preset_problem())
+    optimizer = Optimizer(
+        wrapped,
+        **{**loaded, "termination": max_fe(40)},
+    )
+    with checked_runtime(optimizer, seed=0, recorder=recorder) as runtime:
+        state = runtime.run()
+        result = runtime.result()
+    assert state.gen > 0
+    assert state.fe > 15
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+
+
+def test_saved_ga_preset_with_typed_operators_loads_values_and_runs(
+    checked_runtime, monkeypatch
+) -> None:
+    path = _SAVED_PRESETS / "ga_typed_operators.yaml"
+    loaded = load_preset(path)
+    _assert_saved_preset_values(path, loaded)
+
+    algorithm = loaded["strategy"].algorithm
+    assert type(algorithm).__name__ == "GA"
+    assert type(algorithm.crossover).__name__ == "BLXAlpha"
+    assert algorithm.crossover.prob == pytest.approx(0.7)
+    assert algorithm.crossover.alpha == pytest.approx(0.4)
+    assert type(algorithm.mutation).__name__ == "Uniform"
+    assert algorithm.mutation.prob == pytest.approx(0.3)
+    assert type(algorithm.integer_crossover).__name__ == "IntegerSBX"
+    assert algorithm.integer_crossover.prob == pytest.approx(0.7)
+    assert algorithm.integer_crossover.eta == pytest.approx(20.0)
+    assert algorithm.integer_crossover.prob_var == pytest.approx(0.5)
+    assert type(algorithm.integer_mutation).__name__ == "IntegerUniform"
+    assert algorithm.integer_mutation.prob == pytest.approx(1.0)
+    assert algorithm.integer_mutation.prob_var is None
+    assert type(algorithm.categorical_crossover).__name__ == "Categorical"
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.7)
+    assert type(algorithm.categorical_mutation).__name__ == "Categorical"
+    assert algorithm.categorical_mutation.prob == pytest.approx(1.0)
+    assert algorithm.categorical_mutation.prob_var is None
+
+    with checked_public_entry(monkeypatch):
+        result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    assert result.fe >= 8
+    assert result.x is not None
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+    _assert_saved_preset_runs_a_generation(checked_runtime, loaded)
+
+
+def test_saved_ga_preset_with_tournament_polynomial_loads_values_and_runs(
+    checked_runtime, monkeypatch
+) -> None:
+    path = _SAVED_PRESETS / "ga_tournament_polynomial.yaml"
+    loaded = load_preset(path)
+    _assert_saved_preset_values(path, loaded)
+
+    algorithm = loaded["strategy"].algorithm
+    assert type(algorithm.crossover).__name__ == "SBX"
+    assert algorithm.crossover.prob == pytest.approx(0.9)
+    assert algorithm.crossover.eta == pytest.approx(15.0)
+    assert algorithm.crossover.prob_var == pytest.approx(0.5)
+    assert type(algorithm.mutation).__name__ == "Polynomial"
+    assert algorithm.mutation.prob == pytest.approx(0.5)
+    assert algorithm.mutation.eta == pytest.approx(20.0)
+    assert type(algorithm.parent_selection).__name__ == "Tournament"
+    assert algorithm.parent_selection.tournament_size == 2
+    assert type(algorithm.integer_crossover).__name__ == "IntegerSBX"
+    assert algorithm.integer_crossover.eta == pytest.approx(20.0)
+    assert type(algorithm.categorical_crossover).__name__ == "Categorical"
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.9)
+
+    with checked_public_entry(monkeypatch):
+        result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    assert result.fe >= 8
+    assert result.x is not None
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+    _assert_saved_preset_runs_a_generation(checked_runtime, loaded)
+
+
+def test_saved_individual_preset_keeps_feedback_and_runs(
+    checked_runtime, monkeypatch
+) -> None:
+    path = _SAVED_PRESETS / "ga_individual_mixed_feedback.yaml"
+    loaded = load_preset(path)
+    _assert_saved_preset_values(path, loaded)
+
+    strategy = loaded["strategy"]
+    assert type(strategy).__name__ == "IndividualBased"
+    assert strategy.evaluation_ratio == pytest.approx(0.5)
+    assert type(strategy.feedback).__name__ == "Mixed"
+    assert type(strategy.algorithm.integer_crossover).__name__ == "IntegerSBX"
+
+    with checked_public_entry(monkeypatch):
+        result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    assert result.fe >= 8
+    assert result.x is not None
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+    _assert_saved_preset_runs_a_generation(checked_runtime, loaded)
 
 
 @pytest.mark.parametrize(

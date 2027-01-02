@@ -194,6 +194,127 @@ def test_every_changed_spelling_import_fails_with_its_target(
     assert new in str(raised.value)
 
 
+_RETIRED_CLASS_PATHS = {
+    "saealib.execution.evaluator.AsyncEvaluator": "saealib.evaluator.Async",
+    "saealib.execution.evaluator.EvaluationAdapter": (
+        "saealib.evaluator.EvaluationAdapter"
+    ),
+    "saealib.execution.evaluator.EvaluationErrorInfo": (
+        "saealib.evaluator.EvaluationErrorInfo"
+    ),
+    "saealib.execution.evaluator.EvaluationHandle": (
+        "saealib.evaluator.EvaluationHandle"
+    ),
+    "saealib.execution.evaluator.EvaluationQuery": "saealib.evaluator.EvaluationQuery",
+    "saealib.execution.evaluator.EvaluationRequest": (
+        "saealib.evaluator.EvaluationRequest"
+    ),
+    "saealib.execution.evaluator.EvaluationResult": (
+        "saealib.evaluator.EvaluationResult"
+    ),
+    "saealib.execution.evaluator.EvaluationStatus": (
+        "saealib.evaluator.EvaluationStatus"
+    ),
+    "saealib.execution.evaluator.EvaluationUpdate": (
+        "saealib.evaluator.EvaluationUpdate"
+    ),
+    "saealib.execution.evaluator.Evaluator": "saealib.evaluator.Evaluator",
+    "saealib.execution.evaluator.JoblibEvaluator": "saealib.evaluator.Joblib",
+    "saealib.execution.evaluator.PendingEvaluation": (
+        "saealib.evaluator.PendingEvaluation"
+    ),
+    "saealib.execution.evaluator.SerialEvaluator": "saealib.evaluator.Serial",
+    "saealib.execution.initializer.GenomeInitializer": "saealib.initializer.Genome",
+    "saealib.execution.initializer.Initializer": "saealib.initializer.Initializer",
+    "saealib.execution.initializer.LHSInitializer": "saealib.initializer.LHS",
+    "saealib.execution.initializer.RandomInitializer": "saealib.initializer.Random",
+    "saealib.execution.initializer.SobolInitializer": "saealib.initializer.Sobol",
+    "saealib.operators.crossover.Crossover": "saealib.crossover.Crossover",
+    "saealib.operators.crossover.CrossoverBLXAlpha": "saealib.crossover.BLXAlpha",
+    "saealib.operators.crossover.CrossoverCategorical": "saealib.crossover.Categorical",
+    "saealib.operators.crossover.CrossoverIntegerSBX": "saealib.crossover.IntegerSBX",
+    "saealib.operators.crossover.CrossoverOnePoint": "saealib.crossover.OnePoint",
+    "saealib.operators.crossover.CrossoverSBX": "saealib.crossover.SBX",
+    "saealib.operators.crossover.CrossoverTwoPoint": "saealib.crossover.TwoPoint",
+    "saealib.operators.crossover.CrossoverUniform": "saealib.crossover.Uniform",
+    "saealib.operators.deap_crossover.DeapCrossover": "saealib.crossover.Deap",
+    "saealib.operators.deap_mutation.DeapMutation": "saealib.mutation.Deap",
+    "saealib.operators.dedup.DuplicateElimination": (
+        "saealib.algorithm.DuplicateElimination"
+    ),
+    "saealib.operators.mutation.Mutation": "saealib.mutation.Mutation",
+    "saealib.operators.mutation.MutationCategorical": "saealib.mutation.Categorical",
+    "saealib.operators.mutation.MutationGaussian": "saealib.mutation.Gaussian",
+    "saealib.operators.mutation.MutationIntegerUniform": (
+        "saealib.mutation.IntegerUniform"
+    ),
+    "saealib.operators.mutation.MutationPolynomial": "saealib.mutation.Polynomial",
+    "saealib.operators.mutation.MutationUniform": "saealib.mutation.Uniform",
+    "saealib.operators.pymoo_crossover.PymooCrossover": "saealib.crossover.Pymoo",
+    "saealib.operators.pymoo_mutation.PymooMutation": "saealib.mutation.Pymoo",
+    "saealib.operators.representation.OrderCrossover": "saealib.crossover.Order",
+    "saealib.operators.representation.SequenceMutation": "saealib.mutation.Sequence",
+    "saealib.operators.representation.SwapMutation": "saealib.mutation.Swap",
+    "saealib.operators.selection.LinearRankSelection": (
+        "saealib.parent_selection.LinearRank"
+    ),
+    "saealib.operators.selection.ParentSelection": (
+        "saealib.parent_selection.ParentSelection"
+    ),
+    "saealib.operators.selection.SequentialSelection": (
+        "saealib.parent_selection.Sequential"
+    ),
+    "saealib.operators.selection.SurvivorSelection": (
+        "saealib.survivor_selection.SurvivorSelection"
+    ),
+    "saealib.operators.selection.TournamentSelection": (
+        "saealib.parent_selection.Tournament"
+    ),
+    "saealib.operators.selection.TruncationSelection": (
+        "saealib.survivor_selection.Truncation"
+    ),
+    "saealib.policies.evaluation.EvaluateAll": "saealib.evaluation_planner.EvaluateAll",
+    "saealib.policies.evaluation.EvaluationPlan": (
+        "saealib.evaluation_planner.EvaluationPlan"
+    ),
+    "saealib.policies.evaluation.EvaluationPlanner": (
+        "saealib.evaluation_planner.EvaluationPlanner"
+    ),
+    "saealib.policies.evaluation.FidelityEvaluation": (
+        "saealib.evaluation_planner.Fidelity"
+    ),
+    "saealib.policies.evaluation.FidelityPromotion": (
+        "saealib.evaluation_planner.FidelityPromotion"
+    ),
+    "saealib.policies.evaluation.RatioEvaluation": ("saealib.evaluation_planner.Ratio"),
+    "saealib.policies.evaluation.RepeatedEvaluation": (
+        "saealib.evaluation_planner.Repeated"
+    ),
+    "saealib.policies.evaluation.ReplicateSummary": (
+        "saealib.evaluation_planner.ReplicateSummary"
+    ),
+    "saealib.policies.evaluation.TopKEvaluation": "saealib.evaluation_planner.TopK",
+    "saealib.policies.feedback.ComparatorWorstFallback": (
+        "saealib.feedback.ComparatorWorstFallback"
+    ),
+    "saealib.policies.feedback.FeedbackBuilder": "saealib.feedback.FeedbackBuilder",
+    "saealib.policies.feedback.MixedFeedback": "saealib.feedback.Mixed",
+    "saealib.policies.feedback.NoFeedback": "saealib.feedback.NoFeedback",
+    "saealib.policies.feedback.PredictedFeedback": "saealib.feedback.Predicted",
+    "saealib.policies.feedback.TrueOnlyFeedback": "saealib.feedback.TrueOnly",
+}
+
+
+def test_retired_operator_policy_initializer_and_evaluator_paths_convert() -> None:
+    assert len(_RETIRED_CLASS_PATHS) == 61
+    for old, new in _RETIRED_CLASS_PATHS.items():
+        assert _migration._OLD_TO_NEW[old] == new
+        assert _migration._replacement_for(old) == new
+        with pytest.raises(ImportError) as imported:
+            importlib.import_module(old)
+        assert new in str(imported.value)
+
+
 @pytest.mark.parametrize(("old", "new"), sorted(_LITERALS.items()))
 def test_removed_string_constants_name_their_literal(old: str, new: str) -> None:
     literal = new.removeprefix(_migration._LITERAL_PREFIX)

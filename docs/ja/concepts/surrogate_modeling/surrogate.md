@@ -91,7 +91,7 @@ page_type: concept
 
 ### `Kriging`と`SklearnGPR`の使い分け
 
-scikit-learnを依存に入れられないとき、単目的の候補間共分散を`BatchExpectedImprovement`に渡したいとき、または長さスケールを明示的に固定したいときは`sl.surrogate.Kriging`を選びます。scikit-learnの他のカーネルや最適化の再開始、より幅広いハイパーパラメータの指定が必要なときは`sl.surrogate.SklearnGPR`を選びます。固定カーネルで数百行を扱う場合も、`SklearnGPR(kernel=..., optimizer=None)`のほうが速いです。`SklearnGPR()`は学習可能なカーネルや最適化器を渡さない限り既定の固定カーネルを使うため、長さスケールを学習しません。一方`Kriging()`は既定でARD長さスケールを学習します。どちらのモデルも既定で目的値を標準化します。
+scikit-learnを依存に入れられないとき、単目的の候補間共分散を`BatchExpectedImprovement`に渡したいとき、または長さスケールを明示的に固定したいときは`sl.surrogate.Kriging`を選びます。scikit-learnの他のカーネルや最適化の再開始、より幅広いハイパーパラメータの指定が必要なときは`sl.surrogate.SklearnGPR`を選びます。固定カーネルで数百行を扱う場合も、`SklearnGPR(kernel=..., optimizer=None)`のほうが速いです。`SklearnGPR()`は学習可能なカーネルを渡さない限り既定の固定カーネルを使うため、長さスケールを学習しません。一方`Kriging()`は既定でARD長さスケールを学習します。どちらのモデルも既定で目的値を標準化します。
 
 
 ```python

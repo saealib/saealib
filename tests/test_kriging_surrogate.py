@@ -533,6 +533,32 @@ def test_kriging_learns_accurate_predictions_in_raw_large_input_units() -> None:
     assert rmse < 0.1 * baseline
 
 
+def test_kriging_learns_finite_scales_for_constant_feature_columns() -> None:
+    train_x = np.column_stack([TRAIN_X, np.full(len(TRAIN_X), 4.0)])
+    model = Kriging(nugget=1e-6)
+    model.fit(train_x, TRAIN_Y)
+    scales = model.length_scales
+    assert scales is not None
+    assert np.all(np.isfinite(scales)) and np.all(scales > 0.0)
+    assert 0.0 < scales[2] <= 1e2
+    prediction = model.predict(np.column_stack([TEST_X, np.full(len(TEST_X), 4.0)]))
+    assert np.all(np.isfinite(prediction.value))
+
+
+def test_kriging_learned_bounds_are_per_feature_for_mixed_scales() -> None:
+    rng = np.random.default_rng(26)
+    ranges = np.array([1.0, 1e6])
+    train_x = rng.random((30, 2)) * ranges
+    train_y = np.sin(2.0 * np.pi * train_x[:, 0]) + 0.5 * np.cos(
+        2.0 * np.pi * train_x[:, 1] / ranges[1]
+    )
+    model = Kriging(nugget=1e-8)
+    model.fit(train_x, train_y)
+    scales = model.length_scales
+    assert scales is not None
+    assert np.all(scales >= 1e-2 * ranges) and np.all(scales <= 1e2 * ranges)
+
+
 def _reference_covariance(
     train_x: np.ndarray, length_scales: np.ndarray, nugget: float
 ) -> np.ndarray:
@@ -559,6 +585,20 @@ def test_kriging_constant_target_warns_and_keeps_finite_scales() -> None:
     assert np.all(np.isfinite(prediction.value))
     assert np.all(np.isfinite(prediction.std))
     np.testing.assert_allclose(prediction.value[:, 0], 7.0, rtol=1e-3, atol=1e-3)
+
+
+def test_kriging_constant_target_fallback_scales_raw_large_inputs() -> None:
+    ranges = np.array([1e3, 1e5])
+    train_x = np.array([[0.0, 0.0], [1.0, 1.0], [0.0, 1.0], [1.0, 0.0]]) * ranges
+    model = Kriging()
+    with pytest.warns(RuntimeWarning, match="constant"):
+        model.fit(train_x, np.full(len(train_x), 7.0))
+    np.testing.assert_array_equal(model.length_scales, 1e2 * ranges)
+
+
+def test_kriging_check_fit_allows_sequence_when_encoded_width_is_unknown() -> None:
+    model = Kriging(length_scale=(1.0, 2.0, 3.0))
+    assert model.check_fit(Data(n_features=None, targets=(_target("f[0]"),))) is True
 
 
 def test_kriging_optimizer_failure_warns_once_with_finite_scales(monkeypatch) -> None:

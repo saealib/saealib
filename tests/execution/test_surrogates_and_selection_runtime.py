@@ -169,6 +169,38 @@ def test_default_kriging_runs_with_manager_shapes_and_problem_kinds(
     assert result.f is not None and np.isfinite(result.f).all()
 
 
+def test_kriging_sequence_length_scale_runs_with_expanding_feature_encoder(
+    checked_runtime,
+) -> None:
+    class ExpandingEncoder:
+        def encode(self, genomes):
+            x = np.asarray(genomes.array, dtype=float)
+            return np.column_stack([x, x[:, 0] + x[:, 1]])
+
+    problem = sphere_problem_bounded_by_five()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBased(
+            0.5,
+            surrogate_manager=Single(
+                Kriging(length_scale=(1.0, 1.0, 1.0)), targets=["f"]
+            ),
+            feature_encoder=ExpandingEncoder(),
+        ),
+        initializer=LHS(6, 6),
+        termination=max_fe(14),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="encoded feature width is checked"),
+        checked_runtime(optimizer, seed=5) as runtime,
+    ):
+        runtime.run()
+        result = runtime.result()
+        model = runtime.optimizer.strategy.surrogate_manager.surrogate
+    assert result.fe > 0
+    assert model.n_features_in_ == 3
+
+
 def test_kriging_joint_covariance_refuses_mixed_objective_and_constraint_fit() -> None:
     optimizer = _kriging_manager_optimizer(_constrained_problem(), "single", joint=True)
     with pytest.raises(ConfigurationError, match="single target column") as error:

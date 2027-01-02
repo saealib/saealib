@@ -135,8 +135,9 @@ class Kriging(RegressionSurrogate):
     is zero. With the default ``length_scale=None``, one length scale per
     feature is learned by maximizing the Gaussian process log marginal
     likelihood at every ``fit`` in log-length-scale space with deterministic
-    multi-start L-BFGS-B inside fixed bounds ``[1e-2, 1e2]`` in the scaled
-    input space. The profile signal variance of each objective is
+    multi-start L-BFGS-B with bounds ``[1e-2, 1e2]`` multiplied by each
+    feature's training range (using 1 for a constant feature). The profile
+    signal variance of each objective is
     ``(y^T A^{-1} y) / n`` for the normalized correlation matrix
     ``A = R + nugget * I``, so the learned covariance is
     ``sigma_f^2 * (R + nugget * I)``. If the optimizer fails, or every target

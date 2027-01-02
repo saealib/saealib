@@ -90,7 +90,7 @@ Underdetermined and rank-deficient training sets return the minimum-norm least-s
 
 ### Choosing between `Kriging` and `SklearnGPR`
 
-Choose `sl.surrogate.Kriging` when you cannot depend on scikit-learn, when you need the single-objective candidate-joint posterior covariance for `BatchExpectedImprovement`, or when you want to fix length scales explicitly. Choose `sl.surrogate.SklearnGPR` when you need other kernels from scikit-learn, optimizer restarts, or its broader hyperparameter options; for several hundred rows with a fixed kernel, `SklearnGPR(kernel=..., optimizer=None)` is also the faster choice. `SklearnGPR()` uses a fixed default kernel unless you pass a trainable kernel or an optimizer, so it does not learn length scales by default; `Kriging()` learns ARD length scales by default. Both standardize objectives by default.
+Choose `sl.surrogate.Kriging` when you cannot depend on scikit-learn, when you need the single-objective candidate-joint posterior covariance for `BatchExpectedImprovement`, or when you want to fix length scales explicitly. Choose `sl.surrogate.SklearnGPR` when you need other kernels from scikit-learn, optimizer restarts, or its broader hyperparameter options; for several hundred rows with a fixed kernel, `SklearnGPR(kernel=..., optimizer=None)` is also the faster choice. `SklearnGPR()` uses a fixed default kernel unless you pass a trainable kernel, so it does not learn length scales by default; `Kriging()` learns ARD length scales by default. Both standardize objectives by default.
 
 
 ```python

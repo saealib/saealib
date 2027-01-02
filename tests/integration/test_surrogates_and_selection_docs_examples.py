@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from _support.doc_examples import example as _example
 
 from examples.sample_surrogates_and_selection import (
     build_kriging_optimizer,
@@ -17,21 +16,7 @@ from examples.sample_surrogates_and_selection import (
     build_rvea_optimizer,
 )
 
-_DOCS = Path(__file__).resolve().parents[2] / "docs"
-_BLOCK = re.compile(r"```python\n(.*?)```", re.DOTALL)
 _LANGUAGES = ("en", "ja")
-
-
-def _example(language: str, page: str, needle: str, name: str) -> dict[str, Any]:
-    path = _DOCS / language / page
-    text = path.read_text(encoding="utf-8")
-    for match in _BLOCK.finditer(text):
-        block = match.group(1)
-        if needle in block:
-            namespace: dict[str, Any] = {"__name__": "__main__"}
-            exec(compile(block, name, "exec"), namespace)
-            return namespace
-    raise AssertionError(f"no python block with {needle!r} in {path}")
 
 
 @pytest.mark.parametrize("language", _LANGUAGES)

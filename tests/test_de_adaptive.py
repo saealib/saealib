@@ -2493,6 +2493,21 @@ def test_sade_empty_learning_preserves_initial_and_zero_trial_probabilities() ->
         assert allocation._probabilities is None
         assert allocation._history == []
         allocation.pairs(2, 2, rng=np.random.default_rng(1))
+        # First move probabilities away from the initial [0.5, 0.5] state.
+        allocation.learn(
+            population,
+            population,
+            parent_indices=np.array([0, 1], dtype=np.int64),
+            variant_indices=np.array([0, 1], dtype=np.int64),
+            F=np.array([0.5, 0.5]),
+            CR=np.array([0.5, 0.5]),
+            accepted=np.array([True, False]),
+            comparator=comparator,
+        )
+        learned_probs = allocation._probabilities.copy()
+        assert not np.allclose(learned_probs, [0.5, 0.5])
+        # A zero-trial window resets probabilities back to uniform [0.5, 0.5]
+        # while recording the empty history entry.
         allocation.learn(
             population,
             empty,

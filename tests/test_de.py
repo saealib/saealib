@@ -2395,7 +2395,13 @@ def test_de_tell_matches_pending_children_without_optional_metadata() -> None:
 
 
 def test_de_control_setter_accepts_none_and_missing_de_attribute_refuses() -> None:
+    de_fixed = DE(RandomBase(), 1, Binomial(), F=0.7)
+    assert de_fixed.F == 0.7
+    de_fixed.set_params(F=None)
+    assert de_fixed.F == 0.5
     de = DE(RandomBase(), 1, Binomial(), control=JDEControl())
+    with pytest.raises(ConfigurationError, match="control"):
+        de.set_params(F=0.5)
     de.set_params(F=None)
     assert de.F is None
     with pytest.raises(AttributeError, match="not_a_component"):

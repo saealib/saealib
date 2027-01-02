@@ -382,12 +382,21 @@ class GeneticVariation(Variation):
                     "with at least one child"
                 )
             children[gate] = crossed[:, 0, :]
-        children = np.asarray(
+        post_crossover = np.asarray(
             crossover.post_crossover_batch(
-                children, parents[picks], _operator_rng(crossover, operator_rng), None
+                children[:, np.newaxis, :],
+                parents[picks],
+                _operator_rng(crossover, operator_rng),
+                None,
             ),
             dtype=float,
         )
+        if post_crossover.shape != (len(indices), 1, dimension):
+            raise ValidationError(
+                "algorithm.moead.GeneticVariation crossover post-hook returned shape "
+                f"{post_crossover.shape}; expected {(len(indices), 1, dimension)}"
+            )
+        children = post_crossover[:, 0, :]
         mutated = np.asarray(
             mutation_operator.mutate_batch(children, mutation_bounds, rng=operator_rng)
         )

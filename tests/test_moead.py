@@ -190,6 +190,33 @@ def test_moead_variation_applies_operator_post_hooks_to_every_child(kind: str) -
     assert len(mutation_calls) == 3
 
 
+def test_moead_genetic_variation_passes_three_dimensional_crossover_batch() -> None:
+    received_shapes: list[tuple[int, ...]] = []
+
+    class BatchShapeCrossover(SBX):
+        def post_crossover_batch(self, offspring_batch, parents_batch, rng, ctx=None):
+            assert offspring_batch.ndim == 3
+            assert offspring_batch.shape == (n, 1, dim)
+            received_shapes.append(offspring_batch.shape)
+            return offspring_batch
+
+    variation = GeneticVariation(
+        BatchShapeCrossover(prob=0.0, eta=15.0),
+        Polynomial(eta=20.0, prob_var=0.0),
+    )
+    n, dim = 3, 2
+    parents = np.asarray([[0.13, 0.71], [0.42, 0.28], [0.84, 0.63]])
+    children = variation.make(
+        parents,
+        np.arange(n),
+        [np.arange(n)] * n,
+        (np.zeros(dim), np.ones(dim)),
+        rng=np.random.default_rng(19),
+    )
+    assert received_shapes == [(n, 1, dim)]
+    assert children.shape == (n, dim)
+
+
 def test_moead_aggregate_receives_copies_of_objectives_and_ideal() -> None:
     problem = Problem(
         lambda x: np.asarray(x, dtype=float),

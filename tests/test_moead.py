@@ -1071,6 +1071,56 @@ def test_moead_supports_partial_feedback_from_surrogate_strategies(
         assert observation.fe >= 4
 
 
+def test_moead_duplicate_weight_diagonal_is_first_neighbour() -> None:
+    algorithm = MOEAD(
+        np.asarray([[1.0, 0.0], [1.0, 0.0]]),
+        _variation(),
+        neighbours=1,
+    )
+
+    np.testing.assert_array_equal(algorithm._neighbourhood[1], [1])
+
+
+def test_moead_population_change_prefers_added_ids_for_remapping() -> None:
+    weights = _weights(4)
+    algorithm = MOEAD(weights, _variation(), neighbours=2)
+    algorithm._subproblem_ids = np.asarray([10, 11, 12, 13], dtype=np.int64)
+    population = _moead_population(
+        [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]],
+        [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]],
+        [11, 12, 13, 20],
+    )
+
+    algorithm.on_population_change(
+        population,
+        np.asarray([10], dtype=np.int64),
+        np.asarray([20], dtype=np.int64),
+    )
+
+    assert algorithm._subproblem_ids is not None
+    assert algorithm._subproblem_ids[0] == 20
+
+
+def test_moead_replacement_advice_recommends_set_parameter(
+    checked_runtime: Any,
+) -> None:
+    problem = sl.benchmarks.zdt1(n_var=4)
+    optimizer = _optimizer(
+        problem,
+        MOEAD(_weights(4), _variation(), neighbours=2),
+        initializer=LHS(4, 4),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=13, on_rejection="stop") as runtime:
+        runtime.step()
+        with pytest.raises(ConfigurationError) as rejected:
+            runtime.request(ReplaceComponent("strategy.algorithm.decomposition", PBI()))
+
+    assert 'SetParameter("strategy.algorithm", "decomposition", value)' in str(
+        rejected.value
+    )
+
+
 def test_moead_partial_feedback_maps_delivered_values_deterministically() -> None:
     problem = Problem(
         lambda x: np.asarray(x, dtype=float),
@@ -1123,6 +1173,37 @@ def test_moead_partial_feedback_maps_delivered_values_deterministically() -> Non
     assert second_mapping == first_mapping
     np.testing.assert_allclose(first_ideal, [0.1, 0.3])
     np.testing.assert_allclose(second_ideal, first_ideal)
+
+    def run_competing_children(child_ids: list[int]) -> list[int]:
+        algorithm = MOEAD(
+            np.asarray([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]),
+            _variation(),
+            decomposition=WeightedSum(),
+            neighbours=3,
+            max_replaced=1,
+        )
+        algorithm._mating_local = {0: True}
+        target_f = np.asarray([[0.8, 0.8], [0.6, 0.6], [0.4, 0.4]])
+        child_f_by_id = {40: [0.1, 0.9], 41: [0.2, 0.7]}
+        child_f = [child_f_by_id[child_id] for child_id in child_ids]
+        population = _moead_population(
+            [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]], target_f, [10, 11, 12]
+        )
+        offspring = _moead_population(
+            [[4.0, 4.0], [5.0, 5.0]], child_f, child_ids, subproblem=[0, 0]
+        )
+        with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.tell(
+                population,
+                offspring,
+                _feedback_result(child_ids, child_f),
+                comparator=None,
+            )
+        assert algorithm._subproblem_ids is not None
+        return algorithm._subproblem_ids.tolist()
+
+    assert run_competing_children([40, 41]) == [40, 41, 12]
+    assert run_competing_children([41, 40]) == [40, 11, 12]
 
     far_f = np.asarray([[3.0, 2.1]])
     outcomes: list[list[int]] = []

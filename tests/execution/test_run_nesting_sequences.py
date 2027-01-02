@@ -29,16 +29,23 @@ from hypothesis.stateful import (
 
 from saealib import (
     ConfigurationCommittedEvent,
+    InequalityConstraint,
     Islands,
+    Optimizer,
     Problem,
     ReplaceComponent,
+    ValidationError,
+    max_gen,
 )
+from saealib.algorithm.base import Algorithm
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import (
     Async,
     Serial,
 )
 from saealib.execution.step_status import StepStatus
+from saealib.initializer import Random
+from saealib.strategy import Direct
 
 PROBLEMS = st.sampled_from(("shared", "derived", "other"))
 
@@ -147,6 +154,125 @@ def test_a_retried_run_compares_population_rows_by_identity_not_arrival_order() 
     assert clean_snapshot[1][4][:2] == [3, 4]
     assert sorted(retried[1][4]) == sorted(clean_snapshot[1][4])
     run.finish()
+
+
+def test_nested_island_migration_preserves_every_received_evaluation_row(
+    checked_runtime,
+) -> None:
+    class FixedRows(Algorithm):
+        def __init__(self, rows: list[list[float]]) -> None:
+            self.rows = np.asarray(rows, dtype=float)
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(self.rows))
+            candidates.extend({"x": self.rows})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, feedback, comparator
+            return offspring
+
+    def objective(x: np.ndarray) -> float:
+        return float(x[0] + 2.0 * x[1])
+
+    base = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[1]) - 0.25)],
+    )
+    wide = base.derive(lb=[-2.0, -2.0], ub=[2.0, 2.0])
+    narrow = wide.derive(lb=[0.0, 0.0], ub=[0.5, 0.5])
+
+    def child(problem: Problem, rows: list[list[float]]) -> Optimizer:
+        return Optimizer(
+            problem,
+            strategy=Direct(n_offspring=2, algorithm=FixedRows(rows)),
+            initializer=Random(2, 2),
+            termination=max_gen(1),
+        )
+
+    inner = Islands(
+        [
+            child(wide, [[0.2, 0.1], [1.5, 0.2]]),
+            child(narrow, [[0.3, 0.2], [0.4, 0.1]]),
+        ],
+        topology=[[0, 1], [1, 0]],
+        migration_interval=1,
+        migration_size=2,
+    )
+    root = Islands([inner], migration_interval=0, problem=wide)
+    with checked_runtime(root, seed=31) as runtime:
+        runtime.run()
+        islands = runtime.optimizer.islands[0].islands
+        assert {(0, 1), (1, 0)} <= set(runtime.optimizer.islands[0].migration_events)
+        received = 0
+        for source_index, target_index in ((0, 1), (1, 0)):
+            source = islands[source_index].observation.archive
+            target = islands[target_index].observation.archive
+            source_ids = np.asarray(source.get_array("id"), dtype=np.int64)[
+                : len(source)
+            ]
+            target_ids = np.asarray(target.get_array("id"), dtype=np.int64)[
+                : len(target)
+            ]
+            resolved_rows = []
+            for source_id in source_ids:
+                try:
+                    resolved_rows.append(int(target.resolve([int(source_id)])[0]))
+                except ValidationError:
+                    resolved_rows.append(-1)
+            resolved = np.asarray(resolved_rows, dtype=np.int64)
+            target_problem = islands[target_index].problem
+            for source_row, target_id in enumerate(resolved):
+                if target_id < 0:
+                    continue
+                target_rows = np.flatnonzero(target_ids == target_id)
+                assert len(target_rows) == 1
+                target_row = int(target_rows[0])
+                for column in (
+                    "x",
+                    "f",
+                    "g",
+                    "cv",
+                    "objective_source",
+                    "_constraint_source",
+                ):
+                    np.testing.assert_array_equal(
+                        source.get_array(column)[source_row],
+                        target.get_array(column)[target_row],
+                    )
+                x = np.asarray(target.get_array("x")[target_row], dtype=float)
+                expected_in_bounds = bool(
+                    np.all(x >= target_problem.lb) and np.all(x <= target_problem.ub)
+                )
+                assert (
+                    bool(target.get_array("in_bounds")[target_row])
+                    is expected_in_bounds
+                )
+                received += 1
+        assert received > 0
+        wide_ids = np.asarray(islands[0].observation.archive.get_array("id"))[
+            : len(islands[0].observation.archive)
+        ]
+        wide_x = np.asarray(islands[0].observation.archive.get_array("x"))[
+            : len(islands[0].observation.archive)
+        ]
+        outside = wide_ids[np.any(wide_x > np.array([0.5, 0.5]), axis=1)]
+        assert len(outside)
+        received_outside = []
+        for source_id in outside:
+            try:
+                received_outside.append(
+                    int(islands[1].observation.archive.resolve([int(source_id)])[0])
+                )
+            except ValidationError:
+                received_outside.append(-1)
+        assert np.any(np.asarray(received_outside) >= 0)
 
 
 class HeldEvaluationMachine(RuleBasedStateMachine):

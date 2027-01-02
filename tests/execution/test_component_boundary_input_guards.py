@@ -59,6 +59,22 @@ def test_successful_apply_results_restores_a_mutated_array_input() -> None:
     np.testing.assert_array_equal(values, [1.0, 2.0])
 
 
+def test_an_input_population_with_repeated_ids_is_refused_when_returned() -> None:
+    population = _duplicate_population()
+    strategy = CallbackStrategy(
+        on_apply=lambda _s, _results, current, _archive: current.update_array(
+            "x", np.ones((3, 2))
+        ),
+    )
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        standalone(strategy, problem=sphere_problem_bounded_by_five()),
+    ):
+        strategy.apply_results(None, population, None)
+    assert raised.value.code == "duplicate_population_ids"
+    np.testing.assert_array_equal(population.get_array("x")[:3], np.zeros((3, 2)))
+
+
 def test_failed_apply_results_restores_object_arrays_whose_comparison_fails() -> None:
     class ExplodingEquality:
         def __eq__(self, other: Any) -> bool:

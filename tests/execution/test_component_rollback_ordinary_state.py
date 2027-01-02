@@ -1109,3 +1109,62 @@ def test_failed_boundary_continues_restoring_after_one_node_fails() -> None:
         strategy.propose(None, None, limit=None)
     assert items == [1]
     assert strategy.changed == 0
+
+
+def _unreadable(name: str, base: type, *arguments: Any) -> Any:
+    """Return a base whose named read raises while it is armed."""
+
+    def read(self: Any, *args: Any) -> Any:
+        if self.armed:
+            raise RuntimeError(f"{name} failed")
+        return getattr(base, name)(self, *args)
+
+    body: dict[str, Any] = {name: read, "armed": False}
+    if base is random.Random:
+        body["__deepcopy__"] = lambda self, memo: made(*arguments)
+    made: Any = type("Unreadable", (base,), body)
+    if base is np.random.RandomState:
+        made.__module__ = "numpy.random.rollback_fixture"
+    return made(*arguments)
+
+
+@pytest.mark.parametrize(
+    ("name", "base", "arguments", "change", "content"),
+    [
+        (
+            "tobytes",
+            array.array,
+            ("d", [1.0, 2.0]),
+            lambda value: value.__setitem__(0, 9.0),
+            list,
+        ),
+        ("getstate", random.Random, (7,), random.Random.random, random.Random.random),
+        (
+            "get_state",
+            np.random.RandomState,
+            (7,),
+            lambda value: value.random_sample(),
+            lambda value: value.random_sample(),
+        ),
+    ],
+    ids=("array", "random", "random-state"),
+)
+def test_failed_boundary_restores_a_value_that_cannot_be_read(
+    name: str, base: type, arguments: tuple[Any, ...], change: Any, content: Any
+) -> None:
+    value = _unreadable(name, base, *arguments)
+
+    def spend(strategy: Any, _population: Any, _archive: Any) -> None:
+        change(strategy.value)
+        strategy.value.armed = True
+
+    strategy = CallbackStrategy(
+        state={"value": value}, on_propose=spend, error="the call failed"
+    )
+    with (
+        pytest.raises(RuntimeError, match="the call failed"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    value.armed = False
+    assert content(value) == content(base(*arguments))

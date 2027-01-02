@@ -882,6 +882,14 @@ def test_defining_the_same_class_again_replaces_the_registration():
     assert get("RedefinedInPlace") is second
 
 
+def test_a_default_name_held_by_another_class_is_refused():
+    register()(Engine)
+    other = type("Engine", (), {"__qualname__": "Other.Engine"})
+    with pytest.raises(ValidationError, match=r"'Engine' is already registered"):
+        register()(other)
+    assert get("Engine") is Engine
+
+
 def _assert_same_shared_value(actual, expected) -> None:
     assert type(actual) is type(expected)
     if type(expected) is np.ndarray:

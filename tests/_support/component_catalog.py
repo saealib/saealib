@@ -184,7 +184,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "PreSelection",
         "SteadyState",
     ),
-    "surrogate": ("RBF", "SklearnGPR", "SklearnRFR"),
+    "surrogate": ("RBF", "SklearnGPR", "SklearnRFR", "SklearnRFCClassification"),
     "surrogate_manager": (
         "Global",
         "Local",
@@ -293,21 +293,27 @@ def _iter_public_classes() -> set[type]:
     return names
 
 
-def public_uncovered_components() -> list[type]:
-    """Return concrete covered-role classes absent from the table and exclusions."""
-    catalogued = {name for names in CATALOG_BY_ROLE.values() for name in names} | set(
-        EXCLUDED_COMPONENTS
-    )
-    covered = set(CATALOG_BY_ROLE)
-    missing = []
+def public_uncovered_components(
+    catalog: dict[str, tuple[str, ...]] | None = None,
+) -> list[tuple[type, str]]:
+    """Return concrete public classes missing from a covered role's catalog."""
+    catalog = CATALOG_BY_ROLE if catalog is None else catalog
+    covered = set(catalog)
+    missing: list[tuple[type, str]] = []
     for cls in _iter_public_classes():
         if inspect.isabstract(cls):
             continue
-        if not {role.name for role in roles_of(cls)} & covered:
-            continue
-        if cls.__name__ not in catalogued:
-            missing.append(cls)
-    return sorted(missing, key=lambda item: f"{item.__module__}.{item.__qualname__}")
+        for role in roles_of(cls):
+            if (
+                role.name in covered
+                and cls.__name__ not in catalog[role.name]
+                and cls.__name__ not in EXCLUDED_COMPONENTS
+            ):
+                missing.append((cls, role.name))
+    return sorted(
+        missing,
+        key=lambda item: (f"{item[0].__module__}.{item[0].__qualname__}", item[1]),
+    )
 
 
 def _refs(problem: Problem, rows: int = 3) -> np.ndarray:

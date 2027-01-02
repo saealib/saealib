@@ -141,3 +141,26 @@ def test_the_archive_itself_is_read_without_an_encoder(
     with checked_runtime(_optimizer(strategy, None, read), seed=0) as run:
         run.run()
     assert kinds and all(kinds)
+
+
+def test_an_encoded_archive_keeps_the_columns_it_does_not_encode(
+    checked_runtime: Any,
+) -> None:
+    seen: list[int] = []
+    missing = object()
+
+    def read(archive: Any) -> None:
+        columns = archive.columns
+        with pytest.raises(TypeError):
+            columns["f"] = np.zeros_like(columns["f"])
+        squares = np.sum((np.array(archive.x) / SCALE) ** 2, axis=1)
+        for f in (columns["f"], archive.f, archive.get("f"), archive.get_array("f")):
+            np.testing.assert_allclose(np.asarray(f)[:, 0], squares)
+        assert archive.get("missing", missing) is missing
+        seen.append(len(archive))
+
+    optimizer = _optimizer(IndividualBased, ScalingEncoder(SCALE), read)
+    with checked_runtime(optimizer, seed=0) as run:
+        run.step()
+        run.step()
+    assert seen

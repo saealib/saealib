@@ -756,6 +756,17 @@ def test_catalog_lists_every_public_component_of_covered_roles() -> None:
     assert all(
         isinstance(reason, str) and reason for reason in EXCLUDED_COMPONENTS.values()
     )
+    for role in ("crossover", "mutation"):
+        for name in ("Uniform", "Categorical", "Deap", "Pymoo"):
+            without = {
+                **CATALOG_BY_ROLE,
+                role: tuple(item for item in CATALOG_BY_ROLE[role] if item != name),
+            }
+            missing = {
+                (cls.__name__, missing_role)
+                for cls, missing_role in public_uncovered_components(without)
+            }
+            assert (name, role) in missing
 
 
 def _checked_case(case: CaseConfig, checked_runtime: Any) -> None:

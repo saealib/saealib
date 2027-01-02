@@ -1,0 +1,35 @@
+﻿saealib.controller.ParameterSchedule
+====================================
+
+.. currentmodule:: saealib.controller
+
+.. autoclass:: ParameterSchedule
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ParameterSchedule.__init__
+   ~ParameterSchedule.decide
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.controller.ParameterSchedule.__init__
+
+
+.. automethod:: saealib.controller.ParameterSchedule.decide
+
+
+

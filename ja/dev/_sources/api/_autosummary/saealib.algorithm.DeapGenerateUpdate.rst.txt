@@ -1,0 +1,71 @@
+﻿saealib.algorithm.DeapGenerateUpdate
+====================================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: DeapGenerateUpdate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DeapGenerateUpdate.__init__
+   ~DeapGenerateUpdate.ask
+   ~DeapGenerateUpdate.branch
+   ~DeapGenerateUpdate.check_problem
+   ~DeapGenerateUpdate.get_required_attrs
+   ~DeapGenerateUpdate.repair_candidate
+   ~DeapGenerateUpdate.set_params
+   ~DeapGenerateUpdate.solve
+   ~DeapGenerateUpdate.take
+   ~DeapGenerateUpdate.tell
+   ~DeapGenerateUpdate.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.__init__
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.ask
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.branch
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.check_problem
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.get_required_attrs
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.repair_candidate
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.set_params
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.solve
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.take
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.tell
+
+
+.. automethod:: saealib.algorithm.DeapGenerateUpdate.with_transform
+
+
+

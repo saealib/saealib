@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,14 +630,14 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="optimizationstate">
 <h1>OptimizationState<a class="headerlink" href="#optimizationstate" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>がステップ後に公開する読み取り専用の観測です。
-実行のカウンター、作業コレクション、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>がステップ後に公開する読み取り専用の<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>です。
+実行のカウンター、作業<a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">コレクション</span></a>、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。</p>
 <section id="id1">
 <h2>OptimizationStateの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Runtime.iterate()</span></code>や<code class="docutils literal notranslate"><span class="pre">Runtime.run()</span></code>を通じて得られるスナップショットです。
 すべての属性は読み取り専用で、フィールドへの代入や削除は<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>、<code class="docutils literal notranslate"><span class="pre">archives</span></code>の値のようなコレクションも読み取り専用ビューであり、配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。<code class="docutils literal notranslate"><span class="pre">archives</span></code>はライブラリの<code class="docutils literal notranslate"><span class="pre">main</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluations</span></code>とその最適化が宣言した手法のアーカイブを公開し、スナップショットは凍結した行と配列を保持します。
 コンポーネントは状態全体を変更可能なストアとして受け取りません。戦略は作業用PopulationとArchiveを引数として受け取り、コントローラーはコマンドを決めるためだけに観測を受け取ります。</p>
-<p>Runtimeは各公開境界で新しい観測を作ります。現在の観測を<code class="docutils literal notranslate"><span class="pre">x</span></code>、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">history</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">Result</span></code>に変換するには<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>を使います。</p>
+<p>Runtimeは各<a class="reference internal" href="../../glossary.html#term-publication"><span class="xref std std-term">公開</span></a>境界で新しい観測を作ります。現在の観測を<code class="docutils literal notranslate"><span class="pre">x</span></code>、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">history</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">Result</span></code>に変換するには<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>を使います。</p>
 </section>
 <section id="id2">
 <h2>OptimizationStateが保持する値<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -647,13 +685,13 @@
 <td><p>目的数</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
-<td><p>最適化向けに解決された<code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+<td><p>最適化向けに解決された<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
 <td><p>最適化の読み取り専用コンポーネントツリー</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
-<td><p>コンポーネント位置から報告精度への読み取り専用マップ</p></td>
+<td><p>コンポーネント<a class="reference internal" href="../../glossary.html#term-position"><span class="xref std std-term">位置</span></a>から報告精度への読み取り専用マップ</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
 <td><p>最適化のbranch/solveキー、なければ<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
@@ -700,7 +738,7 @@
 <td><p>評価回数の上限<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>により、次のステップの評価が残っていない</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code></p></td>
-<td><p>戦略が何も提案せず、内側の最適化も進まなかった</p></td>
+<td><p>戦略が何も<a class="reference internal" href="../../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>せず、内側の最適化も進まなかった</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;children_finished&quot;</span></code></p></td>
 <td><p>自身の戦略を持たない最適化で、内側の最適化がすべて終了した</p></td>
@@ -715,15 +753,15 @@
 <p>既定では、各コンポーネント位置が実行エントロピー、位置、置換番号、branchキーから独自のストリームを導出します。コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>はその導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。1つの最適化が同じステップの中で同じ<code class="docutils literal notranslate"><span class="pre">common</span></code>を渡して作ったbranchは、キーが異なっても同じ乱数を引きます。branchごとに独立したストリームが必要なら、<code class="docutils literal notranslate"><span class="pre">seed</span></code>と<code class="docutils literal notranslate"><span class="pre">common</span></code>をどちらも省略し、異なるキーを使ってください。</p>
 <p>mainアーカイブに範囲内の真の答えがない場合、<code class="docutils literal notranslate"><span class="pre">Result.x</span></code>と<code class="docutils literal notranslate"><span class="pre">Result.f</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>、<code class="docutils literal notranslate"><span class="pre">Result.feasible</span></code>は<code class="docutils literal notranslate"><span class="pre">False</span></code>、<code class="docutils literal notranslate"><span class="pre">Result.best()</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>、<code class="docutils literal notranslate"><span class="pre">Result.front()</span></code>は<code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code>で、<code class="docutils literal notranslate"><span class="pre">Result.pareto_archive</span></code>は空です。その結果を作るときは<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を1回出し、スキップした失敗があればその最初の失敗を示します。停止理由と評価履歴は観測と<code class="docutils literal notranslate"><span class="pre">Result.history</span></code>から読めます。</p>
 <p>記録された実行の<code class="docutils literal notranslate"><span class="pre">History</span></code>は、観測とは別に<code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code>から参照できます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">history_channels</span></code>が受け付ける名前は次のとおりです。<code class="docutils literal notranslate"><span class="pre">&quot;summary&quot;</span></code>（進んだ公開ごとに1行のカウンターと要約統計）、<code class="docutils literal notranslate"><span class="pre">&quot;front&quot;</span></code>（Paretoアーカイブの目的値）、<code class="docutils literal notranslate"><span class="pre">&quot;population&quot;</span></code>（公開された個体群の目的値、可能なら密な<code class="docutils literal notranslate"><span class="pre">x</span></code>）、<code class="docutils literal notranslate"><span class="pre">&quot;surrogate_accuracy&quot;</span></code>（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、<code class="docutils literal notranslate"><span class="pre">&quot;decision_candidates&quot;</span></code>（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、<code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code>（確定した評価リクエストごとの候補ID、生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">cost</span></code>、<code class="docutils literal notranslate"><span class="pre">noise</span></code>、状態、カウンター）。<code class="docutils literal notranslate"><span class="pre">None</span></code>は<code class="docutils literal notranslate"><span class="pre">(&quot;summary&quot;,)</span></code>を記録し、<code class="docutils literal notranslate"><span class="pre">()</span></code>は何も記録しません。未知の名前は受け付ける名前の一覧を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">History.channel()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.blocks()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.get()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.records()</span></code>が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、<code class="docutils literal notranslate"><span class="pre">setflags(write=True)</span></code>は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">record</span></code>が受け付ける名前は次のとおりです。<code class="docutils literal notranslate"><span class="pre">&quot;summary&quot;</span></code>（進んだ公開ごとに1行のカウンターと要約統計）、<code class="docutils literal notranslate"><span class="pre">&quot;front&quot;</span></code>（Paretoアーカイブの目的値）、<code class="docutils literal notranslate"><span class="pre">&quot;population&quot;</span></code>（公開された個体群の目的値、可能なら密な<code class="docutils literal notranslate"><span class="pre">x</span></code>）、<code class="docutils literal notranslate"><span class="pre">&quot;surrogate_accuracy&quot;</span></code>（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、<code class="docutils literal notranslate"><span class="pre">&quot;decision_candidates&quot;</span></code>（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、<code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code>（確定した評価リクエストごとの候補ID、生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">cost</span></code>、<code class="docutils literal notranslate"><span class="pre">noise</span></code>、状態、カウンター）。<code class="docutils literal notranslate"><span class="pre">None</span></code>は<code class="docutils literal notranslate"><span class="pre">(&quot;summary&quot;,)</span></code>を記録し、<code class="docutils literal notranslate"><span class="pre">()</span></code>は何も記録しません。未知の名前は受け付ける名前の一覧を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">History.table()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.blocks()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.get()</span></code>、<code class="docutils literal notranslate"><span class="pre">History.records()</span></code>が返す配列は読み取り専用です。Pythonのバッファ形式を持つdtypeでは記録メモリを共有し、<code class="docutils literal notranslate"><span class="pre">setflags(write=True)</span></code>は例外になります。datetimeとtimedeltaのブロックは独立した読み取り専用コピーです。</p>
 </section>
 <section id="id3">
 <h2>実行を読む<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -731,15 +769,15 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="n">counts</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-        <span class="n">GenerationEndEvent</span><span class="p">,</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">GenerationEndEvent</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">event</span><span class="p">:</span> <span class="n">counts</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">)),</span>
     <span class="p">)</span>
     <span class="n">final</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -762,13 +800,13 @@
 <td><p>読み取り専用の<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>ハンドラー、終了条件、コントローラー</p></td>
 </tr>
-<tr class="row-odd"><td><p>戦略のロール</p></td>
+<tr class="row-odd"><td><p>戦略の<a class="reference internal" href="../../glossary.html#term-role"><span class="xref std std-term">ロール</span></a></p></td>
 <td><p>作業用の<code class="docutils literal notranslate"><span class="pre">Population</span></code>と<code class="docutils literal notranslate"><span class="pre">Archive</span></code>引数</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>アルゴリズムのロール</p></td>
 <td><p>作業コレクションと<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">tell()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">tell()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>公開コレクション</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">get_array()</span></code>、<code class="docutils literal notranslate"><span class="pre">get()</span></code>、<code class="docutils literal notranslate"><span class="pre">extract()</span></code>を持つ読み取り専用ビュー</p></td>
@@ -777,7 +815,7 @@
 </tbody>
 </table>
 </div>
-<p>実行時の変更は<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">Controller</span></code>、<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>で行い、公開状態を変更するのではなく次のコミットポイントで適用します。</p>
+<p>実行時の変更は<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>、<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>で行い、公開状態を変更するのではなく次の<a class="reference internal" href="../../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>で適用します。</p>
 </section>
 <section id="id5">
 <h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
@@ -792,7 +830,7 @@
 <section id="id6">
 <h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationState</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.OptimizationState.html#saealib.core.OptimizationState" title="saealib.core.OptimizationState"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.OptimizationState</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Result.html#saealib.Result" title="saealib.Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Result</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.execution.History.html#saealib.execution.History" title="saealib.execution.History"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.execution.History</span></code></a></p></li>

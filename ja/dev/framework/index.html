@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Framework &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Framework &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -547,12 +585,12 @@
   <section class="tex2jax_ignore mathjax_ignore" id="framework">
 <h1>Framework<a class="headerlink" href="#framework" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>saealibのフレームワークは、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>のコンポーネントツリーから実行を作り、<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>で進めます。
-コンポーネントは子を通常の属性として保持し、ランタイムが各コンポーネントに乱数ストリームと問題を結び付け、構成を準備し、ステップ間のコミットポイントで要求された変更を適用します。</p>
+コンポーネントは子を通常の属性として保持し、ランタイムが各コンポーネントに乱数ストリームと問題を結び付け、構成を準備し、ステップ間の<a class="reference internal" href="../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>で要求された変更を適用します。</p>
 <section id="id1">
 <h2>概念ページ<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承し、基底クラスのロールメソッドを実装します。
+<p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承し、基底クラスの<a class="reference internal" href="../glossary.html#term-role"><span class="xref std std-term">ロール</span></a>メソッドを実装します。
 <code class="docutils literal notranslate"><span class="pre">rng</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">pending</span></code>、<code class="docutils literal notranslate"><span class="pre">progress</span></code>、<code class="docutils literal notranslate"><span class="pre">shared</span></code>、<code class="docutils literal notranslate"><span class="pre">archives</span></code>は予約済み属性で、実行が供給します。
-ランタイムは1ステップずつ実行し、<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>の観測を公開し、次のコミットポイント向けに登録されたコマンド、コントローラー、遷移を評価します。</p>
+ランタイムは1ステップずつ実行し、<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>の<a class="reference internal" href="../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>を公開し、次のコミットポイント向けに登録されたコマンド、コントローラー、遷移を評価します。</p>
 <p>次のページで、拡張時に必要な概念を責務ごとに説明します。</p>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-2 sd-row-cols-md-2 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
@@ -561,7 +599,7 @@
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-puzzle-piece sd-mr-1"></span> Component</div>
-<p class="sd-card-text">コンポーネント基底クラス、ロール、実行時パラメータ、保留中の変更。</p>
+<p class="sd-card-text">コンポーネント基底クラス、ロール、実行時パラメータ、<a class="reference internal" href="../glossary.html#term-pending"><span class="xref std std-term">保留中の変更</span></a>。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="component.html"><span class="doc">Component</span></a></div>
 </div>
@@ -588,7 +626,7 @@
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-square-root-variable sd-mr-1"></span> SearchSpace</div>
-<p class="sd-card-text">候補表現、サービス、FeatureEncoderの境界。</p>
+<p class="sd-card-text">候補<a class="reference internal" href="../glossary.html#term-representation"><span class="xref std std-term">表現</span></a>、サービス、FeatureEncoderの境界。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="../concepts/problem_and_ranking/search_space.html"><span class="doc">SearchSpace</span></a></div>
 </div>
@@ -606,7 +644,7 @@
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 <span class="fa fa-database sd-mr-1"></span> OptimizationState</div>
-<p class="sd-card-text">各ステップで公開される観測と確認に必要な値。</p>
+<p class="sd-card-text">各ステップで<a class="reference internal" href="../glossary.html#term-publication"><span class="xref std std-term">公開</span></a>される観測と確認に必要な値。</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="doc">OptimizationState</span></a></div>
 </div>
@@ -616,8 +654,8 @@
 <section id="id2">
 <h2>実行フロー<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>はオプティマイザーをコピーして準備し、省略されたコンポーネントを補完して<code class="docutils literal notranslate"><span class="pre">Runtime</span></code>を返します。
-各<code class="docutils literal notranslate"><span class="pre">step()</span></code>は1回の提案と評価のサイクルを進めます。<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>は前進する各観測を返し、<code class="docutils literal notranslate"><span class="pre">run()</span></code>は終了まで進め、<code class="docutils literal notranslate"><span class="pre">result()</span></code>は<code class="docutils literal notranslate"><span class="pre">Result</span></code>を返します。
-ステップ間のコミットポイントは、パラメータ書き込み、コンポーネント置換、コントローラー、置換時の遷移を適用し、構成が変わればバインディングバージョンを公開します。</p>
+各<code class="docutils literal notranslate"><span class="pre">step()</span></code>は1回の<a class="reference internal" href="../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>と評価のサイクルを進めます。<code class="docutils literal notranslate"><span class="pre">iterate()</span></code>は前進する各観測を返し、<code class="docutils literal notranslate"><span class="pre">run()</span></code>は終了まで進め、<code class="docutils literal notranslate"><span class="pre">result()</span></code>は<code class="docutils literal notranslate"><span class="pre">Result</span></code>を返します。
+ステップ間のコミットポイントは、パラメータ書き込み、コンポーネント置換、コントローラー、置換時の遷移を適用し、構成が変われば<a class="reference internal" href="../glossary.html#term-binding"><span class="xref std std-term">バインディング</span></a>バージョンを公開します。</p>
 <p>状態境界は<a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>と<a class="reference internal" href="runtime.html"><span class="std std-doc">Runtime</span></a>で、候補表現と観測の境界は<a class="reference internal" href="../concepts/problem_and_ranking/search_space.html"><span class="std std-doc">SearchSpace</span></a>と<a class="reference internal" href="../concepts/observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>で説明します。</p>
 </section>
 <section id="id3">

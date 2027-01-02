@@ -1,0 +1,35 @@
+﻿saealib.decomposition.Tchebycheff
+=================================
+
+.. currentmodule:: saealib.decomposition
+
+.. autoclass:: Tchebycheff
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Tchebycheff.__init__
+   ~Tchebycheff.aggregate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.decomposition.Tchebycheff.__init__
+
+
+.. automethod:: saealib.decomposition.Tchebycheff.aggregate
+
+
+

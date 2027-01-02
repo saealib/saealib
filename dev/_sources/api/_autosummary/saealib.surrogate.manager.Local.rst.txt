@@ -1,0 +1,67 @@
+﻿saealib.surrogate.manager.Local
+===============================
+
+.. currentmodule:: saealib.surrogate.manager
+
+.. autoclass:: Local
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Local.__init__
+   ~Local.branch
+   ~Local.check_problem
+   ~Local.fit
+   ~Local.on_generation_end
+   ~Local.predict
+   ~Local.set_params
+   ~Local.solve
+   ~Local.take
+   ~Local.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.manager.Local.__init__
+
+
+.. automethod:: saealib.surrogate.manager.Local.branch
+
+
+.. automethod:: saealib.surrogate.manager.Local.check_problem
+
+
+.. automethod:: saealib.surrogate.manager.Local.fit
+
+
+.. automethod:: saealib.surrogate.manager.Local.on_generation_end
+
+
+.. automethod:: saealib.surrogate.manager.Local.predict
+
+
+.. automethod:: saealib.surrogate.manager.Local.set_params
+
+
+.. automethod:: saealib.surrogate.manager.Local.solve
+
+
+.. automethod:: saealib.surrogate.manager.Local.take
+
+
+.. automethod:: saealib.surrogate.manager.Local.with_transform
+
+
+

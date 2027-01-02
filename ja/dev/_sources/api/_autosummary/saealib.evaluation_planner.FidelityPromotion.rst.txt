@@ -1,0 +1,59 @@
+﻿saealib.evaluation\_planner.FidelityPromotion
+=============================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autoclass:: FidelityPromotion
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FidelityPromotion.__init__
+   ~FidelityPromotion.branch
+   ~FidelityPromotion.check_problem
+   ~FidelityPromotion.plan
+   ~FidelityPromotion.set_params
+   ~FidelityPromotion.solve
+   ~FidelityPromotion.take
+   ~FidelityPromotion.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.__init__
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.branch
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.check_problem
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.plan
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.set_params
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.solve
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.take
+
+
+.. automethod:: saealib.evaluation_planner.FidelityPromotion.with_transform
+
+
+

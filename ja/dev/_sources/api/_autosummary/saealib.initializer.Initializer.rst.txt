@@ -1,0 +1,59 @@
+﻿saealib.initializer.Initializer
+===============================
+
+.. currentmodule:: saealib.initializer
+
+.. autoclass:: Initializer
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Initializer.__init__
+   ~Initializer.branch
+   ~Initializer.check_problem
+   ~Initializer.initial_candidates
+   ~Initializer.set_params
+   ~Initializer.solve
+   ~Initializer.take
+   ~Initializer.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.initializer.Initializer.__init__
+
+
+.. automethod:: saealib.initializer.Initializer.branch
+
+
+.. automethod:: saealib.initializer.Initializer.check_problem
+
+
+.. automethod:: saealib.initializer.Initializer.initial_candidates
+
+
+.. automethod:: saealib.initializer.Initializer.set_params
+
+
+.. automethod:: saealib.initializer.Initializer.solve
+
+
+.. automethod:: saealib.initializer.Initializer.take
+
+
+.. automethod:: saealib.initializer.Initializer.with_transform
+
+
+

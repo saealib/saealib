@@ -1,0 +1,35 @@
+﻿saealib.surrogate.accuracy\_evaluator.KFold
+===========================================
+
+.. currentmodule:: saealib.surrogate.accuracy_evaluator
+
+.. autoclass:: KFold
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~KFold.__init__
+   ~KFold.evaluate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.KFold.__init__
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.KFold.evaluate
+
+
+

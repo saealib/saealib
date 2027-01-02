@@ -1,0 +1,59 @@
+﻿saealib.evaluation\_planner.TopK
+================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autoclass:: TopK
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~TopK.__init__
+   ~TopK.branch
+   ~TopK.check_problem
+   ~TopK.plan
+   ~TopK.set_params
+   ~TopK.solve
+   ~TopK.take
+   ~TopK.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluation_planner.TopK.__init__
+
+
+.. automethod:: saealib.evaluation_planner.TopK.branch
+
+
+.. automethod:: saealib.evaluation_planner.TopK.check_problem
+
+
+.. automethod:: saealib.evaluation_planner.TopK.plan
+
+
+.. automethod:: saealib.evaluation_planner.TopK.set_params
+
+
+.. automethod:: saealib.evaluation_planner.TopK.solve
+
+
+.. automethod:: saealib.evaluation_planner.TopK.take
+
+
+.. automethod:: saealib.evaluation_planner.TopK.with_transform
+
+
+

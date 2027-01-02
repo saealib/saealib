@@ -1,0 +1,59 @@
+﻿saealib.evaluation\_planner.Fidelity
+====================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autoclass:: Fidelity
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Fidelity.__init__
+   ~Fidelity.branch
+   ~Fidelity.check_problem
+   ~Fidelity.plan
+   ~Fidelity.set_params
+   ~Fidelity.solve
+   ~Fidelity.take
+   ~Fidelity.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.__init__
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.branch
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.check_problem
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.plan
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.set_params
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.solve
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.take
+
+
+.. automethod:: saealib.evaluation_planner.Fidelity.with_transform
+
+
+

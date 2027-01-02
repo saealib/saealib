@@ -1,0 +1,59 @@
+﻿saealib.survivor\_selection.SurvivorSelection
+=============================================
+
+.. currentmodule:: saealib.survivor_selection
+
+.. autoclass:: SurvivorSelection
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SurvivorSelection.__init__
+   ~SurvivorSelection.branch
+   ~SurvivorSelection.check_problem
+   ~SurvivorSelection.select
+   ~SurvivorSelection.set_params
+   ~SurvivorSelection.solve
+   ~SurvivorSelection.take
+   ~SurvivorSelection.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.__init__
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.branch
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.check_problem
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.select
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.set_params
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.solve
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.take
+
+
+.. automethod:: saealib.survivor_selection.SurvivorSelection.with_transform
+
+
+

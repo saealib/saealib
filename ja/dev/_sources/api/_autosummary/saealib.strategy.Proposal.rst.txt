@@ -1,0 +1,31 @@
+﻿saealib.strategy.Proposal
+=========================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: Proposal
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Proposal.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.Proposal.__init__
+
+
+

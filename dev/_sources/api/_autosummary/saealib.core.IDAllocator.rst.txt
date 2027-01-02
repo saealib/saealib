@@ -1,0 +1,39 @@
+﻿saealib.core.IDAllocator
+========================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: IDAllocator
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~IDAllocator.__init__
+   ~IDAllocator.allocate
+   ~IDAllocator.reserve
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.IDAllocator.__init__
+
+
+.. automethod:: saealib.core.IDAllocator.allocate
+
+
+.. automethod:: saealib.core.IDAllocator.reserve
+
+
+

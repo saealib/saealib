@@ -1,0 +1,75 @@
+﻿saealib.mutation.Deap
+=====================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Deap
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Deap.__init__
+   ~Deap.branch
+   ~Deap.check_problem
+   ~Deap.mutate
+   ~Deap.mutate_batch
+   ~Deap.post_mutation
+   ~Deap.post_mutation_batch
+   ~Deap.set_params
+   ~Deap.solve
+   ~Deap.take
+   ~Deap.with_post
+   ~Deap.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Deap.__init__
+
+
+.. automethod:: saealib.mutation.Deap.branch
+
+
+.. automethod:: saealib.mutation.Deap.check_problem
+
+
+.. automethod:: saealib.mutation.Deap.mutate
+
+
+.. automethod:: saealib.mutation.Deap.mutate_batch
+
+
+.. automethod:: saealib.mutation.Deap.post_mutation
+
+
+.. automethod:: saealib.mutation.Deap.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Deap.set_params
+
+
+.. automethod:: saealib.mutation.Deap.solve
+
+
+.. automethod:: saealib.mutation.Deap.take
+
+
+.. automethod:: saealib.mutation.Deap.with_post
+
+
+.. automethod:: saealib.mutation.Deap.with_transform
+
+
+

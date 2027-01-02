@@ -1,0 +1,63 @@
+﻿saealib.acquisition.Composite
+=============================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: Composite
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Composite.__init__
+   ~Composite.branch
+   ~Composite.check_problem
+   ~Composite.evaluate
+   ~Composite.prepare
+   ~Composite.set_params
+   ~Composite.solve
+   ~Composite.take
+   ~Composite.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.Composite.__init__
+
+
+.. automethod:: saealib.acquisition.Composite.branch
+
+
+.. automethod:: saealib.acquisition.Composite.check_problem
+
+
+.. automethod:: saealib.acquisition.Composite.evaluate
+
+
+.. automethod:: saealib.acquisition.Composite.prepare
+
+
+.. automethod:: saealib.acquisition.Composite.set_params
+
+
+.. automethod:: saealib.acquisition.Composite.solve
+
+
+.. automethod:: saealib.acquisition.Composite.take
+
+
+.. automethod:: saealib.acquisition.Composite.with_transform
+
+
+

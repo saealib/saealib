@@ -1,0 +1,63 @@
+﻿saealib.strategy.GenerationBased
+================================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: GenerationBased
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~GenerationBased.__init__
+   ~GenerationBased.apply_results
+   ~GenerationBased.branch
+   ~GenerationBased.check_problem
+   ~GenerationBased.propose
+   ~GenerationBased.set_params
+   ~GenerationBased.solve
+   ~GenerationBased.take
+   ~GenerationBased.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.GenerationBased.__init__
+
+
+.. automethod:: saealib.strategy.GenerationBased.apply_results
+
+
+.. automethod:: saealib.strategy.GenerationBased.branch
+
+
+.. automethod:: saealib.strategy.GenerationBased.check_problem
+
+
+.. automethod:: saealib.strategy.GenerationBased.propose
+
+
+.. automethod:: saealib.strategy.GenerationBased.set_params
+
+
+.. automethod:: saealib.strategy.GenerationBased.solve
+
+
+.. automethod:: saealib.strategy.GenerationBased.take
+
+
+.. automethod:: saealib.strategy.GenerationBased.with_transform
+
+
+

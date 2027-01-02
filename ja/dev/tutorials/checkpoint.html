@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>再現性とチェックポイント &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -573,22 +611,7 @@
 <p>使用するコンポーネントを指定して<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作り、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>に渡します。
 シードは実行に属します。直列評価、決定的な目的関数、時間に依存しない終了条件を使う場合、同じ構成のオプティマイザーから同じシードで作った2つのruntimeは、同じ環境で同一の結果を返します。非同期の実行を含む条件の全体は<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">GaussianKernel</span><span class="p">,</span>
-    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
-    <span class="n">MeanPrediction</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">RBFSurrogate</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">expensive_func</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -598,7 +621,7 @@
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">10</span>
 <span class="n">SEED</span> <span class="o">=</span> <span class="mi">0</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="n">expensive_func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -609,26 +632,26 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build_optimizer</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">):</span>
-    <span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-        <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-        <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-        <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-        <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+    <span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+        <span class="n">crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+        <span class="n">mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+        <span class="n">parent_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+        <span class="n">survivor_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
     <span class="p">)</span>
-    <span class="n">manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
-    <span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span>
+    <span class="n">manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Local</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()))</span>
+    <span class="n">strategy</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span>
         <span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
         <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
         <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">manager</span><span class="p">,</span>
-        <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+        <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">(),</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
         <span class="n">problem</span><span class="p">,</span>
         <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
-        <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span>
+        <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span>
             <span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span>
         <span class="p">),</span>
-        <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">),</span>
+        <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="n">max_fe_value</span><span class="p">),</span>
     <span class="p">)</span>
 
 
@@ -643,8 +666,8 @@
 <span class="nb">print</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">result1</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">x</span><span class="p">),</span> <span class="n">result1</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">result2</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>再現性を保つには、実行ごとに同じ構成で<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を作り直し、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>に渡します。ラップしたpymooエンジンに設定した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は、実行内では効果がありません。<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>/<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>のコンストラクタの<code class="docutils literal notranslate"><span class="pre">rng</span></code>は、<a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>で説明する直接呼び出しでだけ使われます。
-<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>はacquisition関数を受け取らないため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>または戦略の<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>引数として別に渡します。</p>
+<p>再現性を保つには、実行ごとに同じ構成で<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>を作り直し、同じシードを<code class="docutils literal notranslate"><span class="pre">create_runtime</span></code>に渡します。ラップしたpymooエンジンに設定した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は、実行内では効果がありません。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code>のコンストラクタの<code class="docutils literal notranslate"><span class="pre">rng</span></code>は、<a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>で説明する直接呼び出しでだけ使われます。
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code>はacquisition関数を受け取らないため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>または戦略の<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>引数として別に渡します。</p>
 </section>
 <section id="id3">
 <h2>このバージョンのチェックポイント対応<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
@@ -652,14 +675,14 @@
 <code class="docutils literal notranslate"><span class="pre">CheckpointCallback</span></code>は互換性のために公開されていますが、構築すると<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。また<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>には<code class="docutils literal notranslate"><span class="pre">save</span></code>や<code class="docutils literal notranslate"><span class="pre">load</span></code>メソッドがありません。
 <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>にも<code class="docutils literal notranslate"><span class="pre">run_from</span></code>や<code class="docutils literal notranslate"><span class="pre">checkpoint_path</span></code>引数はありません。</p>
 <p>同じ構成で実験を再実行するには、同じコンポーネント設定で<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作り直し、上記のように同じシードで新しいruntimeを作ります。
-実行中に記録した<code class="docutils literal notranslate"><span class="pre">Result.history_series()</span></code>やHistoryチャンネルは完了した実行の解析に利用できますが、再開用の形式ではありません。</p>
+実行中に記録した<code class="docutils literal notranslate"><span class="pre">Result.history_series()</span></code>やHistoryテーブルは完了した実行の解析に利用できますが、再開用の形式ではありません。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationState</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.core.OptimizationState.html#saealib.core.OptimizationState" title="saealib.core.OptimizationState"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.OptimizationState</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Result.html#saealib.Result" title="saealib.Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Result</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback" title="saealib.CheckpointCallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CheckpointCallback</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>

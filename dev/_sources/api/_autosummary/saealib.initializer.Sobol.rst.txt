@@ -1,0 +1,59 @@
+﻿saealib.initializer.Sobol
+=========================
+
+.. currentmodule:: saealib.initializer
+
+.. autoclass:: Sobol
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Sobol.__init__
+   ~Sobol.branch
+   ~Sobol.check_problem
+   ~Sobol.initial_candidates
+   ~Sobol.set_params
+   ~Sobol.solve
+   ~Sobol.take
+   ~Sobol.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.initializer.Sobol.__init__
+
+
+.. automethod:: saealib.initializer.Sobol.branch
+
+
+.. automethod:: saealib.initializer.Sobol.check_problem
+
+
+.. automethod:: saealib.initializer.Sobol.initial_candidates
+
+
+.. automethod:: saealib.initializer.Sobol.set_params
+
+
+.. automethod:: saealib.initializer.Sobol.solve
+
+
+.. automethod:: saealib.initializer.Sobol.take
+
+
+.. automethod:: saealib.initializer.Sobol.with_transform
+
+
+

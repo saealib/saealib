@@ -1,0 +1,31 @@
+﻿saealib.diagnostics.DiagnosticCodeDescriptor
+============================================
+
+.. currentmodule:: saealib.diagnostics
+
+.. autoclass:: DiagnosticCodeDescriptor
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DiagnosticCodeDescriptor.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.diagnostics.DiagnosticCodeDescriptor.__init__
+
+
+

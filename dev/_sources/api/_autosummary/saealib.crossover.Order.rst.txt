@@ -1,0 +1,79 @@
+﻿saealib.crossover.Order
+=======================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: Order
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Order.__init__
+   ~Order.apply
+   ~Order.branch
+   ~Order.check_problem
+   ~Order.crossover
+   ~Order.crossover_batch
+   ~Order.post_crossover
+   ~Order.post_crossover_batch
+   ~Order.set_params
+   ~Order.solve
+   ~Order.take
+   ~Order.with_post
+   ~Order.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.Order.__init__
+
+
+.. automethod:: saealib.crossover.Order.apply
+
+
+.. automethod:: saealib.crossover.Order.branch
+
+
+.. automethod:: saealib.crossover.Order.check_problem
+
+
+.. automethod:: saealib.crossover.Order.crossover
+
+
+.. automethod:: saealib.crossover.Order.crossover_batch
+
+
+.. automethod:: saealib.crossover.Order.post_crossover
+
+
+.. automethod:: saealib.crossover.Order.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.Order.set_params
+
+
+.. automethod:: saealib.crossover.Order.solve
+
+
+.. automethod:: saealib.crossover.Order.take
+
+
+.. automethod:: saealib.crossover.Order.with_post
+
+
+.. automethod:: saealib.crossover.Order.with_transform
+
+
+

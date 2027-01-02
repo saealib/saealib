@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.Matern
+====================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: Matern
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Matern.__init__
+   ~Matern.evaluate
+   ~Matern.pairwise
+   ~Matern.resolve
+   ~Matern.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Matern.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Matern.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Matern.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Matern.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Matern.validate
+
+
+

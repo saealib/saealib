@@ -1,0 +1,35 @@
+﻿saealib.core.ValidationService
+==============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ValidationService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ValidationService.__init__
+   ~ValidationService.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ValidationService.__init__
+
+
+.. automethod:: saealib.core.ValidationService.validate
+
+
+

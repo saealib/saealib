@@ -17,7 +17,7 @@
 
    ~SurrogatePrediction.__init__
    ~SurrogatePrediction.objective
-   ~SurrogatePrediction.select_channel
+   ~SurrogatePrediction.select_quantity
 
 
 
@@ -33,7 +33,7 @@
 .. automethod:: saealib.SurrogatePrediction.objective
 
 
-.. automethod:: saealib.SurrogatePrediction.select_channel
+.. automethod:: saealib.SurrogatePrediction.select_quantity
 
 
 

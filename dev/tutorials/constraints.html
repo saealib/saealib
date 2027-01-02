@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constrained Optimization &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Constrained Optimization &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -595,11 +633,11 @@ On a constrained problem the default surrogate learns the objective and all cons
 <section id="define-constraints">
 <h2>Define constraints<a class="headerlink" href="#define-constraints" title="Link to this heading">#</a></h2>
 <p>A constraint is defined with <code class="docutils literal notranslate"><span class="pre">InequalityConstraint(func,</span> <span class="pre">threshold=0.0)</span></code> and passed to <code class="docutils literal notranslate"><span class="pre">Problem</span></code>’s <code class="docutils literal notranslate"><span class="pre">constraints</span></code> argument.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">InequalityConstraint</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">constraint</span> <span class="o">=</span> <span class="n">InequalityConstraint</span><span class="p">(</span><span class="n">g1</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+<span class="n">constraint</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="n">g1</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="n">expensive_func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -609,22 +647,21 @@ On a constrained problem the default surrogate learns the objective and all cons
     <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">constraint</span><span class="p">],</span>
 <span class="p">)</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">constraint</span><span class="o">.</span><span class="n">violation</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">))</span>  <span class="c1"># 0.0 means the constraint is satisfied</span>
 </pre></div>
 </div>
 <p>To impose a constraint of the form <code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&gt;=</span> <span class="pre">threshold</span></code>, pass <code class="docutils literal notranslate"><span class="pre">func</span></code> with its sign flipped.</p>
 <p>For an equality constraint <code class="docutils literal notranslate"><span class="pre">h(x)</span> <span class="pre">=</span> <span class="pre">0</span></code>, use <code class="docutils literal notranslate"><span class="pre">EqualityConstraint(func,</span> <span class="pre">tolerance=1e-4)</span></code> instead of combining two sign-flipped <code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>s; 1e-4 is the default equality tolerance, matching CEC 2006 and pymoo.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">EqualityConstraint</span>
-
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">h1</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="c1"># require the sum of the design variables to be exactly 1</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
 
 
-<span class="n">equality</span> <span class="o">=</span> <span class="n">EqualityConstraint</span><span class="p">(</span><span class="n">h1</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">)</span>
+<span class="n">equality</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">EqualityConstraint</span><span class="p">(</span><span class="n">h1</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> treats solutions satisfying <code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code> as feasible.</p>
@@ -646,9 +683,9 @@ On a constrained problem the default surrogate learns the objective and all cons
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">result.feasible</span></code> tells whether the solutions in <code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code> satisfy every constraint; when it is <code class="docutils literal notranslate"><span class="pre">False</span></code>, they are the evaluated solutions with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code>.
-The same decision drives <code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>, the history’s <code class="docutils literal notranslate"><span class="pre">best_f</span></code> and <code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>, training-set labels, and the Pareto archive.
+The same decision applies to <code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code>, the history’s <code class="docutils literal notranslate"><span class="pre">best_f</span></code> and <code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>, training-set labels, and the Pareto archive.
 It therefore does not depend on how violations are aggregated into <code class="docutils literal notranslate"><span class="pre">cv</span></code> or on any ε relaxation used during search.
-With <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> and <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, the final population may contain predicted rows with placeholder <code class="docutils literal notranslate"><span class="pre">g=0</span></code>, depending on the algorithm’s <code class="docutils literal notranslate"><span class="pre">tell()</span></code> implementation; for example, GA can retain them.
+With <code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code> and <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, the final population may contain predicted rows with placeholder <code class="docutils literal notranslate"><span class="pre">g=0</span></code>, depending on the algorithm’s <code class="docutils literal notranslate"><span class="pre">tell()</span></code> implementation; for example, GA can retain them.
 The <code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code> and <code class="docutils literal notranslate"><span class="pre">min_cv</span></code> in History’s <code class="docutils literal notranslate"><span class="pre">summary</span></code> are computed only over the rows of <code class="docutils literal notranslate"><span class="pre">state.population</span></code> that were truly evaluated, so these rows are not counted; both are NaN when no row has been truly evaluated.
 True evaluation values remain in the archive.
 The default criterion of <code class="docutils literal notranslate"><span class="pre">result.best()</span></code> and <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> uses that decision as well: feasible solutions come first and are then filtered by Pareto dominance.
@@ -659,7 +696,7 @@ A supplied criterion keeps its own constraint rule and ranks the rows with the s
 <h2>Customize violation aggregation and repair<a class="headerlink" href="#customize-violation-aggregation-and-repair" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Problem</span></code> evaluates constraints and decides feasibility from their definitions. It does not aggregate violations or correct objective values.
 The optimizer turns the raw per-constraint violations into <code class="docutils literal notranslate"><span class="pre">cv</span></code> and orders infeasible solutions with it; <code class="docutils literal notranslate"><span class="pre">cv</span></code> does not decide feasibility.</p>
-<p>Pass an aggregation function or a <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> to <code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">violation_aggregator=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">violation_aggregator=...)</span></code>, or <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">violation_aggregator=...)</span></code>.
+<p>Pass an aggregation function or a <code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code> to <code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">violation_aggregator=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">violation_aggregator=...)</span></code>, or <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">violation_aggregator=...)</span></code>.
 The default sums the per-constraint violations.
 The function is always called with all three arguments <code class="docutils literal notranslate"><span class="pre">f(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>:</p>
 <ul class="simple">
@@ -669,8 +706,8 @@ The function is always called with all three arguments <code class="docutils lit
 </ul>
 <p>Return one non-negative value per row; positive infinity is allowed, while NaN, negative values, and a wrong shape are refused.
 The aggregation contract is <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code> if and only if every violation is zero, and its only role is ordering infeasible solutions.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">InequalityConstraint</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="n">LB</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span>
@@ -681,9 +718,9 @@ The aggregation contract is <code class="docutils literal notranslate"><span cla
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">constraint</span> <span class="o">=</span> <span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+<span class="n">constraint</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="n">expensive_func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -699,7 +736,7 @@ The aggregation contract is <code class="docutils literal notranslate"><span cla
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">violations</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
@@ -707,11 +744,11 @@ The aggregation contract is <code class="docutils literal notranslate"><span cla
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>For reusable components, subclass <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> and implement <code class="docutils literal notranslate"><span class="pre">aggregate(self,</span> <span class="pre">violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>.
+<p>For reusable components, subclass <code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code> and implement <code class="docutils literal notranslate"><span class="pre">aggregate(self,</span> <span class="pre">violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>.
 Replacing an aggregator or changing its parameters at a commit point recomputes <code class="docutils literal notranslate"><span class="pre">cv</span></code> from stored <code class="docutils literal notranslate"><span class="pre">g</span></code> without running evaluations and rolls back on failure.
 See <a class="reference internal" href="../concepts/problem_and_ranking/constraints.html"><span class="std std-doc">Constraints and violation aggregation</span></a> for the full contract and the former epsilon aggregation written as a function of raw <code class="docutils literal notranslate"><span class="pre">g</span></code>.</p>
-<p>Repair uses the same optimizer-owned pattern: <code class="docutils literal notranslate"><span class="pre">repair=</span></code> takes one <code class="docutils literal notranslate"><span class="pre">Repair</span></code> or a sequence of parts, applies them in order, and then always clips to the bounds and rounds integer and categorical variables.
-Built-in parts are <code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>, <code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>, and <code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code>.</p>
+<p>Repair uses the same optimizer-owned pattern: <code class="docutils literal notranslate"><span class="pre">repair=</span></code> takes one <code class="docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code> or a sequence of parts, applies them in order, and then always clips to the bounds and rounds integer and categorical variables.
+Built-in parts are <code class="docutils literal notranslate"><span class="pre">sl.repair.BoundReflect</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.repair.BoundReinit</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.repair.Gradient(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Part</p></th>
@@ -719,37 +756,37 @@ Built-in parts are <code class="docutils literal notranslate"><span class="pre">
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.repair.BoundReflect</span></code></p></td>
 <td><p>Reflects out-of-bounds values back into the bounds</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.repair.BoundReinit</span></code></p></td>
 <td><p>Draws out-of-bounds values uniformly inside the bounds with <code class="docutils literal notranslate"><span class="pre">self.rng</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.repair.Gradient</span></code></p></td>
 <td><p>Moves a violated solution toward feasibility using constraint gradients</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundReflect</span><span class="p">,</span> <span class="n">GradientRepair</span><span class="p">,</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="n">repair</span><span class="o">=</span><span class="p">[</span><span class="n">BoundReflect</span><span class="p">(),</span> <span class="n">GradientRepair</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">2</span><span class="p">)],</span>
+    <span class="n">repair</span><span class="o">=</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">repair</span><span class="o">.</span><span class="n">BoundReflect</span><span class="p">(),</span> <span class="n">sl</span><span class="o">.</span><span class="n">repair</span><span class="o">.</span><span class="n">Gradient</span><span class="p">(</span><span class="n">max_iter</span><span class="o">=</span><span class="mi">2</span><span class="p">)],</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> refuses an integer-only problem at preparation and on direct repair calls because its finite differences need fractional perturbations; mixed continuous-plus-integer problems keep working and round their integer variables after repair. Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation and keep their default behavior.
-For a moving search-side relaxation, keep using <code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code> on the comparator rule with <code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>; that relaxation changes neither reported feasibility nor the violation aggregator.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.repair.Gradient</span></code> refuses an integer-only problem at preparation and on direct repair calls because its finite differences need fractional perturbations; mixed continuous-plus-integer problems keep working and round their integer variables after repair. Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation and keep their default behavior.
+For a moving search-side relaxation, keep using <code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)</span></code> on the comparator rule with <code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code>; that relaxation changes neither reported feasibility nor the violation aggregator.</p>
 </section>
 <section id="related-concepts-and-reference">
 <h2>Related concepts and reference<a class="headerlink" href="#related-concepts-and-reference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint" title="saealib.InequalityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.InequalityConstraint</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint" title="saealib.EqualityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EqualityConstraint</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Problem.html#saealib.Problem" title="saealib.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Problem</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ViolationAggregator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.Repair.html#saealib.Repair" title="saealib.Repair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Repair</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.BoundReflect.html#saealib.BoundReflect" title="saealib.BoundReflect"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundReflect</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.BoundReinit.html#saealib.BoundReinit" title="saealib.BoundReinit"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundReinit</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.GradientRepair.html#saealib.GradientRepair" title="saealib.GradientRepair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GradientRepair</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">sl.repair.BoundReflect</span></code> / <code class="xref py py-class docutils literal notranslate"><span class="pre">sl.repair.BoundReinit</span></code> / <a class="reference internal" href="../api/_autosummary/saealib.repair.Gradient.html#saealib.repair.Gradient" title="saealib.repair.Gradient"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.repair.Gradient</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 </ul>
 </section>

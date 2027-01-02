@@ -1,0 +1,59 @@
+﻿saealib.survivor\_selection.Truncation
+======================================
+
+.. currentmodule:: saealib.survivor_selection
+
+.. autoclass:: Truncation
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Truncation.__init__
+   ~Truncation.branch
+   ~Truncation.check_problem
+   ~Truncation.select
+   ~Truncation.set_params
+   ~Truncation.solve
+   ~Truncation.take
+   ~Truncation.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.survivor_selection.Truncation.__init__
+
+
+.. automethod:: saealib.survivor_selection.Truncation.branch
+
+
+.. automethod:: saealib.survivor_selection.Truncation.check_problem
+
+
+.. automethod:: saealib.survivor_selection.Truncation.select
+
+
+.. automethod:: saealib.survivor_selection.Truncation.set_params
+
+
+.. automethod:: saealib.survivor_selection.Truncation.solve
+
+
+.. automethod:: saealib.survivor_selection.Truncation.take
+
+
+.. automethod:: saealib.survivor_selection.Truncation.with_transform
+
+
+

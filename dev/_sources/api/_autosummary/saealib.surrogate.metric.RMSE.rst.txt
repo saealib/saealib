@@ -1,0 +1,35 @@
+﻿saealib.surrogate.metric.RMSE
+=============================
+
+.. currentmodule:: saealib.surrogate.metric
+
+.. autoclass:: RMSE
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RMSE.__init__
+   ~RMSE.compute
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.metric.RMSE.__init__
+
+
+.. automethod:: saealib.surrogate.metric.RMSE.compute
+
+
+

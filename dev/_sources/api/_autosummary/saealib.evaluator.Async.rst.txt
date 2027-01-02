@@ -1,0 +1,79 @@
+﻿saealib.evaluator.Async
+=======================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: Async
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Async.__init__
+   ~Async.acknowledge
+   ~Async.can_reattach
+   ~Async.cancel
+   ~Async.close
+   ~Async.collect
+   ~Async.detach
+   ~Async.evaluate_batch
+   ~Async.evaluate_request
+   ~Async.has_partial_lifecycle_override
+   ~Async.reattach
+   ~Async.submit
+   ~Async.supports_batch_rollback
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.Async.__init__
+
+
+.. automethod:: saealib.evaluator.Async.acknowledge
+
+
+.. automethod:: saealib.evaluator.Async.can_reattach
+
+
+.. automethod:: saealib.evaluator.Async.cancel
+
+
+.. automethod:: saealib.evaluator.Async.close
+
+
+.. automethod:: saealib.evaluator.Async.collect
+
+
+.. automethod:: saealib.evaluator.Async.detach
+
+
+.. automethod:: saealib.evaluator.Async.evaluate_batch
+
+
+.. automethod:: saealib.evaluator.Async.evaluate_request
+
+
+.. automethod:: saealib.evaluator.Async.has_partial_lifecycle_override
+
+
+.. automethod:: saealib.evaluator.Async.reattach
+
+
+.. automethod:: saealib.evaluator.Async.submit
+
+
+.. automethod:: saealib.evaluator.Async.supports_batch_rollback
+
+
+

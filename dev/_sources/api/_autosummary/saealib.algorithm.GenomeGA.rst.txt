@@ -1,0 +1,67 @@
+﻿saealib.algorithm.GenomeGA
+==========================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: GenomeGA
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~GenomeGA.__init__
+   ~GenomeGA.ask
+   ~GenomeGA.branch
+   ~GenomeGA.check_problem
+   ~GenomeGA.repair_candidate
+   ~GenomeGA.set_params
+   ~GenomeGA.solve
+   ~GenomeGA.take
+   ~GenomeGA.tell
+   ~GenomeGA.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.GenomeGA.__init__
+
+
+.. automethod:: saealib.algorithm.GenomeGA.ask
+
+
+.. automethod:: saealib.algorithm.GenomeGA.branch
+
+
+.. automethod:: saealib.algorithm.GenomeGA.check_problem
+
+
+.. automethod:: saealib.algorithm.GenomeGA.repair_candidate
+
+
+.. automethod:: saealib.algorithm.GenomeGA.set_params
+
+
+.. automethod:: saealib.algorithm.GenomeGA.solve
+
+
+.. automethod:: saealib.algorithm.GenomeGA.take
+
+
+.. automethod:: saealib.algorithm.GenomeGA.tell
+
+
+.. automethod:: saealib.algorithm.GenomeGA.with_transform
+
+
+

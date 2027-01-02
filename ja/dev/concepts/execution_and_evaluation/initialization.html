@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,11 +630,11 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="initializer">
 <h1>Initializer<a class="headerlink" href="#initializer" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>実行の開始時に、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は初期候補行の提案を<code class="docutils literal notranslate"><span class="pre">Initializer</span></code>へ委譲します。
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>実行の開始時に、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は初期候補行の<a class="reference internal" href="../../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>を<code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code>へ委譲します。
 サンプリング方法を変える場合は、<code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">initializer=...)</span></code>に別のInitializerを渡します。</p>
 <section id="id1">
 <h2>Initializerの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code>の実装境界は次のとおりです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code>の実装境界は次のとおりです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">initial_candidates</span><span class="p">(</span>
     <span class="n">population</span><span class="p">,</span>
     <span class="n">archive</span><span class="p">,</span>
@@ -607,7 +645,7 @@
 </div>
 <p>Initializerは候補行を返すだけです。評価や評価回数の計上は行いません。Runtimeがステップ0で目的値を持たない行を修復し、1つの計画で評価します。その後、解決済みの比較器でArchiveを順位付けして、その先頭を初期Populationとして保持します。
 <code class="docutils literal notranslate"><span class="pre">limit</span></code>はステップがハード評価予算に追加できる行数、ハード予算がなければ<code class="docutils literal notranslate"><span class="pre">None</span></code>です。組み込みInitializerは最大<code class="docutils literal notranslate"><span class="pre">min(n_init_archive,</span> <span class="pre">limit)</span></code>件の候補を生成します。
-戦略のプランナーが<code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation(k)</span></code>なら、初期候補も1件につき<code class="docutils literal notranslate"><span class="pre">k</span></code>回評価します。このとき<code class="docutils literal notranslate"><span class="pre">limit</span></code>は予算を<code class="docutils literal notranslate"><span class="pre">k</span></code>で割った値になり、<code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">*</span> <span class="pre">n_init_population</span></code>に満たないハード予算は実行の開始前にエラーになります。</p>
+戦略のプランナーが<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Repeated(k)</span></code>なら、初期候補も1件につき<code class="docutils literal notranslate"><span class="pre">k</span></code>回評価します。このとき<code class="docutils literal notranslate"><span class="pre">limit</span></code>は予算を<code class="docutils literal notranslate"><span class="pre">k</span></code>で割った値になり、<code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">*</span> <span class="pre">n_init_population</span></code>に満たないハード予算は実行の開始前にエラーになります。</p>
 <p>コンポーネントはステップ0のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>として読みます。</p>
 </section>
 <section id="id2">
@@ -619,27 +657,27 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Problem.space.sample()</span></code>でGenomeを生成し検証する</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Genome</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Problem.space.sample()</span></code>で<a class="reference internal" href="../../glossary.html#term-genome"><span class="xref std std-term">Genome</span></a>を生成し検証する</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.LHS</span></code></p></td>
 <td><p>ベクトル<code class="docutils literal notranslate"><span class="pre">x</span></code>形式で<code class="docutils literal notranslate"><span class="pre">scipy.stats.qmc.LatinHypercube</span></code>を使う</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">RandomInitializer</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Random</span></code></p></td>
 <td><p>ベクトル<code class="docutils literal notranslate"><span class="pre">x</span></code>形式で<code class="docutils literal notranslate"><span class="pre">rng.uniform</span></code>を使う</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SobolInitializer</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Sobol</span></code></p></td>
 <td><p>ベクトル<code class="docutils literal notranslate"><span class="pre">x</span></code>形式で<code class="docutils literal notranslate"><span class="pre">scipy.stats.qmc.Sobol(scramble=True)</span></code>を使う</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>4クラスともコンストラクタ<code class="docutils literal notranslate"><span class="pre">(n_init_archive,</span> <span class="pre">n_init_population,</span> <span class="pre">seed=None)</span></code>を共有します。
-ベクトル用の3クラスは境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると、最初の評価前に<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code>が有限の境界を必要とするのは、空間の<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自の初期化子を使ってください。
-ベクトル用Initializerは候補をPopulationの<code class="docutils literal notranslate"><span class="pre">x</span></code>列に書き込み、<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code>は問題の<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>を通じて<code class="docutils literal notranslate"><span class="pre">genome</span></code>に書き込みます。
+ベクトル用の3クラスは境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると、最初の評価前に<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">sl.initializer.Genome</span></code>が有限の境界を必要とするのは、空間の<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自の初期化子を使ってください。
+ベクトル用Initializerは候補をPopulationの<code class="docutils literal notranslate"><span class="pre">x</span></code>列に書き込み、<code class="docutils literal notranslate"><span class="pre">sl.initializer.Genome</span></code>は問題の<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>を通じて<code class="docutils literal notranslate"><span class="pre">genome</span></code>に書き込みます。
 ランキング後のArchiveとPopulationのサイズはRuntimeが適用し、上位候補を残すために<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>を使います。
 小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>に届くまで初期Populationを埋めます。
-<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>と<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>は初期化ステップの数だけを決めます。それ以降の世代はアルゴリズム自身の実行中パラメータ<code class="docutils literal notranslate"><span class="pre">population_size</span></code>（<code class="docutils literal notranslate"><span class="pre">GA</span></code>では省略可能な正の整数で、<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ParameterSchedule</span></code>で変更できます）に従うため、初期の行数と実行中の大きさは別々に設定できます。</p>
+<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>と<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>は初期化ステップの数だけを決めます。それ以降の世代はアルゴリズム自身の実行中パラメータ<code class="docutils literal notranslate"><span class="pre">population_size</span></code>（<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>では省略可能な正の整数で、<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">sl.controller.ParameterSchedule</span></code>で変更できます）に従うため、初期の行数と実行中の大きさは別々に設定できます。</p>
 </section>
 <section id="runtime">
 <h2>Runtimeによる初期行の扱い<a class="headerlink" href="#runtime" title="Link to this heading">#</a></h2>
@@ -678,13 +716,13 @@
 </section>
 <section id="id3">
 <h2>独自Initializerの実装方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>独自のサンプリング方式を追加する場合は、<code class="docutils literal notranslate"><span class="pre">Initializer</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を実装します。
+<p>独自のサンプリング方式を追加する場合は、<code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">initial_candidates()</span></code>を実装します。
 引数の<code class="docutils literal notranslate"><span class="pre">population</span></code>と同じスキーマの<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返します。例えば<code class="docutils literal notranslate"><span class="pre">population.empty_like(capacity=...)</span></code>を作り、<code class="docutils literal notranslate"><span class="pre">extend({&quot;x&quot;:</span> <span class="pre">rows})</span></code>します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Initializer</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">StoredSolutions</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">StoredSolutions</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">Initializer</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Start a run from stored decision vectors.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -699,10 +737,10 @@
 </div>
 <p>評価済みの解を再利用するには、目的値を<code class="docutils literal notranslate"><span class="pre">f</span></code>として渡します。制約付き問題では、生の制約値も<code class="docutils literal notranslate"><span class="pre">g</span></code>として渡します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Initializer</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">EvaluatedSolutions</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">EvaluatedSolutions</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">Initializer</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Start a run from solutions with known values.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -724,9 +762,9 @@
 <p>初期評価の開始と終了は<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>の<code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code>と<code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code>で観測できます。
 ベクトルでないGenomeを<code class="docutils literal notranslate"><span class="pre">x</span></code>配列へ変換せず、初期提案を通じて候補IDとGenomeを保ちます。</p>
 <p>Initializerは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタで選択します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span> <span class="o">*</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">x</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -734,10 +772,10 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -745,21 +783,21 @@
 <section id="id4">
 <h2>関連コンポーネント<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：各ステップ後に公開される状態</p></li>
-<li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>：<code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>のコレクション</p></li>
-<li><p><a class="reference internal" href="evaluation.html"><span class="std std-doc">Evaluator</span></a>：初期候補を評価します</p></li>
-<li><p><a class="reference internal" href="../observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>：<code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code>の観測</p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：初期Archiveを順位付けします</p></li>
+<li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：各ステップ後に<a class="reference internal" href="../../glossary.html#term-publication"><span class="xref std std-term">公開</span></a>される状態</p></li>
+<li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>：<code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>の<a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">コレクション</span></a></p></li>
+<li><p><a class="reference internal" href="evaluation.html"><span class="std std-doc">sl.evaluator.Evaluator</span></a>：初期候補を評価します</p></li>
+<li><p><a class="reference internal" href="../observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>：<code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code>の<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a></p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：初期Archiveを順位付けします</p></li>
 </ul>
 </section>
 <section id="id5">
 <h2>参照<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Initializer.html#saealib.Initializer" title="saealib.Initializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Initializer</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GenomeInitializer.html#saealib.GenomeInitializer" title="saealib.GenomeInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenomeInitializer</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LHSInitializer.html#saealib.LHSInitializer" title="saealib.LHSInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LHSInitializer</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RandomInitializer.html#saealib.RandomInitializer" title="saealib.RandomInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RandomInitializer</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SobolInitializer.html#saealib.SobolInitializer" title="saealib.SobolInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SobolInitializer</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.initializer.Genome.html#saealib.initializer.Genome" title="saealib.initializer.Genome"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.initializer.Genome</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.initializer.LHS.html#saealib.initializer.LHS" title="saealib.initializer.LHS"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.initializer.LHS</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.initializer.Random.html#saealib.initializer.Random" title="saealib.initializer.Random"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.initializer.Random</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.initializer.Sobol.html#saealib.initializer.Sobol" title="saealib.initializer.Sobol"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.initializer.Sobol</span></code></a></p></li>
 </ul>
 </section>
 </section>

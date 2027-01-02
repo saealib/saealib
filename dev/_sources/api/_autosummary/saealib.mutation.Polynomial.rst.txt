@@ -1,0 +1,75 @@
+﻿saealib.mutation.Polynomial
+===========================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Polynomial
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Polynomial.__init__
+   ~Polynomial.branch
+   ~Polynomial.check_problem
+   ~Polynomial.mutate
+   ~Polynomial.mutate_batch
+   ~Polynomial.post_mutation
+   ~Polynomial.post_mutation_batch
+   ~Polynomial.set_params
+   ~Polynomial.solve
+   ~Polynomial.take
+   ~Polynomial.with_post
+   ~Polynomial.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Polynomial.__init__
+
+
+.. automethod:: saealib.mutation.Polynomial.branch
+
+
+.. automethod:: saealib.mutation.Polynomial.check_problem
+
+
+.. automethod:: saealib.mutation.Polynomial.mutate
+
+
+.. automethod:: saealib.mutation.Polynomial.mutate_batch
+
+
+.. automethod:: saealib.mutation.Polynomial.post_mutation
+
+
+.. automethod:: saealib.mutation.Polynomial.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Polynomial.set_params
+
+
+.. automethod:: saealib.mutation.Polynomial.solve
+
+
+.. automethod:: saealib.mutation.Polynomial.take
+
+
+.. automethod:: saealib.mutation.Polynomial.with_post
+
+
+.. automethod:: saealib.mutation.Polynomial.with_transform
+
+
+

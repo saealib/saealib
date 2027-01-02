@@ -1,0 +1,6 @@
+﻿saealib.evaluation\_planner.aggregate\_replicates
+=================================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autofunction:: aggregate_replicates

@@ -1,0 +1,71 @@
+﻿saealib.acquisition.SMSEGO
+==========================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: SMSEGO
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SMSEGO.__init__
+   ~SMSEGO.branch
+   ~SMSEGO.check_problem
+   ~SMSEGO.compute_reference
+   ~SMSEGO.evaluate
+   ~SMSEGO.prepare
+   ~SMSEGO.score
+   ~SMSEGO.set_params
+   ~SMSEGO.solve
+   ~SMSEGO.take
+   ~SMSEGO.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.SMSEGO.__init__
+
+
+.. automethod:: saealib.acquisition.SMSEGO.branch
+
+
+.. automethod:: saealib.acquisition.SMSEGO.check_problem
+
+
+.. automethod:: saealib.acquisition.SMSEGO.compute_reference
+
+
+.. automethod:: saealib.acquisition.SMSEGO.evaluate
+
+
+.. automethod:: saealib.acquisition.SMSEGO.prepare
+
+
+.. automethod:: saealib.acquisition.SMSEGO.score
+
+
+.. automethod:: saealib.acquisition.SMSEGO.set_params
+
+
+.. automethod:: saealib.acquisition.SMSEGO.solve
+
+
+.. automethod:: saealib.acquisition.SMSEGO.take
+
+
+.. automethod:: saealib.acquisition.SMSEGO.with_transform
+
+
+

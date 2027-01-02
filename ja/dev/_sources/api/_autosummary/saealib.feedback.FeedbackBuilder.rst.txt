@@ -1,0 +1,59 @@
+﻿saealib.feedback.FeedbackBuilder
+================================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: FeedbackBuilder
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FeedbackBuilder.__init__
+   ~FeedbackBuilder.branch
+   ~FeedbackBuilder.build
+   ~FeedbackBuilder.check_problem
+   ~FeedbackBuilder.set_params
+   ~FeedbackBuilder.solve
+   ~FeedbackBuilder.take
+   ~FeedbackBuilder.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.__init__
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.branch
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.build
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.check_problem
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.set_params
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.solve
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.take
+
+
+.. automethod:: saealib.feedback.FeedbackBuilder.with_transform
+
+
+

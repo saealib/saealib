@@ -1,0 +1,63 @@
+﻿saealib.acquisition.Novelty
+===========================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: Novelty
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Novelty.__init__
+   ~Novelty.branch
+   ~Novelty.check_problem
+   ~Novelty.evaluate
+   ~Novelty.prepare
+   ~Novelty.set_params
+   ~Novelty.solve
+   ~Novelty.take
+   ~Novelty.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.Novelty.__init__
+
+
+.. automethod:: saealib.acquisition.Novelty.branch
+
+
+.. automethod:: saealib.acquisition.Novelty.check_problem
+
+
+.. automethod:: saealib.acquisition.Novelty.evaluate
+
+
+.. automethod:: saealib.acquisition.Novelty.prepare
+
+
+.. automethod:: saealib.acquisition.Novelty.set_params
+
+
+.. automethod:: saealib.acquisition.Novelty.solve
+
+
+.. automethod:: saealib.acquisition.Novelty.take
+
+
+.. automethod:: saealib.acquisition.Novelty.with_transform
+
+
+

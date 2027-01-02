@@ -19,34 +19,34 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 
 ## 変更したい責務から選ぶ
 
-コンポーネントは、同じ処理の別実装を選ぶための差し替え点です。`AcquisitionFunction`と`SurrogateManager`は独立した差し替え点であり、一方が他方を内包することはありません。
+コンポーネントは、同じ処理の別実装を選ぶための差し替え点です。`sl.acquisition.AcquisitionFunction`と`sl.surrogate.manager.SurrogateManager`は独立した差し替え点であり、一方が他方を内包することはありません。
 
 | 変えたいもの | 差し替えるコンポーネント | 参照先 |
 |---|---|---|
-| 候補を生成する探索手法 | `Algorithm` | [Algorithmの概念](../concepts/search_algorithms/algorithm.md)、[Algorithmリファレンス](../api/algorithms.md) |
+| 候補を生成する探索手法 | `sl.algorithm.Algorithm` | [Algorithmの概念](../concepts/search_algorithms/algorithm.md)、[Algorithmリファレンス](../api/algorithms.md) |
 | 交叉、変異、選択 | 演算子 | [交叉の概念](../concepts/search_algorithms/crossover.md)、[変異の概念](../concepts/search_algorithms/mutation.md)、[演算子リファレンス](../api/operators.md) |
-| 予測モデル | `Surrogate` | [サロゲートモデルの概念](../concepts/surrogate_modeling/surrogate.md)、[サロゲートモデルの参照](../api/surrogate.md) |
-| 学習データと予測処理 | `SurrogateManager` | [SurrogateManagerの概念](../concepts/surrogate_modeling/surrogate_manager.md)、[参照](../api/surrogate.md) |
-| 予測を候補スコアへ変換する規則 | `AcquisitionFunction` | [AcquisitionFunctionの概念](../concepts/surrogate_modeling/acquisition_functions.md)、[参照](../api/acquisition.md) |
-| 真の評価に送るサロゲート候補の割合または順序 | `OptimizationStrategy` | [Strategyの概念](../concepts/execution_and_evaluation/strategies.md)、[参照](../api/strategies.md) |
-| ステップ0の初期候補 | `Initializer` | [Initializerの概念](../concepts/execution_and_evaluation/initialization.md)、[参照](../api/initialization.md) |
-| 解の順位付け | `Comparator` | [Comparatorの概念](../concepts/problem_and_ranking/comparators.md)、[参照](../api/comparators.md) |
-| 評価バックエンド | `Evaluator` | [Evaluatorの概念](../concepts/execution_and_evaluation/evaluation.md)、[参照](../api/evaluation.md) |
+| 予測モデル | `sl.surrogate.Surrogate` | [サロゲートモデルの概念](../concepts/surrogate_modeling/surrogate.md)、[サロゲートモデルの参照](../api/surrogate.md) |
+| 学習データと予測処理 | `sl.surrogate.manager.SurrogateManager` | [SurrogateManagerの概念](../concepts/surrogate_modeling/surrogate_manager.md)、[参照](../api/surrogate.md) |
+| 予測を候補スコアへ変換する規則 | `sl.acquisition.AcquisitionFunction` | [AcquisitionFunctionの概念](../concepts/surrogate_modeling/acquisition_functions.md)、[参照](../api/acquisition.md) |
+| 真の評価に送るサロゲート候補の割合または順序 | `sl.strategy.OptimizationStrategy` | [Strategyの概念](../concepts/execution_and_evaluation/strategies.md)、[参照](../api/strategies.md) |
+| ステップ0の初期候補 | `sl.initializer.Initializer` | [Initializerの概念](../concepts/execution_and_evaluation/initialization.md)、[参照](../api/initialization.md) |
+| 解の順位付け | `sl.comparator.Comparator` | [Comparatorの概念](../concepts/problem_and_ranking/comparators.md)、[参照](../api/comparators.md) |
+| 評価バックエンド | `sl.evaluator.Evaluator` | [Evaluatorの概念](../concepts/execution_and_evaluation/evaluation.md)、[参照](../api/evaluation.md) |
 
 ## 高レベルAPIで交換する
 
 高レベルAPIでは、`algorithm`、`surrogate`、`strategy`に文字列またはインスタンスを渡します。利用できる文字列は、アルゴリズムが`"GA"`と`"PSO"`、Surrogateが`"rbf"`、Strategyが`"ib"`、`"gb"`、`"ps"`です。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-result = minimize(
+result = sl.minimize(
     objective,
     dim=3,
     lb=[-5.0] * 3,
@@ -63,19 +63,18 @@ Surrogate単体のインスタンスは内部で既定のサロゲートマネ�
 
 ## Optimizerで独立した差し替え点を構成する
 
-`Optimizer`はコンストラクタ引数としてコンポーネントを受け取ります。たとえば`surrogate=`と`acquisition=`は別々の引数で、`surrogate`には`Surrogate`または`SurrogateManager`を渡せます。
+`Optimizer`はコンストラクタ引数としてコンポーネントを受け取ります。たとえば`surrogate=`と`acquisition=`は別々の引数で、`surrogate`には`sl.surrogate.Surrogate`または`sl.surrogate.manager.SurrogateManager`を渡せます。
 
 ```python
 import numpy as np
-from saealib import MeanPrediction, Optimizer, Problem, max_fe
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+import saealib as sl
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-problem = Problem(
+problem = sl.Problem(
     objective,
     dim=3,
     n_obj=1,
@@ -83,13 +82,13 @@ problem = Problem(
     lb=[-5.0] * 3,
     ub=[5.0] * 3,
 )
-manager = GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
+manager = sl.surrogate.manager.Global(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()))
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     surrogate=manager,
-    acquisition=MeanPrediction(),
-    termination=max_fe(20),
+    acquisition=sl.acquisition.MeanPrediction(),
+    termination=sl.max_fe(20),
 )
 ```
 

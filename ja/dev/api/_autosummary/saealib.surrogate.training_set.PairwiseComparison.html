@@ -1,0 +1,1479 @@
+
+<!DOCTYPE html>
+
+
+<html lang="ja" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>saealib.surrogate.training_set.PairwiseComparison &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/proof.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=431400f5" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
+    <script src="../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../_static/translations.js?v=4755f45a"></script>
+    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'api/_autosummary/saealib.surrogate.training_set.PairwiseComparison';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.20.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saealib.github.io/saealib/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            false;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../../_static/js/lang-switch.js?v=6860dbcf"></script>
+    <script src="../../_static/js/sidebar-dialog-fix.js?v=decd8175"></script>
+    <script src="../../_static/js/mermaid-scale.js?v=e063b89f"></script>
+    <link rel="canonical" href="https://saealib.github.io/saealib/ja/dev/api/_autosummary/saealib.surrogate.training_set.PairwiseComparison.html" />
+    <link rel="icon" href="../../_static/icon.svg"/>
+    <link rel="index" title="索引" href="../../genindex.html" />
+    <link rel="search" title="検索" href="../../search.html" />
+    <link rel="next" title="saealib.surrogate.training_set.ReferencePointComparison" href="saealib.surrogate.training_set.ReferencePointComparison.html" />
+    <link rel="prev" title="saealib.surrogate.training_set.LevelBased" href="saealib.surrogate.training_set.LevelBased.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="ja"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">本文へスキップ</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>トップに戻る</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="バージョン警告"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="サイトナビゲーション">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/logo-light.svg" class="logo__image only-light" alt="saealib"/>
+    <img src="../../_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="saealib"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../getting_started/index.html">
+    はじめに
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../tutorials/index.html">
+    チュートリアル
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../concepts/index.html">
+    最適化の構成要素
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../framework/index.html">
+    Framework
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../algorithms/index.html">
+    アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
+    参照
+  </a>
+</li>
+
+
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="../index.html">
+    APIリファレンス
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="検索" aria-label="検索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">検索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item"><div class="lang-switcher__container dropdown pst-js-only">
+  <button id="pst-lang-switcher-button-2"
+    type="button"
+    class="lang-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-lang-switcher-list-2"
+    aria-label="Language switcher list"
+  >
+    Language  <!-- this text is replaced by lang-switch.js on page load -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-lang-switcher-list-2"
+    class="lang-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-lang-switcher-button-2">
+    <!-- dropdown will be populated by lang-switch.js on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="ライト"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="ダーク"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>ライト</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>ダーク</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/saealib/saealib" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="検索" aria-label="検索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">検索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="このページでは">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../getting_started/index.html">
+    はじめに
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../tutorials/index.html">
+    チュートリアル
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../concepts/index.html">
+    最適化の構成要素
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../framework/index.html">
+    Framework
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../algorithms/index.html">
+    アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../references.html">
+    参照
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../index.html">
+    APIリファレンス
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item"><div class="lang-switcher__container dropdown pst-js-only">
+  <button id="pst-lang-switcher-button-3"
+    type="button"
+    class="lang-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-lang-switcher-list-3"
+    aria-label="Language switcher list"
+  >
+    Language  <!-- this text is replaced by lang-switch.js on page load -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-lang-switcher-list-3"
+    class="lang-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-lang-switcher-button-3">
+    <!-- dropdown will be populated by lang-switch.js on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="ライト"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="ダーク"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>ライト</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>ダーク</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/saealib/saealib" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="セクションナビゲーション">
+  <p class="bd-links__title" role="heading" aria-level="1">セクションナビゲーション</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../imports.html">標準インポート</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../core.html">共有型</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ArchiveMixin.html">saealib.core.ArchiveMixin</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.Attribute.html">saealib.core.Attribute</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.BoundsService.html">saealib.core.BoundsService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.CloneService.html">saealib.core.CloneService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ComparisonService.html">saealib.core.ComparisonService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ComponentReference.html">saealib.core.ComponentReference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ComponentTree.html">saealib.core.ComponentTree</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.Configuration.html">saealib.core.Configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ConfigurationEntry.html">saealib.core.ConfigurationEntry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.DenseNumericView.html">saealib.core.DenseNumericView</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.DerivedSamplingService.html">saealib.core.DerivedSamplingService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.DerivedValidationService.html">saealib.core.DerivedValidationService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.DistanceService.html">saealib.core.DistanceService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.EquivalenceService.html">saealib.core.EquivalenceService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.FingerprintService.html">saealib.core.FingerprintService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.GenomeCodec.html">saealib.core.GenomeCodec</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.IDAllocator.html">saealib.core.IDAllocator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.Index.html">saealib.core.Index</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.Key.html">saealib.core.Key</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.OptimizationState.html">saealib.core.OptimizationState</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ParetoMixin.html">saealib.core.ParetoMixin</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.Position.html">saealib.core.Position</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.PositionSegment.html">saealib.core.PositionSegment</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ProblemView.html">saealib.core.ProblemView</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.RoleCallEvent.html">saealib.core.RoleCallEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.SamplingService.html">saealib.core.SamplingService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ServiceRegistry.html">saealib.core.ServiceRegistry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.UnrecordedValue.html">saealib.core.UnrecordedValue</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.UnverifiedValue.html">saealib.core.UnverifiedValue</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ValidationResult.html">saealib.core.ValidationResult</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.ValidationService.html">saealib.core.ValidationService</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.build_from_spec.html">saealib.core.build_from_spec</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.build_tree.html">saealib.core.build_tree</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.capture_configuration.html">saealib.core.capture_configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.diagnostic_for.html">saealib.core.diagnostic_for</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.position_problems.html">saealib.core.position_problems</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.refuses_injected_rows.html">saealib.core.refuses_injected_rows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.same_evaluated_problem.html">saealib.core.same_evaluated_problem</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.core.settable_parameters.html">saealib.core.settable_parameters</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../execution.html">実行API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Runtime.html">saealib.Runtime</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.execution.History.html">saealib.execution.History</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.SetParameter.html">saealib.SetParameter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ReplaceComponent.html">saealib.ReplaceComponent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ReplaceInPopulation.html">saealib.ReplaceInPopulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transition.Transition.html">saealib.transition.Transition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transition.TransitionContext.html">saealib.transition.TransitionContext</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transition.Chain.html">saealib.transition.Chain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transition.EvaluateRows.html">saealib.transition.EvaluateRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transition.EvaluatedRows.html">saealib.transition.EvaluatedRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transition.StagedColumns.html">saealib.transition.StagedColumns</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.execution.step_status.StepStatus.html">saealib.execution.step_status.StepStatus</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../space.html">探索空間API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.space.SearchSpace.html">saealib.space.SearchSpace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.space.VectorSpace.html">saealib.space.VectorSpace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.space.ObjectSpace.html">saealib.space.ObjectSpace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.space.SequenceSpace.html">saealib.space.SequenceSpace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.space.PermutationSpace.html">saealib.space.PermutationSpace</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.space.FeatureEncoder.html">saealib.space.FeatureEncoder</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../feedback.html">フィードバックAPI</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.FeedbackBuilder.html">saealib.feedback.FeedbackBuilder</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.TrueOnly.html">saealib.feedback.TrueOnly</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.Predicted.html">saealib.feedback.Predicted</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.Mixed.html">saealib.feedback.Mixed</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.NoFeedback.html">saealib.feedback.NoFeedback</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.ComparatorWorstFallback.html">saealib.feedback.ComparatorWorstFallback</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.SelectionPolicy.html">saealib.feedback.SelectionPolicy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.feedback.FallbackPolicy.html">saealib.feedback.FallbackPolicy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.FeedbackResult.html">saealib.FeedbackResult</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../highlevel.html">高レベルAPI</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Result.html">saealib.Result</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../optimizer.html">オプティマイザー</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Optimizer.html">saealib.Optimizer</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../exceptions.html">例外</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.SaealibError.html">saealib.SaealibError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ValidationError.html">saealib.ValidationError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.CheckpointError.html">saealib.CheckpointError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.EvaluationProtocolError.html">saealib.EvaluationProtocolError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.EvaluationSubmissionError.html">saealib.EvaluationSubmissionError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.EvaluationFatalError.html">saealib.EvaluationFatalError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.EvaluationError.html">saealib.EvaluationError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.RejectedChange.html">saealib.RejectedChange</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ReplacementRejectedError.html">saealib.ReplacementRejectedError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.exceptions.BudgetExhaustedError.html">saealib.exceptions.BudgetExhaustedError</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.exceptions.TrialRollbackError.html">saealib.exceptions.TrialRollbackError</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../registry.html">Registry</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.register.html">saealib.register</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.registry.build.html">saealib.registry.build</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.registry.get.html">saealib.registry.get</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.registry.to_spec.html">saealib.registry.to_spec</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../problem.html">問題</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Problem.html">saealib.Problem</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PymooProblem.html">saealib.PymooProblem</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.InequalityConstraint.html">saealib.InequalityConstraint</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.EqualityConstraint.html">saealib.EqualityConstraint</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.problem.ViolationAggregator.html">saealib.problem.ViolationAggregator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.repair.Repair.html">saealib.repair.Repair</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.repair.BoundReflect.html">saealib.repair.BoundReflect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.repair.BoundReinit.html">saealib.repair.BoundReinit</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.repair.Gradient.html">saealib.repair.Gradient</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../transforms.html">Transforms</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transform.BoundsScaling.html">saealib.transform.BoundsScaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transform.RangeScaling.html">saealib.transform.RangeScaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transform.StandardScaling.html">saealib.transform.StandardScaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transform.Log.html">saealib.transform.Log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transform.Transform.html">saealib.transform.Transform</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.transform.Scaling.html">saealib.transform.Scaling</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../variables.html">Variables</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Variable.html">saealib.Variable</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ContinuousVariable.html">saealib.ContinuousVariable</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.IntegerVariable.html">saealib.IntegerVariable</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.CategoricalVariable.html">saealib.CategoricalVariable</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../comparators.html">比較器</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.Comparator.html">saealib.comparator.Comparator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.constraint_rule.ConstraintRule.html">saealib.comparator.constraint_rule.ConstraintRule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.constraint_rule.FeasibilityFirst.html">saealib.comparator.constraint_rule.FeasibilityFirst</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.constraint_rule.Penalty.html">saealib.comparator.constraint_rule.Penalty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.constraint_rule.StochasticRanking.html">saealib.comparator.constraint_rule.StochasticRanking</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.SingleObjective.html">saealib.comparator.SingleObjective</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.WeightedSum.html">saealib.comparator.WeightedSum</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.Pareto.html">saealib.comparator.Pareto</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.Decomposition.html">saealib.comparator.Decomposition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.NSGA2.html">saealib.comparator.NSGA2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.NSGA3.html">saealib.comparator.NSGA3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.RNSGA2.html">saealib.comparator.RNSGA2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.SPEA2.html">saealib.comparator.SPEA2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.Hypervolume.html">saealib.comparator.Hypervolume</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.EpsilonDominance.html">saealib.comparator.EpsilonDominance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.dominator.Dominator.html">saealib.comparator.dominator.Dominator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.dominator.Pareto.html">saealib.comparator.dominator.Pareto</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.comparator.dominator.Epsilon.html">saealib.comparator.dominator.Epsilon</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.NonDominatedSorter.html">saealib.NonDominatedSorter</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../decomposition.html">Decomposition</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.decomposition.Decomposition.html">saealib.decomposition.Decomposition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.decomposition.WeightedSum.html">saealib.decomposition.WeightedSum</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.decomposition.Tchebycheff.html">saealib.decomposition.Tchebycheff</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.decomposition.PBI.html">saealib.decomposition.PBI</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../population.html">Population</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Population.html">saealib.Population</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Individual.html">saealib.Individual</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Archive.html">saealib.Archive</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ParetoArchive.html">saealib.ParetoArchive</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PopulationAttribute.html">saealib.PopulationAttribute</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.population.DenseVectorBatch.html">saealib.population.DenseVectorBatch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.population.GenomeBatch.html">saealib.population.GenomeBatch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.population.ObjectBatch.html">saealib.population.ObjectBatch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.population.PermutationBatch.html">saealib.population.PermutationBatch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.population.VariableLengthBatch.html">saealib.population.VariableLengthBatch</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../algorithms.html">アルゴリズム</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.Algorithm.html">saealib.algorithm.Algorithm</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.GA.html">saealib.algorithm.GA</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.GenomeGA.html">saealib.algorithm.GenomeGA</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.PSO.html">saealib.algorithm.PSO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.Pymoo.html">saealib.algorithm.Pymoo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.DeapGenerateUpdate.html">saealib.algorithm.DeapGenerateUpdate</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../operators.html">演算子</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Crossover.html">saealib.crossover.Crossover</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.BLXAlpha.html">saealib.crossover.BLXAlpha</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.SBX.html">saealib.crossover.SBX</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Uniform.html">saealib.crossover.Uniform</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.OnePoint.html">saealib.crossover.OnePoint</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.TwoPoint.html">saealib.crossover.TwoPoint</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.IntegerSBX.html">saealib.crossover.IntegerSBX</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Categorical.html">saealib.crossover.Categorical</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Deap.html">saealib.crossover.Deap</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Order.html">saealib.crossover.Order</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Post.html">saealib.crossover.Post</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Mutation.html">saealib.mutation.Mutation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Uniform.html">saealib.mutation.Uniform</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Polynomial.html">saealib.mutation.Polynomial</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Gaussian.html">saealib.mutation.Gaussian</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.IntegerUniform.html">saealib.mutation.IntegerUniform</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Categorical.html">saealib.mutation.Categorical</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Deap.html">saealib.mutation.Deap</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Post.html">saealib.mutation.Post</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Sequence.html">saealib.mutation.Sequence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Swap.html">saealib.mutation.Swap</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.parent_selection.ParentSelection.html">saealib.parent_selection.ParentSelection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.parent_selection.Tournament.html">saealib.parent_selection.Tournament</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.parent_selection.Sequential.html">saealib.parent_selection.Sequential</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.parent_selection.LinearRank.html">saealib.parent_selection.LinearRank</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.survivor_selection.SurvivorSelection.html">saealib.survivor_selection.SurvivorSelection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.survivor_selection.Truncation.html">saealib.survivor_selection.Truncation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.algorithm.DuplicateElimination.html">saealib.algorithm.DuplicateElimination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.crossover.Pymoo.html">saealib.crossover.Pymoo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.mutation.Pymoo.html">saealib.mutation.Pymoo</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="../surrogate.html">Surrogate Models</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Surrogate.html">saealib.surrogate.Surrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.RegressionSurrogate.html">saealib.surrogate.RegressionSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.ComparisonSurrogate.html">saealib.surrogate.ComparisonSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.SurrogatePrediction.html">saealib.SurrogatePrediction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PostFitComparison.html">saealib.surrogate.PostFitComparison</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PostFitSurrogate.html">saealib.surrogate.PostFitSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PredictedQuantity.html">saealib.PredictedQuantity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.manager.SurrogateManager.html">saealib.surrogate.manager.SurrogateManager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.manager.Global.html">saealib.surrogate.manager.Global</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.manager.Local.html">saealib.surrogate.manager.Local</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.manager.Single.html">saealib.surrogate.manager.Single</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.manager.Composite.html">saealib.surrogate.manager.Composite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.manager.Pairwise.html">saealib.surrogate.manager.Pairwise</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.product_combine.html">saealib.product_combine</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.rank_weighted_combine.html">saealib.rank_weighted_combine</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.RBF.html">saealib.surrogate.RBF</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.RBFKernel.html">saealib.surrogate.rbf_kernel.RBFKernel</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.Gaussian.html">saealib.surrogate.rbf_kernel.Gaussian</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.ThinPlateSpline.html">saealib.surrogate.rbf_kernel.ThinPlateSpline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.Linear.html">saealib.surrogate.rbf_kernel.Linear</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.Cubic.html">saealib.surrogate.rbf_kernel.Cubic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.Multiquadric.html">saealib.surrogate.rbf_kernel.Multiquadric</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rbf_kernel.Matern.html">saealib.surrogate.rbf_kernel.Matern</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnSurrogate.html">saealib.surrogate.SklearnSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnGPR.html">saealib.surrogate.SklearnGPR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnRFR.html">saealib.surrogate.SklearnRFR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnSVM.html">saealib.surrogate.SklearnSVM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnNN.html">saealib.surrogate.SklearnNN</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnXGB.html">saealib.surrogate.SklearnXGB</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnLGBM.html">saealib.surrogate.SklearnLGBM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnClassificationSurrogate.html">saealib.surrogate.SklearnClassificationSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnRFCClassification.html">saealib.surrogate.SklearnRFCClassification</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SklearnSVCClassification.html">saealib.surrogate.SklearnSVCClassification</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Torch.html">saealib.surrogate.Torch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PerObjective.html">saealib.surrogate.PerObjective</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.Data.html">saealib.surrogate.training_set.Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.PredictionTarget.html">saealib.surrogate.training_set.PredictionTarget</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rows.RowSelector.html">saealib.surrogate.rows.RowSelector</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.fit_scope.FitScope.html">saealib.surrogate.fit_scope.FitScope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rows.AllRows.html">saealib.surrogate.rows.AllRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rows.PopulationRows.html">saealib.surrogate.rows.PopulationRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.rows.Nearest.html">saealib.surrogate.rows.Nearest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.fit_scope.Shared.html">saealib.surrogate.fit_scope.Shared</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.fit_scope.PerCandidate.html">saealib.surrogate.fit_scope.PerCandidate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.TrainingData.html">saealib.TrainingData</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.TrainingSet.html">saealib.surrogate.training_set.TrainingSet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.ArchiveObjective.html">saealib.surrogate.training_set.ArchiveObjective</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.ConstraintObjective.html">saealib.surrogate.training_set.ConstraintObjective</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.FeasibilityClassification.html">saealib.surrogate.training_set.FeasibilityClassification</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.KNNObjective.html">saealib.surrogate.training_set.KNNObjective</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.KNNConstraintObjective.html">saealib.surrogate.training_set.KNNConstraintObjective</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.LevelBased.html">saealib.surrogate.training_set.LevelBased</a></li>
+<li class="toctree-l2 current active"><a class="current reference internal" href="#">saealib.surrogate.training_set.PairwiseComparison</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.ReferencePointComparison.html">saealib.surrogate.training_set.ReferencePointComparison</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.TopKBipartition.html">saealib.surrogate.training_set.TopKBipartition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.F.html">saealib.surrogate.training_set.F</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.training_set.G.html">saealib.surrogate.training_set.G</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher.html">saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.switcher.GenCtrl.html">saealib.surrogate.switcher.GenCtrl</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.switcher.Manager.html">saealib.surrogate.switcher.Manager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.switcher.Strategy.html">saealib.surrogate.switcher.Strategy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.accuracy_evaluator.AccuracyEvaluator.html">saealib.surrogate.accuracy_evaluator.AccuracyEvaluator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.accuracy_evaluator.HeldOut.html">saealib.surrogate.accuracy_evaluator.HeldOut</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.accuracy_evaluator.KFold.html">saealib.surrogate.accuracy_evaluator.KFold</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.accuracy_evaluator.LOO.html">saealib.surrogate.accuracy_evaluator.LOO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.SurrogateAccuracy.html">saealib.SurrogateAccuracy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.metric.SurrogateAccuracyMetric.html">saealib.surrogate.metric.SurrogateAccuracyMetric</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.metric.RMSE.html">saealib.surrogate.metric.RMSE</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.metric.R2Score.html">saealib.surrogate.metric.R2Score</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.metric.SpearmanCorrelation.html">saealib.surrogate.metric.SpearmanCorrelation</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../acquisition.html">獲得関数</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.AcquisitionFunction.html">saealib.acquisition.AcquisitionFunction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.AcquisitionResult.html">saealib.AcquisitionResult</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.PointwiseAcquisition.html">saealib.acquisition.PointwiseAcquisition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.ExpectedImprovement.html">saealib.acquisition.ExpectedImprovement</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.BatchExpectedImprovement.html">saealib.acquisition.BatchExpectedImprovement</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.LowerConfidenceBound.html">saealib.acquisition.LowerConfidenceBound</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.MaxUncertainty.html">saealib.acquisition.MaxUncertainty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.MeanPrediction.html">saealib.acquisition.MeanPrediction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.CORSDistance.html">saealib.acquisition.CORSDistance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.CORSReference.html">saealib.acquisition.CORSReference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.ProbabilityOfFeasibility.html">saealib.acquisition.ProbabilityOfFeasibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.ProductOfFeasibility.html">saealib.acquisition.ProductOfFeasibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.EHVI.html">saealib.acquisition.EHVI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.ParEGO.html">saealib.acquisition.ParEGO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.SMSEGO.html">saealib.acquisition.SMSEGO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.Composite.html">saealib.acquisition.Composite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.InverseDensity.html">saealib.acquisition.InverseDensity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.MaximinDistance.html">saealib.acquisition.MaximinDistance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.Novelty.html">saealib.acquisition.Novelty</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.acquisition.WinRate.html">saealib.acquisition.WinRate</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../strategies.html">最適化戦略</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.OptimizationStrategy.html">saealib.strategy.OptimizationStrategy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.GenerationBased.html">saealib.strategy.GenerationBased</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.IndividualBased.html">saealib.strategy.IndividualBased</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.PreSelection.html">saealib.strategy.PreSelection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.Direct.html">saealib.strategy.Direct</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.SteadyState.html">saealib.strategy.SteadyState</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Islands.html">saealib.Islands</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.Progress.html">saealib.strategy.Progress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.Proposal.html">saealib.strategy.Proposal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.strategy.ProposalResults.html">saealib.strategy.ProposalResults</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../initialization.html">Initialization</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.initializer.Initializer.html">saealib.initializer.Initializer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.initializer.Genome.html">saealib.initializer.Genome</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.initializer.LHS.html">saealib.initializer.LHS</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.initializer.Random.html">saealib.initializer.Random</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.initializer.Sobol.html">saealib.initializer.Sobol</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../evaluation.html">評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.Evaluator.html">saealib.evaluator.Evaluator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.Serial.html">saealib.evaluator.Serial</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.Joblib.html">saealib.evaluator.Joblib</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.Async.html">saealib.evaluator.Async</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationAdapter.html">saealib.evaluator.EvaluationAdapter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationRequest.html">saealib.evaluator.EvaluationRequest</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationResult.html">saealib.evaluator.EvaluationResult</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationHandle.html">saealib.evaluator.EvaluationHandle</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationQuery.html">saealib.evaluator.EvaluationQuery</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationUpdate.html">saealib.evaluator.EvaluationUpdate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.PendingEvaluation.html">saealib.evaluator.PendingEvaluation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationErrorInfo.html">saealib.evaluator.EvaluationErrorInfo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationLimits.html">saealib.evaluator.EvaluationLimits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluator.EvaluationStatus.html">saealib.evaluator.EvaluationStatus</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.EvaluationPlanner.html">saealib.evaluation_planner.EvaluationPlanner</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.EvaluationPlan.html">saealib.evaluation_planner.EvaluationPlan</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.EvaluateAll.html">saealib.evaluation_planner.EvaluateAll</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.TopK.html">saealib.evaluation_planner.TopK</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.Ratio.html">saealib.evaluation_planner.Ratio</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.Repeated.html">saealib.evaluation_planner.Repeated</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.ReplicateSummary.html">saealib.evaluation_planner.ReplicateSummary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.aggregate_replicates.html">saealib.evaluation_planner.aggregate_replicates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.Fidelity.html">saealib.evaluation_planner.Fidelity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.evaluation_planner.FidelityPromotion.html">saealib.evaluation_planner.FidelityPromotion</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../termination.html">Termination</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Termination.html">saealib.Termination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.TerminationCondition.html">saealib.TerminationCondition</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../callbacks.html">コールバック</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Event.html">saealib.Event</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.RunStartEvent.html">saealib.RunStartEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.RunEndEvent.html">saealib.RunEndEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.InitialEvaluationStartEvent.html">saealib.InitialEvaluationStartEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.InitialEvaluationEndEvent.html">saealib.InitialEvaluationEndEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GenerationStartEvent.html">saealib.GenerationStartEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.GenerationEndEvent.html">saealib.GenerationEndEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.SurrogateStartEvent.html">saealib.SurrogateStartEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.SurrogateEndEvent.html">saealib.SurrogateEndEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.AcquisitionStartEvent.html">saealib.AcquisitionStartEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.AcquisitionEndEvent.html">saealib.AcquisitionEndEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PostCrossoverEvent.html">saealib.PostCrossoverEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PostMutationEvent.html">saealib.PostMutationEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PostAskEvent.html">saealib.PostAskEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PostSurrogateFitEvent.html">saealib.PostSurrogateFitEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PostEvaluationEvent.html">saealib.PostEvaluationEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.PostEvaluationRequestEvent.html">saealib.PostEvaluationRequestEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConfigurationCommittedEvent.html">saealib.ConfigurationCommittedEvent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.ConfigurationChange.html">saealib.ConfigurationChange</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.CallbackManager.html">saealib.CallbackManager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.CheckpointCallback.html">saealib.CheckpointCallback</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../utils.html">Utilities</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../component.html">コンポーネントAPI</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.component.Component.html">saealib.component.Component</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.component.ParameterKind.html">saealib.component.ParameterKind</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.component.ParameterSpec.html">saealib.component.ParameterSpec</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.component.Role.html">saealib.component.Role</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.component.RoleMethod.html">saealib.component.RoleMethod</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../controller.html">コントローラーAPI</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.Controller.html">saealib.controller.Controller</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.EpsilonSchedule.html">saealib.controller.EpsilonSchedule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.FixedSchedule.html">saealib.controller.FixedSchedule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.ParameterSchedule.html">saealib.controller.ParameterSchedule</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.Smoothed.html">saealib.controller.Smoothed</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.Stagnation.html">saealib.controller.Stagnation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.controller.Threshold.html">saealib.controller.Threshold</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../diagnostics.html">診断API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Diagnostic.html">saealib.Diagnostic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.Severity.html">saealib.Severity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.diagnostics.ContractPath.html">saealib.diagnostics.ContractPath</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.diagnostics.DiagnosticBag.html">saealib.diagnostics.DiagnosticBag</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.diagnostics.DiagnosticCodeDescriptor.html">saealib.diagnostics.DiagnosticCodeDescriptor</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../experiment.html">実験API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.AlgorithmEntry.html">saealib.experiment.AlgorithmEntry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.ExperimentConfig.html">saealib.experiment.ExperimentConfig</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.ExperimentRunner.html">saealib.experiment.ExperimentRunner</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.ProgressReporter.html">saealib.experiment.ProgressReporter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.RichProgress.html">saealib.experiment.RichProgress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.RunResult.html">saealib.experiment.RunResult</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.SilentProgress.html">saealib.experiment.SilentProgress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.TqdmProgress.html">saealib.experiment.TqdmProgress</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.experiment.TrialSpec.html">saealib.experiment.TrialSpec</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../../references.html">参照</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="パンくずリスト" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="ホーム">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">APIリファレンス</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="../surrogate.html" class="nav-link">Surrogate Models</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">saealib.surrogate.training_set.PairwiseComparison</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="saealib-surrogate-training-set-pairwisecomparison">
+<h1>saealib.surrogate.training_set.PairwiseComparison<a class="headerlink" href="#saealib-surrogate-training-set-pairwisecomparison" title="Link to this heading">#</a></h1>
+<dl class="py class">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.surrogate.training_set.</span></span><span class="sig-name descname"><span class="pre">PairwiseComparison</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'archive'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_pairs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/training_set.html#PairwiseComparison"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison" title="Link to this definition">#</a></dt>
+<dd><p>ベースクラス: <a class="reference internal" href="saealib.surrogate.training_set.TrainingSet.html#saealib.surrogate.training_set.TrainingSet" title="saealib.surrogate.training_set.TrainingSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">TrainingSet</span></code></a></p>
+<p>Pairwise comparison labels over encoded feature pairs.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>source</strong> (<em>Any</em>)</p></li>
+<li><p><strong>n_pairs</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<p class="rubric">Methods</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.__init__" title="saealib.surrogate.training_set.PairwiseComparison.__init__"><code class="xref py py-obj docutils literal notranslate"><span class="pre">__init__</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="saealib.surrogate.training_set.PairwiseComparison.branch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">branch</span></code></a></p></td>
+<td><p>Return a copy of an inner optimization to advance in this step.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.build" title="saealib.surrogate.training_set.PairwiseComparison.build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build</span></code></a></p></td>
+<td><p>Build and return training data.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.check_problem" title="saealib.surrogate.training_set.PairwiseComparison.check_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_problem</span></code></a></p></td>
+<td><p>Check the problem this component is used with before it enters.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.set_params" title="saealib.surrogate.training_set.PairwiseComparison.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
+<td><p>Change the values the component declares as settable during a run.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.solve" title="saealib.surrogate.training_set.PairwiseComparison.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
+<td><p>Run a copy of an inner optimization to its end.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.take" title="saealib.surrogate.training_set.PairwiseComparison.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
+<td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.with_transform" title="saealib.surrogate.training_set.PairwiseComparison.with_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_transform</span></code></a></p></td>
+<td><p>Set how values are transformed right before a component reads them.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Method Details</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.__init__">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'archive'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_pairs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/training_set.html#PairwiseComparison.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.__init__" title="Link to this definition">#</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>source</strong> (<em>str</em>)</p></li>
+<li><p><strong>n_pairs</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.branch">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">common</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="Link to this definition">#</a></dt>
+<dd><p>Return a copy of an inner optimization to advance in this step.</p>
+<p>The copy is advanced with its <code class="docutils literal notranslate"><span class="pre">step_once()</span></code> and read through its
+<code class="docutils literal notranslate"><span class="pre">observation</span></code>.  It lives until the step of the optimization that calls
+this method is over; an observation taken from it stays readable.  Call
+this inside <code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">propose</span></code>, or <code class="docutils literal notranslate"><span class="pre">apply_results</span></code>.  An
+exception inside the copy fails the whole step, also when it is caught.
+The rows a copy evaluates stay in its own archive until <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.take" title="saealib.surrogate.training_set.PairwiseComparison.take"><code class="xref py py-meth docutils literal notranslate"><span class="pre">take()</span></code></a>.
+A copy without a termination condition can still be stepped this way;
+<a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.solve" title="saealib.surrogate.training_set.PairwiseComparison.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> refuses it.
+A nested optimization copy made by <code class="docutils literal notranslate"><span class="pre">branch</span></code> or <code class="docutils literal notranslate"><span class="pre">solve</span></code> takes no pending
+change; a
+component keeps what it adapts in its own attributes.  Every
+<code class="docutils literal notranslate"><span class="pre">Problem</span></code> reachable from the template, the caller's tree, or the
+given problem, together with its <code class="docutils literal notranslate"><span class="pre">source</span></code> chain, is shared with the
+copy rather than copied, so evaluations count against the same problem
+and its budgets.  Functions and what a closure refers to are shared
+with the template; other objects held by it are copied.  <code class="docutils literal notranslate"><span class="pre">problem=</span></code>
+gives the copy the problem it solves.  What a function or closure
+shares is not put back when a step fails; attributes of components are.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>template</strong> (<a class="reference internal" href="saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><em>Optimizer</em></a>) -- Optimizer held in an attribute of a component of the calling
+optimization.  It is copied as the last published configuration
+left it, and it must never have advanced itself.</p></li>
+<li><p><strong>key</strong> (<em>str</em><em> or </em><em>int</em>) -- Name of the copy among those of the same template in one step.</p></li>
+<li><p><strong>problem</strong> (<a class="reference internal" href="saealib.Problem.html#saealib.Problem" title="saealib.Problem"><em>Problem</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Problem to solve.  <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the template's own problem, else
+the one of the calling optimization.  Evaluations are counted per
+<code class="docutils literal notranslate"><span class="pre">Problem</span></code> object for as long as the run uses it, so a problem kept
+over several steps keeps its count: give <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> a new problem,
+or one from <code class="docutils literal notranslate"><span class="pre">derive()</span></code>, each time.  A template that carries
+<code class="docutils literal notranslate"><span class="pre">max_fe</span></code> cannot solve the calling optimization's problem; give
+the copy a problem from <code class="docutils literal notranslate"><span class="pre">derive()</span></code> instead.</p></li>
+<li><p><strong>evaluator</strong> (<a class="reference internal" href="saealib.evaluator.Evaluator.html#saealib.evaluator.Evaluator" title="saealib.evaluator.Evaluator"><em>Evaluator</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- <code class="docutils literal notranslate"><span class="pre">None</span></code> evaluates with the run's evaluator through the run's evaluation
+record
+and counts in the evaluation count of the problem.  An evaluator
+passed here computes at once, in this call; one that overrides
+<code class="docutils literal notranslate"><span class="pre">submit</span></code> is refused, and its evaluations are not counted in the
+run's evaluation record.  A Problem and its sources are counted by the
+run or
+by given evaluators, never both.</p></li>
+<li><p><strong>common</strong> (<em>str</em><em>, </em><em>int</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) -- Copies made by one optimization in one step with the same value draw
+the same random numbers, whatever their template and key.</p></li>
+<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Rows the copy starts from, such as the caller's own population; the
+template's initializer is not asked.  All rows are copied in their
+order with their identifiers, values, and every column both
+populations declare; a row without an identifier gets a new one.
+They are not evaluated or counted, also when
+the copy solves another problem, and they do not enter the copy's
+archives, which start empty.  A surrogate that trains on the archive
+needs rows given with the copy's <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A particle
+without a value starts from its personal best, or as it is when the
+copy runs a swarm too.  Any other row without a
+value is refused: hand rows that are to be evaluated to
+<code class="docutils literal notranslate"><span class="pre">receive()</span></code> too.  A
+template that keeps its population elsewhere is refused.</p></li>
+<li><p><strong>shared</strong> (<em>dict</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Start values of the copy, replacing the template's start value for
+each name given.  A name not given keeps the template's start
+value, and a name the template has no start value for is refused
+with <code class="docutils literal notranslate"><span class="pre">unknown_shared_value</span></code>.  The values follow the rules of
+<code class="docutils literal notranslate"><span class="pre">Optimizer(shared=)</span></code>: checked, arrays copied and read-only.  The
+calling optimization's shared values are not inherited, and the
+template's own start values never change, also when the call
+fails.  A key repeated in a later step makes a new copy from the
+template; every argument comes from that call, including
+<code class="docutils literal notranslate"><span class="pre">shared</span></code>, and running values of an earlier copy are not carried
+over.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>The copy.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer">Optimizer</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.build">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_x</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feature_encoder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.build" title="Link to this definition">#</a></dt>
+<dd><p>Build and return training data.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
+<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>candidate_x</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>comparator</strong> (<em>Any</em>)</p></li>
+<li><p><strong>feature_encoder</strong> (<em>Any</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="saealib.TrainingData.html#saealib.TrainingData" title="saealib.surrogate.training_set.TrainingData">TrainingData</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.check_problem">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">check_problem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population_size</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.check_problem" title="Link to this definition">#</a></dt>
+<dd><p>Check the problem this component is used with before it enters.</p>
+<p>The runtime and the preparation check call this method during
+preparation, before step 0, and when the component enters a running
+run.  The base returns no diagnostics and accepts every problem.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> (<a class="reference internal" href="saealib.core.ProblemView.html#saealib.core.ProblemView" title="saealib.core.ProblemView"><em>ProblemView</em></a>) -- Read-only view of the problem the optimization evaluates.  It is
+the same view the component reads as <code class="docutils literal notranslate"><span class="pre">self.problem</span></code> while bound.
+Outside a run (<code class="docutils literal notranslate"><span class="pre">validate()</span></code> and <code class="docutils literal notranslate"><span class="pre">diagnose()</span></code>) the component is
+not bound, so <code class="docutils literal notranslate"><span class="pre">self.problem</span></code> is unavailable; the check receives
+the preparation view of its problem for that call.</p></li>
+<li><p><strong>population_size</strong> (<em>int</em><em> or </em><em>None</em>) -- Number of rows of the running population, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the
+running population size is not known yet.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>Diagnostics to report at the component's position.  An ERROR
+diagnostic refuses the configuration; WARNING and INFO are
+reported without refusing.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple of <a class="reference internal" href="saealib.Diagnostic.html#saealib.Diagnostic" title="saealib.Diagnostic">Diagnostic</a></p>
+</dd>
+<dt class="field-even">例外<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> -- To refuse the problem when no diagnostic is needed; the refusal is
+    reported as an ERROR diagnostic at the component's position.</p></li>
+<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- To refuse the problem in the same way.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.set_params">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">set_params</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.set_params" title="Link to this definition">#</a></dt>
+<dd><p>Change the values the component declares as settable during a run.</p>
+<p>A value declared with <code class="docutils literal notranslate"><span class="pre">runtime_parameters</span></code> is assigned, and a value
+declared by an <code class="docutils literal notranslate"><span class="pre">updates</span></code> handler is passed to that handler.  A handler
+receives every name it declared; a name the call did not change is read
+from the current attribute immediately before that handler runs, so the
+handlers run in declaration order and each sees the writes of the ones
+before it.  The writes count as the component's own, so a bound run does
+not report them as external writes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>**changes</strong> (<em>object</em>) -- New values, by declared name.</p>
+</dd>
+<dt class="field-even">例外<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> -- If a name is not declared as settable during a run.  No value is
+    written in that case.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.solve">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">solve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">common</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.solve" title="Link to this definition">#</a></dt>
+<dd><p>Run a copy of an inner optimization to its end.</p>
+<p>See <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="saealib.surrogate.training_set.PairwiseComparison.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a> for the rules, for what the copy shares with the
+template, and for the meaning of the parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>template</strong> (<a class="reference internal" href="saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><em>Optimizer</em></a>) -- Optimizer to copy.</p></li>
+<li><p><strong>key</strong> (<em>str</em><em> or </em><em>int</em>) -- Name of the copy among those of the same template in one step.</p></li>
+<li><p><strong>problem</strong> (<a class="reference internal" href="saealib.Problem.html#saealib.Problem" title="saealib.Problem"><em>Problem</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Problem to solve.</p></li>
+<li><p><strong>evaluator</strong> (<a class="reference internal" href="saealib.evaluator.Evaluator.html#saealib.evaluator.Evaluator" title="saealib.evaluator.Evaluator"><em>Evaluator</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the run's evaluator; otherwise an evaluator that
+computes at once.</p></li>
+<li><p><strong>common</strong> (<em>str</em><em>, </em><em>int</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) -- Value that makes copies draw the same random numbers.</p></li>
+<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Starting rows of the copy; see <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="saealib.surrogate.training_set.PairwiseComparison.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a>.</p></li>
+<li><p><strong>shared</strong> (<em>dict</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Start values of the copy; see <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="saealib.surrogate.training_set.PairwiseComparison.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>Last observation of the copy.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="saealib.core.OptimizationState.html#saealib.core.OptimizationState" title="saealib.core.OptimizationState">OptimizationState</a></p>
+</dd>
+<dt class="field-even">例外<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> -- If the copy has no termination condition to stop it, such as an
+    explicit <code class="docutils literal notranslate"><span class="pre">termination=None</span></code> on the template; give the template a
+    termination or step the copy with <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="saealib.surrogate.training_set.PairwiseComparison.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.take">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">take</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.take" title="Link to this definition">#</a></dt>
+<dd><p>Take the evaluated rows of an inner optimization into this one.</p>
+<p>Each row of <code class="docutils literal notranslate"><span class="pre">result.archive</span></code> is offered to the archive and the Pareto
+archive of the optimization this component belongs to, in order and with
+its identifier.  A row whose identifier the archive already holds is
+skipped; a genome the archive already holds follows the archive's
+duplicate policy.  Under <code class="docutils literal notranslate"><span class="pre">keep_first</span></code> a point the archive already
+holds adds no row to either archive.  The population does not change:
+whether a row belongs there is for the strategy to decide.  <code class="docutils literal notranslate"><span class="pre">fe</span></code> does
+not change either, because the rows were counted when they were
+evaluated.  Call this where <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.branch" title="saealib.surrogate.training_set.PairwiseComparison.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a> may be called.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>result</strong> (<a class="reference internal" href="saealib.core.OptimizationState.html#saealib.core.OptimizationState" title="saealib.core.OptimizationState"><em>OptimizationState</em></a>) -- What <a class="reference internal" href="#saealib.surrogate.training_set.PairwiseComparison.solve" title="saealib.surrogate.training_set.PairwiseComparison.solve"><code class="xref py py-meth docutils literal notranslate"><span class="pre">solve()</span></code></a> returned, or the <code class="docutils literal notranslate"><span class="pre">observation</span></code> of an inner or a
+child optimization of the same run.  Its problem must evaluate the
+same function under the same constraints with the same dimension,
+number of objectives, and direction as the problem of this
+optimization; its bounds may differ.</p>
+</dd>
+<dt class="field-even">例外<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- If <em>result</em> is not an observation of this run.</p></li>
+<li><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> -- If the problems differ, or if a row was not truly evaluated.  Nothing
+    is taken then.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+<p class="rubric">サンプル</p>
+<p>Inside <code class="docutils literal notranslate"><span class="pre">propose</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">local_search</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">&quot;local&quot;</span><span class="p">)</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.surrogate.training_set.PairwiseComparison.with_transform">
+<span class="sig-prename descclassname"><span class="pre">PairwiseComparison.</span></span><span class="sig-name descname"><span class="pre">with_transform</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x=&lt;not</span> <span class="pre">set&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f=&lt;not</span> <span class="pre">set&gt;</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.surrogate.training_set.PairwiseComparison.with_transform" title="Link to this definition">#</a></dt>
+<dd><p>Set how values are transformed right before a component reads them.</p>
+<p>The setting counts for this component and everything below it that has no
+setting of its own; on an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> it counts for the whole run.
+Components keep handing each other values in the units of the problem.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>x</strong> (<em>None</em><em>, </em><em>step</em><em>, or </em><em>list</em><em> of </em><em>steps</em><em>, </em><em>optional</em>) -- Steps for the variables, applied in order, such as
+<code class="docutils literal notranslate"><span class="pre">[Log(columns=[0]),</span> <span class="pre">BoundsScaling()]</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> keeps the
+units of the problem.</p></li>
+<li><p><strong>f</strong> (<em>None</em><em>, </em><em>step</em><em>, or </em><em>list</em><em> of </em><em>steps</em><em>, </em><em>optional</em>) -- Steps for the objectives. Only steps that subtract and divide are
+possible.</p></li>
+</ul>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>This component, changed in place. A part that is not given keeps its
+setting.</p>
+</dd>
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="saealib.component.Component.html#saealib.component.Component" title="saealib.component.Component">Component</a></p>
+</dd>
+<dt class="field-even">例外<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../exceptions.html#saealib.ConfigurationError" title="saealib.ConfigurationError"><strong>ConfigurationError</strong></a> -- If a run holds the component.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="saealib.surrogate.training_set.LevelBased.html"
+       title="前のページ">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">前へ</p>
+        <p class="prev-next-title">saealib.surrogate.training_set.LevelBased</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="saealib.surrogate.training_set.ReferencePointComparison.html"
+       title="次ページ">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">次へ</p>
+        <p class="prev-next-title">saealib.surrogate.training_set.ReferencePointComparison</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> このページでは
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.__init__"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.__init__()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.branch"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.branch()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.build"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.build()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.check_problem"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.check_problem()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.set_params"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.set_params()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.solve"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.solve()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.take"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.take()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.surrogate.training_set.PairwiseComparison.with_transform"><code class="docutils literal notranslate"><span class="pre">PairwiseComparison.with_transform()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../../_sources/api/_autosummary/saealib.surrogate.training_set.PairwiseComparison.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> ソースコードを表示
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, shlka.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.20.0 で構築されています。
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -1,0 +1,75 @@
+﻿saealib.surrogate.PerObjective
+==============================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: PerObjective
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PerObjective.__init__
+   ~PerObjective.branch
+   ~PerObjective.check_fit
+   ~PerObjective.check_problem
+   ~PerObjective.fit
+   ~PerObjective.post_fit
+   ~PerObjective.predict
+   ~PerObjective.set_params
+   ~PerObjective.solve
+   ~PerObjective.take
+   ~PerObjective.with_post_fit
+   ~PerObjective.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.PerObjective.__init__
+
+
+.. automethod:: saealib.surrogate.PerObjective.branch
+
+
+.. automethod:: saealib.surrogate.PerObjective.check_fit
+
+
+.. automethod:: saealib.surrogate.PerObjective.check_problem
+
+
+.. automethod:: saealib.surrogate.PerObjective.fit
+
+
+.. automethod:: saealib.surrogate.PerObjective.post_fit
+
+
+.. automethod:: saealib.surrogate.PerObjective.predict
+
+
+.. automethod:: saealib.surrogate.PerObjective.set_params
+
+
+.. automethod:: saealib.surrogate.PerObjective.solve
+
+
+.. automethod:: saealib.surrogate.PerObjective.take
+
+
+.. automethod:: saealib.surrogate.PerObjective.with_post_fit
+
+
+.. automethod:: saealib.surrogate.PerObjective.with_transform
+
+
+

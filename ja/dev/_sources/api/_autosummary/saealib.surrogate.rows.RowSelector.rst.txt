@@ -1,0 +1,63 @@
+﻿saealib.surrogate.rows.RowSelector
+==================================
+
+.. currentmodule:: saealib.surrogate.rows
+
+.. autoclass:: RowSelector
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RowSelector.__init__
+   ~RowSelector.branch
+   ~RowSelector.check_problem
+   ~RowSelector.select
+   ~RowSelector.set_params
+   ~RowSelector.solve
+   ~RowSelector.source
+   ~RowSelector.take
+   ~RowSelector.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.__init__
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.branch
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.check_problem
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.select
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.set_params
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.solve
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.source
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.take
+
+
+.. automethod:: saealib.surrogate.rows.RowSelector.with_transform
+
+
+

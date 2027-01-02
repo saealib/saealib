@@ -1,0 +1,31 @@
+﻿saealib.transition.EvaluateRows
+===============================
+
+.. currentmodule:: saealib.transition
+
+.. autoclass:: EvaluateRows
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluateRows.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.transition.EvaluateRows.__init__
+
+
+

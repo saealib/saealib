@@ -1,0 +1,71 @@
+﻿saealib.acquisition.EHVI
+========================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: EHVI
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EHVI.__init__
+   ~EHVI.branch
+   ~EHVI.check_problem
+   ~EHVI.compute_reference
+   ~EHVI.evaluate
+   ~EHVI.prepare
+   ~EHVI.score
+   ~EHVI.set_params
+   ~EHVI.solve
+   ~EHVI.take
+   ~EHVI.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.EHVI.__init__
+
+
+.. automethod:: saealib.acquisition.EHVI.branch
+
+
+.. automethod:: saealib.acquisition.EHVI.check_problem
+
+
+.. automethod:: saealib.acquisition.EHVI.compute_reference
+
+
+.. automethod:: saealib.acquisition.EHVI.evaluate
+
+
+.. automethod:: saealib.acquisition.EHVI.prepare
+
+
+.. automethod:: saealib.acquisition.EHVI.score
+
+
+.. automethod:: saealib.acquisition.EHVI.set_params
+
+
+.. automethod:: saealib.acquisition.EHVI.solve
+
+
+.. automethod:: saealib.acquisition.EHVI.take
+
+
+.. automethod:: saealib.acquisition.EHVI.with_transform
+
+
+

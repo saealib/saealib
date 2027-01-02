@@ -1,0 +1,35 @@
+﻿saealib.core.DerivedValidationService
+=====================================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: DerivedValidationService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DerivedValidationService.__init__
+   ~DerivedValidationService.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.DerivedValidationService.__init__
+
+
+.. automethod:: saealib.core.DerivedValidationService.validate
+
+
+

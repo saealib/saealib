@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -592,7 +630,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="callbackmanager">
 <h1>CallbackManager<a class="headerlink" href="#callbackmanager" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Runtime</span></code> exposes a <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> that notifies external code about execution progress.
-CallbackManager supports observation such as logging, collecting convergence history, and making conditional decisions.
+CallbackManager supports <a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">observation</span></a> such as logging, collecting convergence history, and making conditional decisions.
 Events observe execution boundaries; changing an Event field does not change the run’s inputs.</p>
 <section id="callbackmanager-s-role">
 <h2>CallbackManager’s role<a class="headerlink" href="#callbackmanager-s-role" title="Link to this heading">#</a></h2>
@@ -621,7 +659,7 @@ Events observe execution boundaries; changing an Event field does not change the
 </div>
 <p>An Event’s <code class="docutils literal notranslate"><span class="pre">ctx</span></code> is a read-only observation protocol exposing values such as <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">n_obj</span></code>, <code class="docutils literal notranslate"><span class="pre">gen</span></code>, <code class="docutils literal notranslate"><span class="pre">fe</span></code>, <code class="docutils literal notranslate"><span class="pre">problem</span></code>, and <code class="docutils literal notranslate"><span class="pre">population</span></code>.
 Its concrete value is an <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> for runtime events.
-Published collections are read-only views: <code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>, <code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code>, and <code class="docutils literal notranslate"><span class="pre">ctx.pareto_archive</span></code> refuse item assignment and iteration, and arrays returned by <code class="docutils literal notranslate"><span class="pre">get_array()</span></code> are read-only.
+Published <a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">collections</span></a> are read-only views: <code class="docutils literal notranslate"><span class="pre">ctx.population</span></code>, <code class="docutils literal notranslate"><span class="pre">ctx.archive</span></code>, and <code class="docutils literal notranslate"><span class="pre">ctx.pareto_archive</span></code> refuse item assignment and iteration, and arrays returned by <code class="docutils literal notranslate"><span class="pre">get_array()</span></code> are read-only.
 Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></code> as read-only; use <code class="docutils literal notranslate"><span class="pre">with_post</span></code>, a controller, <code class="docutils literal notranslate"><span class="pre">pending</span></code>, or <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code> to change behavior.</p>
 </section>
 <section id="list-of-available-events">
@@ -675,7 +713,7 @@ Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></c
 <td><p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>; <code class="docutils literal notranslate"><span class="pre">train_x</span></code> and <code class="docutils literal notranslate"><span class="pre">train_f</span></code> are optional</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code></p></td>
-<td><p>Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point fire <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> instead</p></td>
+<td><p>Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a <a class="reference internal" href="../../glossary.html#term-commit-point"><span class="xref std std-term">commit point</span></a> fire <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> instead</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">offspring</span></code>, optional <code class="docutils literal notranslate"><span class="pre">request_id</span></code>, <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code></p></td>
@@ -691,26 +729,26 @@ Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></c
 <td><p><code class="docutils literal notranslate"><span class="pre">archive</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code></p></td>
-<td><p>After a publication raises the binding version</p></td>
+<td><p>After a <a class="reference internal" href="../../glossary.html#term-publication"><span class="xref std std-term">publication</span></a> raises the <a class="reference internal" href="../../glossary.html#term-binding"><span class="xref std std-term">binding</span></a> version</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">version</span></code>, <code class="docutils literal notranslate"><span class="pre">changes</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code></p></td>
-<td><p>Before and after a role-method call of a bound component</p></td>
+<td><p>Before and after a <a class="reference internal" href="../../glossary.html#term-role"><span class="xref std std-term">role</span></a>-method call of a bound component</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>, <code class="docutils literal notranslate"><span class="pre">role</span></code>, <code class="docutils literal notranslate"><span class="pre">method</span></code>, <code class="docutils literal notranslate"><span class="pre">phase</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">component</span></code>, <code class="docutils literal notranslate"><span class="pre">progress</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and <code class="docutils literal notranslate"><span class="pre">origin_kind</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> for a request of the flow, <code class="docutils literal notranslate"><span class="pre">1</span></code> for a transition request).
-<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent.changes</span></code> holds <code class="docutils literal notranslate"><span class="pre">ConfigurationChange(slot,</span> <span class="pre">previous,</span> <span class="pre">current,</span> <span class="pre">source,</span> <span class="pre">position)</span></code> entries for the replaced positions.
+<p><code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and <code class="docutils literal notranslate"><span class="pre">origin_kind</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> for a request of the <a class="reference internal" href="../../glossary.html#term-flow"><span class="xref std std-term">flow</span></a>, <code class="docutils literal notranslate"><span class="pre">1</span></code> for a transition request).
+<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent.changes</span></code> holds <code class="docutils literal notranslate"><span class="pre">ConfigurationChange(slot,</span> <span class="pre">previous,</span> <span class="pre">current,</span> <span class="pre">source,</span> <span class="pre">position)</span></code> entries for the replaced <a class="reference internal" href="../../glossary.html#term-position"><span class="xref std std-term">positions</span></a>.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.</p>
 <p><code class="docutils literal notranslate"><span class="pre">RunStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> fire once per run.
 <code class="docutils literal notranslate"><span class="pre">InitialEvaluationStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">InitialEvaluationEndEvent</span></code> fire once around the initial evaluation when initial candidates need evaluation.
-Each later step around a strategy fires <code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code> before proposing and <code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code> after publishing: <code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>, and <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code> advance one counted generation per step, while <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code> advances <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code> counted generations per step and still fires both events once per step.
-<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code> and <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code> fire no surrogate or acquisition events.
-<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> and <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code> fire <code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code> once per step and <code class="docutils literal notranslate"><span class="pre">SurrogateStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">SurrogateEndEvent</span></code> once per surrogate prediction and <code class="docutils literal notranslate"><span class="pre">AcquisitionStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">AcquisitionEndEvent</span></code> once per acquisition evaluation.
-<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code> with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> fits once per step, predicts and evaluates the acquisition once for each of its <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> inner generations, and does so once more for the last generation when it predicts or scores it; with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">=</span> <span class="pre">0</span></code> it fits, predicts, or scores only when its planner, feedback builder, or accuracy measurement needs it. <code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code> also fires after a prediction that refits.
-<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> fires once per <code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> call that returns dense <code class="docutils literal notranslate"><span class="pre">x</span></code> candidates, so <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code> fires it <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code> times per step; <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code> fire once per crossover or mutation call, so <code class="docutils literal notranslate"><span class="pre">GA</span></code> fires them with <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>, while <code class="docutils literal notranslate"><span class="pre">PSO</span></code> fires only <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>.
+Each later step around a strategy fires <code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code> before <a class="reference internal" href="../../glossary.html#term-propose"><span class="xref std std-term">proposing</span></a> and <code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code> after publishing: <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code> advance one counted generation per step, while <code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased(gen_ctrl)</span></code> advances <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code> counted generations per step and still fires both events once per step.
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> fire no surrogate or acquisition events.
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code> fire <code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code> once per step and <code class="docutils literal notranslate"><span class="pre">SurrogateStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">SurrogateEndEvent</span></code> once per surrogate prediction and <code class="docutils literal notranslate"><span class="pre">AcquisitionStartEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">AcquisitionEndEvent</span></code> once per acquisition evaluation.
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased(gen_ctrl)</span></code> with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> fits once per step, predicts and evaluates the acquisition once for each of its <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> inner generations, and does so once more for the last generation when it predicts or scores it; with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">=</span> <span class="pre">0</span></code> it fits, predicts, or scores only when its planner, <a class="reference internal" href="../../glossary.html#term-feedback"><span class="xref std std-term">feedback</span></a> builder, or accuracy measurement needs it. <code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code> also fires after a prediction that refits.
+<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> fires once per <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code> call that returns dense <code class="docutils literal notranslate"><span class="pre">x</span></code> candidates, so <code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased(gen_ctrl)</span></code> fires it <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code> times per step; <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code> fire once per crossover or mutation call, so <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> fires them with <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>, while <code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code> fires only <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>.
 <code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code> fires once per published evaluation plan and not for evaluations a transition requests; <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> fires once for every counted evaluation request, including the initial request and transition requests.
 <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> fires only on a publication that changes the configuration, and <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> fires before and after each observed role-method call.
 <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are queued until the outermost step commits, so after a failed and retried step, the <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> calls for rows evaluated before the failure still happen, but their <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are not delivered.
@@ -721,12 +759,12 @@ Each later step around a strategy fires <code class="docutils literal notranslat
 <p>Events delivered after a publication keep their order when a handler fails.
 This covers a generation publication, the initial publication, child publication events before their parent, a commit point’s evaluation-request events and <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>, queued <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications, and the end of the run.
 When a handler raises an exception or <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
-Later failures are collected during delivery and attached as notes to the first exception afterwards (<code class="docutils literal notranslate"><span class="pre">__notes__</span></code> on Python 3.10). If the exception cannot carry notes, a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. <code class="docutils literal notranslate"><span class="pre">SystemExit</span></code> and <code class="docutils literal notranslate"><span class="pre">GeneratorExit</span></code> propagate immediately.
+Later failures are collected during <a class="reference internal" href="../../glossary.html#term-delivery"><span class="xref std std-term">delivery</span></a> and attached as notes to the first exception afterwards (<code class="docutils literal notranslate"><span class="pre">__notes__</span></code> on Python 3.10). If the exception cannot carry notes, a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. <code class="docutils literal notranslate"><span class="pre">SystemExit</span></code> and <code class="docutils literal notranslate"><span class="pre">GeneratorExit</span></code> propagate immediately.
 The published state stays published, the run stays usable, and the next <code class="docutils literal notranslate"><span class="pre">step()</span></code> advances.
 Registration changes made during delivery affect later handlers as they do in direct <code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code>: unregistering a handler before its turn prevents its call.</p>
-<p>During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.</p>
+<p>During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in delivery order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.</p>
 <p>A handler that calls <code class="docutils literal notranslate"><span class="pre">runtime.close()</span></code> stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives <code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code> with that failure as its cause; if the first failure is a <code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code> (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of <code class="docutils literal notranslate"><span class="pre">runtime_closed</span></code>.
-Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+Events sent before a publication (for example a translated role event during a <a class="reference internal" href="../../glossary.html#term-trial"><span class="xref std std-term">trial</span></a>, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
 When a transition fails after its evaluation, the caller receives the error of the transition, and a failure of a <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> handler for that evaluation is reported with a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>.
 Direct <code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code> also stops at the first handler exception.</p>
 </section>
@@ -739,10 +777,10 @@ Configuring the standard library’s <code class="docutils literal notranslate">
 <h2>Registering custom handlers and recording convergence history<a class="headerlink" href="#registering-custom-handlers-and-recording-convergence-history" title="Link to this heading">#</a></h2>
 <p>Register any handler with <code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>.
 To record convergence history, register a handler holding a list accumulated via closure.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
@@ -750,7 +788,7 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -761,7 +799,7 @@ To record convergence history, register a handler holding a list accumulated via
 
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record_best</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record_best</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>
@@ -770,16 +808,10 @@ To record convergence history, register a handler holding a list accumulated via
 <section id="tracking-hypervolume">
 <h2>Tracking hypervolume<a class="headerlink" href="#tracking-hypervolume" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> returns a handler that logs the first front’s hypervolume relative to the specified reference point, every generation. When INFO logging is disabled the handler does nothing; otherwise the reference point must have shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code> (a scalar or 0-d array is accepted for one objective), and another shape raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> naming both shapes.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">logging_generation_hv</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
@@ -787,12 +819,12 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-        <span class="n">GenerationStartEvent</span><span class="p">,</span>
-        <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">GenerationStartEvent</span><span class="p">,</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
     <span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </pre></div>
@@ -801,16 +833,10 @@ To record convergence history, register a handler holding a list accumulated via
 <section id="replacing-the-default-handler">
 <h2>Replacing the default handler<a class="headerlink" href="#replacing-the-default-handler" title="Link to this heading">#</a></h2>
 <p>You can remove the auto-registered <code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> with <code class="docutils literal notranslate"><span class="pre">unregister(event_type,</span> <span class="pre">func)</span></code>, or replace it with a different handler via <code class="docutils literal notranslate"><span class="pre">replace(event_type,</span> <span class="pre">old,</span> <span class="pre">new)</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">logging_generation</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
@@ -818,10 +844,10 @@ To record convergence history, register a handler holding a list accumulated via
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">))</span>
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">logging_generation</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -830,13 +856,13 @@ To record convergence history, register a handler holding a list accumulated via
 <h2>The candidates field is for observation only<a class="headerlink" href="#the-candidates-field-is-for-observation-only" title="Link to this heading">#</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">candidates</span></code> field on <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>/<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> is a read-only array view of the candidates at that boundary.
 Reassigning it inside a handler (<code class="docutils literal notranslate"><span class="pre">event.candidates</span> <span class="pre">=</span> <span class="pre">new_array</span></code>) has no effect on the algorithm’s output, and changing it in place (<code class="docutils literal notranslate"><span class="pre">event.candidates[:]</span> <span class="pre">=</span> <span class="pre">...</span></code>) raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> because the array is read-only.</p>
-<p>If you want to actually swap out the candidate array, use <code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code> on <a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a> instead of <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
+<p>If you want to actually swap out the candidate array, use <code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code> on <a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a> instead of <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
 Think of <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> as a mechanism for observation (logging, recording, conditional branching decisions) by design, not a means of rewriting algorithm data.</p>
 </section>
 <section id="switching-configuration-at-runtime">
 <h2>Switching configuration at runtime<a class="headerlink" href="#switching-configuration-at-runtime" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Event</span></code> is for observation, and directly changing <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> internals from a callback closure is not the standard procedure.
-Use <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> or <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> to change data flow, and queue a runtime change with <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>, or register a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>.
+Use <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> or <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> to change data flow, and queue a runtime change with <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>, or register a <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code> with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>.
 Changes are applied at the next commit point and raise <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> when they publish a new binding version.
 A callback handler cannot return a runtime command; register a separate controller for conditional configuration changes.</p>
 </section>
@@ -852,7 +878,7 @@ A callback handler cannot return a runtime command; register a separate controll
 <tbody>
 <tr class="row-even"><td><p>Granularity of invocation</p></td>
 <td><p>When a specific event occurs</p></td>
-<td><p>Once per committed step (a <code class="docutils literal notranslate"><span class="pre">for</span></code> loop on the host side or <code class="docutils literal notranslate"><span class="pre">Controller.decide</span></code>)</p></td>
+<td><p>Once per committed step (a <code class="docutils literal notranslate"><span class="pre">for</span></code> loop on the host side or <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Main use</p></td>
 <td><p>Logging, observation, conditional side effects</p></td>
@@ -876,7 +902,7 @@ See <a class="reference internal" href="../../tutorials/checkpoint.html"><span c
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a>: When to use <code class="docutils literal notranslate"><span class="pre">with_post</span></code>-style hooks or controllers instead</p></li>
-<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: The actual means of swapping the candidate array</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>: The actual means of swapping the candidate array</p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Proposal and result-application roles</p></li>
 <li><p><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>: Dynamic switching with controllers</p></li>
 <li><p><a class="reference internal" href="../../tutorials/checkpoint.html"><span class="std std-doc">Checkpointing</span></a>: Checkpoint status and reproducibility</p></li>

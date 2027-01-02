@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.exceptions &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>saealib.exceptions &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -625,18 +625,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -800,6 +824,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -1005,7 +1043,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ConfigurationError">
 <a class="viewcode-back" href="../../api/exceptions.html#saealib.ConfigurationError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConfigurationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an :class:`~saealib.Optimizer` is misconfigured at run time.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an optimizer configuration is invalid.</span>
+
+<span class="sd">    :class:`~saealib.execution.optimizer.Optimizer` raises this error at run</span>
+<span class="sd">    time.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1032,6 +1073,8 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="RejectedChange">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.RejectedChange.html#saealib.RejectedChange">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RejectedChange</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;One slot a commit point put back to its published component.</span>
@@ -1051,9 +1094,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">slot</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">previous</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">candidate</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span>
-    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
+
+<div class="viewcode-block" id="ReplacementRejectedError">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.ReplacementRejectedError.html#saealib.ReplacementRejectedError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ReplacementRejectedError</span><span class="p">(</span><span class="n">ConfigurationError</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;A commit point refused a replacement.</span>
 
@@ -1119,7 +1165,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">message</span> <span class="o">+=</span> <span class="s2">&quot;:</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">diagnostic</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">collected</span>
             <span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="n">collected</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="n">collected</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="CheckpointError">
@@ -1129,6 +1176,8 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="EvaluationError">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationError.html#saealib.EvaluationError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a failed evaluation has no original exception object.</span>
 
@@ -1143,7 +1192,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">error_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">error_type</span> <span class="o">=</span> <span class="n">error_type</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">message</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error_type</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error_type</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="EvaluationProtocolError">
@@ -1153,8 +1203,11 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="BudgetExhaustedError">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.exceptions.BudgetExhaustedError.html#saealib.BudgetExhaustedError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BudgetExhaustedError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a plan does not fit the hard evaluation budget.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a plan does not fit the hard evaluation budget.&quot;&quot;&quot;</span></div>
+
 
 
 <div class="viewcode-block" id="EvaluationFatalError">
@@ -1168,6 +1221,8 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="TrialRollbackError">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.exceptions.TrialRollbackError.html#saealib.TrialRollbackError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrialRollbackError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a failed trial could not be rolled back exactly.</span>
 
@@ -1182,7 +1237,8 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">trial_error</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">trial_error</span> <span class="o">=</span> <span class="n">trial_error</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trial_error</span> <span class="o">=</span> <span class="n">trial_error</span></div>
+
 
 
 <div class="viewcode-block" id="EvaluationSubmissionError">

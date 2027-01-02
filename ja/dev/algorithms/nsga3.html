@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>NSGA-III &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>NSGA-III &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -631,18 +631,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -808,6 +832,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -1023,12 +1061,12 @@ window.runMermaid = runMermaid;</script>
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;初期化器&lt;br/&gt;初期個体群P0を生成&lt;br/&gt;(L1)&quot;] --&gt; GEN
-    subgraph GEN[&quot;1世代 (DirectStrategy.step)&quot;]
+    subgraph GEN[&quot;1世代 (sl.strategy.Direct.step)&quot;]
         direction TB
         ASK[&quot;GA.ask()&lt;br/&gt;親をランダムに選択→&lt;br/&gt;SBX交叉→&lt;br/&gt;多項式突然変異でQtを生成&lt;br/&gt;(L1, L8)&quot;] --&gt; EVAL[&quot;真の評価&lt;br/&gt;(サロゲートなし)&quot;]
         EVAL --&gt; COMB[&quot;GA.tell()&lt;br/&gt;Rt = Pt ∪ Qtを結合&lt;br/&gt;(L2)&quot;]
-        COMB --&gt; SORT[&quot;NSGA3Comparator.sort_population()&lt;br/&gt;非劣ソート→適応的正規化→&lt;br/&gt;参照点への対応付け→&lt;br/&gt;ニッチ保存選択&lt;br/&gt;(L3-7)&quot;]
-        SORT --&gt; TRUNC[&quot;TruncationSelection&lt;br/&gt;上位N個体をPt+1とする&lt;br/&gt;(L4-7)&quot;]
+        COMB --&gt; SORT[&quot;sl.comparator.NSGA3.sort_population()&lt;br/&gt;非劣ソート→適応的正規化→&lt;br/&gt;参照点への対応付け→&lt;br/&gt;ニッチ保存選択&lt;br/&gt;(L3-7)&quot;]
+        SORT --&gt; TRUNC[&quot;sl.survivor_selection.Truncation&lt;br/&gt;上位N個体をPt+1とする&lt;br/&gt;(L4-7)&quot;]
     end
     GEN --&gt; TERM{&quot;終了条件&lt;br/&gt;に達したか？&quot;}
     TERM -- &quot;未達 (L8)&quot; --&gt; GEN
@@ -1045,19 +1083,19 @@ window.runMermaid = runMermaid;</script>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>探索アルゴリズム本体</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>（<code class="docutils literal notranslate"><span class="pre">ask()</span></code>で交叉と突然変異、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で <span class="math notranslate nohighlight">\(R_t=P_t\cup Q_t\)</span> の結合と生存選択を実行）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>（<code class="docutils literal notranslate"><span class="pre">ask()</span></code>で交叉と突然変異、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で <span class="math notranslate nohighlight">\(R_t=P_t\cup Q_t\)</span> の結合と生存選択を実行）</p></td>
 <td><p>「L1-2, L8」</p></td>
 </tr>
 <tr class="row-odd"><td><p>親選択</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=1)</span></code>（トーナメントサイズ1では比較処理自体が実行されないため、論文が述べる「<span class="math notranslate nohighlight">\(P_{t+1}\)</span>からランダムに親を選ぶ」動作に対応する）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament(tournament_size=1)</span></code>（トーナメントサイズ1では比較処理自体が実行されないため、論文が述べる「<span class="math notranslate nohighlight">\(P_{t+1}\)</span>からランダムに親を選ぶ」動作に対応する）</p></td>
 <td><p>「L1, L8」</p></td>
 </tr>
 <tr class="row-even"><td><p>Crossover</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">CrossoverSBX(prob=1.0,</span> <span class="pre">eta=30.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX(prob=1.0,</span> <span class="pre">eta=30.0)</span></code></p></td>
 <td><p>「L1, L8」</p></td>
 </tr>
 <tr class="row-odd"><td><p>Mutation</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MutationPolynomial(eta=20.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial(eta=20.0)</span></code></p></td>
 <td><p>「L1, L8」</p></td>
 </tr>
 <tr class="row-even"><td><p>参照点生成</p></td>
@@ -1065,45 +1103,39 @@ window.runMermaid = runMermaid;</script>
 <td><p>手順 L5</p></td>
 </tr>
 <tr class="row-odd"><td><p>非優越ソート＋正規化＋対応付け＋ニッチ保存</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>（<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>が内部で<code class="docutils literal notranslate"><span class="pre">_normalize_objectives</span></code>/<code class="docutils literal notranslate"><span class="pre">_associate_to_reference_points</span></code>/<code class="docutils literal notranslate"><span class="pre">_niche_count_select</span></code>を順に呼ぶ）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code>（<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>が内部で<code class="docutils literal notranslate"><span class="pre">_normalize_objectives</span></code>/<code class="docutils literal notranslate"><span class="pre">_associate_to_reference_points</span></code>/<code class="docutils literal notranslate"><span class="pre">_niche_count_select</span></code>を順に呼ぶ）</p></td>
 <td><p>「L3-7」</p></td>
 </tr>
 <tr class="row-even"><td><p>生存選択</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection()</span></code>（<code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>の順に上位 <span class="math notranslate nohighlight">\(N\)</span> 個体を残す）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation()</span></code>（<code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>の順に上位 <span class="math notranslate nohighlight">\(N\)</span> 個体を残す）</p></td>
 <td><p>「L4-7」</p></td>
 </tr>
 <tr class="row-odd"><td><p>評価戦略</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>（サロゲートを介さず、<code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code>が生成した候補を全て真の目的関数で評価する）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>（サロゲートを介さず、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA.ask()</span></code>が生成した候補を全て真の目的関数で評価する）</p></td>
 <td><p>手順 L2</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GA</span><span class="p">,</span> <span class="n">NSGA3Comparator</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">uniform_weight_vectors</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">dtlz2</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies</span><span class="w"> </span><span class="kn">import</span> <span class="n">DirectStrategy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">dtlz2</span><span class="p">(</span><span class="n">n_obj</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-<span class="n">reference_points</span> <span class="o">=</span> <span class="n">uniform_weight_vectors</span><span class="p">(</span><span class="n">n_obj</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_divisions</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">benchmarks</span><span class="o">.</span><span class="n">dtlz2</span><span class="p">(</span><span class="n">n_obj</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">reference_points</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">uniform_weight_vectors</span><span class="p">(</span><span class="n">n_obj</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_divisions</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverSBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">30.0</span><span class="p">),</span>
-    <span class="n">MutationPolynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
-    <span class="n">TournamentSelection</span><span class="p">(</span><span class="n">tournament_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">SBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">30.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Polynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Tournament</span><span class="p">(</span><span class="n">tournament_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">NSGA3Comparator</span><span class="p">(</span><span class="n">reference_points</span><span class="p">),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">NSGA3</span><span class="p">(</span><span class="n">reference_points</span><span class="p">),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">3000</span><span class="p">),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">Direct</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">3000</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1111,34 +1143,34 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_</span><span class="p">,</span> <span class="n">pareto_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">comparator=NSGA3Comparator(reference_points)</span></code>の指定は省略できません。 NSGA-IIでは<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>が<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">comparator=sl.comparator.NSGA3(reference_points)</span></code>の指定は省略できません。 NSGA-IIでは<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>が<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。</p>
 <p>2目的のZDTベンチマークではなく3目的のDTLZ2を使うのは、NSGA-IIIが多数目的最適化を主対象としつつ、3目的でも参照方向によるニッチ保持の挙動を観察できるためです。</p>
 </section>
 <section id="id5">
 <h2>文献との差分<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>原法のNSGA-IIIは親をランダムに選びますが、saealibでは比較を行わない<code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=1)</span></code>で表現します。<code class="docutils literal notranslate"><span class="pre">tournament_size</span></code>を2以上にすると、原法が指定していない支配関係による選択圧が加わります。例におけるSBX、多項式突然変異、<code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>の組み合わせはsaealibの構成上の選択です。原法は個体群サイズと参照点数の関係を推奨しますが、saealibの既定初期化では個体群サイズは<code class="docutils literal notranslate"><span class="pre">dim</span></code>に依存し、参照点数とは連動しません。</p>
+<p>原法のNSGA-IIIは親をランダムに選びますが、saealibでは比較を行わない<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament(tournament_size=1)</span></code>で表現します。<code class="docutils literal notranslate"><span class="pre">tournament_size</span></code>を2以上にすると、原法が指定していない支配関係による選択圧が加わります。例におけるSBX、多項式突然変異、<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code>の組み合わせはsaealibの構成上の選択です。原法は個体群サイズと参照点数の関係を推奨しますが、saealibの既定初期化では個体群サイズは<code class="docutils literal notranslate"><span class="pre">dim</span></code>に依存し、参照点数とは連動しません。</p>
 </section>
 <section id="id6">
 <h2>パラメータと変種<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <section id="id7">
 <h3>計算量<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
 <p>実装された非劣ソート器の計算量は<span class="math notranslate nohighlight">\(O(N\log^{M-2}N)\)</span>です（<span class="math notranslate nohighlight">\(M\)</span>は目的数、<span class="math notranslate nohighlight">\(N\)</span>は個体群サイズ）。これはNSGA-IIの<span class="math notranslate nohighlight">\(O(MN^2)\)</span>とは漸近的に異なりますが、この上界はソート器だけに適用され、NSGA-III全体には適用されません。正規化、対応付け、ニッチ保存を組み合わせた世代ごとの最悪計算量は、<span class="math notranslate nohighlight">\(O(N^2\log^{M-2}N)\)</span>と<span class="math notranslate nohighlight">\(O(N^2 M)\)</span>の大きい方です。<span class="bibtex-citation" id="id8">[<a class="reference internal" href="../references.html#id28" title="Kalyanmoy Deb and Himanshu Jain. An evolutionary many-objective optimization algorithm using reference-point-based nondominated sorting approach, part i: solving problems with box constraints. IEEE Transactions on Evolutionary Computation, 18(4):577–601, 2014. doi:10.1109/TEVC.2013.2281535.">7</a>]</span></p>
-<p><strong><span class="math notranslate nohighlight">\(\eta_c\)</span>（SBX分布指数）と交叉確率<span class="math notranslate nohighlight">\(p_c\)</span></strong>：論文は、NSGA-IIIで<span class="math notranslate nohighlight">\(p_c=1\)</span>（<code class="docutils literal notranslate"><span class="pre">CrossoverSBX(prob=1.0)</span></code>）、<span class="math notranslate nohighlight">\(\eta_c=30\)</span>（<code class="docutils literal notranslate"><span class="pre">CrossoverSBX(eta=30.0)</span></code>）を使ったと報告しています。 NSGA-IIの既定値（<span class="math notranslate nohighlight">\(p_c=0.9\)</span>、<span class="math notranslate nohighlight">\(\eta_c=20\)</span>）より交叉確率と分布指数のいずれも大きく、親に近い子個体をより高い確率で生成する設定になっています<span class="bibtex-citation" id="id9">[<a class="reference internal" href="../references.html#id28" title="Kalyanmoy Deb and Himanshu Jain. An evolutionary many-objective optimization algorithm using reference-point-based nondominated sorting approach, part i: solving problems with box constraints. IEEE Transactions on Evolutionary Computation, 18(4):577–601, 2014. doi:10.1109/TEVC.2013.2281535.">7</a>]</span>。</p>
-<p><strong>支配述語の差し替え</strong>：<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator(reference_points,</span> <span class="pre">dominator=...)</span></code>では、既定の<code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code>以外の<a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>を注入できます。非劣ソート自体の結果が変わるため、フロント分割とニッチ保存の対象となる個体群もこの支配述語に依存します。</p>
+<p><strong><span class="math notranslate nohighlight">\(\eta_c\)</span>（SBX分布指数）と交叉確率<span class="math notranslate nohighlight">\(p_c\)</span></strong>：論文は、NSGA-IIIで<span class="math notranslate nohighlight">\(p_c=1\)</span>（<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX(prob=1.0)</span></code>）、<span class="math notranslate nohighlight">\(\eta_c=30\)</span>（<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX(eta=30.0)</span></code>）を使ったと報告しています。 NSGA-IIの既定値（<span class="math notranslate nohighlight">\(p_c=0.9\)</span>、<span class="math notranslate nohighlight">\(\eta_c=20\)</span>）より交叉確率と分布指数のいずれも大きく、親に近い子個体をより高い確率で生成する設定になっています<span class="bibtex-citation" id="id9">[<a class="reference internal" href="../references.html#id28" title="Kalyanmoy Deb and Himanshu Jain. An evolutionary many-objective optimization algorithm using reference-point-based nondominated sorting approach, part i: solving problems with box constraints. IEEE Transactions on Evolutionary Computation, 18(4):577–601, 2014. doi:10.1109/TEVC.2013.2281535.">7</a>]</span>。</p>
+<p><strong>支配述語の差し替え</strong>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3(reference_points,</span> <span class="pre">dominator=...)</span></code>では、既定の<code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Pareto</span></code>以外の<a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>を注入できます。非劣ソート自体の結果が変わるため、フロント分割とニッチ保存の対象となる個体群もこの支配述語に依存します。</p>
 </section>
 </section>
 <section id="id10">
 <h2>関連<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">文献リファレンス</span></a>：出典の完全な書誌情報</p></li>
-<li><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>引数、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の遅延生成の詳細</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>: <code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code>を含む交叉演算子の一覧</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code>を含む突然変異演算子の一覧</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/parent_selection.html"><span class="std std-doc">ParentSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>の詳しい使い方</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>の詳しい使い方</p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: <code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>を含む戦略の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code>、<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>引数、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の遅延生成の詳細</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>を含む交叉演算子の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>を含む突然変異演算子の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code>の詳しい使い方</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/survivor_selection.html"><span class="std std-doc">sl.survivor_selection.SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code>の詳しい使い方</p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>を含む戦略の一覧</p></li>
 <li><p><a class="reference internal" href="../concepts/problem_and_ranking/nondominated_sorting.html"><span class="std std-doc">NonDominatedSorting</span></a>：非劣ソートの実装詳細</p></li>
-<li><p><a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>: <code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数で差し替えられる支配述語の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>: <code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数で差し替えられる支配述語の一覧</p></li>
 </ul>
 </section>
 </section>

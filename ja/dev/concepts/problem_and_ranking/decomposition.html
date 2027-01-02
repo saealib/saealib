@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Decomposition &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Decomposition &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,13 +630,13 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="decomposition">
 <h1>Decomposition<a class="headerlink" href="#decomposition" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>は、複数目的を1つのスカラー値へ集約する処理を、<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>という差し替え可能なコンポーネントに委ねています。
-MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id30" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>のようにサブ問題ごとの重みベクトルで探索を誘導する方式は、<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>と<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>を組み合わせて実現します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>は、複数目的を1つのスカラー値へ集約する処理を、<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>という差し替え可能なコンポーネントに委ねています。
+MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id30" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>のようにサブ問題ごとの重みベクトルで探索を誘導する方式は、<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>を組み合わせて実現します。</p>
 <section id="id2">
 <h2>Decompositionの役割<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">aggregate(f,</span> <span class="pre">weights,</span> <span class="pre">ideal_point)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。<code class="docutils literal notranslate"><span class="pre">f</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">n_obj)</span></code>の目的値行列、<code class="docutils literal notranslate"><span class="pre">weights</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>の非負の重みベクトル、<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>の理想点であり、形状<code class="docutils literal notranslate"><span class="pre">(N,)</span></code>のスカラー値を返します。スコアは低いほど良いという規約に統一されています。</p>
-<p><code class="docutils literal notranslate"><span class="pre">f</span></code>は、呼び出し側の<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>が<code class="docutils literal notranslate"><span class="pre">direction</span></code>変換を適用済みの、最小化フレームである前提で渡されます。
-独自の<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>を実装する際、<code class="docutils literal notranslate"><span class="pre">aggregate</span></code>の内部で改めて<code class="docutils literal notranslate"><span class="pre">direction</span></code>変換をする必要はありません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">aggregate(f,</span> <span class="pre">weights,</span> <span class="pre">ideal_point)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。<code class="docutils literal notranslate"><span class="pre">f</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">n_obj)</span></code>の目的値行列、<code class="docutils literal notranslate"><span class="pre">weights</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>の非負の重みベクトル、<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>は形状<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>の理想点であり、形状<code class="docutils literal notranslate"><span class="pre">(N,)</span></code>のスカラー値を返します。スコアは低いほど良いという規約に統一されています。</p>
+<p><code class="docutils literal notranslate"><span class="pre">f</span></code>は、呼び出し側の<code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>が<code class="docutils literal notranslate"><span class="pre">direction</span></code>変換を適用済みの、最小化フレームである前提で渡されます。
+独自の<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>を実装する際、<code class="docutils literal notranslate"><span class="pre">aggregate</span></code>の内部で改めて<code class="docutils literal notranslate"><span class="pre">direction</span></code>変換をする必要はありません。</p>
 </section>
 <section id="id3">
 <h2>組み込みDecomposition<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
@@ -611,47 +649,48 @@ MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">WeightedSumDecomposition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.WeightedSum</span></code></p></td>
 <td><p>なし</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">score</span> <span class="pre">=</span> <span class="pre">f</span> <span class="pre">&#64;</span> <span class="pre">weights</span></code>という線形重み付き和。最も単純だが非凸フロントの一部に到達できない</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TchebycheffDecomposition</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.Tchebycheff</span></code></p></td>
 <td><p>なし</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">score</span> <span class="pre">=</span> <span class="pre">max_j(w_j</span> <span class="pre">*</span> <span class="pre">|f_ij</span> <span class="pre">-</span> <span class="pre">z_j*|)</span></code>というChebyshev距離。非凸フロントにも到達できる</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PBIDecomposition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.PBI</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">theta=5.0</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">d1</span> <span class="pre">+</span> <span class="pre">theta</span> <span class="pre">*</span> <span class="pre">d2</span></code>（重みベクトル方向への射影距離＋直交距離のペナルティ）</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">TchebycheffDecomposition</span></code>は、ゼロの重みをそのまま使うと退化してしまうため、内部で<code class="docutils literal notranslate"><span class="pre">1e-6</span></code>へ置換します（<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id30" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span> Appendix Aの慣習）。</p>
-<p><code class="docutils literal notranslate"><span class="pre">PBIDecomposition</span></code>の<code class="docutils literal notranslate"><span class="pre">theta</span></code>は、収束（重みベクトル方向への射影距離<code class="docutils literal notranslate"><span class="pre">d1</span></code>）と多様性（直交距離<code class="docutils literal notranslate"><span class="pre">d2</span></code>へのペナルティ）のトレードオフを制御するパラメータです。
+<p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.Tchebycheff</span></code>は、ゼロの重みをそのまま使うと退化してしまうため、内部で<code class="docutils literal notranslate"><span class="pre">1e-6</span></code>へ置換します（<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id30" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span> Appendix Aの慣習）。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.PBI</span></code>の<code class="docutils literal notranslate"><span class="pre">theta</span></code>は、収束（重みベクトル方向への射影距離<code class="docutils literal notranslate"><span class="pre">d1</span></code>）と多様性（直交距離<code class="docutils literal notranslate"><span class="pre">d2</span></code>へのペナルティ）のトレードオフを制御するパラメータです。
 値が大きいほど、重みベクトルの方向から外れた解に強いペナルティがかかります。
 <code class="docutils literal notranslate"><span class="pre">theta=5.0</span></code>は<span class="bibtex-citation" id="id6">[<a class="reference internal" href="../../references.html#id30" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>の既定値です。</p>
 </section>
-<section id="decompositioncomparator">
-<h2>DecompositionComparator<a class="headerlink" href="#decompositioncomparator" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator(decomposition,</span> <span class="pre">weights,</span> <span class="pre">ideal_point=None,</span> <span class="pre">*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code>は、<a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。</p>
-<p>順序付けの規則は、実行可能性を優先（実行可能性優先<span class="bibtex-citation" id="id7">[<a class="reference internal" href="../../references.html#id34" title="Kalyanmoy Deb. An efficient constraint handling method for genetic algorithms. Computer Methods in Applied Mechanics and Engineering, 186(2–4):311–338, 2000. doi:10.1016/S0045-7825(99)00389-8.">10</a>]</span>）した上で、集約スコアの昇順で並べます。</p>
+<section id="id7">
+<h2>比較器<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>は比較器で、<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>は比較に使うスカラー化の部品です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition(decomposition,</span> <span class="pre">weights,</span> <span class="pre">ideal_point=None,</span> <span class="pre">*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code>は、<a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。</p>
+<p>順序付けの規則は、実行可能性を優先（実行可能性優先<span class="bibtex-citation" id="id8">[<a class="reference internal" href="../../references.html#id34" title="Kalyanmoy Deb. An efficient constraint handling method for genetic algorithms. Computer Methods in Applied Mechanics and Engineering, 186(2–4):311–338, 2000. doi:10.1016/S0045-7825(99)00389-8.">10</a>]</span>）した上で、集約スコアの昇順で並べます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>を省略（<code class="docutils literal notranslate"><span class="pre">None</span></code>）すると、<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>は個体群の実行可能個体から理想点を動的に計算します。
 一方、2点だけを比較する<code class="docutils literal notranslate"><span class="pre">compare</span></code>では、その2点の目的関数値の最小値をローカルな理想点近似として使います。
 この2つの計算方法は完全には一致しない場合があります。
 <code class="docutils literal notranslate"><span class="pre">sort_population</span></code>はスコアを個体群のキャッシュに保存し、その鍵は<code class="docutils literal notranslate"><span class="pre">direction</span></code>、<code class="docutils literal notranslate"><span class="pre">weights</span></code>、<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>、分解オブジェクト、<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>、制約規則の基準を含む比較器の基準全体です。個体群が同じままこれらのいずれかを変えると順序を計算し直し、基準の異なる比較器どうしでキャッシュを共有しません。</p>
-<p>独自の<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>はオブジェクトの同一性でキャッシュを識別します。同じ分解オブジェクトの中の配列などの属性をその場で変えても、新しい配列をその属性へ代入しても検知されず、キャッシュされた順位が返ります。再計算させるには、<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;decomposition&quot;,</span> <span class="pre">new_decomposition)</span></code>のように別の分解オブジェクトへ差し替えます。比較器自身が持つ<code class="docutils literal notranslate"><span class="pre">weights</span></code>と<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>の配列は値をキーにするため、その場での変更も新しい<code class="docutils literal notranslate"><span class="pre">weights</span></code>配列の代入も検知され、<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;weights&quot;,</span> <span class="pre">...)</span></code>と<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;ideal_point&quot;,</span> <span class="pre">...)</span></code>で更新できます。<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>に直接代入するsetterはありません。</p>
+<p>独自の<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>はオブジェクトの同一性でキャッシュを識別します。同じ分解オブジェクトの中の配列などの属性をその場で変えても、新しい配列をその属性へ代入しても検知されず、キャッシュされた順位が返ります。再計算させるには、<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;decomposition&quot;,</span> <span class="pre">new_decomposition)</span></code>のように別の分解オブジェクトへ差し替えます。比較器自身が持つ<code class="docutils literal notranslate"><span class="pre">weights</span></code>と<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>の配列は値をキーにするため、その場での変更も新しい<code class="docutils literal notranslate"><span class="pre">weights</span></code>配列の代入も検知され、<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;weights&quot;,</span> <span class="pre">...)</span></code>と<code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;ideal_point&quot;,</span> <span class="pre">...)</span></code>で更新できます。<code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>に直接代入するsetterはありません。</p>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code>は非負の大きさのみを持ち、符号（最小化/最大化）は<code class="docutils literal notranslate"><span class="pre">direction</span></code>が表現するという役割分担になっています。
 <a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weight</span></code>の役割分担と対応します。</p>
 </section>
-<section id="id8">
-<h2>独自Decompositionの実装方法<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
-<p>独自のスカラー化関数が必要な場合は、<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">aggregate()</span></code>だけを実装すればよいです。
+<section id="id9">
+<h2>独自Decompositionの実装方法<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<p>独自のスカラー化関数が必要な場合は、<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">aggregate()</span></code>だけを実装すればよいです。
 次の例は、重み付き積で集約する（全目的が正であることを前提とする）単純な実装です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decomposition</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">WeightedProductDecomposition</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">WeightedProductDecomposition</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">decomposition</span><span class="o">.</span><span class="n">Decomposition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregation via weighted product (a simple example assuming all objectives are positive).&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">ideal_point</span><span class="p">):</span>
@@ -662,21 +701,21 @@ MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">f</span></code>は既に最小化フレームに変換済みの値として渡されるため、この実装内で<code class="docutils literal notranslate"><span class="pre">direction</span></code>を意識する必要はありません。</p>
 </section>
-<section id="id9">
-<h2>関連コンポーネント<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h2>関連コンポーネント<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>が継承する基底クラス</p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>が継承する基底クラス</p></li>
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>：<code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weights</span></code>の役割分担</p></li>
 </ul>
 </section>
-<section id="id10">
-<h2>参照<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Decomposition.html#saealib.Decomposition" title="saealib.Decomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Decomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.WeightedSumDecomposition.html#saealib.WeightedSumDecomposition" title="saealib.WeightedSumDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.WeightedSumDecomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TchebycheffDecomposition.html#saealib.TchebycheffDecomposition" title="saealib.TchebycheffDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TchebycheffDecomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PBIDecomposition.html#saealib.PBIDecomposition" title="saealib.PBIDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PBIDecomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator" title="saealib.DecompositionComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.DecompositionComparator</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.decomposition.WeightedSum.html#saealib.decomposition.WeightedSum" title="saealib.decomposition.WeightedSum"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.decomposition.WeightedSum</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.decomposition.Tchebycheff.html#saealib.decomposition.Tchebycheff" title="saealib.decomposition.Tchebycheff"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.decomposition.Tchebycheff</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI" title="saealib.decomposition.PBI"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.decomposition.PBI</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code></p></li>
 </ul>
 </section>
 </section>
@@ -730,10 +769,10 @@ MOEA/D<span class="bibtex-citation" id="id1">[<a class="reference internal" href
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">Decompositionの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">組み込みDecomposition</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#decompositioncomparator">DecompositionComparator</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">独自Decompositionの実装方法</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">比較器</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">独自Decompositionの実装方法</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>
 </ul>
   </nav></div>
 

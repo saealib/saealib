@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.problem.constraint &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>saealib.problem.constraint &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,18 +626,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../references.html">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -806,6 +830,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../references.html">
     参照
   </a>
@@ -968,6 +1006,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ParameterSpec</span><span class="p">,</span>
@@ -1209,7 +1248,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_missing_intervals_message</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> overrides violation_from_value() but does not define &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> overrides violation_from_value() but does not define &quot;</span>
         <span class="s2">&quot;feasible_intervals(). Add feasible_intervals() to the class, returning &quot;</span>
         <span class="s2">&quot;the feasible values of g(x) as closed intervals:</span><span class="se">\n\n</span><span class="s2">&quot;</span>
         <span class="s2">&quot;    def feasible_intervals(self) -&gt; tuple[tuple[float, float], ...]:</span><span class="se">\n</span><span class="s2">&quot;</span>
@@ -1248,12 +1287,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">raw_items</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">raw_result</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() must return a sequence of &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;(lower, upper) pairs, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">raw_result</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() must return a sequence of &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;(lower, upper) pairs, not </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">raw_result</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">raw_items</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned no intervals; the &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() returned no intervals; the &quot;</span>
             <span class="s2">&quot;feasible values must be stated as at least one closed interval&quot;</span>
         <span class="p">)</span>
     <span class="n">checked</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1262,24 +1301,25 @@ window.runMermaid = runMermaid;</script>
             <span class="n">lower_raw</span><span class="p">,</span> <span class="n">upper_raw</span> <span class="o">=</span> <span class="n">item</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">; every &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() returned </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">; every &quot;</span>
                 <span class="s2">&quot;entry must be a (lower, upper) pair&quot;</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lower_raw</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">upper_raw</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">; both &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() returned </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">; both &quot;</span>
                 <span class="s2">&quot;ends must be numbers&quot;</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
         <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">lower</span><span class="p">)</span> <span class="ow">or</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">upper</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned NaN in &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() returned NaN in &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">lower</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">upper</span><span class="si">}</span><span class="s2">)&quot;</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">lower</span> <span class="o">&gt;</span> <span class="n">upper</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned (</span><span class="si">{</span><span class="n">lower</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">upper</span><span class="si">}</span><span class="s2">) &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;returned (</span><span class="si">{</span><span class="n">lower</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">upper</span><span class="si">}</span><span class="s2">) &quot;</span>
                 <span class="s2">&quot;with lower greater than upper&quot;</span>
             <span class="p">)</span>
         <span class="n">checked</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">))</span>
@@ -1287,7 +1327,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="ow">in</span> <span class="n">pairwise</span><span class="p">(</span><span class="n">checked</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">second</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">first</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned overlapping or &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.feasible_intervals() returned overlapping or &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;touching intervals (</span><span class="si">{</span><span class="n">first</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">first</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">) and &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">second</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">second</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">)&quot;</span>
             <span class="p">)</span>
@@ -1326,7 +1366,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">inside</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">g</span> <span class="o">&lt;=</span> <span class="n">upper</span> <span class="k">for</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="ow">in</span> <span class="n">checked</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">zero</span> <span class="o">!=</span> <span class="n">inside</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.violation_from_value(</span><span class="si">{</span><span class="n">g</span><span class="si">!r}</span><span class="s2">) and &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.violation_from_value(</span><span class="si">{</span><span class="n">g</span><span class="si">!r}</span><span class="s2">) and &quot;</span>
                 <span class="s2">&quot;feasible_intervals() disagree at g=&quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">g</span><span class="si">!r}</span><span class="s2">: violation_from_value returns &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;0&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">zero</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;a nonzero value&#39;</span><span class="si">}</span><span class="s2">, while feasible_intervals() &quot;</span>
@@ -1453,7 +1493,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the best feasible row inside the bounds, or None.&quot;&quot;&quot;</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">IN_BOUNDS_COLUMN</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._population</span><span class="w"> </span><span class="kn">import</span> <span class="n">IN_BOUNDS_COLUMN</span>
 
     <span class="n">mask</span> <span class="o">=</span> <span class="n">_feasible_rows</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">constraints</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">IN_BOUNDS_COLUMN</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="s2">&quot;schema&quot;</span><span class="p">,</span> <span class="p">{}):</span>
@@ -1467,18 +1507,19 @@ window.runMermaid = runMermaid;</script>
 
 
 <div class="viewcode-block" id="ViolationAggregator">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">()</span>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.problem.ViolationAggregator.html#saealib.ViolationAggregator">[ドキュメント]</a>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;problem.ViolationAggregator&quot;</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ViolationAggregator</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregate per-constraint violations into one value per row.</span>
 
 <span class="sd">    The default aggregates by summing every constraint&#39;s violation.  Subclass</span>
 <span class="sd">    it and override :meth:`aggregate`, or pass a plain function</span>
-<span class="sd">    ``f(violations, x, g)`` to :class:`~saealib.Optimizer`.</span>
+<span class="sd">    ``f(violations, x, g)`` to</span>
+<span class="sd">    :class:`~saealib.execution.optimizer.Optimizer`.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="ViolationAggregator.aggregate">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator.aggregate">[ドキュメント]</a>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.problem.ViolationAggregator.html#saealib.ViolationAggregator.aggregate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">violations</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -1514,7 +1555,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a hashable key of this aggregator&#39;s type and parameters.&quot;&quot;&quot;</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">_value_key</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator.constraint_rule</span><span class="w"> </span><span class="kn">import</span> <span class="n">_value_key</span>
 
         <span class="n">kind</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">parameters</span> <span class="o">=</span> <span class="p">[]</span>

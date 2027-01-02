@@ -1,0 +1,31 @@
+﻿saealib.Diagnostic
+==================
+
+.. currentmodule:: saealib
+
+.. autoclass:: Diagnostic
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Diagnostic.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Diagnostic.__init__
+
+
+

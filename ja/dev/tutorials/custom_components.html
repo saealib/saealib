@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -580,43 +618,43 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>候補を生成し、作業用Populationを更新する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ask(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">n_offspring,</span> <span class="pre">comparator)</span></code>と<code class="docutils literal notranslate"><span class="pre">tell(population,</span> <span class="pre">offspring,</span> <span class="pre">feedback,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>予測値を候補スコアへ変換する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">accepts</span></code>、<code class="docutils literal notranslate"><span class="pre">channels</span></code>、<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>、および<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>、または<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition.compute_reference()</span></code>と<code class="docutils literal notranslate"><span class="pre">score()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">accepts</span></code>、<code class="docutils literal notranslate"><span class="pre">quantities</span></code>、<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>、および<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>、または<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition.compute_reference()</span></code>と<code class="docutils literal notranslate"><span class="pre">score()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>予測モデル</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code>と<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返す<code class="docutils literal notranslate"><span class="pre">predict()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>学習データ</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">train_y</span></code>の中身を示す<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>と、<code class="docutils literal notranslate"><span class="pre">TrainingData</span></code>を返す<code class="docutils literal notranslate"><span class="pre">build()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>評価バックエンド</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>違反量を<code class="docutils literal notranslate"><span class="pre">cv</span></code>へ集約する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">aggregate(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>境界切り詰めと丸めの前の候補修復</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">*,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>ステップの提案と結果適用</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返す<code class="docutils literal notranslate"><span class="pre">propose()</span></code>と作業用Populationを更新する<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>ステップ0の初期候補</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>実行時の判断規則</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>/<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返す<code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code></p></td>
 </tr>
 </tbody>
@@ -627,9 +665,9 @@
 <section id="id2">
 <h2>最小の契約を確認する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>実装前に、基底クラスのメソッドと実行時に参照される属性を確認します。
-<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>は作業用PopulationとArchiveを受け取り候補の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>と<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>から作業用Populationを直接更新します。
-<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>は配列を受け取り、<code class="docutils literal notranslate"><span class="pre">PredictionChannel</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返します。
-<code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch(x,</span> <span class="pre">problem)</span></code>はリクエスト順の<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>を返します。候補IDはランタイムがリクエストに割り当て、結果の<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>を指定する場合はリクエストの候補IDと順序どおりに一致しなければなりません。</p>
+<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code>は作業用PopulationとArchiveを受け取り候補の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>と<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>から作業用Populationを直接更新します。
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>は配列を受け取り、<code class="docutils literal notranslate"><span class="pre">PredictedQuantity</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返します。
+<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator.evaluate_batch(x,</span> <span class="pre">problem)</span></code>はリクエスト順の<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>を返します。候補IDはランタイムがリクエストに割り当て、結果の<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>を指定する場合はリクエストの候補IDと順序どおりに一致しなければなりません。</p>
 <p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承します。実行が予約済みの<code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>を結び付け、<code class="docutils literal notranslate"><span class="pre">pending</span></code>はコミットポイントまで保留する変更に使います。
 コンポーネントは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタ引数で渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で置き換えます。</p>
 <p>「引数が渡されなかった」ことを表す既定値には、<code class="docutils literal notranslate"><span class="pre">object()</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">None</span></code>か<code class="docutils literal notranslate"><span class="pre">enum</span></code>のメンバーを使います。詳しくは<a class="reference internal" href="../framework/component.html"><span class="std std-doc">Component</span></a>の「構築時と利用時」を参照してください。</p>
@@ -638,14 +676,14 @@
 <h2>Evaluatorを拡張する<a class="headerlink" href="#evaluator" title="Link to this heading">#</a></h2>
 <p>この例は評価処理を独自の同期Evaluatorに置き換えます。実装境界は<code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code>です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationResult</span><span class="p">,</span> <span class="n">Evaluator</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">BatchSphereEvaluator</span><span class="p">(</span><span class="n">Evaluator</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">BatchSphereEvaluator</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Evaluator</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">problem</span><span class="p">):</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">EvaluationResult</span><span class="p">(</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">EvaluationResult</span><span class="p">(</span>
             <span class="n">f</span><span class="o">=</span><span class="n">values</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span>
             <span class="n">g</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="mi">0</span><span class="p">)),</span>
         <span class="p">)</span>
@@ -660,16 +698,16 @@
 <h2>登録または組み込む<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p>コンポーネントのインスタンスは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタ（<code class="docutils literal notranslate"><span class="pre">algorithm=</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate=</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition=</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer=</span></code>、<code class="docutils literal notranslate"><span class="pre">strategy=</span></code>、<code class="docutils literal notranslate"><span class="pre">termination=</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator=</span></code>、<code class="docutils literal notranslate"><span class="pre">repair=</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code>）または<code class="docutils literal notranslate"><span class="pre">create_runtime(evaluator=...)</span></code>へ直接渡します。
 設定ファイルやプリセットが名前でクラスを構築する場合だけ、<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>を追加してRegistryに登録します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">register</span><span class="p">,</span> <span class="n">max_fe</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
-<span class="nd">@register</span><span class="p">()</span>
+<span class="nd">@sl</span><span class="o">.</span><span class="n">register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NamedBatchSphereEvaluator</span><span class="p">(</span><span class="n">BatchSphereEvaluator</span><span class="p">):</span>
     <span class="k">pass</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -677,7 +715,7 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">NamedBatchSphereEvaluator</span><span class="p">()</span>
 <span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
@@ -697,11 +735,11 @@
 </section>
 <section id="operatornativecomponent">
 <span id="port-operators-to-native-saealib-code"></span><h2>外部OperatorをnativeなComponentへ移植する<a class="headerlink" href="#operatornativecomponent" title="Link to this heading">#</a></h2>
-<p><a class="reference internal" href="external_libraries.html"><span class="std std-doc">pymooアダプター</span></a>で外部演算子をラップすると、そのライブラリへのランタイム依存が残ります。pymooアダプターは<code class="docutils literal notranslate"><span class="pre">GA</span></code>の既定バッチモードで個体群単位のベクトル化を維持し、ラップした演算子をバッチ全体またはゲート済み部分集合に対して一度だけ呼び出すため、要素ごとの呼び出しオーバーヘッドをなくす目的だけなら通常は移植不要です。ランタイム依存をなくしたい場合や、ソフトウェア論文向けにロジックをsaealibネイティブコードとして直接監査・引用可能にしたい場合に演算子を移植します。中核のロジックは通常変わらず、主な変更は必要に応じた配列形状の調整とsaealibのRNGの使用です。</p>
-<p>移植時に間違えやすい点は、個体レベルの確率ゲートを置く場所です。saealibの<code class="docutils literal notranslate"><span class="pre">GA</span></code>は<code class="docutils literal notranslate"><span class="pre">Crossover.prob</span></code>を自ら判定し、ゲートを通過した親グループだけを<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>へ渡します。一方、<code class="docutils literal notranslate"><span class="pre">Mutation.mutate_batch()</span></code>は行ごとに1つの<code class="docutils literal notranslate"><span class="pre">self.prob</span></code>ゲートを抽選し、通過しなかった行を変更せずに残す必要があります。pymooの組み込みMutationもDEAPの<code class="docutils literal notranslate"><span class="pre">toolbox.mutate()</span></code>（<code class="docutils literal notranslate"><span class="pre">algorithms.varAnd</span></code>の<code class="docutils literal notranslate"><span class="pre">mutpb</span></code>によって外部でゲートされます）もゲートを演算子の外に置くため、移植後のMutationには元のコードになかったゲート配列が通常必要です。</p>
+<p><a class="reference internal" href="external_libraries.html"><span class="std std-doc">pymooアダプター</span></a>で外部演算子をラップすると、そのライブラリへのランタイム依存が残ります。pymooアダプターは<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>の既定バッチモードで個体群単位のベクトル化を維持し、ラップした演算子をバッチ全体またはゲート済み部分集合に対して一度だけ呼び出すため、要素ごとの呼び出しオーバーヘッドをなくす目的だけなら通常は移植不要です。ランタイム依存をなくしたい場合や、ソフトウェア論文向けにロジックをsaealibネイティブコードとして直接監査・引用可能にしたい場合に演算子を移植します。中核のロジックは通常変わらず、主な変更は必要に応じた配列形状の調整とsaealibのRNGの使用です。</p>
+<p>移植時に間違えやすい点は、個体レベルの確率ゲートを置く場所です。saealibの<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover.prob</span></code>を自ら判定し、ゲートを通過した親グループだけを<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>へ渡します。一方、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation.mutate_batch()</span></code>は行ごとに1つの<code class="docutils literal notranslate"><span class="pre">self.prob</span></code>ゲートを抽選し、通過しなかった行を変更せずに残す必要があります。pymooの組み込みMutationもDEAPの<code class="docutils literal notranslate"><span class="pre">toolbox.mutate()</span></code>（<code class="docutils literal notranslate"><span class="pre">algorithms.varAnd</span></code>の<code class="docutils literal notranslate"><span class="pre">mutpb</span></code>によって外部でゲートされます）もゲートを演算子の外に置くため、移植後のMutationには元のコードになかったゲート配列が通常必要です。</p>
 <section id="pymoo">
 <h3>pymooから移植する<a class="headerlink" href="#pymoo" title="Link to this heading">#</a></h3>
-<p>独自のpymoo <code class="docutils literal notranslate"><span class="pre">Mutation</span></code>は通常、batch全体の<code class="docutils literal notranslate"><span class="pre">X</span></code>（形状<code class="docutils literal notranslate"><span class="pre">(n_individuals,</span> <span class="pre">dim)</span></code>）に対してベクトル化します。</p>
+<p>独自のpymoo <code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>は通常、batch全体の<code class="docutils literal notranslate"><span class="pre">X</span></code>（形状<code class="docutils literal notranslate"><span class="pre">(n_individuals,</span> <span class="pre">dim)</span></code>）に対してベクトル化します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.core.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span> <span class="k">as</span> <span class="n">PymooMutationBase</span>
 
@@ -719,12 +757,12 @@
         <span class="k">return</span> <span class="n">Xp</span>
 </pre></div>
 </div>
-<p>nativeなsaealib <code class="docutils literal notranslate"><span class="pre">Mutation</span></code>へ移植しても、batch軸は維持されます。<code class="docutils literal notranslate"><span class="pre">_do()</span></code>本体は<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>へほぼそのまま対応し、主な追加はsaealibの行ごとの<code class="docutils literal notranslate"><span class="pre">prob</span></code>ゲートです。</p>
+<p>nativeなsaealib <code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>へ移植しても、batch軸は維持されます。<code class="docutils literal notranslate"><span class="pre">_do()</span></code>本体は<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>へほぼそのまま対応し、主な追加はsaealibの行ごとの<code class="docutils literal notranslate"><span class="pre">prob</span></code>ゲートです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MyMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyMutation</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Mutation</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">prob_var</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sigma</span> <span class="o">=</span> <span class="n">sigma</span>
@@ -761,12 +799,12 @@
     <span class="k">return</span> <span class="n">ind1</span><span class="p">,</span> <span class="n">ind2</span>
 </pre></div>
 </div>
-<p>親の組と次元の両方に対してベクトル化することで、nativeな<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>になります。また、<code class="docutils literal notranslate"><span class="pre">random.random()</span></code>をsaealibから渡される<code class="docutils literal notranslate"><span class="pre">rng</span></code>に置き換え、DEAPが暗黙に持つグローバルRNG状態を、実行ごとのsaealibの<code class="docutils literal notranslate"><span class="pre">np.random.Generator</span></code>（<code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(seed=...)</span></code>で再現可能）に置き換えます。</p>
+<p>親の組と次元の両方に対してベクトル化することで、nativeな<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>になります。また、<code class="docutils literal notranslate"><span class="pre">random.random()</span></code>をsaealibから渡される<code class="docutils literal notranslate"><span class="pre">rng</span></code>に置き換え、DEAPが暗黙に持つグローバルRNG状態を、実行ごとのsaealibの<code class="docutils literal notranslate"><span class="pre">np.random.Generator</span></code>（<code class="docutils literal notranslate"><span class="pre">optimizer.create_runtime(seed=...)</span></code>で再現可能）に置き換えます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">Crossover</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MyCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyCrossover</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">Crossover</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">,</span> <span class="n">swap_rate</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">swap_rate</span> <span class="o">=</span> <span class="n">swap_rate</span>
@@ -781,11 +819,11 @@
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">c1</span><span class="p">,</span> <span class="n">c2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">toolbox.mate</span></code>は<code class="docutils literal notranslate"><span class="pre">varAnd</span></code>の<code class="docutils literal notranslate"><span class="pre">cxpb</span></code>によって外部からゲートされ、saealibの<code class="docutils literal notranslate"><span class="pre">GA</span></code>と一致するため、突然変異とは異なり、ここで追加のゲートは不要です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">toolbox.mate</span></code>は<code class="docutils literal notranslate"><span class="pre">varAnd</span></code>の<code class="docutils literal notranslate"><span class="pre">cxpb</span></code>によって外部からゲートされ、saealibの<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>と一致するため、突然変異とは異なり、ここで追加のゲートは不要です。</p>
 </section>
 <section id="algorithmproblem">
 <h3>AlgorithmとProblemの移植<a class="headerlink" href="#algorithmproblem" title="Link to this heading">#</a></h3>
-<p>検索アルゴリズム全体（生存選択、アーカイブ管理、DEのようなインデックスに結び付いた状態）の移植は、同じ意味で機械的な書き換えではありません。<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>をゼロから再実装することになります。pymooでは、<a class="reference internal" href="external_libraries.html"><span class="std std-doc">外部ライブラリとの連携</span></a>で説明しているエンジンモードの<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>アダプターが書き換えなしで対応します。他のライブラリについては、ネイティブな<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>サブクラスに必要な実装を<a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>で確認してください。</p>
+<p>検索アルゴリズム全体（生存選択、アーカイブ管理、DEのようなインデックスに結び付いた状態）の移植は、同じ意味で機械的な書き換えではありません。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>をゼロから再実装することになります。pymooでは、<a class="reference internal" href="external_libraries.html"><span class="std std-doc">外部ライブラリとの連携</span></a>で説明しているエンジンモードの<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Pymoo</span></code>アダプターが書き換えなしで対応します。他のライブラリについては、ネイティブな<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>サブクラスに必要な実装を<a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>で確認してください。</p>
 </section>
 </section>
 <section id="id5">
@@ -799,7 +837,7 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code></p></td>
 <td><p>候補を生成し、作業用Populationを更新する</p></td>
 <td><p>作業用<code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>、<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
 </tr>
@@ -807,34 +845,34 @@
 <td><p>交叉、突然変異、親選択、生存選択</p></td>
 <td><p>Algorithmから渡される候補配列とRNG</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code></p></td>
 <td><p>予測モデルでfit/predictする</p></td>
 <td><p>Archiveからの学習配列と<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code></p></td>
 <td><p>提案、評価計画、結果適用</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Proposal</span></code>と<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>、作業コレクション</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator</span></code></p></td>
 <td><p>候補を評価する</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">EvaluationRequest</span></code>と生の<code class="docutils literal notranslate"><span class="pre">f</span></code>・<code class="docutils literal notranslate"><span class="pre">g</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code></p></td>
 <td><p>境界切り詰めと丸めの前に1候補を修復する</p></td>
 <td><p>1つの解と問題の制約・境界</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code></p></td>
 <td><p>制約値から行ごとの<code class="docutils literal notranslate"><span class="pre">cv</span></code>を導出する</p></td>
 <td><p>行ごとの<code class="docutils literal notranslate"><span class="pre">(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>配列</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code></p></td>
 <td><p>ステップ0の候補行を提案する</p></td>
 <td><p>候補<code class="docutils literal notranslate"><span class="pre">Population</span></code>行と<code class="docutils literal notranslate"><span class="pre">Progress</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>、<code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code>は異なる境界です。自作のAlgorithm、Evaluator、Repair、違反集約は実行側の内部関数を呼ぶ必要がなく、実行側が文書化された境界で呼び出します。</p>
+<p>各コンポーネントを実装する前に、対応するConceptページでロールと組み込み実装を確認します。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code>/<code class="docutils literal notranslate"><span class="pre">tell()</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code>/<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator.evaluate_batch()</span></code>は異なる境界です。自作のAlgorithm、Evaluator、Repair、違反集約は実行側の内部関数を呼ぶ必要がなく、実行側が文書化された境界で呼び出します。</p>
 </section>
 <section id="id6">
 <h2>実装と検証<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
@@ -845,7 +883,7 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタで組み合わせるか、子を<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で置き換えます。</p></li>
 <li><p>Feedbackの候補ID、評価の出所、<code class="docutils literal notranslate"><span class="pre">optimizer.validate()</span></code>と<code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>による検証を確認します。</p></li>
 </ol>
-<p>詳細は<a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>、<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>、<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。</p>
+<p>詳細は<a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>、<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>、<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。</p>
 </section>
 <section id="conceptreference">
 <h2>関連するConceptとReference<a class="headerlink" href="#conceptreference" title="Link to this heading">#</a></h2>
@@ -854,8 +892,8 @@
 <li><p><a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a></p></li>
 <li><p><a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">フレームワーク拡張</span></a></p></li>
 <li><p><a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Evaluationリファレンス</span></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.Crossover.html#saealib.Crossover" title="saealib.Crossover"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Crossover</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.Mutation.html#saealib.Mutation" title="saealib.Mutation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Mutation</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code></p></li>
 </ul>
 </section>
 </section>

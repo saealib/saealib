@@ -1,0 +1,79 @@
+﻿saealib.surrogate.ComparisonSurrogate
+=====================================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: ComparisonSurrogate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ComparisonSurrogate.__init__
+   ~ComparisonSurrogate.branch
+   ~ComparisonSurrogate.check_fit
+   ~ComparisonSurrogate.check_problem
+   ~ComparisonSurrogate.fit
+   ~ComparisonSurrogate.post_fit
+   ~ComparisonSurrogate.predict
+   ~ComparisonSurrogate.predict_proba
+   ~ComparisonSurrogate.set_params
+   ~ComparisonSurrogate.solve
+   ~ComparisonSurrogate.take
+   ~ComparisonSurrogate.with_post_fit
+   ~ComparisonSurrogate.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.__init__
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.branch
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.check_fit
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.check_problem
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.fit
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.post_fit
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.predict
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.predict_proba
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.set_params
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.solve
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.take
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.with_post_fit
+
+
+.. automethod:: saealib.surrogate.ComparisonSurrogate.with_transform
+
+
+

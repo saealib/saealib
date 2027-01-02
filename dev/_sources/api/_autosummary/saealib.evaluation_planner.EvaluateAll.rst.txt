@@ -1,0 +1,59 @@
+﻿saealib.evaluation\_planner.EvaluateAll
+=======================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autoclass:: EvaluateAll
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluateAll.__init__
+   ~EvaluateAll.branch
+   ~EvaluateAll.check_problem
+   ~EvaluateAll.plan
+   ~EvaluateAll.set_params
+   ~EvaluateAll.solve
+   ~EvaluateAll.take
+   ~EvaluateAll.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.__init__
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.branch
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.check_problem
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.plan
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.set_params
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.solve
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.take
+
+
+.. automethod:: saealib.evaluation_planner.EvaluateAll.with_transform
+
+
+

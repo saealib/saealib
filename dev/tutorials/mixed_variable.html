@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -578,7 +616,7 @@ This page defines variable types in a <code class="docutils literal notranslate"
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">x[2]</span></code> represents one of three categories (<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>), and no penalty is applied only when <code class="docutils literal notranslate"><span class="pre">1</span></code> is chosen.
-When a problem contains continuous and integer variables without categorical ones, <code class="docutils literal notranslate"><span class="pre">x</span></code> is a floating-point array; cast integer entries with <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> when an integer is needed. When every variable is an <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code> passed to the objective and constraints is an integer array. Initial rows that already carry <code class="docutils literal notranslate"><span class="pre">f</span></code>, stored rows, and values passed directly to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints</span></code> must be integral (fractional values are refused rather than rounded), while candidates returned by <code class="docutils literal notranslate"><span class="pre">ask()</span></code> and unevaluated initial rows are rounded to integers before evaluation; payload rows returned by an <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> are passed through unchanged. <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.</p>
+When a problem contains continuous and integer variables without categorical ones, <code class="docutils literal notranslate"><span class="pre">x</span></code> is a floating-point array; cast integer entries with <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> when an integer is needed. When every variable is an <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code> passed to the objective and constraints is an integer array. Initial rows that already carry <code class="docutils literal notranslate"><span class="pre">f</span></code>, stored rows, and values passed directly to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints</span></code> must be integral (fractional values are refused rather than rounded), while candidates returned by <code class="docutils literal notranslate"><span class="pre">ask()</span></code> and unevaluated initial rows are rounded to integers before evaluation; payload rows returned by an <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> are passed through unchanged. <code class="docutils literal notranslate"><span class="pre">sl.repair.Gradient</span></code> works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.</p>
 </section>
 <section id="define-variables">
 <h2>Define variables<a class="headerlink" href="#define-variables" title="Link to this heading">#</a></h2>
@@ -602,16 +640,16 @@ When a problem contains continuous and integer variables without categorical one
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ContinuousVariable</span><span class="p">,</span> <span class="n">IntegerVariable</span><span class="p">,</span> <span class="n">CategoricalVariable</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="n">variables</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">ContinuousVariable</span><span class="p">(</span><span class="o">-</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span>
-    <span class="n">IntegerVariable</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span>
-    <span class="n">CategoricalVariable</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">ContinuousVariable</span><span class="p">(</span><span class="o">-</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">IntegerVariable</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">CategoricalVariable</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]),</span>
 <span class="p">]</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="n">func</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -624,55 +662,45 @@ When a problem contains continuous and integer variables without categorical one
 </section>
 <section id="run-minimize">
 <h2>Run minimize<a class="headerlink" href="#run-minimize" title="Link to this heading">#</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GA</span></code> comes with dedicated crossover and mutation operators for each variable type by default (<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code> for integers, <code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> for categorical variables), so passing <code class="docutils literal notranslate"><span class="pre">variables</span></code> alone gives you type-aware search.
-At construction, <code class="docutils literal notranslate"><span class="pre">GA</span></code> copies <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> and <code class="docutils literal notranslate"><span class="pre">mutation.prob_var</span></code> into the default integer and categorical operators when the bundled operators accept them; otherwise those defaults use <code class="docutils literal notranslate"><span class="pre">prob=1.0</span></code> and <code class="docutils literal notranslate"><span class="pre">prob_var=None</span></code>. It does not copy <code class="docutils literal notranslate"><span class="pre">mutation.prob</span></code>. Later assignments and <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> calls leave the copied attributes unchanged.</p>
-<p>For each parent pair, <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses the current <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> to make one crossover decision for all variable types. Changing <code class="docutils literal notranslate"><span class="pre">prob</span></code> on a built-in integer or categorical crossover has no effect on that decision. To set mutation rates by type, pass <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code> or <code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code>. To change the per-variable probability for integer crossover, set <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> on <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">PSO</span></code> is a velocity-based update scheme and cannot correctly handle integer and categorical variables.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> comes with dedicated crossover and mutation operators for each variable type by default (<code class="docutils literal notranslate"><span class="pre">sl.crossover.IntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.mutation.IntegerUniform</span></code> for integers, <code class="docutils literal notranslate"><span class="pre">sl.crossover.Categorical</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.mutation.Categorical</span></code> for categorical variables), so passing <code class="docutils literal notranslate"><span class="pre">variables</span></code> alone gives you type-aware search.
+At construction, <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> copies <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> and <code class="docutils literal notranslate"><span class="pre">mutation.prob_var</span></code> into the default integer and categorical operators when the bundled operators accept them; otherwise those defaults use <code class="docutils literal notranslate"><span class="pre">prob=1.0</span></code> and <code class="docutils literal notranslate"><span class="pre">prob_var=None</span></code>. It does not copy <code class="docutils literal notranslate"><span class="pre">mutation.prob</span></code>. Later assignments and <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> calls leave the copied attributes unchanged.</p>
+<p>For each parent pair, <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> uses the current <code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code> to make one crossover decision for all variable types. Changing <code class="docutils literal notranslate"><span class="pre">prob</span></code> on a built-in integer or categorical crossover has no effect on that decision. To set mutation rates by type, pass <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code> or <code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code>. To change the per-variable probability for integer crossover, set <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> on <code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code> is a velocity-based update scheme and cannot correctly handle integer and categorical variables.</p>
 <p>For mixed-variable problems, stick with <code class="docutils literal notranslate"><span class="pre">algorithm='GA'</span></code> (the default).</p>
 </section>
 <section id="customize-operators">
 <h2>Customize operators<a class="headerlink" href="#customize-operators" title="Link to this heading">#</a></h2>
-<p>The operators for integer and categorical variables can also be specified individually via <code class="docutils literal notranslate"><span class="pre">GA</span></code>’s keyword arguments.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
-    <span class="n">CrossoverIntegerSBX</span><span class="p">,</span>
-    <span class="n">CrossoverCategorical</span><span class="p">,</span>
-    <span class="n">MutationIntegerUniform</span><span class="p">,</span>
-    <span class="n">MutationCategorical</span><span class="p">,</span>
-<span class="p">)</span>
+<p>The operators for integer and categorical variables can also be specified individually via <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>’s keyword arguments.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">ga</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
-    <span class="n">integer_crossover</span><span class="o">=</span><span class="n">CrossoverIntegerSBX</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">15.0</span><span class="p">),</span>
-    <span class="n">integer_mutation</span><span class="o">=</span><span class="n">MutationIntegerUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">categorical_crossover</span><span class="o">=</span><span class="n">CrossoverCategorical</span><span class="p">(</span><span class="mf">0.7</span><span class="p">),</span>
-    <span class="n">categorical_mutation</span><span class="o">=</span><span class="n">MutationCategorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+<span class="n">ga</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+    <span class="n">mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">parent_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+    <span class="n">survivor_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
+    <span class="n">integer_crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">IntegerSBX</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">15.0</span><span class="p">),</span>
+    <span class="n">integer_mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">IntegerUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">categorical_crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="mf">0.7</span><span class="p">),</span>
+    <span class="n">categorical_mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Categorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
 <span class="p">)</span>
 
 <span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="n">ga</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>See <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a> for details on each operator.</p>
+<p>See <a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a> for details on each operator.</p>
 </section>
 <section id="related-concepts-and-reference">
 <h2>Related concepts and reference<a class="headerlink" href="#related-concepts-and-reference" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Problem.html#saealib.Problem" title="saealib.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Problem</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.ContinuousVariable.html#saealib.ContinuousVariable" title="saealib.ContinuousVariable"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ContinuousVariable</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.IntegerVariable.html#saealib.IntegerVariable" title="saealib.IntegerVariable"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.IntegerVariable</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.CategoricalVariable.html#saealib.CategoricalVariable" title="saealib.CategoricalVariable"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CategoricalVariable</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.GA.html#saealib.GA" title="saealib.GA"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GA</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code></p></li>
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 </ul>
 </section>

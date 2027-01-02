@@ -1,0 +1,71 @@
+﻿saealib.acquisition.ProbabilityOfFeasibility
+============================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: ProbabilityOfFeasibility
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ProbabilityOfFeasibility.__init__
+   ~ProbabilityOfFeasibility.branch
+   ~ProbabilityOfFeasibility.check_problem
+   ~ProbabilityOfFeasibility.compute_reference
+   ~ProbabilityOfFeasibility.evaluate
+   ~ProbabilityOfFeasibility.prepare
+   ~ProbabilityOfFeasibility.score
+   ~ProbabilityOfFeasibility.set_params
+   ~ProbabilityOfFeasibility.solve
+   ~ProbabilityOfFeasibility.take
+   ~ProbabilityOfFeasibility.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.__init__
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.branch
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.check_problem
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.compute_reference
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.evaluate
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.prepare
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.score
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.set_params
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.solve
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.take
+
+
+.. automethod:: saealib.acquisition.ProbabilityOfFeasibility.with_transform
+
+
+

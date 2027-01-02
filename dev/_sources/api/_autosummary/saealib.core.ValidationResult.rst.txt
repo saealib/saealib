@@ -1,0 +1,31 @@
+﻿saealib.core.ValidationResult
+=============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ValidationResult
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ValidationResult.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ValidationResult.__init__
+
+
+

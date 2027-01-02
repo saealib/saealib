@@ -1,0 +1,35 @@
+﻿saealib.surrogate.accuracy\_evaluator.LOO
+=========================================
+
+.. currentmodule:: saealib.surrogate.accuracy_evaluator
+
+.. autoclass:: LOO
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~LOO.__init__
+   ~LOO.evaluate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.LOO.__init__
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.LOO.evaluate
+
+
+

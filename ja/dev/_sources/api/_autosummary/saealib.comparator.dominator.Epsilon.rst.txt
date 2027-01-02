@@ -1,0 +1,43 @@
+﻿saealib.comparator.dominator.Epsilon
+====================================
+
+.. currentmodule:: saealib.comparator.dominator
+
+.. autoclass:: Epsilon
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Epsilon.__init__
+   ~Epsilon.dominance_matrix
+   ~Epsilon.dominates
+   ~Epsilon.dominates_many
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.dominator.Epsilon.__init__
+
+
+.. automethod:: saealib.comparator.dominator.Epsilon.dominance_matrix
+
+
+.. automethod:: saealib.comparator.dominator.Epsilon.dominates
+
+
+.. automethod:: saealib.comparator.dominator.Epsilon.dominates_many
+
+
+

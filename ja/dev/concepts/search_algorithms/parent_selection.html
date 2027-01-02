@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>ParentSelection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>ParentSelection &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,10 +630,10 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="parentselection">
 <h1>ParentSelection<a class="headerlink" href="#parentselection" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>(<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>)は、交叉に使う親個体を個体群から選ぶ処理を、<code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>という差し替え可能な演算子に委ねています。 選択圧（優れた個体をどれだけ優遇するか）を変えたいときは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>だけを差し替えればよいです。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>(<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>)は、交叉に使う親個体を個体群から選ぶ処理を、<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>という差し替え可能な演算子に委ねています。 選択圧（優れた個体をどれだけ優遇するか）を変えたいときは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>だけを差し替えればよいです。</p>
 <section id="id1">
 <h2>ParentSelectionの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">select(population,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code>の1つだけです。<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>個体からなる親のグループを<code class="docutils literal notranslate"><span class="pre">n_pair</span></code>組選び、そのインデックスを形状<code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_parents)</span></code>の配列として返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">select(population,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span></code>の1つだけです。<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>個体からなる親のグループを<code class="docutils literal notranslate"><span class="pre">n_pair</span></code>組選び、そのインデックスを形状<code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_parents)</span></code>の配列として返します。</p>
 </section>
 <section id="id2">
 <h2>組み込みParentSelection<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -607,37 +645,37 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tournament_size</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tournament_size</span></code>個体をランダムに抽出し、最良個体を選ぶ操作を<code class="docutils literal notranslate"><span class="pre">n_pair</span> <span class="pre">*</span> <span class="pre">n_parents</span></code>回繰り返す<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id20" title="Brad L. Miller and David E. Goldberg. Genetic algorithms, tournament selection, and the effects of noise. Complex Systems, 9(3):193–212, 1995.">14</a>]</span></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Sequential</span></code></p></td>
 <td><p>なし</p></td>
 <td><p>比較を行わず、個体群のインデックスを順番に割り当てるだけ</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.LinearRank</span></code></p></td>
 <td><p>なし</p></td>
 <td><p>順位から導いた線形ランクベースの確率で選択する</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>は、<code class="docutils literal notranslate"><span class="pre">comparator.compare_population</span></code>による1対1比較を繰り返してトーナメント内の最良個体を選びます<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id21" title="Tobias Blickle and Lothar Thiele. A comparison of selection schemes used in evolutionary algorithms. Evolutionary Computation, 4(4):361–394, 1996. doi:10.1162/evco.1996.4.4.361.">15</a>]</span>。 <code class="docutils literal notranslate"><span class="pre">compare_population</span></code>は集団に規則を適用し、同じ段の行を比較器の<code class="docutils literal notranslate"><span class="pre">compare</span></code>で比べるため、<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">SPEA2Comparator</span></a>や<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">HypervolumeComparator</span></a>を含むどの<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>でも動作します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code>は比較を一切行わないため、選択圧という概念自体を持たない最も単純な選択方式です。 どの<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>とも組み合わせられます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code>は、生の適応度ではなく<code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>が返す順位を確率に変換します。 これにより、目的関数値が負の値を取ったりスケールが大きく異なったりする問題でも、数値的な問題を起こさずに選択確率を計算できます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code>は、<code class="docutils literal notranslate"><span class="pre">comparator.compare_population</span></code>による1対1比較を繰り返してトーナメント内の最良個体を選びます<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id21" title="Tobias Blickle and Lothar Thiele. A comparison of selection schemes used in evolutionary algorithms. Evolutionary Computation, 4(4):361–394, 1996. doi:10.1162/evco.1996.4.4.361.">15</a>]</span>。 <code class="docutils literal notranslate"><span class="pre">compare_population</span></code>は集団に規則を適用し、同じ段の行を比較器の<code class="docutils literal notranslate"><span class="pre">compare</span></code>で比べるため、<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.SPEA2</span></a>や<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Hypervolume</span></a>を含むどの<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>でも動作します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Sequential</span></code>は比較を一切行わないため、選択圧という概念自体を持たない最も単純な選択方式です。 どの<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>とも組み合わせられます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.LinearRank</span></code>は、生の適応度ではなく<code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>が返す順位を確率に変換します。 これにより、目的関数値が負の値を取ったりスケールが大きく異なったりする問題でも、数値的な問題を起こさずに選択確率を計算できます。</p>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code>のみ<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>/<code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code>は現状Registry未登録です。 Registry経由でクラスを文字列から解決する使い方をする場合はこの違いに注意してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Sequential</span></code>のみ<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、registry名は<code class="docutils literal notranslate"><span class="pre">parent_selection.Sequential</span></code>です。<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.LinearRank</span></code>は現状Registry未登録です。 Registry経由でクラスを文字列から解決する使い方をする場合はこの違いに注意してください。</p>
 </div>
 </section>
 <section id="id5">
 <h2>独自ParentSelectionの実装方法<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>独自の選択方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">select()</span></code>だけを実装すればよいです。 次の例は、比較を行わず親を完全にランダムに選ぶ選択方式です。</p>
+<p>独自の選択方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">select()</span></code>だけを実装すればよいです。 次の例は、比較を行わず親を完全にランダムに選ぶ選択方式です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">ParentSelection</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">RandomPairSelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RandomPairSelection</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">ParentSelection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;A selection scheme that chooses parent individuals completely at random.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
@@ -647,7 +685,7 @@
         <span class="n">n_parents</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
         <span class="n">n_pop</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
@@ -656,25 +694,25 @@
 </div>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>で、runがその選択に束縛した生成器を使います。 そのため実行の外から単独で呼ぶときは自前の生成器を渡します。 <code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で、選択はそれを借用するだけで、保持も複製もしません。 両方の選択がこれを受け取ります。文脈依存のフックはそれぞれ名前付き引数を取り、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet.build(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>はロールのページに記すとおり<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>を受け取ります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>で、runがその選択に束縛した生成器を使います。 そのため実行の外から単独で呼ぶときは自前の生成器を渡します。 <code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で、選択はそれを借用するだけで、保持も複製もしません。 両方の選択がこれを受け取ります。文脈依存のフックはそれぞれ名前付き引数を取り、<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner.plan(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>はロールのページに記すとおり<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>を受け取ります。</p>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">comparator</span></code>で候補を比較する実装にすれば、<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>のように選択圧を持つ独自方式にもできます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">comparator</span></code>で候補を比較する実装にすれば、<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code>のように選択圧を持つ独自方式にもできます。</p>
 </section>
 <section id="id6">
 <h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が<code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>をどう組み合わせるか</p></li>
-<li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">Crossover</span></a>：<code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>が選んだ親個体を受け取る演算子</p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>/<code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code>が個体を比較する際に使う</p></li>
+<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>をどう組み合わせるか</p></li>
+<li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>が選んだ親個体を受け取る演算子</p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.LinearRank</span></code>が個体を比較する際に使う</p></li>
 </ul>
 </section>
 <section id="id7">
 <h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ParentSelection.html#saealib.ParentSelection" title="saealib.ParentSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ParentSelection</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TournamentSelection.html#saealib.TournamentSelection" title="saealib.TournamentSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TournamentSelection</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SequentialSelection.html#saealib.SequentialSelection" title="saealib.SequentialSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SequentialSelection</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LinearRankSelection.html#saealib.LinearRankSelection" title="saealib.LinearRankSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LinearRankSelection</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.parent_selection.Tournament.html#saealib.parent_selection.Tournament" title="saealib.parent_selection.Tournament"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.parent_selection.Tournament</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.parent_selection.Sequential.html#saealib.parent_selection.Sequential" title="saealib.parent_selection.Sequential"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.parent_selection.Sequential</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.parent_selection.LinearRank.html#saealib.parent_selection.LinearRank" title="saealib.parent_selection.LinearRank"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.parent_selection.LinearRank</span></code></a></p></li>
 </ul>
 </section>
 </section>

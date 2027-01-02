@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フィードバック &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>フィードバック &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,12 +630,12 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>フィードバック<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>フィードバックは、候補に対応する観測をアルゴリズムが利用できる形で渡す値です。
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><a class="reference internal" href="../../glossary.html#term-feedback"><span class="xref std std-term">フィードバック</span></a>は、候補に対応する<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>をアルゴリズムが利用できる形で渡す値です。
 行位置を前提にせず、候補IDでレコードを対応付け、各行の出所と評価済みマスクを保持します。</p>
 <section id="feedback">
 <h2>Feedbackの役割<a class="headerlink" href="#feedback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>は、提案の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を構築します。
-候補の表現を生成したり目的関数を再評価したりせず、アルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>呼び出しが消費する値を選択して実体化します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code>は、<a class="reference internal" href="../../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を構築します。
+候補の<a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">表現</span></a>を生成したり目的関数を再評価したりせず、アルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>呼び出しが消費する値を選択して実体化します。</p>
 <p>構築の境界は次のとおりです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">build</span><span class="p">(</span>
     <span class="n">candidates</span><span class="p">,</span>
@@ -611,11 +649,11 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code>は候補IDを持ち、<code class="docutils literal notranslate"><span class="pre">evaluation</span></code>は独自の候補IDと真の値を持ち、<code class="docutils literal notranslate"><span class="pre">evaluated_indices</span></code>は真の結果を持つ行を指定します。<code class="docutils literal notranslate"><span class="pre">population</span></code>と<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は、フォールバックが必要なときにビルダーが作業コレクションと有効な比較器へアクセスするために渡されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code>は候補IDを持ち、<code class="docutils literal notranslate"><span class="pre">evaluation</span></code>は独自の候補IDと真の値を持ち、<code class="docutils literal notranslate"><span class="pre">evaluated_indices</span></code>は真の結果を持つ行を指定します。<code class="docutils literal notranslate"><span class="pre">population</span></code>と<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は、フォールバックが必要なときにビルダーが作業<a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">コレクション</span></a>と有効な比較器へアクセスするために渡されます。</p>
 </section>
 <section id="feedbackresult">
 <h2>FeedbackResult<a class="headerlink" href="#feedbackresult" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>に渡される密な値です。
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code>に渡される密な値です。
 各行は<code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>で識別され、IDは一意で、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>、<code class="docutils literal notranslate"><span class="pre">artifacts</span></code>は同じ行数と形状の規則に従います。
 <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>は評価が完了した行を示し、<code class="docutils literal notranslate"><span class="pre">source</span></code>は各行の目的値の出所コードを記録するため、後続のアルゴリズムや学習データが真値、予測値、補完値を区別できます。</p>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -652,22 +690,22 @@
 </section>
 <section id="id2">
 <h2>真値、予測値、混合、空のフィードバック<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>は真の評価で完了した行だけを返します。
-<code class="docutils literal notranslate"><span class="pre">+inf</span></code>または<code class="docutils literal notranslate"><span class="pre">-inf</span></code>を返す真の評価も値として扱われます。<code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code>と<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>はその行を<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
-<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は候補全体に目的の予測チャンネルを返し、各行の<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>はfalseです。予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
-<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>は使いません。<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>は予測値をそのまま返します。
-サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルはありません。このとき<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>は、値を持つ行だけを<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>へ渡し、評価した行がなければ呼び出しません。
-<code class="docutils literal notranslate"><span class="pre">PSO</span></code>には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>がNaN、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が無限大です（<a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>を参照）。
-このようなサロゲートでは、<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>と<code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code>は、<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの<code class="docutils literal notranslate"><span class="pre">cma.Strategy</span></code>と<code class="docutils literal notranslate"><span class="pre">cma.StrategyOnePlusLambda</span></code>は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
-<code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code>を明示すると<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>より優先されるため、<code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code>にしても全候補の評価にはなりません。その場合は<code class="docutils literal notranslate"><span class="pre">EvaluateAll()</span></code>を使います。アルゴリズムの<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>や<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback()</span></code>でも拒否を避けられます。
-<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code>は空のフィードバック結果を返します。
-<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は別のビルダーを包み、不足する行を比較器から見たPopulationの有限な最悪目的値で埋めます。目的値が有限でないPopulationの行は使いません。埋めた行をフィードバックのartifactsの非公開の真偽値マスクに記録し、制約を予測しない場合も、その記録行だけが1回だけ違反量の下限を受けます。マスクは後へ渡さず、補完行の制約値の出所は未記録のままです。詳しくは<a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">制約</span></a>を参照してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.feedback.TrueOnly</span></code>は真の評価で完了した行だけを返します。
+<code class="docutils literal notranslate"><span class="pre">+inf</span></code>または<code class="docutils literal notranslate"><span class="pre">-inf</span></code>を返す真の評価も値として扱われます。<code class="docutils literal notranslate"><span class="pre">sl.feedback.TrueOnly</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.feedback.Mixed</span></code>はその行を<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code>は候補全体に目的の<a class="reference internal" href="../../glossary.html#term-predicted-quantity"><span class="xref std std-term">予測量</span></a>を返し、各行の<code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>はfalseです。予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>予測量が必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.Mixed</span></code>は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので<code class="docutils literal notranslate"><span class="pre">sl.feedback.Mixed</span></code>は使いません。<code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code>は予測値をそのまま返します。
+サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>予測量はありません。このとき<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>は、値を持つ行だけを<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code>へ渡し、評価した行がなければ呼び出しません。
+<code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code>には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>がNaN、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が無限大です（<a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>を参照）。
+このようなサロゲートでは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Pymoo</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.algorithm.DeapGenerateUpdate</span></code>は、<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの<code class="docutils literal notranslate"><span class="pre">cma.Strategy</span></code>と<code class="docutils literal notranslate"><span class="pre">cma.StrategyOnePlusLambda</span></code>は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
+<code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code>を明示すると<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>より優先されるため、<code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code>にしても全候補の評価にはなりません。その場合は<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluateAll()</span></code>を使います。アルゴリズムの<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>や<code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback()</span></code>でも拒否を避けられます。
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.NoFeedback</span></code>は空のフィードバック結果を返します。
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback</span></code>は別のビルダーを包み、不足する行を比較器から見たPopulationの有限な最悪目的値で埋めます。目的値が有限でないPopulationの行は使いません。埋めた行をフィードバックのartifactsの非公開の真偽値マスクに記録し、制約を予測しない場合も、その記録行だけが1回だけ違反量の下限を受けます。マスクは後へ渡さず、補完行の制約値の出所は未記録のままです。詳しくは<a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">制約</span></a>を参照してください。</p>
 <p>これらは利用可能な観測を選択して1つの<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>へ配置する方針であり、どの値が正しいかを判定する機能ではありません。
 <code class="docutils literal notranslate"><span class="pre">true</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">human</span></code>、<code class="docutils literal notranslate"><span class="pre">simulator</span></code>などの出所は観測側に残るため、後続の契約や学習データが利用条件を検証できます。</p>
 </section>
 <section id="id3">
 <h2>方針<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code>は同じ量に対する競合レコードを、出所の優先度、忠実度、順序、状態、バッチ位置で順序付けます。
+<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code>は同じ量に対する競合レコードを、出所の優先度、<a class="reference internal" href="../../glossary.html#term-fidelity"><span class="xref std std-term">忠実度</span></a>、順序、状態、バッチ位置で順序付けます。
 <code class="docutils literal notranslate"><span class="pre">FallbackPolicy</span></code>は利用できる観測がない候補の値、出所ラベル、評価済みマスクを決めます。</p>
 </section>
 <section id="id4">
@@ -678,7 +716,7 @@ Runtimeは、実行が進む間に同じ評価結果が二度適用されるの�
 </section>
 <section id="id5">
 <h2>Feedbackの拡張<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>Feedback方針を追加する場合は、<code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">build()</span></code>を実装するか、<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>で既存ビルダーを合成します。
+<p>Feedback方針を追加する場合は、<code class="docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">build()</span></code>を実装するか、<code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback</span></code>で既存ビルダーを合成します。
 値を選択するときは観測の出所と評価済みマスクを保持します。
 非同期の適用境界については<a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>を参照してください。
 公開インポートパスは<a class="reference internal" href="../../api/feedback.html"><span class="std std-doc">APIリファレンス</span></a>を参照してください。</p>
@@ -686,8 +724,8 @@ Runtimeは、実行が進む間に同じ評価結果が二度適用されるの�
 <section id="id6">
 <h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：フィードバックを<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で消費します。</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator</span></a>：評価結果を生成します。</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>：フィードバックを<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で消費します。</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/evaluation.html"><span class="std std-doc">sl.evaluator.Evaluator</span></a>：評価結果を生成します。</p></li>
 <li><p><a class="reference internal" href="optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：実行状態を保持します。</p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：ステップが使うフィードバックビルダーを選択します。</p></li>
 </ul>
@@ -696,12 +734,12 @@ Runtimeは、実行が進む間に同じ評価結果が二度適用されるの�
 <h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackResult.html#saealib.FeedbackResult" title="saealib.FeedbackResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackResult</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackBuilder.html#saealib.FeedbackBuilder" title="saealib.FeedbackBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackBuilder</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TrueOnlyFeedback.html#saealib.TrueOnlyFeedback" title="saealib.TrueOnlyFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TrueOnlyFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PredictedFeedback.html#saealib.PredictedFeedback" title="saealib.PredictedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PredictedFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MixedFeedback.html#saealib.MixedFeedback" title="saealib.MixedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MixedFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.NoFeedback.html#saealib.NoFeedback" title="saealib.NoFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NoFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback" title="saealib.ComparatorWorstFallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ComparatorWorstFallback</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.TrueOnly.html#saealib.feedback.TrueOnly" title="saealib.feedback.TrueOnly"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.TrueOnly</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.Predicted.html#saealib.feedback.Predicted" title="saealib.feedback.Predicted"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.Predicted</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.Mixed.html#saealib.feedback.Mixed" title="saealib.feedback.Mixed"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.Mixed</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.feedback.NoFeedback</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.feedback.SelectionPolicy" title="saealib.feedback.SelectionPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.SelectionPolicy</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.FallbackPolicy.html#saealib.feedback.FallbackPolicy" title="saealib.feedback.FallbackPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.FallbackPolicy</span></code></a></p></li>
 </ul>

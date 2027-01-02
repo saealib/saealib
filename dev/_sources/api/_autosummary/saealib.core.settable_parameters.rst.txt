@@ -1,0 +1,6 @@
+﻿saealib.core.settable\_parameters
+=================================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: settable_parameters

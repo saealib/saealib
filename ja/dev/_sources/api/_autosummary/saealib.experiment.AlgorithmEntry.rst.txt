@@ -1,0 +1,31 @@
+﻿saealib.experiment.AlgorithmEntry
+=================================
+
+.. currentmodule:: saealib.experiment
+
+.. autoclass:: AlgorithmEntry
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~AlgorithmEntry.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.experiment.AlgorithmEntry.__init__
+
+
+

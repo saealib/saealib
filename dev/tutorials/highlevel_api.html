@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Run an optimization with the high-level API &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -571,15 +609,15 @@ For per-generation state access or finer configuration, continue to the <a class
 <h2>Set up the problem<a class="headerlink" href="#set-up-the-problem" title="Link to this heading">#</a></h2>
 <p>The high-level API accepts <code class="docutils literal notranslate"><span class="pre">dim</span></code>, <code class="docutils literal notranslate"><span class="pre">lb</span></code>, and <code class="docutils literal notranslate"><span class="pre">ub</span></code> together with the objective function.
 The objective function receives an array of design variables and returns a scalar or an array with one value per objective.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">5.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">5.0</span><span class="p">],</span>
@@ -634,12 +672,12 @@ By default, <code class="docutils literal notranslate"><span class="pre">minimiz
 <p>To choose built-in Algorithm, Surrogate, and Strategy components, pass strings or instances to <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, and <code class="docutils literal notranslate"><span class="pre">strategy</span></code>.
 The <a class="reference internal" href="component_swap.html"><span class="std std-doc">Swap built-in components</span></a> page covers the selection and swapping procedure.</p>
 <p><code class="docutils literal notranslate"><span class="pre">minimize</span></code> and <code class="docutils literal notranslate"><span class="pre">maximize</span></code> also accept <code class="docutils literal notranslate"><span class="pre">comparator=</span></code>, <code class="docutils literal notranslate"><span class="pre">repair=</span></code>, and <code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code> and pass them to the optimizer.
-<code class="docutils literal notranslate"><span class="pre">comparator</span></code> chooses the ranking component (whose constraint rule decides search-side <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>), <code class="docutils literal notranslate"><span class="pre">repair</span></code> takes one <code class="docutils literal notranslate"><span class="pre">Repair</span></code> or a sequence applied before bounds clipping and rounding, and <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> takes a function <code class="docutils literal notranslate"><span class="pre">f(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code> or a <code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code> that derives one <code class="docutils literal notranslate"><span class="pre">cv</span></code> per row.
+<code class="docutils literal notranslate"><span class="pre">comparator</span></code> chooses the ranking component (whose constraint rule decides search-side <code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>), <code class="docutils literal notranslate"><span class="pre">repair</span></code> takes one <code class="docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code> or a sequence applied before bounds clipping and rounding, and <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> takes a function <code class="docutils literal notranslate"><span class="pre">f(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code> or a <code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code> that derives one <code class="docutils literal notranslate"><span class="pre">cv</span></code> per row.
 All three can also be stored in a preset; passing one explicitly together with a preset that supplies the same part is an error.
 See <a class="reference internal" href="constraints.html"><span class="std std-doc">Constrained Optimization</span></a> for the aggregation and repair contracts.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">strategy</span></code> argument has two valid modes.
-When you explicitly provide a strategy, whether as the string shorthand <code class="docutils literal notranslate"><span class="pre">&quot;ib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;gb&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;ps&quot;</span></code>, or as a strategy instance, the bundled preset’s <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code> and <code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code> are not applied; the strategy’s own default policies are used.
-When you omit <code class="docutils literal notranslate"><span class="pre">strategy</span></code>, the bundled preset supplies the standard configuration, including <code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code> and <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback(MixedFeedback)</span></code>.
+When you explicitly provide a strategy, whether as the string shorthand <code class="docutils literal notranslate"><span class="pre">&quot;ib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;gb&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;ps&quot;</span></code>, or as a strategy instance, the bundled preset’s <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code> and <code class="docutils literal notranslate"><span class="pre">feedback</span></code> are not applied; the strategy’s own default policies are used.
+When you omit <code class="docutils literal notranslate"><span class="pre">strategy</span></code>, the bundled preset supplies the standard configuration, including <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback(sl.feedback.Mixed)</span></code>.
 Both behaviors are correct, and the choice is yours based on the configuration you want to use.</p>
 </section>
 <section id="read-result">
@@ -657,14 +695,14 @@ For multiple objectives, <code class="docutils literal notranslate"><span class=
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">result.best()</span></code> returns one solution and <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> returns the non-dominated set.
-Both accept a <code class="docutils literal notranslate"><span class="pre">Comparator</span></code> as <code class="docutils literal notranslate"><span class="pre">criterion</span></code> and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> and an equality at its <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>), then Pareto dominance among the feasible solutions.
+Both accept a <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code> as <code class="docutils literal notranslate"><span class="pre">criterion</span></code> and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> and an equality at its <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>), then Pareto dominance among the feasible solutions.
 When no solution is feasible, the default criterion uses the first row with the minimum <code class="docutils literal notranslate"><span class="pre">cv</span></code> for a single-objective problem and the non-dominated solutions among the minimum-<code class="docutils literal notranslate"><span class="pre">cv</span></code> rows for a multi-objective problem; a supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.
 Either criterion works in the direction of the result’s problem.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParetoComparator</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">best_x</span><span class="p">,</span> <span class="n">best_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">()</span>
 <span class="n">front_x</span><span class="p">,</span> <span class="n">front_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
-<span class="n">custom_x</span><span class="p">,</span> <span class="n">custom_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">(</span><span class="n">ParetoComparator</span><span class="p">())</span>
+<span class="n">custom_x</span><span class="p">,</span> <span class="n">custom_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">best</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Pareto</span><span class="p">())</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">result.ctx</span></code> is the complete <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>.

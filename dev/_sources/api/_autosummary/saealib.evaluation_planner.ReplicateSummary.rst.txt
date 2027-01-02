@@ -1,0 +1,31 @@
+﻿saealib.evaluation\_planner.ReplicateSummary
+============================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autoclass:: ReplicateSummary
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ReplicateSummary.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluation_planner.ReplicateSummary.__init__
+
+
+

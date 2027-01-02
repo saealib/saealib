@@ -43,12 +43,12 @@ $P_{t+1}$ からランダムに親を選び、交叉と突然変異を適用し�
 ```{mermaid}
 flowchart TD
     INIT["初期化器<br/>初期個体群P0を生成<br/>(L1)"] --> GEN
-    subgraph GEN["1世代 (DirectStrategy.step)"]
+    subgraph GEN["1世代 (sl.strategy.Direct.step)"]
         direction TB
         ASK["GA.ask()<br/>親をランダムに選択→<br/>SBX交叉→<br/>多項式突然変異でQtを生成<br/>(L1, L8)"] --> EVAL["真の評価<br/>(サロゲートなし)"]
         EVAL --> COMB["GA.tell()<br/>Rt = Pt ∪ Qtを結合<br/>(L2)"]
-        COMB --> SORT["NSGA3Comparator.sort_population()<br/>非劣ソート→適応的正規化→<br/>参照点への対応付け→<br/>ニッチ保存選択<br/>(L3-7)"]
-        SORT --> TRUNC["TruncationSelection<br/>上位N個体をPt+1とする<br/>(L4-7)"]
+        COMB --> SORT["sl.comparator.NSGA3.sort_population()<br/>非劣ソート→適応的正規化→<br/>参照点への対応付け→<br/>ニッチ保存選択<br/>(L3-7)"]
+        SORT --> TRUNC["sl.survivor_selection.Truncation<br/>上位N個体をPt+1とする<br/>(L4-7)"]
     end
     GEN --> TERM{"終了条件<br/>に達したか？"}
     TERM -- "未達 (L8)" --> GEN
@@ -59,41 +59,35 @@ flowchart TD
 
 |役割|saealibでの実装|対応ステップ|
 |---|---|---|
-|探索アルゴリズム本体|`GA`（`ask()`で交叉と突然変異、`tell()`で $R_t=P_t\cup Q_t$ の結合と生存選択を実行）|「L1-2, L8」|
-|親選択|`TournamentSelection(tournament_size=1)`（トーナメントサイズ1では比較処理自体が実行されないため、論文が述べる「$P_{t+1}$からランダムに親を選ぶ」動作に対応する）|「L1, L8」|
-|Crossover|`CrossoverSBX(prob=1.0, eta=30.0)`|「L1, L8」|
-|Mutation|`MutationPolynomial(eta=20.0)`|「L1, L8」|
+|探索アルゴリズム本体|`sl.algorithm.GA`（`ask()`で交叉と突然変異、`tell()`で $R_t=P_t\cup Q_t$ の結合と生存選択を実行）|「L1-2, L8」|
+|親選択|`sl.parent_selection.Tournament(tournament_size=1)`（トーナメントサイズ1では比較処理自体が実行されないため、論文が述べる「$P_{t+1}$からランダムに親を選ぶ」動作に対応する）|「L1, L8」|
+|Crossover|`sl.crossover.SBX(prob=1.0, eta=30.0)`|「L1, L8」|
+|Mutation|`sl.mutation.Polynomial(eta=20.0)`|「L1, L8」|
 |参照点生成|`uniform_weight_vectors(n_obj, n_divisions)`（Das-Dennis法の単体格子で $Z^r$ の初期値 $Z^s$ を生成）|手順 L5|
-|非優越ソート＋正規化＋対応付け＋ニッチ保存|`NSGA3Comparator`（`sort_population`が内部で`_normalize_objectives`/`_associate_to_reference_points`/`_niche_count_select`を順に呼ぶ）|「L3-7」|
-|生存選択|`TruncationSelection()`（`comparator.sort_population`の順に上位 $N$ 個体を残す）|「L4-7」|
-|評価戦略|`DirectStrategy`（サロゲートを介さず、`GA.ask()`が生成した候補を全て真の目的関数で評価する）|手順 L2|
+|非優越ソート＋正規化＋対応付け＋ニッチ保存|`sl.comparator.NSGA3`（`sort_population`が内部で`_normalize_objectives`/`_associate_to_reference_points`/`_niche_count_select`を順に呼ぶ）|「L3-7」|
+|生存選択|`sl.survivor_selection.Truncation()`（`comparator.sort_population`の順に上位 $N$ 個体を残す）|「L4-7」|
+|評価戦略|`sl.strategy.Direct`（サロゲートを介さず、`sl.algorithm.GA.ask()`が生成した候補を全て真の目的関数で評価する）|手順 L2|
 
 ```python
-from saealib import GA, NSGA3Comparator, Optimizer, uniform_weight_vectors
-from saealib.benchmarks import dtlz2
-from saealib.crossover import CrossoverSBX
-from saealib.mutation import MutationPolynomial
-from saealib.selection import TournamentSelection, TruncationSelection
-from saealib.strategies import DirectStrategy
-from saealib.termination import max_fe
+import saealib as sl
 
 
-problem = dtlz2(n_obj=3)
-reference_points = uniform_weight_vectors(n_obj=3, n_divisions=8)
+problem = sl.benchmarks.dtlz2(n_obj=3)
+reference_points = sl.uniform_weight_vectors(n_obj=3, n_divisions=8)
 
-algorithm = GA(
-    CrossoverSBX(prob=1.0, eta=30.0),
-    MutationPolynomial(eta=20.0),
-    TournamentSelection(tournament_size=1),
-    TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    sl.crossover.SBX(prob=1.0, eta=30.0),
+    sl.mutation.Polynomial(eta=20.0),
+    sl.parent_selection.Tournament(tournament_size=1),
+    sl.survivor_selection.Truncation(),
 )
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
-    comparator=NSGA3Comparator(reference_points),
+    comparator=sl.comparator.NSGA3(reference_points),
     algorithm=algorithm,
-    strategy=DirectStrategy(),
-    termination=max_fe(3000),
+    strategy=sl.strategy.Direct(),
+    termination=sl.termination.max_fe(3000),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
@@ -101,13 +95,13 @@ with opt.create_runtime(seed=0) as runtime:
 _, pareto_f = result.front()
 ```
 
-`comparator=NSGA3Comparator(reference_points)`の指定は省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。
+`comparator=sl.comparator.NSGA3(reference_points)`の指定は省略できません。 NSGA-IIでは`sl.comparator.NSGA2`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。
 
 2目的のZDTベンチマークではなく3目的のDTLZ2を使うのは、NSGA-IIIが多数目的最適化を主対象としつつ、3目的でも参照方向によるニッチ保持の挙動を観察できるためです。
 
 ## 文献との差分
 
-原法のNSGA-IIIは親をランダムに選びますが、saealibでは比較を行わない`TournamentSelection(tournament_size=1)`で表現します。`tournament_size`を2以上にすると、原法が指定していない支配関係による選択圧が加わります。例におけるSBX、多項式突然変異、`TruncationSelection`の組み合わせはsaealibの構成上の選択です。原法は個体群サイズと参照点数の関係を推奨しますが、saealibの既定初期化では個体群サイズは`dim`に依存し、参照点数とは連動しません。
+原法のNSGA-IIIは親をランダムに選びますが、saealibでは比較を行わない`sl.parent_selection.Tournament(tournament_size=1)`で表現します。`tournament_size`を2以上にすると、原法が指定していない支配関係による選択圧が加わります。例におけるSBX、多項式突然変異、`sl.survivor_selection.Truncation`の組み合わせはsaealibの構成上の選択です。原法は個体群サイズと参照点数の関係を推奨しますが、saealibの既定初期化では個体群サイズは`dim`に依存し、参照点数とは連動しません。
 
 ## パラメータと変種
 
@@ -115,19 +109,19 @@ _, pareto_f = result.front()
 
 実装された非劣ソート器の計算量は$O(N\log^{M-2}N)$です（$M$は目的数、$N$は個体群サイズ）。これはNSGA-IIの$O(MN^2)$とは漸近的に異なりますが、この上界はソート器だけに適用され、NSGA-III全体には適用されません。正規化、対応付け、ニッチ保存を組み合わせた世代ごとの最悪計算量は、$O(N^2\log^{M-2}N)$と$O(N^2 M)$の大きい方です。{cite}`deb2014nsga3`
 
-**$\eta_c$（SBX分布指数）と交叉確率$p_c$**：論文は、NSGA-IIIで$p_c=1$（`CrossoverSBX(prob=1.0)`）、$\eta_c=30$（`CrossoverSBX(eta=30.0)`）を使ったと報告しています。 NSGA-IIの既定値（$p_c=0.9$、$\eta_c=20$）より交叉確率と分布指数のいずれも大きく、親に近い子個体をより高い確率で生成する設定になっています{cite}`deb2014nsga3`。
+**$\eta_c$（SBX分布指数）と交叉確率$p_c$**：論文は、NSGA-IIIで$p_c=1$（`sl.crossover.SBX(prob=1.0)`）、$\eta_c=30$（`sl.crossover.SBX(eta=30.0)`）を使ったと報告しています。 NSGA-IIの既定値（$p_c=0.9$、$\eta_c=20$）より交叉確率と分布指数のいずれも大きく、親に近い子個体をより高い確率で生成する設定になっています{cite}`deb2014nsga3`。
 
 
-**支配述語の差し替え**：`NSGA3Comparator(reference_points, dominator=...)`では、既定の`ParetoDominator`以外の[Dominator](../concepts/problem_and_ranking/dominance.md)を注入できます。非劣ソート自体の結果が変わるため、フロント分割とニッチ保存の対象となる個体群もこの支配述語に依存します。
+**支配述語の差し替え**：`sl.comparator.NSGA3(reference_points, dominator=...)`では、既定の`sl.comparator.dominator.Pareto`以外の[sl.comparator.dominator.Dominator](../concepts/problem_and_ranking/dominance.md)を注入できます。非劣ソート自体の結果が変わるため、フロント分割とニッチ保存の対象となる個体群もこの支配述語に依存します。
 
 ## 関連
 
 - [文献リファレンス](../references.md)：出典の完全な書誌情報
-- [Comparator](../concepts/problem_and_ranking/comparators.md)：`NSGA3Comparator`、`reference_points`引数、`rng`の遅延生成の詳細
-- [Crossover](../concepts/search_algorithms/crossover.md): `CrossoverSBX`を含む交叉演算子の一覧
-- [Mutation](../concepts/search_algorithms/mutation.md): `MutationPolynomial`を含む突然変異演算子の一覧
-- [ParentSelection](../concepts/search_algorithms/parent_selection.md)：`TournamentSelection`の詳しい使い方
-- [SurvivorSelection](../concepts/search_algorithms/survivor_selection.md)：`TruncationSelection`の詳しい使い方
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): `DirectStrategy`を含む戦略の一覧
+- [sl.comparator.Comparator](../concepts/problem_and_ranking/comparators.md)：`sl.comparator.NSGA3`、`reference_points`引数、`rng`の遅延生成の詳細
+- [sl.crossover.Crossover](../concepts/search_algorithms/crossover.md): `sl.crossover.SBX`を含む交叉演算子の一覧
+- [sl.mutation.Mutation](../concepts/search_algorithms/mutation.md): `sl.mutation.Polynomial`を含む突然変異演算子の一覧
+- [sl.parent_selection.ParentSelection](../concepts/search_algorithms/parent_selection.md)：`sl.parent_selection.Tournament`の詳しい使い方
+- [sl.survivor_selection.SurvivorSelection](../concepts/search_algorithms/survivor_selection.md)：`sl.survivor_selection.Truncation`の詳しい使い方
+- [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): `sl.strategy.Direct`を含む戦略の一覧
 - [NonDominatedSorting](../concepts/problem_and_ranking/nondominated_sorting.md)：非劣ソートの実装詳細
-- [Dominator](../concepts/problem_and_ranking/dominance.md): `dominator`引数で差し替えられる支配述語の一覧
+- [sl.comparator.dominator.Dominator](../concepts/problem_and_ranking/dominance.md): `dominator`引数で差し替えられる支配述語の一覧

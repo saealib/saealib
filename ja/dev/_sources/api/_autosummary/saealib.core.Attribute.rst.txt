@@ -1,0 +1,31 @@
+﻿saealib.core.Attribute
+======================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: Attribute
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Attribute.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.Attribute.__init__
+
+
+

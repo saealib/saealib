@@ -1,0 +1,35 @@
+﻿saealib.surrogate.accuracy\_evaluator.HeldOut
+=============================================
+
+.. currentmodule:: saealib.surrogate.accuracy_evaluator
+
+.. autoclass:: HeldOut
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~HeldOut.__init__
+   ~HeldOut.evaluate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.HeldOut.__init__
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.HeldOut.evaluate
+
+
+

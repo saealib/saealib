@@ -6,7 +6,7 @@ page_type: entry
 
 # 実行と評価
 
-Initializerがステップ0の候補を提案し、OptimizationStrategyが各ステップの流れを記述します。
+Initializerがステップ0の候補を{term}`提案 <propose>`し、OptimizationStrategyが各ステップの流れを記述します。
 Algorithmが候補を生成し、サロゲートを使う場合はSurrogateManagerとAcquisitionFunctionが予測とスコア計算を行い、Evaluatorが高コストな真の評価を実行します。
 結果は作業中のPopulationとArchiveを更新し、Terminationが停止を求めるまで実行を繰り返します。
 
@@ -33,23 +33,23 @@ flowchart TD
     ARC -. "Training data" .-> PREDICT
 ```
 
-各コンポーネントのロール呼び出しとライフサイクルイベントは、ランタイムの`CallbackManager`で観測できます。
-`runtime.request`、コントローラー、`pending`による構成変更は、次のコミットポイントで適用されます。
+各コンポーネントの{term}`ロール <role>`呼び出しとライフサイクルイベントは、ランタイムの`CallbackManager`で観測できます。
+`runtime.request`、コントローラー、`pending`による構成変更は、次の{term}`コミットポイント <commit point>`で適用されます。
 
 ## コンポーネントの役割
 
 | コンポーネント | 役割 |
 |---|---|
 | [Problem](problem_and_ranking/problem.md) | 目的関数、設計変数、探索範囲、制約、最適化方向を定義します。 |
-| [Initializer](execution_and_evaluation/initialization.md) | ステップ0の候補を提案します。 |
-| [Algorithm](search_algorithms/algorithm.md) | `ask()`で候補を生成し、`tell()`で評価結果を集団へ反映します。 |
-| [OptimizationStrategy](execution_and_evaluation/strategies.md) | 各ステップの提案を作り、評価結果を適用します。 |
-| [SurrogateManager](surrogate_modeling/surrogate_manager.md) | Surrogateの学習と予測を調整します。 |
-| [Surrogate](surrogate_modeling/surrogate.md) | 学習データから予測します。スコア計算の方法は持ちません。 |
-| [AcquisitionFunction](surrogate_modeling/acquisition_functions.md) | 予測結果を候補選択用のスコアへ変換します。 |
-| [Evaluator](execution_and_evaluation/evaluation.md) | 目的関数を逐次または並列に評価します。 |
+| [sl.initializer.Initializer](execution_and_evaluation/initialization.md) | ステップ0の候補を提案します。 |
+| [sl.algorithm.Algorithm](search_algorithms/algorithm.md) | `ask()`で候補を生成し、`tell()`で評価結果を集団へ反映します。 |
+| [sl.strategy.OptimizationStrategy](execution_and_evaluation/strategies.md) | 各ステップの提案を作り、評価結果を適用します。 |
+| [sl.surrogate.manager.SurrogateManager](surrogate_modeling/surrogate_manager.md) | Surrogateの学習と予測を調整します。 |
+| [sl.surrogate.Surrogate](surrogate_modeling/surrogate.md) | 学習データから予測します。スコア計算の方法は持ちません。 |
+| [sl.acquisition.AcquisitionFunction](surrogate_modeling/acquisition_functions.md) | 予測結果を候補選択用のスコアへ変換します。 |
+| [sl.evaluator.Evaluator](execution_and_evaluation/evaluation.md) | 目的関数を逐次または並列に評価します。 |
 | [Population](observation_and_state/population.md) | 評価済みの個体と集団のデータを保持します。 |
-| [Termination](execution_and_evaluation/termination.md) | 世代処理を終了する条件を判定します。 |
+| [sl.termination.Termination](execution_and_evaluation/termination.md) | 世代処理を終了する条件を判定します。 |
 | [CallbackManager](observation_and_state/callbacks.md) | 実行全体のイベントを観測し、記録します。 |
 
 ::::{grid} 1 2 2 3

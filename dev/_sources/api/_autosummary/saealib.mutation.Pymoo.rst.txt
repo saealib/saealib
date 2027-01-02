@@ -1,0 +1,75 @@
+﻿saealib.mutation.Pymoo
+======================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Pymoo
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Pymoo.__init__
+   ~Pymoo.branch
+   ~Pymoo.check_problem
+   ~Pymoo.mutate
+   ~Pymoo.mutate_batch
+   ~Pymoo.post_mutation
+   ~Pymoo.post_mutation_batch
+   ~Pymoo.set_params
+   ~Pymoo.solve
+   ~Pymoo.take
+   ~Pymoo.with_post
+   ~Pymoo.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Pymoo.__init__
+
+
+.. automethod:: saealib.mutation.Pymoo.branch
+
+
+.. automethod:: saealib.mutation.Pymoo.check_problem
+
+
+.. automethod:: saealib.mutation.Pymoo.mutate
+
+
+.. automethod:: saealib.mutation.Pymoo.mutate_batch
+
+
+.. automethod:: saealib.mutation.Pymoo.post_mutation
+
+
+.. automethod:: saealib.mutation.Pymoo.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Pymoo.set_params
+
+
+.. automethod:: saealib.mutation.Pymoo.solve
+
+
+.. automethod:: saealib.mutation.Pymoo.take
+
+
+.. automethod:: saealib.mutation.Pymoo.with_post
+
+
+.. automethod:: saealib.mutation.Pymoo.with_transform
+
+
+

@@ -1,0 +1,35 @@
+﻿saealib.core.DerivedSamplingService
+===================================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: DerivedSamplingService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DerivedSamplingService.__init__
+   ~DerivedSamplingService.sample
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.DerivedSamplingService.__init__
+
+
+.. automethod:: saealib.core.DerivedSamplingService.sample
+
+
+

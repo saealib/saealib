@@ -1,0 +1,31 @@
+﻿saealib.core.RoleCallEvent
+==========================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: RoleCallEvent
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RoleCallEvent.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.RoleCallEvent.__init__
+
+
+

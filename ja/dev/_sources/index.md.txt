@@ -56,15 +56,24 @@ page_type: entry
 :link-type: doc
 公開APIを参照します。
 :::
+:::{grid-item-card} {fa}`arrow-right-arrow-left;sd-mr-1` 移行ガイド
+:link: migration
+:link-type: doc
+以前の名前、引数、設定から現在のAPIへの対応を確認します。
+:::
+:::{grid-item-card} {fa}`book;sd-mr-1` 用語集
+:link: glossary
+:link-type: doc
+saealibとその開発に固有の語を調べます。
+:::
 ::::
 
 ## 最小例
 
 ```python
-from saealib import minimize
-from saealib.benchmarks import rastrigin
+import saealib as sl
 
-result = minimize(rastrigin(n_var=10), max_fe=300, seed=0)
+result = sl.minimize(sl.benchmarks.rastrigin(n_var=10), max_fe=300, seed=0)
 print(result.x, result.f)
 ```
 
@@ -82,6 +91,8 @@ tutorials/index
 concepts/index
 framework/index
 algorithms/index
+migration
+glossary
 references
 api/index
 ```

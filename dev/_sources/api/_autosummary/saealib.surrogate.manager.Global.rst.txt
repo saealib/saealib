@@ -1,0 +1,67 @@
+﻿saealib.surrogate.manager.Global
+================================
+
+.. currentmodule:: saealib.surrogate.manager
+
+.. autoclass:: Global
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Global.__init__
+   ~Global.branch
+   ~Global.check_problem
+   ~Global.fit
+   ~Global.on_generation_end
+   ~Global.predict
+   ~Global.set_params
+   ~Global.solve
+   ~Global.take
+   ~Global.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.manager.Global.__init__
+
+
+.. automethod:: saealib.surrogate.manager.Global.branch
+
+
+.. automethod:: saealib.surrogate.manager.Global.check_problem
+
+
+.. automethod:: saealib.surrogate.manager.Global.fit
+
+
+.. automethod:: saealib.surrogate.manager.Global.on_generation_end
+
+
+.. automethod:: saealib.surrogate.manager.Global.predict
+
+
+.. automethod:: saealib.surrogate.manager.Global.set_params
+
+
+.. automethod:: saealib.surrogate.manager.Global.solve
+
+
+.. automethod:: saealib.surrogate.manager.Global.take
+
+
+.. automethod:: saealib.surrogate.manager.Global.with_transform
+
+
+

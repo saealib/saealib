@@ -1,0 +1,35 @@
+﻿saealib.decomposition.WeightedSum
+=================================
+
+.. currentmodule:: saealib.decomposition
+
+.. autoclass:: WeightedSum
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~WeightedSum.__init__
+   ~WeightedSum.aggregate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.decomposition.WeightedSum.__init__
+
+
+.. automethod:: saealib.decomposition.WeightedSum.aggregate
+
+
+

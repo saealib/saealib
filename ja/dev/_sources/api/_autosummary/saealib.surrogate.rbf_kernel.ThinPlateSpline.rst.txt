@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.ThinPlateSpline
+=============================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: ThinPlateSpline
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ThinPlateSpline.__init__
+   ~ThinPlateSpline.evaluate
+   ~ThinPlateSpline.pairwise
+   ~ThinPlateSpline.resolve
+   ~ThinPlateSpline.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.ThinPlateSpline.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.ThinPlateSpline.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.ThinPlateSpline.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.ThinPlateSpline.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.ThinPlateSpline.validate
+
+
+

@@ -1,0 +1,6 @@
+﻿saealib.exceptions.TrialRollbackError
+=====================================
+
+.. currentmodule:: saealib.exceptions
+
+.. autoexception:: TrialRollbackError

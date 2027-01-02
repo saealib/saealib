@@ -1,0 +1,31 @@
+﻿saealib.core.ConfigurationEntry
+===============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ConfigurationEntry
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ConfigurationEntry.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ConfigurationEntry.__init__
+
+
+

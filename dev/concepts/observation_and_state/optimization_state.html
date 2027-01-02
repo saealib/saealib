@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -591,14 +629,14 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="optimizationstate">
 <h1>OptimizationState<a class="headerlink" href="#optimizationstate" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> is the read-only observation published by a <code class="docutils literal notranslate"><span class="pre">Runtime</span></code> after a step.
-It carries the run’s counters, working collections, problem view, comparator, and diagnostic metadata for callbacks, termination conditions, and controllers.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> is the read-only <a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">observation</span></a> published by a <code class="docutils literal notranslate"><span class="pre">Runtime</span></code> after a step.
+It carries the run’s counters, working <a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">collections</span></a>, problem view, comparator, and diagnostic metadata for callbacks, termination conditions, and controllers.</p>
 <section id="optimizationstate-s-role">
 <h2>OptimizationState’s role<a class="headerlink" href="#optimizationstate-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> is a snapshot returned by <code class="docutils literal notranslate"><span class="pre">Runtime.step()</span></code> indirectly through <code class="docutils literal notranslate"><span class="pre">Runtime.iterate()</span></code> or <code class="docutils literal notranslate"><span class="pre">Runtime.run()</span></code>.
 All attributes are read-only: assigning or deleting a field raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>. Collections such as <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>, and the values in <code class="docutils literal notranslate"><span class="pre">archives</span></code> are read-only views; read their arrays with <code class="docutils literal notranslate"><span class="pre">get_array()</span></code>. The <code class="docutils literal notranslate"><span class="pre">archives</span></code> mapping exposes the library archives <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto</span></code>, and <code class="docutils literal notranslate"><span class="pre">evaluations</span></code> plus the declared method archives of that optimization; snapshots keep their own frozen rows and arrays.
 A component does not receive the whole state as a mutable store; a strategy receives the working population and archive as arguments, and a controller receives the observation only to decide commands.</p>
-<p>The runtime creates a new observation at each publication boundary. Use <code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code> to turn the current observation into a <code class="docutils literal notranslate"><span class="pre">Result</span></code> with <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">fe</span></code>, <code class="docutils literal notranslate"><span class="pre">gen</span></code>, <code class="docutils literal notranslate"><span class="pre">history</span></code>, and <code class="docutils literal notranslate"><span class="pre">ctx</span></code>.</p>
+<p>The runtime creates a new observation at each <a class="reference internal" href="../../glossary.html#term-publication"><span class="xref std std-term">publication</span></a> boundary. Use <code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code> to turn the current observation into a <code class="docutils literal notranslate"><span class="pre">Result</span></code> with <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">fe</span></code>, <code class="docutils literal notranslate"><span class="pre">gen</span></code>, <code class="docutils literal notranslate"><span class="pre">history</span></code>, and <code class="docutils literal notranslate"><span class="pre">ctx</span></code>.</p>
 <p>When the main archive holds no true answer inside the bounds, <code class="docutils literal notranslate"><span class="pre">Result.x</span></code> and <code class="docutils literal notranslate"><span class="pre">Result.f</span></code> are <code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">Result.feasible</span></code> is <code class="docutils literal notranslate"><span class="pre">False</span></code>, <code class="docutils literal notranslate"><span class="pre">Result.best()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">Result.front()</span></code> returns <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code>, and <code class="docutils literal notranslate"><span class="pre">Result.pareto_archive</span></code> is empty. Building such a result emits one <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> naming the first skipped failure when there is one; the finish reason and evaluation history remain available on the observation and <code class="docutils literal notranslate"><span class="pre">Result.history</span></code>.</p>
 </section>
 <section id="what-optimizationstate-holds">
@@ -647,13 +685,13 @@ A component does not receive the whole state as a mutable store; a strategy rece
 <td><p>Number of objectives</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code> resolved for the optimization</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code> resolved for the optimization</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
 <td><p>Read-only component tree of the optimization</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
-<td><p>Read-only mapping from component position to reported accuracy</p></td>
+<td><p>Read-only mapping from component <a class="reference internal" href="../../glossary.html#term-position"><span class="xref std std-term">position</span></a> to reported accuracy</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
 <td><p>Branch or solve key of the optimization, or <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
@@ -711,18 +749,18 @@ A component does not receive the whole state as a mutable store; a strategy rece
 </tbody>
 </table>
 </div>
-<p>A run that would finish with <code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code> before any evaluation and with an empty archive or population raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> instead; use an initializer, or a strategy that proposes candidates from an empty population.</p>
+<p>A run that would finish with <code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code> before any evaluation and with an empty archive or population raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> instead; use an initializer, or a strategy that <a class="reference internal" href="../../glossary.html#term-propose"><span class="xref std std-term">proposes</span></a> candidates from an empty population.</p>
 <p>By default each component position derives its stream from the run entropy, position, replacement number, and branch key. A component’s explicit <code class="docutils literal notranslate"><span class="pre">seed</span></code> replaces that derived stream, so the component draws the same values under every run seed and branch key. Branches that one optimization makes in one step with the same <code class="docutils literal notranslate"><span class="pre">common</span></code> value draw the same random numbers even when their keys differ. For independent streams in each branch, leave out both <code class="docutils literal notranslate"><span class="pre">seed</span></code> and <code class="docutils literal notranslate"><span class="pre">common</span></code>, and use different keys.</p>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code> exposes the recorded <code class="docutils literal notranslate"><span class="pre">History</span></code> of the run separately from an observation.</p>
-<p><code class="docutils literal notranslate"><span class="pre">history_channels</span></code> accepts these names: <code class="docutils literal notranslate"><span class="pre">&quot;summary&quot;</span></code> (one row per advancing publication with counters and summary statistics), <code class="docutils literal notranslate"><span class="pre">&quot;front&quot;</span></code> (Pareto archive objective values), <code class="docutils literal notranslate"><span class="pre">&quot;population&quot;</span></code> (published population objective values, and dense <code class="docutils literal notranslate"><span class="pre">x</span></code> when available), <code class="docutils literal notranslate"><span class="pre">&quot;surrogate_accuracy&quot;</span></code> (predicted and true objective values from confirmed evaluation requests of strategy steps that carried predictions), <code class="docutils literal notranslate"><span class="pre">&quot;decision_candidates&quot;</span></code> (each evaluated plan’s candidates, selected mask, acquisition scores, predictions, and dense candidate rows when available), and <code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code> (each confirmed evaluation request with candidate IDs, raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, <code class="docutils literal notranslate"><span class="pre">cost</span></code>, <code class="docutils literal notranslate"><span class="pre">noise</span></code>, status, and counters). <code class="docutils literal notranslate"><span class="pre">None</span></code> records <code class="docutils literal notranslate"><span class="pre">(&quot;summary&quot;,)</span></code> and <code class="docutils literal notranslate"><span class="pre">()</span></code> records nothing. An unknown name raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> listing these accepted names. The <code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code> channel records every attempt, including failed attempts and failed rows; failures appear only there, not in the main archive.</p>
-<p>Arrays returned by <code class="docutils literal notranslate"><span class="pre">History.channel()</span></code>, <code class="docutils literal notranslate"><span class="pre">History.blocks()</span></code>, <code class="docutils literal notranslate"><span class="pre">History.get()</span></code>, and <code class="docutils literal notranslate"><span class="pre">History.records()</span></code> are read-only. For dtypes with a Python buffer format they share recorded memory and <code class="docutils literal notranslate"><span class="pre">setflags(write=True)</span></code> raises; datetime and timedelta blocks are independent read-only copies.</p>
+<p><code class="docutils literal notranslate"><span class="pre">record</span></code> accepts these names: <code class="docutils literal notranslate"><span class="pre">&quot;summary&quot;</span></code> (one row per advancing publication with counters and summary statistics), <code class="docutils literal notranslate"><span class="pre">&quot;front&quot;</span></code> (Pareto archive objective values), <code class="docutils literal notranslate"><span class="pre">&quot;population&quot;</span></code> (published population objective values, and dense <code class="docutils literal notranslate"><span class="pre">x</span></code> when available), <code class="docutils literal notranslate"><span class="pre">&quot;surrogate_accuracy&quot;</span></code> (predicted and true objective values from confirmed evaluation requests of strategy steps that carried predictions), <code class="docutils literal notranslate"><span class="pre">&quot;decision_candidates&quot;</span></code> (each evaluated plan’s candidates, selected mask, acquisition scores, predictions, and dense candidate rows when available), and <code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code> (each confirmed evaluation request with candidate IDs, raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, <code class="docutils literal notranslate"><span class="pre">cost</span></code>, <code class="docutils literal notranslate"><span class="pre">noise</span></code>, status, and counters). <code class="docutils literal notranslate"><span class="pre">None</span></code> records <code class="docutils literal notranslate"><span class="pre">(&quot;summary&quot;,)</span></code> and <code class="docutils literal notranslate"><span class="pre">()</span></code> records nothing. An unknown name raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> listing these accepted names. The <code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code> table records every attempt, including failed attempts and failed rows; failures appear only there, not in the main archive.</p>
+<p>Arrays returned by <code class="docutils literal notranslate"><span class="pre">History.table()</span></code>, <code class="docutils literal notranslate"><span class="pre">History.blocks()</span></code>, <code class="docutils literal notranslate"><span class="pre">History.get()</span></code>, and <code class="docutils literal notranslate"><span class="pre">History.records()</span></code> are read-only. For dtypes with a Python buffer format they share recorded memory and <code class="docutils literal notranslate"><span class="pre">setflags(write=True)</span></code> raises; datetime and timedelta blocks are independent read-only copies.</p>
 </section>
 <section id="reading-a-run">
 <h2>Reading a run<a class="headerlink" href="#reading-a-run" title="Link to this heading">#</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -730,15 +768,15 @@ A component does not receive the whole state as a mutable store; a strategy rece
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="n">counts</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-        <span class="n">GenerationEndEvent</span><span class="p">,</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">GenerationEndEvent</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">event</span><span class="p">:</span> <span class="n">counts</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">step</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">)),</span>
     <span class="p">)</span>
     <span class="n">final</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -761,13 +799,13 @@ A component does not receive the whole state as a mutable store; a strategy rece
 <td><p>Read-only <code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> handlers, termination conditions, controllers</p></td>
 </tr>
-<tr class="row-odd"><td><p>Strategy role</p></td>
+<tr class="row-odd"><td><p>Strategy <a class="reference internal" href="../../glossary.html#term-role"><span class="xref std std-term">role</span></a></p></td>
 <td><p>Working <code class="docutils literal notranslate"><span class="pre">Population</span></code> and <code class="docutils literal notranslate"><span class="pre">Archive</span></code> arguments</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Algorithm role</p></td>
 <td><p>Working collections and <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">tell()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">tell()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Published collection</p></td>
 <td><p>Read-only views with <code class="docutils literal notranslate"><span class="pre">get_array()</span></code>, <code class="docutils literal notranslate"><span class="pre">get()</span></code>, <code class="docutils literal notranslate"><span class="pre">extract()</span></code></p></td>
@@ -776,7 +814,7 @@ A component does not receive the whole state as a mutable store; a strategy rece
 </tbody>
 </table>
 </div>
-<p>A runtime change is made with <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>, <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>, a <code class="docutils literal notranslate"><span class="pre">Controller</span></code>, or <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>; it is applied at the next commit point rather than by mutating a published state.</p>
+<p>A runtime change is made with <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>, <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>, a <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>, or <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>; it is applied at the next <a class="reference internal" href="../../glossary.html#term-commit-point"><span class="xref std std-term">commit point</span></a> rather than by mutating a published state.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
@@ -791,7 +829,7 @@ A component does not receive the whole state as a mutable store; a strategy rece
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationState</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.OptimizationState.html#saealib.core.OptimizationState" title="saealib.core.OptimizationState"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.OptimizationState</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Result.html#saealib.Result" title="saealib.Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Result</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.execution.History.html#saealib.execution.History" title="saealib.execution.History"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.execution.History</span></code></a></p></li>

@@ -1,0 +1,35 @@
+﻿saealib.controller.Controller
+=============================
+
+.. currentmodule:: saealib.controller
+
+.. autoclass:: Controller
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Controller.__init__
+   ~Controller.decide
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.controller.Controller.__init__
+
+
+.. automethod:: saealib.controller.Controller.decide
+
+
+

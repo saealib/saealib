@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,18 +626,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../references.html">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -806,6 +830,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../references.html">
     参照
   </a>
@@ -957,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.execution.commit のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;The commit point of a driven run, where pending records land.</span>
+<span></span><span class="sd">&quot;&quot;&quot;The commit point of a run, where pending records land.</span>
 
 <span class="sd">A change to a bound component is made through its ``pending`` view:</span>
 <span class="sd">``component.pending.name = value`` holds a value or a place change, and the</span>
@@ -1018,6 +1056,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConfigurationChange</span><span class="p">,</span>
     <span class="n">ConfigurationCommittedEvent</span><span class="p">,</span>
@@ -1055,7 +1094,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">build_tree</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span><span class="p">,</span> <span class="n">Severity</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">request_origin_kind</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluator</span><span class="w"> </span><span class="kn">import</span> <span class="n">request_origin_kind</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConfigurationError</span><span class="p">,</span>
     <span class="n">EvaluationFatalError</span><span class="p">,</span>
@@ -1063,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">TrialRollbackError</span><span class="p">,</span>
     <span class="n">ValidationError</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driven_history</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_commit_point</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._history_recording</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_commit_point</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._optimization_parts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_optimization_parts</span><span class="p">,</span>
     <span class="n">_OptimizationPart</span><span class="p">,</span>
@@ -1073,10 +1112,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">position_problems</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_normalize_seed</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.transition</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_same_column_spec</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">_problem_identity</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">_unwrap_problem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MaxFe</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.transition</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_ADD</span><span class="p">,</span>
-    <span class="n">EvaluateRequest</span><span class="p">,</span>
-    <span class="n">EvaluationOutcome</span><span class="p">,</span>
+    <span class="n">EvaluatedRows</span><span class="p">,</span>
+    <span class="n">EvaluateRows</span><span class="p">,</span>
     <span class="n">StagedColumns</span><span class="p">,</span>
     <span class="n">Transition</span><span class="p">,</span>
     <span class="n">TransitionContext</span><span class="p">,</span>
@@ -1085,10 +1128,6 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_rebuild_values</span><span class="p">,</span>
     <span class="n">_stage_at</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_same_column_spec</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">_problem_identity</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">_unwrap_problem</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MaxFe</span>
 
 <span class="n">_VALUE</span> <span class="o">=</span> <span class="s2">&quot;value&quot;</span>
 <span class="n">_PLACE</span> <span class="o">=</span> <span class="s2">&quot;place&quot;</span>
@@ -1207,7 +1246,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">transition</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transition</span><span class="p">,</span> <span class="n">Transition</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                 <span class="s2">&quot;a transition must be a Transition, not &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transition</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
             <span class="p">)</span></div>
 
 
@@ -1246,7 +1285,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">,</span> <span class="n">Population</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                 <span class="s2">&quot;ReplaceInPopulation rows must be a Population, not &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
             <span class="p">)</span>
         <span class="n">raw_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ids</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">raw_ids</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
@@ -1453,11 +1492,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_apply_operations</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_records</span><span class="p">,</span> <span class="n">operations</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_Record</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return every record in arrival order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return every record in delivery order.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_records</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">places</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the positions of the place records, in arrival order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the positions of the place records, in delivery order.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="n">record</span><span class="o">.</span><span class="n">position</span>
             <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_records</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
@@ -1551,7 +1590,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Read the declarations and facts of this optimization&#39;s new tree.&quot;&quot;&quot;</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">declaration_problem</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._archives</span><span class="w"> </span><span class="kn">import</span> <span class="n">method_archive_names</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_columns</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_columns</span>
 
         <span class="n">part</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_applied_parts</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">]</span>
         <span class="k">with</span> <span class="n">declaration_problem</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">problem_view</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">)):</span>
@@ -1569,12 +1608,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">declared</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
         <span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Position</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._violation_values</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">_rows_to_hand_over</span><span class="p">,</span>
             <span class="n">hand_over_personal_bests</span><span class="p">,</span>
             <span class="n">handover_columns</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
 
         <span class="n">declared_now</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">frozenset</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="n">declared</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="k">if</span> <span class="n">declared</span> <span class="k">else</span> <span class="nb">frozenset</span><span class="p">()</span>
@@ -1661,7 +1700,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">protected_extra</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``base`` with the optimization&#39;s new declared columns.&quot;&quot;&quot;</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
 
         <span class="n">schema</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span>
         <span class="n">protected</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_reserved_columns</span><span class="p">()</span> <span class="o">|</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">}</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">protected_extra</span><span class="p">)</span>
@@ -1707,7 +1746,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">leaving</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Align evaluations and method archives with the new tree.&quot;&quot;&quot;</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_EVALUATION_COLUMNS</span><span class="p">,</span> <span class="n">_empty_archive_like</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">_EVALUATION_COLUMNS</span><span class="p">,</span>
+            <span class="n">_empty_archive_like</span><span class="p">,</span>
+        <span class="p">)</span>
 
         <span class="n">published</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span>
         <span class="n">evaluations</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;evaluations&quot;</span><span class="p">,</span> <span class="n">published</span><span class="o">.</span><span class="n">evaluations</span><span class="p">)</span>
@@ -1794,7 +1836,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">add</span><span class="p">,</span> <span class="n">drop</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_facts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">_mode_facts</span><span class="p">,</span>
             <span class="n">_refill_planner_conflict</span><span class="p">,</span>
         <span class="p">)</span>
@@ -1895,7 +1937,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">generator</span> <span class="o">=</span> <span class="n">iterator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">generator_position</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span>
         <span class="n">sender</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">iterator</span><span class="p">,</span> <span class="s2">&quot;send&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="n">outcome</span><span class="p">:</span> <span class="n">EvaluationOutcome</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">outcome</span><span class="p">:</span> <span class="n">EvaluatedRows</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
 
             <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -1907,10 +1949,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">advance</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="n">_END</span><span class="p">:</span>
                 <span class="k">break</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EvaluateRequest</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EvaluateRows</span><span class="p">):</span>
                 <span class="n">error</span> <span class="o">=</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Transition </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">transition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> yielded </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">; a &quot;</span>
-                    <span class="s2">&quot;transition may yield only an EvaluateRequest&quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;Transition </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">transition</span><span class="p">)</span><span class="si">}</span><span class="s2"> yielded </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">; a &quot;</span>
+                    <span class="s2">&quot;transition may yield only an EvaluateRows&quot;</span>
                 <span class="p">)</span>
                 <span class="k">raise</span> <span class="n">_RejectionError</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_changed_aggregators</span><span class="p">:</span>
@@ -2184,11 +2226,11 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">controller</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">_controllers</span><span class="p">)):</span>
                 <span class="n">runtime</span><span class="o">.</span><span class="n">_check_close</span><span class="p">()</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">controller_source</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;controller </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">controller</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)&quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;controller </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">controller</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span>
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">current</span> <span class="o">=</span> <span class="p">[]</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">refusals</span> <span class="o">=</span> <span class="p">[]</span>
-                <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.controllers</span><span class="w"> </span><span class="kn">import</span> <span class="n">_drawing</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.controller</span><span class="w"> </span><span class="kn">import</span> <span class="n">_drawing</span>
 
                 <span class="n">stream</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">streams</span><span class="o">.</span><span class="n">stream</span><span class="p">(</span><span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">()</span><span class="o">.</span><span class="n">child_index</span><span class="p">(</span><span class="n">index</span><span class="p">))</span>
                 <span class="k">with</span> <span class="n">_drawing</span><span class="p">(</span><span class="n">stream</span><span class="p">):</span>
@@ -2218,7 +2260,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
         <span class="n">source</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">controller_source</span>
         <span class="n">refusal</span> <span class="o">=</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">returned</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which is not an iterable &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">returned</span><span class="p">)</span><span class="si">}</span><span class="s2">, which is not an iterable &quot;</span>
             <span class="s2">&quot;of commands&quot;</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">_protocol_entry</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">returned</span><span class="p">),</span> <span class="s2">&quot;__iter__&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="n">MISSING</span><span class="p">:</span>
@@ -2246,7 +2288,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_accept_controller_command</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
                 <span class="k">elif</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">refusals</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">command</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which is &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">command</span><span class="p">)</span><span class="si">}</span><span class="s2">, which is &quot;</span>
                         <span class="s2">&quot;not a SetParameter or ReplaceComponent&quot;</span>
                     <span class="p">)</span>
         <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
@@ -2440,7 +2482,7 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># --------------------------------------------------------------- structure</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_apply_structure</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write every place record in arrival order, recording its undo.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write every place record in delivery order, recording its undo.&quot;&quot;&quot;</span>
         <span class="n">root</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">root</span>
         <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">transition</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2583,7 +2625,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">known</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">part</span><span class="p">)]</span> <span class="o">=</span> <span class="n">earlier</span><span class="o">.</span><span class="n">copied</span>
             <span class="k">if</span> <span class="n">earlier</span><span class="o">.</span><span class="n">arguments</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">held</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">part</span><span class="p">)][</span><span class="mi">0</span><span class="p">]:</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> was edited after the run copied it; &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="si">}</span><span class="s2"> was edited after the run copied it; &quot;</span>
                     <span class="s2">&quot;write the value with SetParameter, or hand in a new object&quot;</span>
                 <span class="p">)</span>
                 <span class="n">edited</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_diagnostic</span><span class="p">(</span><span class="n">placed</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">_UNSUITABLE</span><span class="p">))</span>
@@ -2604,8 +2646,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="p">(</span><span class="n">part</span> <span class="ow">is</span> <span class="n">component</span> <span class="ow">or</span> <span class="n">made</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_component</span><span class="p">(</span><span class="n">made</span><span class="p">):</span>
                 <span class="n">_reject</span><span class="p">(</span>
                     <span class="n">Position</span><span class="p">(</span><span class="o">*</span><span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">,</span> <span class="o">*</span><span class="n">inside</span><span class="o">.</span><span class="n">parts</span><span class="p">),</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot be copied for the run: its copy &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;is a </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">made</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, not a component&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot be copied for the run: its copy &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;is a </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">made</span><span class="p">)</span><span class="si">}</span><span class="s2">, not a component&quot;</span><span class="p">,</span>
                     <span class="n">_UNSUITABLE</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="n">placed_parts</span> <span class="o">=</span> <span class="n">_tree_at</span><span class="p">(</span><span class="n">copied</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
@@ -2614,8 +2656,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="ow">in</span> <span class="n">passed</span><span class="p">:</span>
                 <span class="n">_reject</span><span class="p">(</span>
                     <span class="n">Position</span><span class="p">(</span><span class="o">*</span><span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">,</span> <span class="o">*</span><span class="n">inside</span><span class="o">.</span><span class="n">parts</span><span class="p">),</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot be copied for the run: its &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;copy holds a </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> that was passed in&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot be copied for the run: its &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;copy holds a </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="si">}</span><span class="s2"> that was passed in&quot;</span><span class="p">,</span>
                     <span class="n">_UNSUITABLE</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="n">memo</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">)]</span> <span class="o">=</span> <span class="n">copied</span>
@@ -2645,7 +2687,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">raise</span>
             <span class="n">refusal</span> <span class="o">=</span> <span class="n">_config_error</span><span class="p">(</span>
                 <span class="n">position</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot be copied for the run: &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot be copied for the run: &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="o">.</span><span class="n">cause</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">cause</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
                 <span class="n">_UNSUITABLE</span><span class="p">,</span>
             <span class="p">)</span>
@@ -2703,7 +2745,7 @@ window.runMermaid = runMermaid;</script>
                         <span class="s2">&quot;binds&quot;</span><span class="p">,</span>
                     <span class="p">)</span>
                 <span class="p">)</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FRAMEWORK_DEFAULT_MARK</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator._comparator</span><span class="w"> </span><span class="kn">import</span> <span class="n">_FRAMEWORK_DEFAULT_MARK</span>
 
         <span class="n">cleared</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entering</span><span class="p">):</span>
@@ -2793,7 +2835,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">&quot;no component&quot;</span>
             <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which does not declare it&quot;</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">, which does not declare it&quot;</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_orphaned_writes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: skipped write of </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: a replacement left </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">&quot;</span>
@@ -2829,7 +2871,7 @@ window.runMermaid = runMermaid;</script>
                             <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
                                 <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
                                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> no longer places &quot;</span>
-                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which the change &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="si">}</span><span class="s2">, which the change &quot;</span>
                                 <span class="s2">&quot;targets&quot;</span><span class="p">,</span>
                             <span class="p">)</span>
                         <span class="p">)</span>
@@ -2848,7 +2890,7 @@ window.runMermaid = runMermaid;</script>
                             <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
                                 <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
                                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> no longer places &quot;</span>
-                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which the change &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="si">}</span><span class="s2">, which the change &quot;</span>
                                 <span class="s2">&quot;targets&quot;</span><span class="p">,</span>
                             <span class="p">)</span>
                         <span class="p">)</span>
@@ -2872,7 +2914,7 @@ window.runMermaid = runMermaid;</script>
                         <span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                             <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
                                 <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
-                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> holds a &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> holds a &quot;</span>
                                 <span class="s2">&quot;component, so the change alters the component tree&quot;</span><span class="p">,</span>
                             <span class="p">)</span>
                         <span class="p">)</span>
@@ -2986,12 +3028,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_pymoo_rule_refusals</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_RejectionError</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the refusals of ranking changes an external engine owns.&quot;&quot;&quot;</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.deap_algorithm</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeapGenerateUpdateAlgorithm</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.pymoo_algorithm</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-            <span class="n">PymooAlgorithm</span><span class="p">,</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithm._deap_algorithm</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeapGenerateUpdate</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithm._pymoo_algorithm</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">Pymoo</span><span class="p">,</span>
             <span class="n">_pymoo_rule_supported</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstraintRule</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator.constraint_rule</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstraintRule</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
 
         <span class="n">parts</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_applied_parts</span>
@@ -3007,8 +3049,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">part</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="kc">None</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">algorithm</span> <span class="ow">in</span> <span class="p">(</span>
-                <span class="p">(</span><span class="s2">&quot;pymoo&quot;</span><span class="p">,</span> <span class="n">PymooAlgorithm</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">&quot;deap&quot;</span><span class="p">,</span> <span class="n">DeapGenerateUpdateAlgorithm</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;pymoo&quot;</span><span class="p">,</span> <span class="n">Pymoo</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">&quot;deap&quot;</span><span class="p">,</span> <span class="n">DeapGenerateUpdate</span><span class="p">),</span>
             <span class="p">):</span>
                 <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
                     <span class="nb">isinstance</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">],</span> <span class="n">algorithm</span><span class="p">)</span>
@@ -3068,7 +3110,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">_aggregator_position</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">refuse_aggregator</span><span class="p">(</span>
                         <span class="n">position</span><span class="p">,</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
                         <span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
                     <span class="p">)</span>
                 <span class="k">elif</span> <span class="n">under_rule</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span>
@@ -3076,7 +3118,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">):</span>
                     <span class="n">refuse</span><span class="p">(</span>
                         <span class="n">position</span><span class="p">,</span>
-                        <span class="sa">f</span><span class="s2">&quot;cannot change </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;cannot change </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span>
                         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2"> while a </span><span class="si">{</span><span class="n">engine</span><span class="si">}</span><span class="s2"> run is active&quot;</span><span class="p">,</span>
                         <span class="s2">&quot;pymoo_constraint_rule_locked&quot;</span><span class="p">,</span>
                         <span class="n">rule_resolution</span><span class="p">,</span>
@@ -3110,8 +3152,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">and</span> <span class="ow">not</span> <span class="n">_pymoo_rule_supported</span><span class="p">(</span><span class="n">new_rule</span><span class="p">)</span>
             <span class="p">):</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="s2">&quot;PymooAlgorithm supports only FeasibilityFirst and Penalty &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;constraint rules, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">new_rule</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="s2">&quot;algorithm.Pymoo &quot;</span>
+                    <span class="s2">&quot;supports only comparator.constraint_rule.FeasibilityFirst and &quot;</span>
+                    <span class="s2">&quot;comparator.constraint_rule.Penalty constraint rules, not &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">new_rule</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
                 <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
@@ -3516,7 +3560,7 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># --------------------------------------------------------- transitions</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_run_transitions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the transition of every applied record, in arrival order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the transition of every applied record, in delivery order.&quot;&quot;&quot;</span>
         <span class="n">records</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">record</span>
             <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">_before</span><span class="p">,</span> <span class="n">_written</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">events</span>
@@ -3567,7 +3611,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_aggregator_changes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Re-derive stored cv before any evaluation of an aggregator change.&quot;&quot;&quot;</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._violation_values</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">derived_cv_columns</span><span class="p">,</span>
             <span class="n">rebuild_pareto_archive</span><span class="p">,</span>
             <span class="n">rederive_collection_cv</span><span class="p">,</span>
@@ -3601,7 +3645,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">position_problems</span><span class="p">[</span><span class="n">position</span><span class="p">],</span>
             <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
 
         <span class="n">pending</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">owner_position</span><span class="p">,</span> <span class="n">source_position</span> <span class="ow">in</span> <span class="n">changed</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -3942,11 +3986,12 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_cleanup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Release the evaluations of a failed commit point.</span>
 
-<span class="sd">        The own tickets are cancelled and what already arrived is applied to the</span>
+<span class="sd">        The own submissions are cancelled and what already arrived is applied to the</span>
 <span class="sd">        values copies, which are then published alone; the active generator is</span>
 <span class="sd">        closed whether or not anything was charged; the budget hold is released</span>
-<span class="sd">        after the publication.  A ledger that already broke is not called: only</span>
-<span class="sd">        what its tickets received is used.  The request events are still</span>
+<span class="sd">        after the publication.  An evaluation record that already broke is not</span>
+<span class="sd">        called: only</span>
+<span class="sd">        what its submissions received is used.  The request events are still</span>
 <span class="sd">        reported when the run was not asked to close.</span>
 
 <span class="sd">        Returns</span>
@@ -4000,7 +4045,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">secondary</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_release_tickets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Cancel the unfinished tickets and take what already arrived.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Cancel the unfinished submissions and take what already arrived.&quot;&quot;&quot;</span>
         <span class="n">failure</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="k">try</span><span class="p">:</span>
@@ -4103,7 +4148,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">taken</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_changes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the records this commit point took, in arrival order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the records this commit point took, in delivery order.&quot;&quot;&quot;</span>
         <span class="n">previous</span> <span class="o">=</span> <span class="p">{</span><span class="n">record</span><span class="o">.</span><span class="n">key</span><span class="p">():</span> <span class="n">old</span> <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">old</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">events</span><span class="p">}</span>
         <span class="n">changes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">taken</span><span class="p">:</span>
@@ -4299,7 +4344,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: rebuilding </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: rebuilding </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;failed: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
             <span class="n">_REFUSED</span><span class="p">,</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
@@ -4379,7 +4424,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">_in_subtree</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">position</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
                 <span class="n">position</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: cannot rebuild </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> for &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: cannot rebuild </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> for &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;constructor argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, because </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> &quot;</span>
                 <span class="s2">&quot;already has a staged replacement, transition, or rebuild in &quot;</span>
                 <span class="s2">&quot;this step&quot;</span><span class="p">,</span>
@@ -4390,7 +4435,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
                 <span class="n">position</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: cannot rebuild </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> for &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: cannot rebuild </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> for &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;constructor argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, because </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> &quot;</span>
                 <span class="s2">&quot;already has a staged replacement that changes the component &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;at </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
@@ -4449,7 +4494,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: cannot rebuild </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> for &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: cannot rebuild </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> for &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;constructor argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, because </span><span class="si">{</span><span class="n">child_position</span><span class="si">}</span><span class="s2"> is not a &quot;</span>
             <span class="s2">&quot;constructor argument and would be lost&quot;</span><span class="p">,</span>
             <span class="n">_REFUSED</span><span class="p">,</span>
@@ -4464,7 +4509,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">hint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot change constructor &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot change constructor &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
             <span class="n">_REFUSED</span><span class="p">,</span>
         <span class="p">)</span>
@@ -4562,7 +4607,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">frame</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_back</span>
     <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: changing undeclared configuration </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> of &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> rebuilt it and reset attributes </span><span class="si">{</span><span class="n">reset_text</span><span class="si">}</span><span class="s2"> to &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">old</span><span class="p">)</span><span class="si">}</span><span class="s2"> rebuilt it and reset attributes </span><span class="si">{</span><span class="n">reset_text</span><span class="si">}</span><span class="s2"> to &quot;</span>
         <span class="sa">f</span><span class="s2">&quot;their initial values; retained shared data and archives: </span><span class="si">{</span><span class="n">retained_text</span><span class="si">}</span><span class="s2">. &quot;</span>
         <span class="s2">&quot;Declare runtime parameters with @runtime_parameters or @updates to keep &quot;</span>
         <span class="s2">&quot;their state, and expect undeclared changes to reset state.&quot;</span><span class="p">,</span>
@@ -4616,7 +4661,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> is not bound to a run&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not bound to a run&quot;</span><span class="p">,</span>
             <span class="n">_UNBOUND</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_PARAMETER_NAMES</span><span class="p">:</span>
@@ -4641,9 +4686,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_outside_tree_message</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> is outside the run&#39;s tree, as a copy made by &quot;</span>
-        <span class="s2">&quot;branch() or solve() is, so it takes no pending change; a component keeps &quot;</span>
-        <span class="s2">&quot;what it adapts in its own attributes&quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is outside the run&#39;s tree, as a nested &quot;</span>
+        <span class="s2">&quot;optimization copy made by branch() or solve() is, so it takes no &quot;</span>
+        <span class="s2">&quot;pending change; a component keeps what it adapts in its own attributes&quot;</span>
     <span class="p">)</span>
 
 
@@ -4692,13 +4737,13 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_PARAMETER_NAMES</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot change </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> during a run: &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot change </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> during a run: &quot;</span>
             <span class="s2">&quot;the component base reserves it&quot;</span><span class="p">,</span>
             <span class="s2">&quot;reserved_attribute&quot;</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">settable_parameters</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)):</span>
         <span class="n">error</span> <span class="o">=</span> <span class="n">diagnostic_for</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">),</span> <span class="p">(</span><span class="n">name</span><span class="p">,),</span> <span class="n">position</span><span class="p">)</span>
-        <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> does not declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> settable&quot;</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> does not declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> settable&quot;</span>
         <span class="n">hint</span> <span class="o">=</span> <span class="n">_parameter_advice</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">hint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;; </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">&quot;</span>
@@ -4714,7 +4759,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> is not bound to a run&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not bound to a run&quot;</span><span class="p">,</span>
             <span class="n">_UNBOUND</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="n">_check_declared_parameter</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
@@ -4733,7 +4778,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">_structural</span><span class="p">(</span><span class="n">runtime</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">_config_error</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> holds a component, so the &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> holds a component, so the &quot;</span>
             <span class="s2">&quot;change alters the component tree&quot;</span><span class="p">,</span>
             <span class="n">_STRUCTURAL</span><span class="p">,</span>
             <span class="p">(</span>
@@ -4820,7 +4865,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_reserved_error</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the refusal of a reserved parameter name.&quot;&quot;&quot;</span>
     <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot change </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> during a run: the &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot change </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> during a run: the &quot;</span>
         <span class="s2">&quot;component base reserves it&quot;</span>
     <span class="p">)</span>
     <span class="n">position</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">),</span> <span class="s2">&quot;position&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -5013,7 +5058,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
         <span class="n">_reject</span><span class="p">(</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> holds a </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> and cannot be &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;holds a </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> and cannot be &quot;</span>
             <span class="s2">&quot;empty&quot;</span><span class="p">,</span>
             <span class="s2">&quot;missing_required_component&quot;</span><span class="p">,</span>
         <span class="p">)</span>
@@ -5025,8 +5071,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">roles</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">role</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">roles_of</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">))):</span>
             <span class="n">_reject</span><span class="p">(</span>
                 <span class="n">position</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> does not carry the </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2"> role of &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;the component it replaces in </span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> does not carry the </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2"> role of &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;the component it replaces in </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
                 <span class="n">_UNSUITABLE</span><span class="p">,</span>
             <span class="p">)</span>
 
@@ -5227,7 +5273,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">Position</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">_exact_text</span><span class="p">(</span><span class="n">position</span><span class="p">))</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Position</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2"> needs a Position or a path string, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">position</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;needs a Position or a path string, not </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">position</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">position</span>
 
@@ -5412,6 +5459,8 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<div class="viewcode-block" id="same_evaluated_problem">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.core.same_evaluated_problem.html#saealib.same_evaluated_problem">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">same_evaluated_problem</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether two problems produce the same raw evaluated row values.</span>
 
@@ -5429,7 +5478,8 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">left_space</span><span class="p">,</span> <span class="s2">&quot;representation&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="o">==</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">right_space</span><span class="p">,</span> <span class="s2">&quot;representation&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="p">)</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_child_problem</span><span class="p">(</span>
@@ -5496,8 +5546,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">value</span> <span class="o">=</span> <span class="n">assumptions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">._assumptions[</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">] must be a &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;boolean, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">._assumptions[</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">] must be a &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;boolean, not </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="s2">&quot;invalid_assumption_value&quot;</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
@@ -5506,8 +5556,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;accepts_population_change&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.accepts_population_change must be a &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;boolean, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.accepts_population_change must be a &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;boolean, not </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="s2">&quot;invalid_population_change_declaration&quot;</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">False</span>
@@ -5523,7 +5573,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">_declares_assumption_false</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;state.checkpointable&quot;</span><span class="p">):</span>
             <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="s2">&quot;Portable checkpointing requires state.checkpointable=True; &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> declares state.checkpointable=False.&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> declares state.checkpointable=False.&quot;</span>
             <span class="p">)</span>
             <span class="n">diagnostic</span> <span class="o">=</span> <span class="n">Diagnostic</span><span class="p">(</span>
                 <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
@@ -5555,7 +5605,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">root_label</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">root</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;&lt;root&gt;&quot;</span>
     <span class="n">position_label</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">position</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;&lt;root&gt;&quot;</span>
-    <span class="n">component_name</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">])</span><span class="o">.</span><span class="vm">__name__</span>
+    <span class="n">component_name</span> <span class="o">=</span> <span class="n">_component_name</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">position</span> <span class="o">==</span> <span class="n">part</span><span class="o">.</span><span class="n">root</span><span class="p">:</span>
         <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">component_name</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">position_label</span><span class="si">}</span><span class="s2"> keeps no rows of its own in &quot;</span>
@@ -5586,6 +5636,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="kc">None</span>
 
 
+<div class="viewcode-block" id="refuses_injected_rows">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.core.refuses_injected_rows.html#saealib.refuses_injected_rows">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">refuses_injected_rows</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the position of a component refusing injected rows, or ``None``.</span>
 
@@ -5596,7 +5648,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">tree</span> <span class="o">=</span> <span class="n">build_tree</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
     <span class="n">parts</span> <span class="o">=</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="n">tree</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">_refuses_injected_rows</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">tree</span><span class="o">.</span><span class="n">root_position</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">_refuses_injected_rows</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">tree</span><span class="o">.</span><span class="n">root_position</span><span class="p">])</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_seed_of</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -5735,8 +5788,8 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_request_payloads</span><span class="p">(</span><span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">tickets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one request event payload and origin per final arrival, in order.&quot;&quot;&quot;</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_request_payload</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one request payload per final delivered result, in order.&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_request_payload</span>
 
     <span class="n">payloads</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">tickets</span><span class="p">:</span>

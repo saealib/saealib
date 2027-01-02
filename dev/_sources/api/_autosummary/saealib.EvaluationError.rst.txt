@@ -1,0 +1,6 @@
+﻿saealib.EvaluationError
+=======================
+
+.. currentmodule:: saealib
+
+.. autoexception:: EvaluationError

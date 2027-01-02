@@ -1,0 +1,43 @@
+﻿saealib.comparator.dominator.Pareto
+===================================
+
+.. currentmodule:: saealib.comparator.dominator
+
+.. autoclass:: Pareto
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Pareto.__init__
+   ~Pareto.dominance_matrix
+   ~Pareto.dominates
+   ~Pareto.dominates_many
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.dominator.Pareto.__init__
+
+
+.. automethod:: saealib.comparator.dominator.Pareto.dominance_matrix
+
+
+.. automethod:: saealib.comparator.dominator.Pareto.dominates
+
+
+.. automethod:: saealib.comparator.dominator.Pareto.dominates_many
+
+
+

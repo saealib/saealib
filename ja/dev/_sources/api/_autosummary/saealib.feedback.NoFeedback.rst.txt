@@ -1,0 +1,59 @@
+﻿saealib.feedback.NoFeedback
+===========================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: NoFeedback
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~NoFeedback.__init__
+   ~NoFeedback.branch
+   ~NoFeedback.build
+   ~NoFeedback.check_problem
+   ~NoFeedback.set_params
+   ~NoFeedback.solve
+   ~NoFeedback.take
+   ~NoFeedback.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.NoFeedback.__init__
+
+
+.. automethod:: saealib.feedback.NoFeedback.branch
+
+
+.. automethod:: saealib.feedback.NoFeedback.build
+
+
+.. automethod:: saealib.feedback.NoFeedback.check_problem
+
+
+.. automethod:: saealib.feedback.NoFeedback.set_params
+
+
+.. automethod:: saealib.feedback.NoFeedback.solve
+
+
+.. automethod:: saealib.feedback.NoFeedback.take
+
+
+.. automethod:: saealib.feedback.NoFeedback.with_transform
+
+
+

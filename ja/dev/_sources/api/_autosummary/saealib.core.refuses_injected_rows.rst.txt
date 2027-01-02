@@ -1,0 +1,6 @@
+﻿saealib.core.refuses\_injected\_rows
+====================================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: refuses_injected_rows

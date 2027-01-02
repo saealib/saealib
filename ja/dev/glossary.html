@@ -1,0 +1,774 @@
+
+<!DOCTYPE html>
+
+
+<html lang="ja" data-content_root="./" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>用語集 &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/proof.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="_static/css/custom.css?v=431400f5" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="_static/documentation_options.js?v=8b45fe39"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=f281be69"></script>
+    <script src="_static/translations.js?v=4755f45a"></script>
+    <script src="_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'glossary';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.20.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saealib.github.io/saealib/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            false;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/js/lang-switch.js?v=6860dbcf"></script>
+    <script src="_static/js/sidebar-dialog-fix.js?v=decd8175"></script>
+    <script src="_static/js/mermaid-scale.js?v=e063b89f"></script>
+    <link rel="canonical" href="https://saealib.github.io/saealib/ja/dev/glossary.html" />
+    <link rel="icon" href="_static/icon.svg"/>
+    <link rel="index" title="索引" href="genindex.html" />
+    <link rel="search" title="検索" href="search.html" />
+    <link rel="next" title="参照" href="references.html" />
+    <link rel="prev" title="移行ガイド" href="migration.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="ja"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">本文へスキップ</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>トップに戻る</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="バージョン警告"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="サイトナビゲーション">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo-light.svg" class="logo__image only-light" alt="saealib"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="saealib"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started/index.html">
+    はじめに
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="tutorials/index.html">
+    チュートリアル
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="concepts/index.html">
+    最適化の構成要素
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="framework/index.html">
+    Framework
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="algorithms/index.html">
+    アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" current active">
+  <a class="nav-link dropdown-item nav-internal" href="#">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="references.html">
+    参照
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="api/index.html">
+    APIリファレンス
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="検索" aria-label="検索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">検索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item"><div class="lang-switcher__container dropdown pst-js-only">
+  <button id="pst-lang-switcher-button-2"
+    type="button"
+    class="lang-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-lang-switcher-list-2"
+    aria-label="Language switcher list"
+  >
+    Language  <!-- this text is replaced by lang-switch.js on page load -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-lang-switcher-list-2"
+    class="lang-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-lang-switcher-button-2">
+    <!-- dropdown will be populated by lang-switch.js on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="ライト"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="ダーク"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>ライト</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>ダーク</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/saealib/saealib" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="検索" aria-label="検索" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">検索</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="このページでは">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started/index.html">
+    はじめに
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="tutorials/index.html">
+    チュートリアル
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="concepts/index.html">
+    最適化の構成要素
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="framework/index.html">
+    Framework
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="algorithms/index.html">
+    アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#">
+    用語集
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="references.html">
+    参照
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="api/index.html">
+    APIリファレンス
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item"><div class="lang-switcher__container dropdown pst-js-only">
+  <button id="pst-lang-switcher-button-3"
+    type="button"
+    class="lang-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-lang-switcher-list-3"
+    aria-label="Language switcher list"
+  >
+    Language  <!-- this text is replaced by lang-switch.js on page load -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-lang-switcher-list-3"
+    class="lang-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-lang-switcher-button-3">
+    <!-- dropdown will be populated by lang-switch.js on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="ライト"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="ダーク"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>ライト</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>ダーク</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/saealib/saealib" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="セクションナビゲーション">
+  <p class="bd-links__title" role="heading" aria-level="1">セクションナビゲーション</p>
+  <div class="bd-toc-item navbar-nav"></div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="パンくずリスト" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="ホーム">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">用語集</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="id1">
+<h1>用語集<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>この用語集は未完成で、0.2.0のベータリリースの間に増やしています。
+saealibに固有の意味を持つ語を載せ、一般的な最適化やPythonの用語は含めません。</p>
+<section id="id2">
+<h2>利用者向けの語<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<dl class="simple glossary">
+<dt id="term-commit-point">commit point<a class="headerlink" href="#term-commit-point" title="Link to this term">#</a></dt><dd><p>ステップの始めに、保留中の変更とランタイムのコマンドをまとめて適用する時点です。<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>リクエストや<code class="docutils literal notranslate"><span class="pre">pending</span></code>への書き込みは、次のコミットポイントで有効になります。</p>
+</dd>
+<dt id="term-pending">pending<a class="headerlink" href="#term-pending" title="Link to this term">#</a></dt><dd><p>結び付け済みコンポーネントで、変更をすぐに書かずに次のコミットポイントまで保持するビューです。<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>で変更を予約し、<code class="docutils literal notranslate"><span class="pre">del</span> <span class="pre">component.pending.name</span></code>で取り消します。</p>
+</dd>
+<dt id="term-position">position<a class="headerlink" href="#term-position" title="Link to this term">#</a></dt><dd><p>コンポーネントツリーの中の場所を名前で表す、型付きのドット区切り経路です。<code class="docutils literal notranslate"><span class="pre">sl.core.Position</span></code>が位置を表し、<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>は<code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm&quot;</span></code>のような位置を表示します。</p>
+</dd>
+<dt id="term-role">role<a class="headerlink" href="#term-role" title="Link to this term">#</a></dt><dd><p>コンポーネントの種類が持つ、名前付きのメソッド契約です。交叉、変異、戦略などの種類ごとに、基底クラスが定義するメソッドと引数の約束を表します。公開型は<code class="docutils literal notranslate"><span class="pre">sl.component.Role</span></code>で、<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>は交叉のロールを持ちます。</p>
+</dd>
+<dt id="term-observation">observation<a class="headerlink" href="#term-observation" title="Link to this term">#</a></dt><dd><p>コミットポイントの後や実行の終了時に公開される読み取り専用の<code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>です。<code class="docutils literal notranslate"><span class="pre">sl.Runtime.iterate()</span></code>は、前進する公開ごとに観測を1つ返します。</p>
+</dd>
+<dt id="term-feedback">feedback<a class="headerlink" href="#term-feedback" title="Link to this term">#</a></dt><dd><p>真の評価と予測から、戦略の<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>やアルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>へ渡す値です。<code class="docutils literal notranslate"><span class="pre">feedback=</span></code>で<code class="docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code>を選び、<code class="docutils literal notranslate"><span class="pre">sl.feedback.TrueOnly</span></code>などを使います。</p>
+</dd>
+<dt id="term-publication">publication<a class="headerlink" href="#term-publication" title="Link to this term">#</a></dt><dd><p>コミットポイントの後に、ステップの結果を観測として見えるようにすることです。<code class="docutils literal notranslate"><span class="pre">sl.core.OptimizationState</span></code>は公開ごとに1回作られ、その時点の凍結したビューを持ちます。</p>
+</dd>
+<dt id="term-collection">collection<a class="headerlink" href="#term-collection" title="Link to this term">#</a></dt><dd><p>最適化の状態を作る集団と名前付きアーカイブで、読み取り専用のビューとして公開されます。<code class="docutils literal notranslate"><span class="pre">state.population</span></code>、<code class="docutils literal notranslate"><span class="pre">state.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">state.pareto_archive</span></code>が観測の公開コレクションです。</p>
+</dd>
+<dt id="term-propose">propose<a class="headerlink" href="#term-propose" title="Link to this term">#</a></dt><dd><p>次のステップで評価する候補と評価計画を選ぶことです。<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code>は<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>は結果の<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>を受け取ります。</p>
+</dd>
+<dt id="term-fidelity">fidelity<a class="headerlink" href="#term-fidelity" title="Link to this term">#</a></dt><dd><p>評価リクエストの精度の段階です。評価リクエストは<code class="docutils literal notranslate"><span class="pre">fidelity</span></code>を持ち、このベータでは<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Fidelity</span></code>は拒否されます。</p>
+</dd>
+<dt id="term-representation">representation<a class="headerlink" href="#term-representation" title="Link to this term">#</a></dt><dd><p>探索空間の中で候補解を表す形式で、ベクトル、順列、系列、オブジェクトなどがあります。<code class="docutils literal notranslate"><span class="pre">SearchSpace.representation</span></code>が形式を表し、<code class="docutils literal notranslate"><span class="pre">sl.space.SearchSpace</span></code>が問題の探索空間の表現を公開します。</p>
+</dd>
+<dt id="term-genome">genome<a class="headerlink" href="#term-genome" title="Link to this term">#</a></dt><dd><p>集団やバッチの中で候補解1つを表す値です。<code class="docutils literal notranslate"><span class="pre">sl.initializer.Genome</span></code>は<code class="docutils literal notranslate"><span class="pre">Problem.space.sample()</span></code>でゲノムを生成し、<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>の実装には<code class="docutils literal notranslate"><span class="pre">DenseVectorBatch</span></code>や<code class="docutils literal notranslate"><span class="pre">PermutationBatch</span></code>があります。</p>
+</dd>
+<dt id="term-boundary">boundary<a class="headerlink" href="#term-boundary" title="Link to this term">#</a></dt><dd><p>ロールメソッドの呼び出しを包み、実行が読み取り、書き込み、イベント、ロールバックを観測する境界です。ロール境界では<code class="docutils literal notranslate"><span class="pre">sl.core.RoleCallEvent</span></code>が通知されます。</p>
+</dd>
+<dt id="term-binding">binding<a class="headerlink" href="#term-binding" title="Link to this term">#</a></dt><dd><p>コンポーネントを実行の問題、乱数ストリーム、進捗、共有値、アーカイブへ結び付けることです。<code class="docutils literal notranslate"><span class="pre">sl.component.standalone()</span></code>は実行の外でブロックの間だけコンポーネントとその子を結び付けます。</p>
+</dd>
+<dt id="term-provenance">provenance<a class="headerlink" href="#term-provenance" title="Link to this term">#</a></dt><dd><p>値やコンポーネントの設定が、利用者の指定かフレームワークの既定値かを記録した情報です。<code class="docutils literal notranslate"><span class="pre">sl.Optimizer.describe()</span></code>と<code class="docutils literal notranslate"><span class="pre">diagnose()</span></code>はフレームワーク既定のprovenanceを報告します。</p>
+</dd>
+<dt id="term-fingerprint">fingerprint<a class="headerlink" href="#term-fingerprint" title="Link to this term">#</a></dt><dd><p>コンポーネントの構成や状態を比べて版を判定するための要約値です。取得した値が変わると<code class="docutils literal notranslate"><span class="pre">sl.core.Configuration.fingerprint()</span></code>が変わります。</p>
+</dd>
+<dt id="term-predicted-quantity">predicted quantity<a class="headerlink" href="#term-predicted-quantity" title="Link to this term">#</a></dt><dd><p>サロゲートが返す名前付きの予測値で、目的値、制約値、スコアなどがあります。<code class="docutils literal notranslate"><span class="pre">sl.SurrogatePrediction</span></code>が<code class="docutils literal notranslate"><span class="pre">quantities</span></code>マッピングに<code class="docutils literal notranslate"><span class="pre">sl.PredictedQuantity</span></code>を格納し、<code class="docutils literal notranslate"><span class="pre">select_quantity()</span></code>で1つを選びます。</p>
+</dd>
+<dt id="term-history-table">history table<a class="headerlink" href="#term-history-table" title="Link to this term">#</a></dt><dd><p>実行データの種類ごとに記録した行を保持する、履歴コンテナ内の名前付きの表です。<code class="docutils literal notranslate"><span class="pre">summary</span></code>、<code class="docutils literal notranslate"><span class="pre">front</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluation</span></code>などの名前があります。<code class="docutils literal notranslate"><span class="pre">record=</span></code>が履歴テーブルを選び、<code class="docutils literal notranslate"><span class="pre">sl.execution.History.table()</span></code>が1つの表を読みます。</p>
+</dd>
+<dt id="term-prediction-channel">prediction channel<a class="headerlink" href="#term-prediction-channel" title="Link to this term">#</a></dt><dd><p><a class="reference internal" href="#term-predicted-quantity"><span class="xref std std-term">predicted quantity</span></a>に改名されました。</p>
+</dd>
+<dt id="term-history-channel">history channel<a class="headerlink" href="#term-history-channel" title="Link to this term">#</a></dt><dd><p><a class="reference internal" href="#term-history-table"><span class="xref std std-term">history table</span></a>に改名されました。</p>
+</dd>
+</dl>
+</section>
+<section id="id3">
+<h2>開発向けの語<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<dl class="simple glossary">
+<dt id="term-trial">trial<a class="headerlink" href="#term-trial" title="Link to this term">#</a></dt><dd><p>1ステップを進めるための1回の試行です。実行が管理する変更はトライアルが失敗すると取り消され、次のトライアルは公開済みの状態から始まり、<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_step_execution.py</span></code>が扱います。</p>
+</dd>
+<dt id="term-journal">journal<a class="headerlink" href="#term-journal" title="Link to this term">#</a></dt><dd><p>ロール呼び出しやトライアルの失敗を取り消すために属性への書き込みを控えておく記録です。<code class="docutils literal notranslate"><span class="pre">_TrialJournal</span></code>が保留中の書き込みの復元内容を<code class="docutils literal notranslate"><span class="pre">src/saealib/component/_bindings.py</span></code>に記録します。</p>
+</dd>
+<dt id="term-cursor">cursor<a class="headerlink" href="#term-cursor" title="Link to this term">#</a></dt><dd><p>1つの評価計画に対して、トライアルが届いた評価結果をどこまで適用したかを表す位置です。<code class="docutils literal notranslate"><span class="pre">_Cursor</span></code>が処理済みの結果と記録した行を<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_step_execution.py</span></code>で管理します。</p>
+</dd>
+<dt id="term-preparation">preparation<a class="headerlink" href="#term-preparation" title="Link to this term">#</a></dt><dd><p>実行を始める前にコンポーネントツリーと構成を検査する処理と診断です。<code class="docutils literal notranslate"><span class="pre">sl.Optimizer.validate()</span></code>と<code class="docutils literal notranslate"><span class="pre">diagnose()</span></code>が<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/preparation/__init__.py</span></code>の準備結果を報告します。</p>
+</dd>
+<dt id="term-delivery">delivery<a class="headerlink" href="#term-delivery" title="Link to this term">#</a></dt><dd><p>評価レコードから評価結果をコンポーネント、アーカイブ、観測、コールバックへ渡すことです。<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_event_delivery.py</span></code>の配送経路がコールバックイベントを送り、確定した結果は公開時に適用されます。</p>
+</dd>
+<dt id="term-flow">flow<a class="headerlink" href="#term-flow" title="Link to this term">#</a></dt><dd><p>最適化の各コンポーネントにどの値が届くかを計算した対応表です。準備の検査が<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/preparation/_flow.py</span></code>で各コンポーネントの宣言とフローを比べます。</p>
+</dd>
+<dt id="term-evaluation-record">evaluation record<a class="headerlink" href="#term-evaluation-record" title="Link to this term">#</a></dt><dd><p>真の評価リクエストを発行し、その状態と課金を管理し、届いた結果を記録する内部の記録です。<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_true_evaluations.py</span></code>がリクエストID、提出状態、届いた結果を保持します。</p>
+</dd>
+<dt id="term-step-execution">step execution<a class="headerlink" href="#term-step-execution" title="Link to this term">#</a></dt><dd><p>ルート最適化ノードを1ステップずつ進め、トライアルのロールバックと公開を行う実行ループです。<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_step_execution.py</span></code>が実行が使うランタイムを保持します。</p>
+</dd>
+<dt id="term-nested-optimization">nested optimization<a class="headerlink" href="#term-nested-optimization" title="Link to this term">#</a></dt><dd><p><code class="docutils literal notranslate"><span class="pre">branch()</span></code>や<code class="docutils literal notranslate"><span class="pre">solve()</span></code>が雛形からコピーする短命の内側の最適化です。<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_nested_optimization.py</span></code>が入れ子の最適化の写しを作り、閉じます。</p>
+</dd>
+<dt id="term-violation-values">violation values<a class="headerlink" href="#term-violation-values" title="Link to this term">#</a></dt><dd><p>生の制約値から計算し、集約して制約違反の量にする値です。<code class="docutils literal notranslate"><span class="pre">aggregate_violations</span></code>と<code class="docutils literal notranslate"><span class="pre">rederive_collection_cv</span></code>が<code class="docutils literal notranslate"><span class="pre">src/saealib/execution/_violation_values.py</span></code>で違反値を計算します。</p>
+</dd>
+</dl>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="migration.html"
+       title="前のページ">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">前へ</p>
+        <p class="prev-next-title">移行ガイド</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="references.html"
+       title="次ページ">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">次へ</p>
+        <p class="prev-next-title">参照</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> このページでは
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">利用者向けの語</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">開発向けの語</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="_sources/glossary.md.txt">
+      <i class="fa-solid fa-file-lines"></i> ソースコードを表示
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, shlka.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.20.0 で構築されています。
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

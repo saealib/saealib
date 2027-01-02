@@ -1,0 +1,35 @@
+﻿saealib.controller.EpsilonSchedule
+==================================
+
+.. currentmodule:: saealib.controller
+
+.. autoclass:: EpsilonSchedule
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EpsilonSchedule.__init__
+   ~EpsilonSchedule.decide
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.controller.EpsilonSchedule.__init__
+
+
+.. automethod:: saealib.controller.EpsilonSchedule.decide
+
+
+

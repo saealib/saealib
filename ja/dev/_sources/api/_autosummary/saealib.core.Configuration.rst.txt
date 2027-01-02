@@ -1,0 +1,39 @@
+﻿saealib.core.Configuration
+==========================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: Configuration
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Configuration.__init__
+   ~Configuration.fingerprint
+   ~Configuration.to_spec
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.Configuration.__init__
+
+
+.. automethod:: saealib.core.Configuration.fingerprint
+
+
+.. automethod:: saealib.core.Configuration.to_spec
+
+
+

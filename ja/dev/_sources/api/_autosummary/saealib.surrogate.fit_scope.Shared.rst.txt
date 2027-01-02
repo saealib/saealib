@@ -1,0 +1,59 @@
+﻿saealib.surrogate.fit\_scope.Shared
+===================================
+
+.. currentmodule:: saealib.surrogate.fit_scope
+
+.. autoclass:: Shared
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Shared.__init__
+   ~Shared.branch
+   ~Shared.check_problem
+   ~Shared.groups
+   ~Shared.set_params
+   ~Shared.solve
+   ~Shared.take
+   ~Shared.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.__init__
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.branch
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.check_problem
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.groups
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.set_params
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.solve
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.take
+
+
+.. automethod:: saealib.surrogate.fit_scope.Shared.with_transform
+
+
+

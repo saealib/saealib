@@ -1,0 +1,35 @@
+﻿saealib.controller.Stagnation
+=============================
+
+.. currentmodule:: saealib.controller
+
+.. autoclass:: Stagnation
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Stagnation.__init__
+   ~Stagnation.decide
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.controller.Stagnation.__init__
+
+
+.. automethod:: saealib.controller.Stagnation.decide
+
+
+

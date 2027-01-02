@@ -1,0 +1,31 @@
+﻿saealib.evaluator.PendingEvaluation
+===================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: PendingEvaluation
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PendingEvaluation.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.PendingEvaluation.__init__
+
+
+

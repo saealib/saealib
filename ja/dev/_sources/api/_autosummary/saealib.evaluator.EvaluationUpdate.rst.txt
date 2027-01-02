@@ -1,0 +1,31 @@
+﻿saealib.evaluator.EvaluationUpdate
+==================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationUpdate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationUpdate.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationUpdate.__init__
+
+
+

@@ -1,0 +1,35 @@
+﻿saealib.surrogate.metric.SurrogateAccuracyMetric
+================================================
+
+.. currentmodule:: saealib.surrogate.metric
+
+.. autoclass:: SurrogateAccuracyMetric
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SurrogateAccuracyMetric.__init__
+   ~SurrogateAccuracyMetric.compute
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.metric.SurrogateAccuracyMetric.__init__
+
+
+.. automethod:: saealib.surrogate.metric.SurrogateAccuracyMetric.compute
+
+
+

@@ -1,0 +1,71 @@
+﻿saealib.acquisition.PointwiseAcquisition
+========================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: PointwiseAcquisition
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PointwiseAcquisition.__init__
+   ~PointwiseAcquisition.branch
+   ~PointwiseAcquisition.check_problem
+   ~PointwiseAcquisition.compute_reference
+   ~PointwiseAcquisition.evaluate
+   ~PointwiseAcquisition.prepare
+   ~PointwiseAcquisition.score
+   ~PointwiseAcquisition.set_params
+   ~PointwiseAcquisition.solve
+   ~PointwiseAcquisition.take
+   ~PointwiseAcquisition.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.__init__
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.branch
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.check_problem
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.compute_reference
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.evaluate
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.prepare
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.score
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.set_params
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.solve
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.take
+
+
+.. automethod:: saealib.acquisition.PointwiseAcquisition.with_transform
+
+
+

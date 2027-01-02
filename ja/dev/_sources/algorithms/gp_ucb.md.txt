@@ -39,7 +39,7 @@ GP-UCBはこの発想を連続空間上のGP回帰に適用し、候補点 $x$ �
 ```{mermaid}
 flowchart TD
     INIT["Initializer<br/>Sample initial population<br/>via LHS etc. → true evaluation"] --> ASK
-    subgraph GEN["One generation (IndividualBasedStrategy.step)"]
+    subgraph GEN["One generation (sl.strategy.IndividualBased.step)"]
         direction TB
         ASK["GA.ask()<br/>Generate candidates"] --> SCORE["SurrogateManager<br/>Fit GP (L4)<br/>→ Score with LCB (L2)"]
         SCORE --> SORT["Select top<br/>evaluation_ratio fraction by LCB<br/>(approximates argmax UCB)"]
@@ -53,58 +53,46 @@ flowchart TD
 
 ## saealibでの構成
 
-引用文献のGP-UCBは報酬の**最大化**として定式化されているのに対し、`LowerConfidenceBound`は最小化を前提とし、$\mathrm{LCB}(x) = \mu(x) - \kappa\sigma(x)$を計算します。スコアの比較を他の獲得関数と揃えるため、符号を反転して返します（saealib全体の「スコアは高いほど良い」という規約に合わせるためです）。
+引用文献のGP-UCBは報酬の**最大化**として定式化されているのに対し、`sl.acquisition.LowerConfidenceBound`は最小化を前提とし、$\mathrm{LCB}(x) = \mu(x) - \kappa\sigma(x)$を計算します。スコアの比較を他の獲得関数と揃えるため、符号を反転して返します（saealib全体の「スコアは高いほど良い」という規約に合わせるためです）。
 
 $\mu(x)$ を最小化空間に変換したうえで符号反転すると $-(\mu(x) - \kappa\sigma(x)) = -\mu(x) + \kappa\sigma(x)$ となり、これは最大化空間での信頼上限 $\mu(x) + \kappa\sigma(x)$ と符号の向きが揃います。
-したがって`LowerConfidenceBound`の`kappa`は、論文の $\sqrt{\beta_t}$ に対応します。
+したがって`sl.acquisition.LowerConfidenceBound`の`kappa`は、論文の $\sqrt{\beta_t}$ に対応します。
 
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
-| 探索アルゴリズム本体 | `GA`（交叉、突然変異、選択の組み合わせ自体はGP-UCBの定義に含まれない） | 手順 L2 |
-| サロゲートモデル | `SklearnGPRSurrogate`（GP回帰。`sklearn` extraが必要） | 手順 L4 |
-| 獲得関数 | `LowerConfidenceBound`（`kappa`が論文の $\sqrt{\beta_t}$ に対応、詳細は次節） | L2 |
-| サロゲート管理 | `GlobalSurrogateManager`（アーカイブ全体でGPをフィットする） | 「L2, L4」 |
-| 評価戦略 | `IndividualBasedStrategy`（UCB上位の個体だけを真に評価する） | 「L2-3」 |
+| 探索アルゴリズム本体 | `sl.algorithm.GA`（交叉、突然変異、選択の組み合わせ自体はGP-UCBの定義に含まれない） | 手順 L2 |
+| サロゲートモデル | `sl.surrogate.SklearnGPR`（GP回帰。`sklearn` extraが必要） | 手順 L4 |
+| 獲得関数 | `sl.acquisition.LowerConfidenceBound`（`kappa`が論文の $\sqrt{\beta_t}$ に対応、詳細は次節） | L2 |
+| サロゲート管理 | `sl.surrogate.manager.Global`（アーカイブ全体でGPをフィットする） | 「L2, L4」 |
+| 評価戦略 | `sl.strategy.IndividualBased`（UCB上位の個体だけを真に評価する） | 「L2-3」 |
 
 ```python
 import numpy as np
-from saealib import (
-    GA,
-    Optimizer,
-    Problem,
-    IndividualBasedStrategy,
-    SklearnGPRSurrogate,
-    LowerConfidenceBound,
-)
-from saealib.crossover import CrossoverBLXAlpha
-from saealib.mutation import MutationUniform
-from saealib.selection import SequentialSelection, TruncationSelection
-from saealib.surrogate import GlobalSurrogateManager
-from saealib.termination import max_fe
+import saealib as sl
 
 
 def sphere(x: np.ndarray) -> float:
     return np.sum(x**2)
 
 
-problem = Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
+problem = sl.Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
 
-algorithm = GA(
-    CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-    MutationUniform(prob_var=0.3),
-    SequentialSelection(),
-    TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+    sl.mutation.Uniform(prob_var=0.3),
+    sl.parent_selection.Sequential(),
+    sl.survivor_selection.Truncation(),
 )
-surrogate_manager = GlobalSurrogateManager(SklearnGPRSurrogate())
-strategy = IndividualBasedStrategy(evaluation_ratio=0.2)
+surrogate_manager = sl.surrogate.manager.Global(sl.surrogate.SklearnGPR())
+strategy = sl.strategy.IndividualBased(evaluation_ratio=0.2)
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     algorithm=algorithm,
     surrogate=surrogate_manager,
-    acquisition=LowerConfidenceBound(kappa=2.0),
+    acquisition=sl.acquisition.LowerConfidenceBound(kappa=2.0),
     strategy=strategy,
-    termination=max_fe(200),
+    termination=sl.termination.max_fe(200),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
@@ -113,7 +101,7 @@ with opt.create_runtime(seed=0) as runtime:
 
 ## 文献との差分
 
-GP-UCBの原法は反復ごとにUCB最大点を求めます。saealibは`GA`が生成した候補プールからUCB上位候補を選ぶことで、この`argmax UCB`を近似します。`IndividualBasedStrategy.evaluation_ratio`は、選ばれた候補の複数個をまとめて真の評価に回します。
+GP-UCBの原法は反復ごとにUCB最大点を求めます。saealibは`sl.algorithm.GA`が生成した候補プールからUCB上位候補を選ぶことで、この`argmax UCB`を近似します。`sl.strategy.IndividualBased.evaluation_ratio`は、選ばれた候補の複数個をまとめて真の評価に回します。
 
 有限集合$D$の場合、原法は累積リグレットの理論的上限を得るために、反復回数$t$に対して対数的に増加する次の$\beta_t$を選びます。
 
@@ -124,14 +112,14 @@ saealibの既定値（`kappa=2.0`、$t$によらず固定）はこのスケジ�
 
 ## パラメータと変種
 
-**κ（探索と活用のトレードオフ）**：`LowerConfidenceBound(kappa=...)`で調整します。既定値は`2.0`。
+**κ（探索と活用のトレードオフ）**：`sl.acquisition.LowerConfidenceBound(kappa=...)`で調整します。既定値は`2.0`。
 
 **β_tスケジュール**：固定`kappa`の代わりに`beta_schedule=gp_ucb_beta_schedule(domain_size, delta)`を渡すと、「文献との差分」節の$β_t$の式を再現します。`domain_size`は有限の意思決定集合の要素数$|D|$であり、saealibの連続探索空間に対する離散化点数の代理値ではありません（以下を参照）。
 `t = decision_count + 1`は、ランタイムがこれまでに（同期または非同期で）確定した新規の評価計画の数に、これから下す決定の分の1を加えた値です。
-確定した評価計画1件は、それが評価する候補数によらず1決定として数えます。そのため、このページの例にある`GA`＋`evaluation_ratio`構成では、`evaluation_ratio`が世代ごとに複数候補を選ぶ場合、`t`は論文の観測ごとの反復回数とは一致しません。
+確定した評価計画1件は、それが評価する候補数によらず1決定として数えます。そのため、このページの例にある`sl.algorithm.GA`＋`evaluation_ratio`構成では、`evaluation_ratio`が世代ごとに複数候補を選ぶ場合、`t`は論文の観測ごとの反復回数とは一致しません。
 `t`が論文の反復回数と一致するのは、確定した評価計画がすべて1候補だけを評価する場合（同期実行、1決定につき1回の真の評価）に限られますが、`t`が一致するだけでは引用文献のリグレット上限は再現されません。
-定理1は、実際の有限集合$D$上で$\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)$を網羅的に最適化することを仮定しています。saealibの`GA`が生成する候補プールは、各世代で再サンプリングされた部分集合上でこのargmaxを近似するだけです。また、`gp_ucb_beta_schedule(domain_size=...)`に整数を渡しても連続探索空間がその有限集合$D$になるわけではなく、式に数値を代入するだけです。
-定理の保証を再現するには、文字どおりの有限集合$D$上で網羅的に最適化するコンポーネント（saealib組み込みの`GA`/`PSO`アルゴリズムには含まれません）と、論文のノイズおよびカーネルの仮定に一致するGPモデルが必要です。saealibはそのようなコンポーネントを提供していません。
+定理1は、実際の有限集合$D$上で$\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)$を網羅的に最適化することを仮定しています。saealibの`sl.algorithm.GA`が生成する候補プールは、各世代で再サンプリングされた部分集合上でこのargmaxを近似するだけです。また、`gp_ucb_beta_schedule(domain_size=...)`に整数を渡しても連続探索空間がその有限集合$D$になるわけではなく、式に数値を代入するだけです。
+定理の保証を再現するには、文字どおりの有限集合$D$上で網羅的に最適化するコンポーネント（saealib組み込みの`sl.algorithm.GA`/`sl.algorithm.PSO`アルゴリズムには含まれません）と、論文のノイズおよびカーネルの仮定に一致するGPモデルが必要です。saealibはそのようなコンポーネントを提供していません。
 したがって、以下の表は各設定における`t`と`kappa`の挙動だけを示すものであり、引用文献のリグレット上限が成り立つかどうかは示しません。
 
 | 設定 | 使用する`kappa` | 論文の反復回数に対する`t` |
@@ -143,8 +131,8 @@ saealibの既定値（`kappa=2.0`、$t$によらず固定）はこのスケジ�
 ## 関連
 
 - [文献リファレンス](../references.md)：出典の完全な書誌情報とLCB以外の獲得関数の出典一覧
-- [SurrogateManager](../concepts/surrogate_modeling/surrogate_manager.md)：`GlobalSurrogateManager`の詳しい使い方
-- [AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md): `LowerConfidenceBound`を含む獲得関数の一覧
-- [Surrogate](../concepts/surrogate_modeling/surrogate.md)：`SklearnGPRSurrogate`を含むサロゲートモデルの一覧と、`sklearn`追加機能の説明
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): `IndividualBasedStrategy`の`evaluation_ratio`を含む戦略の一覧
-- [EGO](ego.md)：同じGPサロゲートモデル＋`IndividualBasedStrategy`の構成を、期待改善量(EI)獲得関数で置き換えた手法
+- [sl.surrogate.manager.SurrogateManager](../concepts/surrogate_modeling/surrogate_manager.md)：`sl.surrogate.manager.Global`の詳しい使い方
+- [sl.acquisition.AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md): `sl.acquisition.LowerConfidenceBound`を含む獲得関数の一覧
+- [sl.surrogate.Surrogate](../concepts/surrogate_modeling/surrogate.md)：`sl.surrogate.SklearnGPR`を含むサロゲートモデルの一覧と、`sklearn`追加機能の説明
+- [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): `sl.strategy.IndividualBased`の`evaluation_ratio`を含む戦略の一覧
+- [EGO](ego.md)：同じGPサロゲートモデル＋`sl.strategy.IndividualBased`の構成を、期待改善量(EI)獲得関数で置き換えた手法

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.history &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>saealib.execution.history &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,18 +626,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../references.html">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -806,6 +830,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../references.html">
     参照
   </a>
@@ -961,28 +999,36 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationStatus</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_install_retired_member_descriptors</span><span class="p">,</span>
+    <span class="n">_missing_history_table_error</span><span class="p">,</span>
+    <span class="n">_visible_instance_dir</span><span class="p">,</span>
+    <span class="n">_wrap_keyword_member_check</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluator</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationStatus</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">,</span>
-    <span class="n">TRUE</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._population</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span>
     <span class="n">_in_bounds_rows</span><span class="p">,</span>
     <span class="n">_rows_with_value</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">_best_feasible_row</span><span class="p">,</span> <span class="n">_feasible_rows</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseNumericView</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_objective_values_only</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space._services</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseNumericView</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_objective_values_only</span>
 
-<span class="n">SUPPORTED_HISTORY_CHANNELS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+<span class="n">_MISSING_TABLE</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+
+<span class="n">SUPPORTED_HISTORY_TABLES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">&quot;summary&quot;</span><span class="p">,</span>
         <span class="s2">&quot;front&quot;</span><span class="p">,</span>
@@ -1032,18 +1078,18 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="History">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">History</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Store rows for a selected set of named execution channels.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Store rows for a selected set of named execution tables.&quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="History.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.__init__">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">,))</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
-        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">-</span> <span class="n">SUPPORTED_HISTORY_CHANNELS</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tables</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">,))</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">tables</span><span class="p">)</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">-</span> <span class="n">SUPPORTED_HISTORY_TABLES</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-            <span class="n">accepted</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">SUPPORTED_HISTORY_CHANNELS</span><span class="p">))</span>
+            <span class="n">accepted</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">SUPPORTED_HISTORY_TABLES</span><span class="p">))</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Unknown history channel(s): </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;Accepted history channels: </span><span class="si">{</span><span class="n">accepted</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;Unknown history table(s): </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;Accepted history tables: </span><span class="si">{</span><span class="n">accepted</span><span class="si">}</span><span class="s2">.&quot;</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_enabled</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_region_ids</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
@@ -1071,6 +1117,9 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_surrogate_accuracy_keys</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="fm">__dir__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">_visible_instance_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">__setstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Restore a pickled recorder and add a missing ``origin_kind`` column.</span>
 
@@ -1097,37 +1146,39 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">enabled</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the enabled channel names.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the enabled table names.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_enabled</span>
 
 <div class="viewcode-block" id="History.is_enabled">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.is_enabled">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_enabled</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a channel is enabled.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a table is enabled.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_enabled</span></div>
 
 
 <div class="viewcode-block" id="History.append">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.append">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">columns</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append one row to an enabled channel.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">_MISSING_TABLE</span><span class="p">),</span> <span class="o">**</span><span class="n">columns</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append one row to an enabled table.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="n">_MISSING_TABLE</span><span class="p">:</span>
+            <span class="n">_missing_history_table_error</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
             <span class="k">return</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;block&quot;</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> requires append_block()&quot;</span>
-            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;block&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> requires append_block()&quot;</span><span class="p">)</span>
 
-        <span class="n">stored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+        <span class="n">stored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
         <span class="n">names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;scalar&quot;</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">stored</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;scalar&quot;</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">stored</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> columns changed from &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> columns changed from &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> to </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">!r}</span><span class="s2">&quot;</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;scalar&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;scalar&quot;</span>
             <span class="n">stored</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
                 <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_dtype_for</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
             <span class="p">)</span>
@@ -1145,8 +1196,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="n">values</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">converted</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
 
-        <span class="n">row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
-        <span class="n">capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
+        <span class="n">capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">row</span> <span class="o">==</span> <span class="n">capacity</span><span class="p">:</span>
             <span class="n">new_capacity</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">capacity</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">capacity</span> <span class="o">*</span> <span class="mi">2</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">stored</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -1154,27 +1205,27 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
                     <span class="n">resized</span><span class="p">[:</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">array</span><span class="p">[:</span><span class="n">row</span><span class="p">]</span>
                 <span class="n">stored</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">resized</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_capacity</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_capacity</span>
 
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">stored</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span> <span class="o">+</span> <span class="mi">1</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span> <span class="o">+</span> <span class="mi">1</span></div>
 
 
 <div class="viewcode-block" id="History.append_block">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.append_block">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">append_block</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">table</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">blocks</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
         <span class="o">**</span><span class="n">columns</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Append one row containing scalar and variable-length block columns.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
             <span class="k">return</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;scalar&quot;</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> requires append()&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;scalar&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> requires append()&quot;</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">blocks</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;History blocks must be a mapping&quot;</span><span class="p">)</span>
@@ -1182,18 +1233,18 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">block_names</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;History block column names must be strings&quot;</span><span class="p">)</span>
 
-        <span class="n">stored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+        <span class="n">stored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
         <span class="n">names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;block&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;block&quot;</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">stored</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> columns changed from &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> columns changed from &quot;</span>
                     <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> to </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">!r}</span><span class="s2">&quot;</span>
                 <span class="p">)</span>
-            <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">block_names</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]):</span>
+            <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">block_names</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> block columns changed from &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">])</span><span class="si">!r}</span><span class="s2"> to &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> block columns changed from &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">])</span><span class="si">!r}</span><span class="s2"> to &quot;</span>
                     <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">block_names</span><span class="p">)</span><span class="si">!r}</span><span class="s2">&quot;</span>
                 <span class="p">)</span>
 
@@ -1225,7 +1276,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="sa">f</span><span class="s2">&quot;History block column </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must be a 2-D float64, &quot;</span>
                     <span class="s2">&quot;int64, or bool array&quot;</span>
                 <span class="p">)</span>
-            <span class="n">existing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">existing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
             <span class="n">dtype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_dtype</span><span class="p">(</span><span class="n">value_array</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">dtype</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
@@ -1249,22 +1300,22 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
             <span class="n">block_values</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">converted</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;block&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record_modes</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;block&quot;</span>
             <span class="n">stored</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
                 <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_dtype_for</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">block_values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">width</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
                     <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">width</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span>
                 <span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_capacities</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_record_capacities</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_capacities</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_record_capacities</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
 
-        <span class="n">row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
-        <span class="n">capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
+        <span class="n">capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">row</span> <span class="o">==</span> <span class="n">capacity</span><span class="p">:</span>
             <span class="n">new_capacity</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">capacity</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">capacity</span> <span class="o">*</span> <span class="mi">2</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">stored</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -1272,13 +1323,13 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
                     <span class="n">resized</span><span class="p">[:</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">array</span><span class="p">[:</span><span class="n">row</span><span class="p">]</span>
                 <span class="n">stored</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">resized</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_capacity</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_capacity</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_capacity</span>
 
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">block_values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">value_buffer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
-            <span class="n">offset_buffer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
-            <span class="n">value_capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_capacities</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
-            <span class="n">record_capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_record_capacities</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
+            <span class="n">value_buffer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
+            <span class="n">offset_buffer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
+            <span class="n">value_capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_capacities</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
+            <span class="n">record_capacity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_record_capacities</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
             <span class="n">start</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">row</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">offset_buffer</span><span class="p">[</span><span class="n">row</span><span class="p">])</span>
             <span class="n">end</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
 
@@ -1293,8 +1344,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">start</span><span class="p">:</span>
                     <span class="n">resized_values</span><span class="p">[:</span><span class="n">start</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_buffer</span><span class="p">[:</span><span class="n">start</span><span class="p">]</span>
                 <span class="n">value_buffer</span> <span class="o">=</span> <span class="n">resized_values</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_buffer</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_capacities</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_value_capacity</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_buffer</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_capacities</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_value_capacity</span>
 
             <span class="k">if</span> <span class="n">row</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&gt;</span> <span class="n">record_capacity</span><span class="p">:</span>
                 <span class="n">new_record_capacity</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">record_capacity</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">record_capacity</span>
@@ -1306,8 +1357,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">resized_offsets</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
                 <span class="n">offset_buffer</span> <span class="o">=</span> <span class="n">resized_offsets</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">offset_buffer</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_block_record_capacities</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_record_capacity</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">offset_buffer</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_block_record_capacities</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_record_capacity</span>
 
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
                 <span class="n">value_buffer</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span>
@@ -1315,19 +1366,19 @@ window.runMermaid = runMermaid;</script>
 
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">scalar_values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">stored</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span> <span class="o">+</span> <span class="mi">1</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span> <span class="o">+</span> <span class="mi">1</span></div>
 
 
-<div class="viewcode-block" id="History.channel">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.channel">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">channel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<div class="viewcode-block" id="History.table">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.table">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return active scalar-column rows as read-only views.</span>
 
 <span class="sd">        The views share recorded memory and cannot be made writable. Block</span>
 <span class="sd">        columns are not included; use :meth:`blocks` to read them.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
         <span class="n">row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
         <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">array</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -1337,24 +1388,24 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="History.blocks">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.blocks">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">blocks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">blocks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return each record&#39;s read-only two-dimensional block view.</span>
 
 <span class="sd">        Views of a dtype with a buffer format share recorded memory and cannot</span>
 <span class="sd">        be made writable; datetimes and timedeltas are independent read-only</span>
 <span class="sd">        copies.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;History block column </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2">/</span><span class="si">{</span><span class="n">column</span><span class="si">!r}</span><span class="s2"> is not available&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;History block column </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2">/</span><span class="si">{</span><span class="n">column</span><span class="si">!r}</span><span class="s2"> is not available&quot;</span>
             <span class="p">)</span>
 
-        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">column</span><span class="p">]</span>
-        <span class="n">offsets</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">channel</span><span class="p">][</span><span class="n">column</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">column</span><span class="p">]</span>
+        <span class="n">offsets</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_offsets</span><span class="p">[</span><span class="n">table</span><span class="p">][</span><span class="n">column</span><span class="p">]</span>
         <span class="n">result</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">channel</span><span class="p">]):</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">table</span><span class="p">]):</span>
             <span class="n">start</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">offsets</span><span class="p">[</span><span class="n">index</span><span class="p">])</span>
             <span class="n">end</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">offsets</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
             <span class="n">result</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_read_only_view</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]))</span>
@@ -1363,20 +1414,20 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="History.get">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.get">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a scalar or block column using its read-only views.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="p">(</span><span class="n">channel</span><span class="p">)[</span><span class="n">column</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="n">table</span><span class="p">)[</span><span class="n">column</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
 
-        <span class="n">scalar_names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">])</span>
-        <span class="n">block_names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">])</span>
+        <span class="n">scalar_names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_columns</span><span class="p">[</span><span class="n">table</span><span class="p">])</span>
+        <span class="n">block_names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">])</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;History column </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2">/</span><span class="si">{</span><span class="n">column</span><span class="si">!r}</span><span class="s2"> is not available; &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;History column </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2">/</span><span class="si">{</span><span class="n">column</span><span class="si">!r}</span><span class="s2"> is not available; &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;available scalar columns: </span><span class="si">{</span><span class="n">scalar_names</span><span class="si">!r}</span><span class="s2">; &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;available block columns: </span><span class="si">{</span><span class="n">block_names</span><span class="si">!r}</span><span class="s2">&quot;</span>
         <span class="p">)</span></div>
@@ -1384,21 +1435,20 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="History.records">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.History.html#saealib.execution.History.records">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">records</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">records</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Iterate over read-only, row-aligned records without copying row data.</span>
 
 <span class="sd">        Block arrays use the same read-only views as :meth:`blocks`, including</span>
 <span class="sd">        independent copies for dtypes without a buffer format.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">channel</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;History table </span><span class="si">{</span><span class="n">table</span><span class="si">!r}</span><span class="s2"> is not enabled&quot;</span><span class="p">)</span>
 
-        <span class="n">scalar_columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+        <span class="n">scalar_columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
         <span class="n">block_columns</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="n">column</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+            <span class="n">column</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_block_columns</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
         <span class="p">}</span>
-        <span class="n">row_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+        <span class="n">row_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">[</span><span class="n">table</span><span class="p">]</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">iter_records</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
             <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">row_count</span><span class="p">):</span>
@@ -1464,20 +1514,20 @@ window.runMermaid = runMermaid;</script>
     <span class="n">prediction_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">size</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="n">predictions</span> <span class="o">=</span> <span class="n">_objective_values_only</span><span class="p">(</span><span class="n">predictions</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">predictions</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">objective_channel</span> <span class="o">=</span> <span class="n">predictions</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">objective_channel</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">objective_quantity</span> <span class="o">=</span> <span class="n">predictions</span><span class="o">.</span><span class="n">quantities</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">objective_quantity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">mean_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-                    <span class="n">objective_channel</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
+                    <span class="n">objective_quantity</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
                 <span class="p">)</span>
             <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
                 <span class="n">mean_values</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">mean_values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">mean_values</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">):</span>
                 <span class="n">prediction_mean</span> <span class="o">=</span> <span class="n">mean_values</span>
-            <span class="k">if</span> <span class="n">objective_channel</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">objective_quantity</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">try</span><span class="p">:</span>
                     <span class="n">std_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-                        <span class="n">objective_channel</span><span class="o">.</span><span class="n">std</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
+                        <span class="n">objective_quantity</span><span class="o">.</span><span class="n">std</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
                     <span class="p">)</span>
                 <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
                     <span class="n">std_values</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1519,7 +1569,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_arrival_record_key</span><span class="p">(</span><span class="n">arrival</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the history de-duplication key of one delivered arrival.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the history de-duplication key of one delivered delivered result.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="nb">int</span><span class="p">(</span><span class="n">arrival</span><span class="o">.</span><span class="n">request_id</span><span class="p">),</span>
         <span class="nb">int</span><span class="p">(</span><span class="n">arrival</span><span class="o">.</span><span class="n">sequence</span><span class="p">),</span>
@@ -1530,7 +1580,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_arrival_record_recorded</span><span class="p">(</span><span class="n">keys</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether an arrival key is already present, including restored rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether a delivered result key is present, including restored rows.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span> <span class="ow">or</span> <span class="n">key</span><span class="p">[:</span><span class="mi">4</span><span class="p">]</span> <span class="ow">in</span> <span class="n">keys</span>
 
 
@@ -1539,7 +1589,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">history</span><span class="o">.</span><span class="n">_evaluation_keys</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">columns</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">channel</span><span class="p">(</span><span class="s2">&quot;evaluation&quot;</span><span class="p">)</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">&quot;evaluation&quot;</span><span class="p">)</span>
         <span class="n">request_ids</span> <span class="o">=</span> <span class="n">columns</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;request_id&quot;</span><span class="p">)</span>
         <span class="n">sequences</span> <span class="o">=</span> <span class="n">columns</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sequence&quot;</span><span class="p">)</span>
         <span class="n">status_codes</span> <span class="o">=</span> <span class="n">columns</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;status_code&quot;</span><span class="p">)</span>
@@ -1568,11 +1618,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_restore_surrogate_accuracy_keys</span><span class="p">(</span><span class="n">history</span><span class="p">:</span> <span class="n">History</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Rebuild surrogate de-duplication keys from restored channel rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Rebuild surrogate de-duplication keys from restored table rows.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">history</span><span class="o">.</span><span class="n">_surrogate_accuracy_keys</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">columns</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">channel</span><span class="p">(</span><span class="s2">&quot;surrogate_accuracy&quot;</span><span class="p">)</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">&quot;surrogate_accuracy&quot;</span><span class="p">)</span>
         <span class="n">request_ids</span> <span class="o">=</span> <span class="n">columns</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;request_id&quot;</span><span class="p">)</span>
         <span class="n">sequences</span> <span class="o">=</span> <span class="n">columns</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sequence&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
@@ -1615,7 +1665,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_rows_with_value</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
     <span class="n">codes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">))</span>
-    <span class="k">return</span> <span class="n">codes</span> <span class="o">==</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="n">TRUE</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">codes</span> <span class="o">==</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_generation_summary</span><span class="p">(</span>
@@ -1665,12 +1715,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_front_blocks</span><span class="p">(</span><span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the front channel blocks for one Pareto archive.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the front table blocks for one Pareto archive.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_population_blocks</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the population channel blocks for one population.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the population table blocks for one population.&quot;&quot;&quot;</span>
     <span class="n">blocks</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="p">}</span>
@@ -1685,6 +1735,34 @@ window.runMermaid = runMermaid;</script>
             <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">blocks</span>
+
+
+<span class="n">History</span><span class="o">.</span><span class="fm">__init__</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
+    <span class="n">History</span><span class="o">.</span><span class="fm">__init__</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;history&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;History&quot;</span>
+<span class="p">)</span>
+<span class="n">History</span><span class="o">.</span><span class="n">append_block</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
+    <span class="n">History</span><span class="o">.</span><span class="n">append_block</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;history&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;History.append_block&quot;</span>
+<span class="p">)</span>
+<span class="n">History</span><span class="o">.</span><span class="n">blocks</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
+    <span class="n">History</span><span class="o">.</span><span class="n">blocks</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;history&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;History.blocks&quot;</span>
+<span class="p">)</span>
+<span class="n">History</span><span class="o">.</span><span class="n">get</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
+    <span class="n">History</span><span class="o">.</span><span class="n">get</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;history&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;History.get&quot;</span>
+<span class="p">)</span>
+<span class="n">History</span><span class="o">.</span><span class="n">records</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
+    <span class="n">History</span><span class="o">.</span><span class="n">records</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;history&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;History.records&quot;</span>
+<span class="p">)</span>
+<span class="c1"># Keep the required-table signature while the sentinel catches missing-table calls.</span>
+<span class="n">_append_signature</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">History</span><span class="o">.</span><span class="n">append</span><span class="p">)</span>
+<span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">History</span><span class="o">.</span><span class="n">append</span><span class="p">)</span><span class="o">.</span><span class="n">__signature__</span> <span class="o">=</span> <span class="n">_append_signature</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+    <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
+        <span class="n">parameter</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">empty</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;table&quot;</span>
+        <span class="k">else</span> <span class="n">parameter</span>
+        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">_append_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="p">]</span>
+<span class="p">)</span>
+<span class="n">_install_retired_member_descriptors</span><span class="p">(</span><span class="n">History</span><span class="p">,</span> <span class="s2">&quot;history&quot;</span><span class="p">)</span>
 </pre></div>
 
                 </article>

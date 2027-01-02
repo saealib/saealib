@@ -1,0 +1,83 @@
+﻿saealib.comparator.Decomposition
+================================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: Decomposition
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Decomposition.__init__
+   ~Decomposition.branch
+   ~Decomposition.check_problem
+   ~Decomposition.compare
+   ~Decomposition.compare_population
+   ~Decomposition.get_required_attrs
+   ~Decomposition.order
+   ~Decomposition.prepare_population
+   ~Decomposition.rank_population
+   ~Decomposition.set_params
+   ~Decomposition.solve
+   ~Decomposition.sort_population
+   ~Decomposition.take
+   ~Decomposition.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.Decomposition.__init__
+
+
+.. automethod:: saealib.comparator.Decomposition.branch
+
+
+.. automethod:: saealib.comparator.Decomposition.check_problem
+
+
+.. automethod:: saealib.comparator.Decomposition.compare
+
+
+.. automethod:: saealib.comparator.Decomposition.compare_population
+
+
+.. automethod:: saealib.comparator.Decomposition.get_required_attrs
+
+
+.. automethod:: saealib.comparator.Decomposition.order
+
+
+.. automethod:: saealib.comparator.Decomposition.prepare_population
+
+
+.. automethod:: saealib.comparator.Decomposition.rank_population
+
+
+.. automethod:: saealib.comparator.Decomposition.set_params
+
+
+.. automethod:: saealib.comparator.Decomposition.solve
+
+
+.. automethod:: saealib.comparator.Decomposition.sort_population
+
+
+.. automethod:: saealib.comparator.Decomposition.take
+
+
+.. automethod:: saealib.comparator.Decomposition.with_transform
+
+
+

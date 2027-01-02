@@ -1,0 +1,59 @@
+﻿saealib.initializer.LHS
+=======================
+
+.. currentmodule:: saealib.initializer
+
+.. autoclass:: LHS
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~LHS.__init__
+   ~LHS.branch
+   ~LHS.check_problem
+   ~LHS.initial_candidates
+   ~LHS.set_params
+   ~LHS.solve
+   ~LHS.take
+   ~LHS.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.initializer.LHS.__init__
+
+
+.. automethod:: saealib.initializer.LHS.branch
+
+
+.. automethod:: saealib.initializer.LHS.check_problem
+
+
+.. automethod:: saealib.initializer.LHS.initial_candidates
+
+
+.. automethod:: saealib.initializer.LHS.set_params
+
+
+.. automethod:: saealib.initializer.LHS.solve
+
+
+.. automethod:: saealib.initializer.LHS.take
+
+
+.. automethod:: saealib.initializer.LHS.with_transform
+
+
+

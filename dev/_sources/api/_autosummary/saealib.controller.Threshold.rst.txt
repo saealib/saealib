@@ -1,0 +1,35 @@
+﻿saealib.controller.Threshold
+============================
+
+.. currentmodule:: saealib.controller
+
+.. autoclass:: Threshold
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Threshold.__init__
+   ~Threshold.decide
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.controller.Threshold.__init__
+
+
+.. automethod:: saealib.controller.Threshold.decide
+
+
+

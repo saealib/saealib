@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -591,7 +629,7 @@
 <td><p>Hookの処理でモデルや外部状態を更新できる</p></td>
 <td><p>fit記録、モデル後処理</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code> / <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code> / <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code></p></td>
 <td><p>観測からパラメータやコンポーネントを変更する</p></td>
 <td><p>次のコミットポイント</p></td>
 <td><p>検証済みの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>/<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを適用する</p></td>
@@ -617,39 +655,31 @@
 <h2>Hookでデータを変更する<a class="headerlink" href="#hook" title="Link to this heading">#</a></h2>
 <p>Operatorの候補配列を実際に変えるなら、<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>は元のインスタンスを変更せず、Hookを追加したコピーを返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">snap_to_grid</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">offspring</span> <span class="o">*</span> <span class="mf">10.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">10.0</span>
 
 
-<span class="n">mutation</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
+<span class="n">mutation</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Surrogateのfit後処理は、<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>を<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>に渡します。このHookを使う具体的な契約は<a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogateの概念</span></a>を参照してください。</p>
 <p>選択は、借用する末尾のキーワード専用・必須引数<code class="docutils literal notranslate"><span class="pre">comparator</span></code>と、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。
 獲得関数は、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取り、その判断のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。
 フィードバックビルダーは、runの集団と比較器をキーワード専用・必須引数として借用します。
-文脈依存のコンポーネント引数（<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
+文脈依存のコンポーネント引数（<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner.plan</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
 規則の詳細と独自実装での宣言方法は<a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>を参照してください。</p>
 </section>
 <section id="id2">
 <h2>コミットポイントで構成を変更する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p>パラメータやコンポーネントを変更するには<code class="docutils literal notranslate"><span class="pre">Controller</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code>を使います。
+<p>パラメータやコンポーネントを変更するには<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code>を使います。
 変更は予約され、次のコミットポイントで適用されます。結び付け済みコンポーネントの属性への直接書き込みは拒否されます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">FixedSchedule</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">PSO</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">ReplaceComponent</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -657,14 +687,14 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
-        <span class="n">FixedSchedule</span><span class="p">({</span><span class="mi">1</span><span class="p">:</span> <span class="p">[</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">())]})</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">FixedSchedule</span><span class="p">({</span><span class="mi">1</span><span class="p">:</span> <span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">())]})</span>
     <span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
@@ -679,14 +709,14 @@
 <h2>Callbackで観測する<a class="headerlink" href="#callback" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register()</span></code>は、Event型と<code class="docutils literal notranslate"><span class="pre">event</span></code>を受け取る関数を登録します。ハンドラーから読む<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は、世代や評価回数などの公開された読み取り境界です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -694,10 +724,10 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
@@ -708,7 +738,7 @@
 
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>

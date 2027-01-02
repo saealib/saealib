@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>EGO (Efficient Global Optimization) &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>EGO (Efficient Global Optimization) &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -630,18 +630,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -807,6 +831,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -1019,7 +1057,7 @@ Because EI is a scalar value computed from both this predictive mean and predict
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;Initializer&lt;br/&gt;Sample initial population&lt;br/&gt;via LHS etc. → true evaluation&lt;br/&gt;(L1)&quot;] --&gt; ASK
-    subgraph GEN[&quot;One generation (IndividualBasedStrategy.step)&quot;]
+    subgraph GEN[&quot;One generation (sl.strategy.IndividualBased.step)&quot;]
         direction TB
         ASK[&quot;GA.ask()&lt;br/&gt;Generate candidates&quot;] --&gt; SCORE[&quot;SurrogateManager&lt;br/&gt;Fit GP (L2)&lt;br/&gt;→ Score with EI (L3)&quot;]
         SCORE --&gt; SORT[&quot;Select top&lt;br/&gt;evaluation_ratio fraction by EI&lt;br/&gt;(approximates argmax EI)&quot;]
@@ -1041,66 +1079,54 @@ Because EI is a scalar value computed from both this predictive mean and predict
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Search algorithm</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code> (the specific combination of crossover, mutation, and selection is not part of EGO’s definition)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> (the specific combination of crossover, mutation, and selection is not part of EGO’s definition)</p></td>
 <td><p>L3</p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code> (GP regression; requires the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code> (GP regression; requires the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra)</p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-even"><td><p>Acquisition function</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code></p></td>
 <td><p>L3</p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate management</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code> (fits the GP over the entire archive)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code> (fits the GP over the entire archive)</p></td>
 <td><p>L2-3</p></td>
 </tr>
 <tr class="row-even"><td><p>Evaluation strategy</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> (truly evaluates only the individuals with the top EI scores)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code> (truly evaluates only the individuals with the top EI scores)</p></td>
 <td><p>L3-4</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
-    <span class="n">ExpectedImprovement</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">())</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">())</span>
+<span class="n">strategy</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
     <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
-    <span class="n">acquisition</span><span class="o">=</span><span class="n">ExpectedImprovement</span><span class="p">(),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">ExpectedImprovement</span><span class="p">(),</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1110,13 +1136,13 @@ Because EI is a scalar value computed from both this predictive mean and predict
 </section>
 <section id="differences-from-the-source">
 <h2>Differences from the source<a class="headerlink" href="#differences-from-the-source" title="Link to this heading">#</a></h2>
-<p>The original EGO finds the acquisition-function maximizer one point at a time, whereas saealib approximates <code class="docutils literal notranslate"><span class="pre">argmax</span> <span class="pre">EI</span></code> by selecting the highest-EI candidates from the pool generated by <code class="docutils literal notranslate"><span class="pre">GA</span></code>.
-<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy.evaluation_ratio</span></code> also allows several selected candidates to receive true evaluations together.
+<p>The original EGO finds the acquisition-function maximizer one point at a time, whereas saealib approximates <code class="docutils literal notranslate"><span class="pre">argmax</span> <span class="pre">EI</span></code> by selecting the highest-EI candidates from the pool generated by <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>.
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased.evaluation_ratio</span></code> also allows several selected candidates to receive true evaluations together.
 The crossover, mutation, parent-selection, and environmental-selection combination in the example is an saealib configuration choice, not part of the EGO definition.</p>
 </section>
 <section id="parameters-and-variants">
 <h2>Parameters and variants<a class="headerlink" href="#parameters-and-variants" title="Link to this heading">#</a></h2>
-<p><strong>ξ (exploration–exploitation trade-off)</strong>: Adjusted via <code class="docutils literal notranslate"><span class="pre">ExpectedImprovement(xi=...)</span></code>.
+<p><strong>ξ (exploration–exploitation trade-off)</strong>: Adjusted via <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement(xi=...)</span></code>.
 The default is <code class="docutils literal notranslate"><span class="pre">0.01</span></code>, a practical heuristic rather than a value prescribed by the original EGO formulation.
 Brochu et al. (2010) discuss prior experimental use of this value <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../references.html#id9" title="Eric Brochu, Vlad M. Cora, and Nando de Freitas. A tutorial on Bayesian optimization of expensive cost functions, with application to active user modeling and hierarchical reinforcement learning. 2010. arXiv:1012.2599.">36</a>]</span>.
 <span class="math notranslate nohighlight">\(\xi=0\)</span> leans toward exploitation, and larger values lean toward exploration.</p>
@@ -1125,10 +1151,10 @@ Brochu et al. (2010) discuss prior experimental use of this value <span class="b
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">References</span></a>: Full bibliographic details for the source, and a list of sources for acquisition functions other than EI</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: List of acquisition functions including <code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>: List of surrogate models including <code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code>, and an explanation of the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra</p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: List of strategies including <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>’s <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>: List of acquisition functions including <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>: List of surrogate models including <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>, and an explanation of the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra</p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>: List of strategies including <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>’s <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code></p></li>
 </ul>
 </section>
 </section>

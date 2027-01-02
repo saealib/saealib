@@ -1,0 +1,71 @@
+﻿saealib.acquisition.ParEGO
+==========================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: ParEGO
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ParEGO.__init__
+   ~ParEGO.branch
+   ~ParEGO.check_problem
+   ~ParEGO.compute_reference
+   ~ParEGO.evaluate
+   ~ParEGO.prepare
+   ~ParEGO.score
+   ~ParEGO.set_params
+   ~ParEGO.solve
+   ~ParEGO.take
+   ~ParEGO.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.ParEGO.__init__
+
+
+.. automethod:: saealib.acquisition.ParEGO.branch
+
+
+.. automethod:: saealib.acquisition.ParEGO.check_problem
+
+
+.. automethod:: saealib.acquisition.ParEGO.compute_reference
+
+
+.. automethod:: saealib.acquisition.ParEGO.evaluate
+
+
+.. automethod:: saealib.acquisition.ParEGO.prepare
+
+
+.. automethod:: saealib.acquisition.ParEGO.score
+
+
+.. automethod:: saealib.acquisition.ParEGO.set_params
+
+
+.. automethod:: saealib.acquisition.ParEGO.solve
+
+
+.. automethod:: saealib.acquisition.ParEGO.take
+
+
+.. automethod:: saealib.acquisition.ParEGO.with_transform
+
+
+

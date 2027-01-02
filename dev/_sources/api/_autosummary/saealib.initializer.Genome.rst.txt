@@ -1,0 +1,59 @@
+﻿saealib.initializer.Genome
+==========================
+
+.. currentmodule:: saealib.initializer
+
+.. autoclass:: Genome
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Genome.__init__
+   ~Genome.branch
+   ~Genome.check_problem
+   ~Genome.initial_candidates
+   ~Genome.set_params
+   ~Genome.solve
+   ~Genome.take
+   ~Genome.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.initializer.Genome.__init__
+
+
+.. automethod:: saealib.initializer.Genome.branch
+
+
+.. automethod:: saealib.initializer.Genome.check_problem
+
+
+.. automethod:: saealib.initializer.Genome.initial_candidates
+
+
+.. automethod:: saealib.initializer.Genome.set_params
+
+
+.. automethod:: saealib.initializer.Genome.solve
+
+
+.. automethod:: saealib.initializer.Genome.take
+
+
+.. automethod:: saealib.initializer.Genome.with_transform
+
+
+

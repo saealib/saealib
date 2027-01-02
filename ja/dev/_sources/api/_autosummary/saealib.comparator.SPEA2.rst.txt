@@ -1,0 +1,83 @@
+﻿saealib.comparator.SPEA2
+========================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: SPEA2
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SPEA2.__init__
+   ~SPEA2.branch
+   ~SPEA2.check_problem
+   ~SPEA2.compare
+   ~SPEA2.compare_population
+   ~SPEA2.get_required_attrs
+   ~SPEA2.order
+   ~SPEA2.prepare_population
+   ~SPEA2.rank_population
+   ~SPEA2.set_params
+   ~SPEA2.solve
+   ~SPEA2.sort_population
+   ~SPEA2.take
+   ~SPEA2.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.SPEA2.__init__
+
+
+.. automethod:: saealib.comparator.SPEA2.branch
+
+
+.. automethod:: saealib.comparator.SPEA2.check_problem
+
+
+.. automethod:: saealib.comparator.SPEA2.compare
+
+
+.. automethod:: saealib.comparator.SPEA2.compare_population
+
+
+.. automethod:: saealib.comparator.SPEA2.get_required_attrs
+
+
+.. automethod:: saealib.comparator.SPEA2.order
+
+
+.. automethod:: saealib.comparator.SPEA2.prepare_population
+
+
+.. automethod:: saealib.comparator.SPEA2.rank_population
+
+
+.. automethod:: saealib.comparator.SPEA2.set_params
+
+
+.. automethod:: saealib.comparator.SPEA2.solve
+
+
+.. automethod:: saealib.comparator.SPEA2.sort_population
+
+
+.. automethod:: saealib.comparator.SPEA2.take
+
+
+.. automethod:: saealib.comparator.SPEA2.with_transform
+
+
+

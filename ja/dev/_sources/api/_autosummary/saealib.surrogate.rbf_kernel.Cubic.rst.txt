@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.Cubic
+===================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: Cubic
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Cubic.__init__
+   ~Cubic.evaluate
+   ~Cubic.pairwise
+   ~Cubic.resolve
+   ~Cubic.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Cubic.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Cubic.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Cubic.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Cubic.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Cubic.validate
+
+
+

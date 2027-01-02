@@ -1,0 +1,35 @@
+﻿saealib.decomposition.PBI
+=========================
+
+.. currentmodule:: saealib.decomposition
+
+.. autoclass:: PBI
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PBI.__init__
+   ~PBI.aggregate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.decomposition.PBI.__init__
+
+
+.. automethod:: saealib.decomposition.PBI.aggregate
+
+
+

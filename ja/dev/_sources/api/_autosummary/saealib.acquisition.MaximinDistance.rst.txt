@@ -1,0 +1,63 @@
+﻿saealib.acquisition.MaximinDistance
+===================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: MaximinDistance
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~MaximinDistance.__init__
+   ~MaximinDistance.branch
+   ~MaximinDistance.check_problem
+   ~MaximinDistance.evaluate
+   ~MaximinDistance.prepare
+   ~MaximinDistance.set_params
+   ~MaximinDistance.solve
+   ~MaximinDistance.take
+   ~MaximinDistance.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.__init__
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.branch
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.check_problem
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.evaluate
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.prepare
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.set_params
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.solve
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.take
+
+
+.. automethod:: saealib.acquisition.MaximinDistance.with_transform
+
+
+

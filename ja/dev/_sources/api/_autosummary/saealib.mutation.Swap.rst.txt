@@ -1,0 +1,79 @@
+﻿saealib.mutation.Swap
+=====================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Swap
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Swap.__init__
+   ~Swap.apply
+   ~Swap.branch
+   ~Swap.check_problem
+   ~Swap.mutate
+   ~Swap.mutate_batch
+   ~Swap.post_mutation
+   ~Swap.post_mutation_batch
+   ~Swap.set_params
+   ~Swap.solve
+   ~Swap.take
+   ~Swap.with_post
+   ~Swap.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Swap.__init__
+
+
+.. automethod:: saealib.mutation.Swap.apply
+
+
+.. automethod:: saealib.mutation.Swap.branch
+
+
+.. automethod:: saealib.mutation.Swap.check_problem
+
+
+.. automethod:: saealib.mutation.Swap.mutate
+
+
+.. automethod:: saealib.mutation.Swap.mutate_batch
+
+
+.. automethod:: saealib.mutation.Swap.post_mutation
+
+
+.. automethod:: saealib.mutation.Swap.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Swap.set_params
+
+
+.. automethod:: saealib.mutation.Swap.solve
+
+
+.. automethod:: saealib.mutation.Swap.take
+
+
+.. automethod:: saealib.mutation.Swap.with_post
+
+
+.. automethod:: saealib.mutation.Swap.with_transform
+
+
+

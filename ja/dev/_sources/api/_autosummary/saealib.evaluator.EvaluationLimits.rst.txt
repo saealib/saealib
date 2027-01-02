@@ -1,0 +1,31 @@
+﻿saealib.evaluator.EvaluationLimits
+==================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationLimits
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationLimits.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationLimits.__init__
+
+
+

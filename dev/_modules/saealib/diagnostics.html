@@ -1,0 +1,2294 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>saealib.diagnostics &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/proof.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/css/custom.css?v=431400f5" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
+    <script src="../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = `pre.mermaid {
+    /* Same as .mermaid-container > pre */
+    display: block;
+    width: 100%;
+}
+
+pre.mermaid > svg {
+    /* Same as .mermaid-container > pre > svg */
+    height: 500px;
+    width: 100%;
+    max-width: 100% !important;
+}`;
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = `.mermaid-container {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+}
+
+.mermaid-container > pre {
+    display: block;
+    width: 100%;
+}
+
+.mermaid-container > pre > svg {
+    height: 500px;
+    width: 100%;
+    max-width: 100% !important;
+}
+
+.mermaid-fullscreen-btn {
+    width: 28px;
+    height: 28px;
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    font-size: 14px;
+    line-height: 1;
+    padding: 0;
+    color: #333;
+}
+
+.mermaid-fullscreen-btn:hover {
+    opacity: 100% !important;
+    background: rgba(255, 255, 255, 1);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    transform: scale(1.1);
+}
+
+.mermaid-fullscreen-btn.dark-theme {
+    background: rgba(50, 50, 50, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #e0e0e0;
+}
+
+.mermaid-fullscreen-btn.dark-theme:hover {
+    background: rgba(60, 60, 60, 1);
+    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);
+}
+
+.mermaid-fullscreen-modal {
+    display: none;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 95vw;
+    height: 100vh;
+    background: rgba(255, 255, 255, 0.98);
+    z-index: 9999;
+    padding: 20px;
+    overflow: auto;
+}
+
+.mermaid-fullscreen-modal.dark-theme {
+    background: rgba(0, 0, 0, 0.98);
+}
+
+.mermaid-fullscreen-modal.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mermaid-container-fullscreen {
+    position: relative;
+    width: 95vw;
+    height: 90vh;
+    max-width: 95vw;
+    max-height: 90vh;
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mermaid-container-fullscreen.dark-theme {
+    background: #1a1a1a;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+}
+
+.mermaid-container-fullscreen pre.mermaid {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mermaid-container-fullscreen .mermaid svg {
+    height: 100% !important;
+    width: 100% !important;
+    cursor: grab;
+}
+
+.mermaid-fullscreen-close {
+    position: fixed !important;
+    top: 20px !important;
+    right: 20px !important;
+    width: 40px;
+    height: 40px;
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    transition: all 0.2s;
+    font-size: 24px;
+    line-height: 1;
+    color: #333;
+}
+
+.mermaid-fullscreen-close:hover {
+    background: white;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    transform: scale(1.1);
+}
+
+.mermaid-fullscreen-close.dark-theme {
+    background: rgba(50, 50, 50, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #e0e0e0;
+}
+
+.mermaid-fullscreen-close.dark-theme:hover {
+    background: rgba(60, 60, 60, 1);
+    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);
+}
+
+.mermaid-fullscreen-modal .mermaid-fullscreen-btn {
+    display: none !important;
+}`;
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        all_mermaids.forEach((el) => {
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+        await mermaid.run();
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    const mermaids_processed = document.querySelectorAll(".mermaid[data-processed='true']");
+
+    if ("False" === "True") {
+        const mermaids_to_add_zoom = -1 === -1 ? all_mermaids.length : -1;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("");
+            if(all_mermaids.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            } else if(svgs.size() !== mermaids_to_add_zoom) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            } else {
+                svgs.each(function() {
+                    var svg = d3.select(this);
+                    svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+                    var inner = svg.select("g");
+                    var zoom = d3.zoom().on("zoom", function(event) {
+                        inner.attr("transform", event.transform);
+                    });
+                    svg.call(zoom);
+                });
+            }
+        }
+    } else if(all_mermaids.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if ("True" !== "True") return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    const closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('active')) {
+            closeModal();
+        }
+    });
+
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = '⛶';
+        fullscreenBtn.style.opacity = '50%';
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scroll, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.sdisplay = 'block';
+
+                if ("False" === "True") {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+const load = async () => {
+    initStyles();
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...JSON.parse(
+                    `{"startOnLoad": false}`
+                ),
+                ...{ darkMode: darkTheme, theme: darkTheme ? 'dark' : 'default' },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...JSON.parse(
+        `{"startOnLoad": false}`
+    ),
+    ...{ darkMode: darkTheme, theme: darkTheme ? 'dark' : 'default' },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/saealib/diagnostics';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.20.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saealib.github.io/saealib/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            false;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../../_static/js/lang-switch.js?v=6860dbcf"></script>
+    <script src="../../_static/js/sidebar-dialog-fix.js?v=decd8175"></script>
+    <script src="../../_static/js/mermaid-scale.js?v=e063b89f"></script>
+    <link rel="canonical" href="https://saealib.github.io/saealib/dev/_modules/saealib/diagnostics.html" />
+    <link rel="icon" href="../../_static/icon.svg"/>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/logo-light.svg" class="logo__image only-light" alt="saealib"/>
+    <img src="../../_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="saealib"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../getting_started/index.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../tutorials/index.html">
+    Tutorials
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../concepts/index.html">
+    Optimization components
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../framework/index.html">
+    Framework
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../algorithms/index.html">
+    Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
+    References
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
+    API reference
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item"><div class="lang-switcher__container dropdown pst-js-only">
+  <button id="pst-lang-switcher-button-2"
+    type="button"
+    class="lang-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-lang-switcher-list-2"
+    aria-label="Language switcher list"
+  >
+    Language  <!-- this text is replaced by lang-switch.js on page load -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-lang-switcher-list-2"
+    class="lang-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-lang-switcher-button-2">
+    <!-- dropdown will be populated by lang-switch.js on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/saealib/saealib" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../getting_started/index.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../tutorials/index.html">
+    Tutorials
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../concepts/index.html">
+    Optimization components
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../framework/index.html">
+    Framework
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../algorithms/index.html">
+    Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../references.html">
+    References
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api/index.html">
+    API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item"><div class="lang-switcher__container dropdown pst-js-only">
+  <button id="pst-lang-switcher-button-3"
+    type="button"
+    class="lang-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-lang-switcher-list-3"
+    aria-label="Language switcher list"
+  >
+    Language  <!-- this text is replaced by lang-switch.js on page load -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-lang-switcher-list-3"
+    class="lang-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-lang-switcher-button-3">
+    <!-- dropdown will be populated by lang-switch.js on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/saealib/saealib" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">saealib.diagnostics</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for saealib.diagnostics</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Structured diagnostics, their severities, and the registered code vocabulary.&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">difflib</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._vocabulary</span><span class="w"> </span><span class="kn">import</span> <span class="n">Vocabulary</span><span class="p">,</span> <span class="n">VocabularyDescriptor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.position</span><span class="w"> </span><span class="kn">import</span> <span class="n">Position</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;DIAGNOSTIC_CODES&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ContractPath&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Diagnostic&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;DiagnosticBag&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;DiagnosticCodeDescriptor&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;DiagnosticCodeVocabulary&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Severity&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;near_miss_suggestions&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+
+
+<div class="viewcode-block" id="Severity">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.Severity.html#saealib.Severity">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Severity</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Severity levels a diagnostic can carry.&quot;&quot;&quot;</span>
+
+    <span class="n">ERROR</span> <span class="o">=</span> <span class="s2">&quot;error&quot;</span>
+    <span class="n">WARNING</span> <span class="o">=</span> <span class="s2">&quot;warning&quot;</span>
+    <span class="n">INFO</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">near_miss_suggestions</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">vocabulary</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return registered names closest to an unregistered ``name``.&quot;&quot;&quot;</span>
+    <span class="n">folded</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+    <span class="n">scored</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span>
+            <span class="n">difflib</span><span class="o">.</span><span class="n">SequenceMatcher</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">folded</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span><span class="o">.</span><span class="n">ratio</span><span class="p">(),</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">candidate</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">vocabulary</span><span class="o">.</span><span class="n">names</span><span class="p">()</span>
+    <span class="p">]</span>
+    <span class="n">scored</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="n">matches</span> <span class="o">=</span> <span class="p">[</span><span class="n">candidate</span> <span class="k">for</span> <span class="n">ratio</span><span class="p">,</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">scored</span> <span class="k">if</span> <span class="n">ratio</span> <span class="o">&gt;=</span> <span class="mf">0.6</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">matches</span><span class="p">[:</span><span class="n">count</span><span class="p">])</span>
+
+
+<div class="viewcode-block" id="ContractPath">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.diagnostics.ContractPath.html#saealib.ContractPath">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContractPath</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;An ordered component path with an optional role and port.&quot;&quot;&quot;</span>
+
+    <span class="n">components</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">role</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">port</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">components</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">component</span> <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="n">components</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A contract path must contain a component id&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A contract path role must be a non-empty string&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A contract path port must be a non-empty string&quot;</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;components&quot;</span><span class="p">,</span> <span class="n">components</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">rendered</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">components</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rendered</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">role</span><span class="si">}</span><span class="s2">]&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rendered</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="k">return</span> <span class="n">rendered</span></div>
+
+
+
+<span class="n">DiagnosticCodeVocabulary</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">VocabularyDescriptor</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="DiagnosticCodeDescriptor">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.diagnostics.DiagnosticCodeDescriptor.html#saealib.DiagnosticCodeDescriptor">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DiagnosticCodeDescriptor</span><span class="p">(</span><span class="n">VocabularyDescriptor</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Registration metadata for a diagnostic code.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    severity : Severity</span>
+<span class="sd">        Severity the code is reported with.</span>
+<span class="sd">    resolution : str or None</span>
+<span class="sd">        Example resolution a finding can offer.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">severity</span><span class="p">:</span> <span class="n">Severity</span>
+    <span class="n">resolution</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+
+<span class="n">DIAGNOSTIC_CODES</span> <span class="o">=</span> <span class="n">DiagnosticCodeVocabulary</span><span class="p">()</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;unknown_data_spec&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;unknown_data_spec&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A data specification kind has not been registered.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_description</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_binding_selected&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component or semantic value was selected during execution preparation.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;feature_encoder_default_selected&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A default FeatureEncoder was selected during execution preparation.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;transform_not_applicable&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A step of with_transform() cannot be applied to what the component reads.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;transform_selected&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Values are transformed right before components read them.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;transform_default_switched_off&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A setting above a component switches off the transform it uses by default.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;transform_without_effect&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;No component uses a setting of with_transform().&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;transform_during_run&quot;</span><span class="p">,</span> <span class="s2">&quot;with_transform() was called on a component of a run.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;uninitialized_state_write&quot;</span><span class="p">,</span> <span class="s2">&quot;A state write has no initialized predecessor.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;concurrent_state_write&quot;</span><span class="p">,</span> <span class="s2">&quot;Two state writes are not ordered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unreachable_state_read&quot;</span><span class="p">,</span> <span class="s2">&quot;A state read has no reachable initialized writer.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;concurrent_state_read_write&quot;</span><span class="p">,</span> <span class="s2">&quot;A state read and write are not ordered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unknown_role&quot;</span><span class="p">,</span> <span class="s2">&quot;A component contract role has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unknown_schema_variable&quot;</span><span class="p">,</span> <span class="s2">&quot;A data binding key has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unknown_cardinality&quot;</span><span class="p">,</span> <span class="s2">&quot;A port cardinality has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unknown_service&quot;</span><span class="p">,</span> <span class="s2">&quot;A port service requirement has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unresolved_service&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A declared port service is registered but is not provided by &quot;</span>
+        <span class="s2">&quot;the bound context.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unknown_state_namespace&quot;</span><span class="p">,</span> <span class="s2">&quot;A state-key namespace has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unknown_runtime_capability&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A required runtime capability has not been registered.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unknown_assumption_key&quot;</span><span class="p">,</span> <span class="s2">&quot;An assumption key has not been registered.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;contract_unavailable&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component contract exists but cannot be called or has the wrong type.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;part_contract_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A declared part is missing, has no callable contract, or disagrees &quot;</span>
+        <span class="s2">&quot;with its held component.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;undeclared_part&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component attribute holds a child component that is not declared &quot;</span>
+        <span class="s2">&quot;in the contract&#39;s parts.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;duplicate_component_id&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component id occurs more than once in a component graph.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_graph_edge&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A graph edge refers to a node that is not present in the graph.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_entry_point&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A graph entry point is empty or refers to a missing node.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_state_binding&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A state binding refers to a node that is not present in the graph.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unreachable_node&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A graph node cannot be reached from any declared entry point.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;conflicting_rewrite&quot;</span><span class="p">,</span> <span class="s2">&quot;Two resolution rules claimed the same graph location.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unstable_compilation&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Resolution did not reach a fixed point within the compilation limit.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unclaimed_rewrite&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A resolution rule changed a graph location without claiming it.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;structured_execution_mutation&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A resolution rule changed the lowered structured execution tree.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;incompatible_port&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A data connection does not satisfy its producer and consumer port contracts.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unknown_port&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A data connection names a port that is not declared at its graph endpoint.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;ambiguous_port&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A data connection names a port shared by multiple roles without &quot;</span>
+        <span class="s2">&quot;selecting one.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;unresolved_input&quot;</span><span class="p">,</span> <span class="s2">&quot;A required input has no compatible upstream producer.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;missing_required_component&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A required optimizer component is not available after resolution.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_protocol_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A configured component does not provide a required callable operation.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;cannot_verify_component_requirement&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component requirement cannot be determined from the available declarations.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;missing_surrogate_manager&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The selected strategy requires a surrogate manager that is not available.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;contradicting_surrogate_requirement&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A template strategy&#39;s explicit surrogate requirement contradicts its &quot;</span>
+        <span class="s2">&quot;declared flow, so the flow-derived value is used.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;missing_acquisition&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The selected strategy requires an acquisition component that is not &quot;</span>
+        <span class="s2">&quot;available.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;objective_count_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A per-objective vector of a comparator or an acquisition function does &quot;</span>
+        <span class="s2">&quot;not match the problem objective count.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;constraint_count_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The weights of an acquisition function on a constraint quantity do not &quot;</span>
+        <span class="s2">&quot;match the number of constraints.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_acquisition_weights&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The weights of an acquisition function are not finite, non-negative &quot;</span>
+        <span class="s2">&quot;importances of the objectives.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;prediction_kind_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component needs objective values, but the surrogate predicts labels, &quot;</span>
+        <span class="s2">&quot;ranks, or constraint values.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;reference_points_dimension_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A comparator&#39;s reference points do not match the problem objective count.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;inconsistent_evaluator_lifecycle&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;evaluator.Evaluator &quot;</span>
+        <span class="s2">&quot;submit, collect, and acknowledge methods are not consistently &quot;</span>
+        <span class="s2">&quot;implemented.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;strategy_graph_unavailable&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The selected strategy could not provide a graph for preparation.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;ambiguous_input&quot;</span><span class="p">,</span> <span class="s2">&quot;An input has multiple compatible upstream producers.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_flow_transform&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A declared edge transform is unknown or does not accept the preceding &quot;</span>
+        <span class="s2">&quot;data kind.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;cannot_verify_stage_flow&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A Stage has no flow summary, so its component connections cannot be verified.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_name</span><span class="p">,</span>
+        <span class="n">VocabularyDescriptor</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">_name</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="n">_description</span><span class="p">),</span>
+    <span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;schema_variable_unbound&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;schema_variable_unbound&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A schema variable could not be bound during compilation.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;incompatible_representation&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;incompatible_representation&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A component requires a representation kind the provided &quot;</span>
+            <span class="s2">&quot;space does not offer. The diagnostic names both the &quot;</span>
+            <span class="s2">&quot;provided and the required kind.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;pymoo_partial_feedback_unsupported&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pymoo_partial_feedback_unsupported&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;An algorithm.Pymoo feedback consumer requires complete batches but the &quot;</span>
+            <span class="s2">&quot;runtime may deliver partial feedback.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;unregistered_diagnostic_code&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;unregistered_diagnostic_code&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A diagnostic was emitted with an unregistered code.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;ambiguous_adapter&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;ambiguous_adapter&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;More than one lossless adapter can be inserted for one connection.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;cannot_verify_data_kind&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cannot_verify_data_kind&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A connection names an unregistered data kind or cardinality, so &quot;</span>
+            <span class="s2">&quot;its compatibility cannot be verified.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;surrogate_uncertainty_mismatch&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;surrogate_uncertainty_mismatch&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;An acquisition requires uncertainty estimates that its prediction &quot;</span>
+            <span class="s2">&quot;source does not provide.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;missing_acquisition_quantity&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;missing_acquisition_quantity&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;An acquisition quantity has no matching prediction quantity.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;cannot_verify_acquisition_quantity&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cannot_verify_acquisition_quantity&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;The manager&#39;s prediction quantity names cannot be determined.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;cannot_verify_surrogate_uncertainty&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cannot_verify_surrogate_uncertainty&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Uncertainty support for a prediction quantity cannot be determined.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;cannot_verify_port&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cannot_verify_port&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A connection names a port that is not declared at its graph &quot;</span>
+            <span class="s2">&quot;endpoint, so the connection cannot be verified.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;missing_population_column&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;missing_population_column&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A component requires population columns that the running state &quot;</span>
+            <span class="s2">&quot;does not carry.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;pristine_copy_unavailable&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pristine_copy_unavailable&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A component that keeps construction-time state was re-inserted &quot;</span>
+            <span class="s2">&quot;after its construction-time copy could not be made.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;external_engine_ranking_fixed&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;external_engine_ranking_fixed&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A run using an external engine keeps its own ranking values and &quot;</span>
+            <span class="s2">&quot;cannot change the violation aggregation or its parameters.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;violation_aggregation_failed&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;violation_aggregation_failed&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;The configured violation aggregation raised or returned an invalid &quot;</span>
+            <span class="s2">&quot;per-row value while recomputing stored rows.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;aggregator_change_with_evaluation&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;aggregator_change_with_evaluation&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A commit point cannot change the violation aggregator and run a &quot;</span>
+            <span class="s2">&quot;transition that requests evaluations together.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;repair_requires_vector_space&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;repair_requires_vector_space&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Candidate repair needs a vector space; a permutation or sequence &quot;</span>
+            <span class="s2">&quot;space has no candidate repair.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;pymoo_constraint_rule_locked&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pymoo_constraint_rule_locked&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A change to the constraint rule or its parameters was refused &quot;</span>
+            <span class="s2">&quot;while an algorithm.Pymoo takes part in the run.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;pymoo_unsupported_constraint_rule&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pymoo_unsupported_constraint_rule&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;An algorithm.Pymoo run requires a &quot;</span>
+            <span class="s2">&quot;comparator.constraint_rule.FeasibilityFirst or &quot;</span>
+            <span class="s2">&quot;comparator.constraint_rule.Penalty constraint rule.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A wrapped pymoo algorithm&#39;s initial population size does not &quot;</span>
+            <span class="s2">&quot;match the running population size.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;pymoo_pop_size_unverified&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_unverified&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A wrapped pymoo algorithm&#39;s initial population size cannot be &quot;</span>
+            <span class="s2">&quot;determined before it runs.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;state_not_checkpointable&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;state_not_checkpointable&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A component declares that its state cannot be exported to a &quot;</span>
+            <span class="s2">&quot;portable checkpoint.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;opaque_state_effects&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;opaque_state_effects&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A node declares its state effects non-enumerable, so its state &quot;</span>
+            <span class="s2">&quot;reads and writes cannot be verified.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;constraints_not_learned&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;constraints_not_learned&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;An explicit surrogate manager does not learn the problem&#39;s constraints.&quot;</span>
+        <span class="p">),</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Add &#39;g&#39; to targets, use a constraint training set, or omit surrogate &quot;</span>
+            <span class="s2">&quot;to use the default manager.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;gradient_repair_integer_only&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;gradient_repair_integer_only&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;repair.Gradient finite-difference gradients cannot be used on an &quot;</span>
+            <span class="s2">&quot;integer-only problem.&quot;</span>
+        <span class="p">),</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Drop repair.Gradient, or use continuous variables for the problem.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;constraint_learning_fallback&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;constraint_learning_fallback&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;The surrogate cannot fit constraint columns, so only objective &quot;</span>
+            <span class="s2">&quot;values are learned.&quot;</span>
+        <span class="p">),</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Use a surrogate that can fit the objective and constraint columns &quot;</span>
+            <span class="s2">&quot;to learn constraints.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="Diagnostic">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.Diagnostic.html#saealib.Diagnostic">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Diagnostic</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A structured finding attached to a contract path or a tree position.&quot;&quot;&quot;</span>
+
+    <span class="n">severity</span><span class="p">:</span> <span class="n">Severity</span>
+    <span class="n">code</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">message</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n">ContractPath</span> <span class="o">|</span> <span class="n">Position</span>
+    <span class="n">related</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ContractPath</span> <span class="o">|</span> <span class="n">Position</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">resolutions</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="n">ContractPath</span><span class="p">,</span> <span class="n">Position</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;Diagnostic paths must be ContractPath or Position values&quot;</span>
+            <span class="p">)</span>
+        <span class="n">related</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">related</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="n">ContractPath</span><span class="p">,</span> <span class="n">Position</span><span class="p">))</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">related</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;Related diagnostic paths must be ContractPath or Position values&quot;</span>
+            <span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;related&quot;</span><span class="p">,</span> <span class="n">related</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;resolutions&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">resolutions</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="s2">&quot;&lt;root&gt;&quot;</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">Position</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">severity</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">] at </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="DiagnosticBag">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.diagnostics.DiagnosticBag.html#saealib.DiagnosticBag">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">DiagnosticBag</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;An append-only collection of diagnostics.&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="DiagnosticBag.__init__">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.diagnostics.DiagnosticBag.html#saealib.DiagnosticBag.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diagnostics</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DiagnosticBag.append">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.diagnostics.DiagnosticBag.html#saealib.DiagnosticBag.append">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diagnostic</span><span class="p">:</span> <span class="n">Diagnostic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append one diagnostic.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="DiagnosticBag.extend">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.diagnostics.DiagnosticBag.html#saealib.DiagnosticBag.extend">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">extend</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">diagnostics</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append diagnostics from an iterable.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_errors</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether an error diagnostic is present.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_diagnostics</span><span class="p">)</span></div>
+
+
+
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;parameter_group_incomplete&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;parameter_group_incomplete&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A parameter change named some but not all of the names one &quot;</span>
+            <span class="s2">&quot;runtime parameter handler declares, so the handler saw a &quot;</span>
+            <span class="s2">&quot;combination the caller did not intend.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;missing_genome_codec&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;missing_genome_codec&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Portable population state requires a GenomeCodec offered by the &quot;</span>
+            <span class="s2">&quot;configured search space.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;missing_runtime_capability&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;missing_runtime_capability&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A graph node requires a runtime capability absent from the &quot;</span>
+            <span class="s2">&quot;configured runtime offer.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;incompatible_feedback_lifecycle&quot;</span><span class="p">,</span>
+    <span class="n">VocabularyDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;incompatible_feedback_lifecycle&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A feedback producer&#39;s delivery lifecycle does not satisfy the &quot;</span>
+            <span class="s2">&quot;consumer&#39;s declared FeedbackContract.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_severity</span><span class="p">,</span> <span class="n">_description</span><span class="p">,</span> <span class="n">_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;duplicate_component_placement&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;The same component instance is placed at two positions in the tree.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Hold each component instance at exactly one position; borrow a shared &quot;</span>
+        <span class="s2">&quot;instance through a call argument instead.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_cycle&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component contains itself through its children.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Break the cycle so that the children below each position form a tree.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unsupported_container&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component is held in a container the tree cannot place, or in a &quot;</span>
+        <span class="s2">&quot;container that contains itself.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Hold child components in a built-in list, tuple, or dict; those &quot;</span>
+        <span class="s2">&quot;containers may also hold plain values.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unaddressable_attribute&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component is held in an instance attribute whose name is not a Python &quot;</span>
+        <span class="s2">&quot;identifier, so no position can name it.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Hold the child in an attribute whose name is a Python identifier.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A reserved attribute was read on a component that no run has bound, or &quot;</span>
+        <span class="s2">&quot;the optimization of the component has not started.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Read rng, problem, progress, and shared only while a run uses the &quot;</span>
+        <span class="s2">&quot;component, or through a standalone call that binds the component for &quot;</span>
+        <span class="s2">&quot;the block. Start a child optimization with step_once(), and run a &quot;</span>
+        <span class="s2">&quot;separate optimization copy with solve() or branch().&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_already_bound&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component was bound to a run while another run still held it.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Bind each component in one run; build a fresh component for another run.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;stale_component_write&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A held write was applied after the binding it was recorded for ended.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Apply or discard a held write before its component is unbound or bound again.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;reserved_attribute&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component assigns or overrides a name the runtime reserves (rng, &quot;</span>
+        <span class="s2">&quot;problem, pending, progress, shared), or declares it as a runtime &quot;</span>
+        <span class="s2">&quot;parameter.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Treat rng, problem, pending, progress, and shared as reserved names, &quot;</span>
+        <span class="s2">&quot;and pass constructor settings such as seed through __init__.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;configuration_not_captured&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span>
+        <span class="s2">&quot;A component was not constructed through its class call, so the &quot;</span>
+        <span class="s2">&quot;arguments of its construction are not recorded.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Construct every component by calling its class, so that the runtime &quot;</span>
+        <span class="s2">&quot;records the configuration of its position.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;uninferable_attribute&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span>
+        <span class="s2">&quot;A component pattern hides its children from the tree inference: &quot;</span>
+        <span class="s2">&quot;__slots__, a custom __dict__ descriptor or __getattribute__, a custom &quot;</span>
+        <span class="s2">&quot;__setattr__ or __delattr__, a class attribute holding a component, a &quot;</span>
+        <span class="s2">&quot;property, or a wrapper object holding a component directly.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Hold child components in plain instance attributes when the tree must &quot;</span>
+        <span class="s2">&quot;see them.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;column_drop_deferred&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span>
+        <span class="s2">&quot;Column alignment cannot drop columns because the initializer&#39;s &quot;</span>
+        <span class="s2">&quot;columns are unknown.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare the initializer&#39;s columns so alignment can drop the columns no &quot;</span>
+        <span class="s2">&quot;remaining component requires.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;replacement_evaluation_unavailable&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A replacement evaluation lacks a running state, a population, or an &quot;</span>
+        <span class="s2">&quot;evaluator.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Request a replacement evaluation only from a run that holds a state, a &quot;</span>
+        <span class="s2">&quot;population, and an evaluator.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;parameter_not_settable&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A runtime parameter write names a value the component cannot change &quot;</span>
+        <span class="s2">&quot;during a run.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare a settable value with @runtime_parameters(...) to assign it, or &quot;</span>
+        <span class="s2">&quot;with @updates(...) on a handler to keep derived state consistent; &quot;</span>
+        <span class="s2">&quot;declaring one name with both is not allowed.  A reserved, invalid, or &quot;</span>
+        <span class="s2">&quot;variadic name cannot be declared, so replace the component with one &quot;</span>
+        <span class="s2">&quot;built for the new value (ReplaceComponent).&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">_severity</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_role_name</span><span class="p">,</span> <span class="n">_role_description</span><span class="p">,</span> <span class="n">_role_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_signature_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A role method override does not accept every call the role table allows.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Keep the parameter names, kinds, and defaults of the role method; add &quot;</span>
+        <span class="s2">&quot;only parameters that have a default.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_conflict&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Two roles in one class lineage define the same role name or the same &quot;</span>
+        <span class="s2">&quot;method name.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Give the roles distinct names and method names, or keep only one of &quot;</span>
+        <span class="s2">&quot;them in the class lineage.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_base_not_component&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A role was registered for a class that is not a component.Component subclass.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Register the role for the component.Component subclass that declares &quot;</span>
+        <span class="s2">&quot;the role methods; the component base and a mixin cannot carry a role.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_has_descendants&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A role was registered for a class that already has a subclass.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Register the role before any subclass of the class is created.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_definition_location&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A role method is declared by a class of the MRO that does not carry the role.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare the role method in the component class and call super() to &quot;</span>
+        <span class="s2">&quot;reach an implementation of a base.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_method_kind&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A role method is not a plain instance method.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare the role method as a plain instance method; a static method, a &quot;</span>
+        <span class="s2">&quot;class method, and another descriptor are not supported.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_default_population&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A role method defaults a parameter to a Population.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Pass the population as an argument instead of using it as a default value.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;role_install_failed&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The role boundary could not be installed on the class.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Let ComponentMeta replace the role method attribute, or register the &quot;</span>
+        <span class="s2">&quot;role on a class whose metaclass permits it.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;missing_declaration&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A class defines a method without declaring what it does.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Add one of the lines in the message to the class.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A class or an instance declares a value that does not exist or cannot be &quot;</span>
+        <span class="s2">&quot;read.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Use one of the values in the message.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_role_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_role_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_role_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_role_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_stream_name</span><span class="p">,</span> <span class="n">_stream_description</span><span class="p">,</span> <span class="n">_stream_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_branch_id&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A nested optimization id cannot be encoded as a canonical key.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Use a nested optimization id that can be encoded as a canonical key.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_stream_position&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A stream position is not a Position value.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Pass the Position of the component, not a subclass or another value.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_seed&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A seed is not a non-negative integer or a sequence of them.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Pass a non-negative integer, or a non-empty list, tuple, or &quot;</span>
+        <span class="s2">&quot;one-dimensional integer array of non-negative integers.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;explicit_seed_changed&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A position requests an explicit seed that differs from the seed &quot;</span>
+        <span class="s2">&quot;already recorded for it, or mixes an explicit and a derived stream.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Change an explicit seed only through a replacement that re-keys the &quot;</span>
+        <span class="s2">&quot;position, and keep requesting the same seed otherwise.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;random_streams_state_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;An exported stream entry cannot be read as stream state.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Resume from a stream state written by this library version.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;random_stream_spawned&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A held generator spawned child streams, whose lineage is not part of &quot;</span>
+        <span class="s2">&quot;a stream state.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Do not call spawn on the generators of a stream table.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unsupported_derivation_version&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;An exported stream table has no derivation version this library &quot;</span>
+        <span class="s2">&quot;derives stream keys with.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Resume from a stream state written by this library version, or start &quot;</span>
+        <span class="s2">&quot;a new run.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_stream_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_stream_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_stream_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_stream_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_runtime_name</span><span class="p">,</span> <span class="n">_runtime_description</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_placement_changed&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A place change does not fit the component tree, or the placement &quot;</span>
+        <span class="s2">&quot;changed while the commit point applied its records.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;column_declaration_failed&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A staged column change is refused, or a column declaration conflicts &quot;</span>
+        <span class="s2">&quot;with the published column.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;root_facts_changed&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The completion or refill facts of the root are invalid, or change &quot;</span>
+        <span class="s2">&quot;while work is in flight.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;parameter_change_refused&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A parameter change failed without a positioned diagnostic of its own.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;parameter_target_unplaced&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A parameter change names a component that the run&#39;s tree does not place.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;parameter_target_unbound&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A parameter change names a component that no run binds.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;parameter_change_structural&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A parameter change would replace a component held at the name instead &quot;</span>
+        <span class="s2">&quot;of setting a value.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;commit_point_no_write&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A change was attempted while a commit point applied its own records.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;component_write_needs_pending&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A bound component was written outside its pending view.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;runtime_closed&quot;</span><span class="p">,</span> <span class="s2">&quot;A call was made on a run that is closed.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;runtime_finished&quot;</span><span class="p">,</span> <span class="s2">&quot;A change was asked for after the run finished.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;initializer_already_used&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;An initializer was changed after it gave the initial candidates.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;branch_problem&quot;</span><span class="p">,</span> <span class="s2">&quot;A Problem would be counted on both sides.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;branch_template_copy_failed&quot;</span><span class="p">,</span> <span class="s2">&quot;A nested optimization template cannot be copied.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;branch_evaluator_not_immediate&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;An evaluator for a nested optimization is not immediate.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;branch_key_reused&quot;</span><span class="p">,</span> <span class="s2">&quot;A nested optimization key is used twice for one template.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;take_problem&quot;</span><span class="p">,</span> <span class="s2">&quot;A taken observation solves a different problem.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;take_unevaluated&quot;</span><span class="p">,</span> <span class="s2">&quot;A taken observation has a row that was not truly evaluated.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;template_role&quot;</span><span class="p">,</span> <span class="s2">&quot;A nested optimization template lacks the optimization role.&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;template_advanced&quot;</span><span class="p">,</span> <span class="s2">&quot;A nested optimization template has advanced or finished.&quot;</span><span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;runtime_reentered&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A call-out of a guarded run region tried to start another guarded region.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;root_problem_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The root optimization is configured with a problem other than the &quot;</span>
+        <span class="s2">&quot;problem of the run.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;shared_problem_with_max_fe&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A child optimization solves its enclosing optimization&#39;s problem and &quot;</span>
+        <span class="s2">&quot;carries max_fe, which would share the enclosing evaluation count.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unrelated_problem_shares_function&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A child optimization evaluates the enclosing optimization&#39;s function &quot;</span>
+        <span class="s2">&quot;in an unrelated problem without a source.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;island_without_comparator&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;An island has no comparator to rank rows for migration.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;optimization_takes_no_rows&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component of the optimization declares that it cannot take rows added from &quot;</span>
+        <span class="s2">&quot;outside its own proposals.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;island_problem_mismatch&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Migration joins islands whose problems differ in their objective &quot;</span>
+        <span class="s2">&quot;function, evaluation adapter, constraints, direction, dimension, or &quot;</span>
+        <span class="s2">&quot;objective count.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_runtime_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_runtime_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_runtime_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A component reads max_fe or ratio, but the evaluation bound of its &quot;</span>
+            <span class="s2">&quot;optimization is unknown.&quot;</span>
+        <span class="p">),</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Add max_fe(...) to the termination or set hard_max_fe on the problem.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+
+<span class="k">for</span> <span class="n">_shared_name</span><span class="p">,</span> <span class="n">_shared_description</span><span class="p">,</span> <span class="n">_shared_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unknown_shared_value&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component declares a shared value the optimization has no start &quot;</span>
+        <span class="s2">&quot;value for, or reads a name the optimization does not hold.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Pass shared={&#39;name&#39;: value} to its Optimizer or standalone(...); an &quot;</span>
+        <span class="s2">&quot;Islands root takes no shared=, so declare the name on a component &quot;</span>
+        <span class="s2">&quot;inside an island.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;undeclared_shared_value&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component reads or writes a shared value it does not declare.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Add the dotted name to reads or writes on the component class.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;shared_write_outside_step&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A shared value is written outside the methods the run calls during a &quot;</span>
+        <span class="s2">&quot;step or a standalone block.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Write self.shared only in the methods the run calls, such as &quot;</span>
+        <span class="s2">&quot;mutate_batch, during a step or a standalone block.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;shared_values_not_serializable&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A shared start value cannot be written to a spec or preset, such as a &quot;</span>
+        <span class="s2">&quot;wide floating-point array.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Convert the array with astype(...) to a supported dtype.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_shared_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_shared_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_shared_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_shared_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;shared_access&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;shared_access&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A component declares reads or writes of shared values.&quot;</span><span class="p">,</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Use diagnose() to review which component accesses each shared value.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;reserved_column_name&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;reserved_column_name&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A component declares a column name the library reserves for its &quot;</span>
+            <span class="s2">&quot;evaluations archive.&quot;</span>
+        <span class="p">),</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Rename the declared column to a name the library does not use for &quot;</span>
+            <span class="s2">&quot;its evaluations archive.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_archive_name</span><span class="p">,</span> <span class="n">_archive_severity</span><span class="p">,</span> <span class="n">_archive_description</span><span class="p">,</span> <span class="n">_archive_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;reserved_archive_name&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component writes one of the library archives main, pareto, or evaluations.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Remove the library archive from writes; components may read it.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;missing_archive_writer&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component reads a method archive no component of its optimization writes.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare the archive in writes on the component that replaces it.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;archive_access&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span>
+        <span class="s2">&quot;A component declares reads or writes of named archives.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Use diagnose() to review which component accesses each archive.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;stale_access_write&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component replaced a shared value or method archive after another &quot;</span>
+        <span class="s2">&quot;component changed it since the component last read it.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Read the value again after the other component&#39;s write and build the &quot;</span>
+        <span class="s2">&quot;replacement from the current value.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;archive_write_outside_step&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A method archive is written outside the component&#39;s role method while &quot;</span>
+        <span class="s2">&quot;a step runs.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Write self.archives only in the methods the run calls during a step.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;unknown_archive_name&quot;</span><span class="p">,</span>
+        <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="s2">&quot;A component reads a method archive the optimization does not hold.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare the archive in writes on a component of the optimization.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_archive_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_archive_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_archive_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">_archive_severity</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_archive_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_authoring_name</span><span class="p">,</span> <span class="n">_authoring_description</span><span class="p">,</span> <span class="n">_authoring_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_assumption_value&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component&#39;s _assumptions mapping holds a value that is not a boolean.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare each assumption value as True or False.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;invalid_population_change_declaration&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;accepts_population_change is not a boolean or on_population_change &quot;</span>
+        <span class="s2">&quot;cannot be read, called, or bound to (population, removed, added).&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Declare accepts_population_change = False, or define &quot;</span>
+        <span class="s2">&quot;on_population_change(self, population, removed, added).&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_authoring_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_authoring_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_authoring_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_authoring_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;duplicate_population_ids&quot;</span><span class="p">,</span>
+    <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;duplicate_population_ids&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;A role method returned a population with missing or repeated &quot;</span>
+            <span class="s2">&quot;candidate IDs.&quot;</span>
+        <span class="p">),</span>
+        <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
+        <span class="n">resolution</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">&quot;Return rows with distinct assigned candidate IDs and keep repeated &quot;</span>
+            <span class="s2">&quot;seats in method state.&quot;</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="k">for</span> <span class="n">_access_name</span><span class="p">,</span> <span class="n">_access_description</span><span class="p">,</span> <span class="n">_access_resolution</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;missing_access_declaration&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component source uses a tracked read or write its declarations omit.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Add the reported names to reads or writes on the component class.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;undeclared_access&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component read or wrote a tracked value without declaring it.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Add the dotted name to reads or writes on the component class.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;population_not_returned&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A tell or apply_results call did not return the next Population.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Return the next Population and keep repeated seats in method state.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">&quot;uncopyable_attribute&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;A component attribute cannot be copied to restore its state.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Keep the state in a copyable value or exclude it from the component.&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">):</span>
+    <span class="n">DIAGNOSTIC_CODES</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+        <span class="n">_access_name</span><span class="p">,</span>
+        <span class="n">DiagnosticCodeDescriptor</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">_access_name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">_access_description</span><span class="p">,</span>
+            <span class="n">severity</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span>
+                <span class="k">if</span> <span class="n">_access_name</span> <span class="o">==</span> <span class="s2">&quot;missing_access_declaration&quot;</span>
+                <span class="k">else</span> <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span>
+            <span class="p">),</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">_access_resolution</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, shlka.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.20.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

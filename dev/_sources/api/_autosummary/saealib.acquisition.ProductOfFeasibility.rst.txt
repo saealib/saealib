@@ -1,0 +1,71 @@
+﻿saealib.acquisition.ProductOfFeasibility
+========================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: ProductOfFeasibility
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ProductOfFeasibility.__init__
+   ~ProductOfFeasibility.branch
+   ~ProductOfFeasibility.check_problem
+   ~ProductOfFeasibility.compute_reference
+   ~ProductOfFeasibility.evaluate
+   ~ProductOfFeasibility.prepare
+   ~ProductOfFeasibility.score
+   ~ProductOfFeasibility.set_params
+   ~ProductOfFeasibility.solve
+   ~ProductOfFeasibility.take
+   ~ProductOfFeasibility.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.__init__
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.branch
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.check_problem
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.compute_reference
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.evaluate
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.prepare
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.score
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.set_params
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.solve
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.take
+
+
+.. automethod:: saealib.acquisition.ProductOfFeasibility.with_transform
+
+
+

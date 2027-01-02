@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.decomposition &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>saealib.decomposition &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,18 +626,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -806,6 +830,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../references.html">
     参照
   </a>
@@ -958,16 +996,14 @@ window.runMermaid = runMermaid;</script>
                   
   <h1>saealib.decomposition のソースコード</h1><div class="highlight"><pre>
 <span></span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">Decomposition strategies and DecompositionComparator for MOEA/D-style optimization.</span>
+<span class="sd">Decomposition strategies for MOEA/D-style optimization.</span>
 
 <span class="sd">This module provides:</span>
 
 <span class="sd">- :class:`Decomposition` — ABC for scalarization functions.</span>
-<span class="sd">- :class:`WeightedSumDecomposition` — linear weighted sum.</span>
-<span class="sd">- :class:`TchebycheffDecomposition` — Tchebycheff (Chebyshev) scalarization.</span>
-<span class="sd">- :class:`PBIDecomposition` — Penalty-Based Boundary Intersection.</span>
-<span class="sd">- :class:`DecompositionComparator` — :class:`~saealib.comparators.Comparator`</span>
-<span class="sd">  that ranks solutions by their decomposition score.</span>
+<span class="sd">- :class:`WeightedSum` — linear weighted sum.</span>
+<span class="sd">- :class:`Tchebycheff` — Tchebycheff (Chebyshev) scalarization.</span>
+<span class="sd">- :class:`PBI` — Penalty-Based Boundary Intersection.</span>
 
 <span class="sd">References</span>
 <span class="sd">----------</span>
@@ -981,19 +1017,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_weights</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators.rules</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstraintRule</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_refuse_direction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-
-<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
-
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
 <span class="c1"># Decomposition ABC</span>
@@ -1001,7 +1026,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <div class="viewcode-block" id="Decomposition">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.Decomposition.html#saealib.Decomposition">[ドキュメント]</a>
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Decomposition.html#saealib.decomposition.Decomposition">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Decomposition</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Abstract base for scalarization (decomposition) functions.</span>
@@ -1022,7 +1047,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Non-negative weight vector, shape ``(n_obj,)``.</span>
 <span class="sd">    ideal_point : np.ndarray</span>
 <span class="sd">        Reference minimum per objective, shape ``(n_obj,)``. For methods that</span>
-<span class="sd">        do not use the ideal point (e.g. :class:`WeightedSumDecomposition`),</span>
+<span class="sd">        do not use the ideal point (e.g. :class:`WeightedSum`),</span>
 <span class="sd">        this argument is accepted but ignored.</span>
 
 <span class="sd">    Returns</span>
@@ -1032,7 +1057,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="Decomposition.aggregate">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.Decomposition.html#saealib.Decomposition.aggregate">[ドキュメント]</a>
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Decomposition.html#saealib.decomposition.Decomposition.aggregate">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1067,9 +1092,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># ---------------------------------------------------------------------------</span>
 
 
-<div class="viewcode-block" id="WeightedSumDecomposition">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.WeightedSumDecomposition.html#saealib.WeightedSumDecomposition">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">WeightedSumDecomposition</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
+<div class="viewcode-block" id="WeightedSum">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.WeightedSum.html#saealib.decomposition.WeightedSum">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">WeightedSum</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Linear weighted-sum scalarization.</span>
 
@@ -1077,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    The ideal point is not used.  This is the simplest decomposition but</span>
 <span class="sd">    cannot reach non-convex parts of the Pareto front — use</span>
-<span class="sd">    :class:`TchebycheffDecomposition` or :class:`PBIDecomposition` for</span>
+<span class="sd">    :class:`Tchebycheff` or :class:`PBI` for</span>
 <span class="sd">    non-convex problems.</span>
 
 <span class="sd">    References</span>
@@ -1087,8 +1112,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-<div class="viewcode-block" id="WeightedSumDecomposition.aggregate">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.WeightedSumDecomposition.html#saealib.WeightedSumDecomposition.aggregate">[ドキュメント]</a>
+<div class="viewcode-block" id="WeightedSum.aggregate">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.WeightedSum.html#saealib.decomposition.WeightedSum.aggregate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -1117,9 +1142,9 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="TchebycheffDecomposition">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.TchebycheffDecomposition.html#saealib.TchebycheffDecomposition">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">TchebycheffDecomposition</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
+<div class="viewcode-block" id="Tchebycheff">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Tchebycheff.html#saealib.decomposition.Tchebycheff">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Tchebycheff</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Tchebycheff (Chebyshev) scalarization.</span>
 
@@ -1141,8 +1166,8 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">_EPS_WEIGHT</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span>
 
-<div class="viewcode-block" id="TchebycheffDecomposition.aggregate">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.TchebycheffDecomposition.html#saealib.TchebycheffDecomposition.aggregate">[ドキュメント]</a>
+<div class="viewcode-block" id="Tchebycheff.aggregate">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Tchebycheff.html#saealib.decomposition.Tchebycheff.aggregate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -1177,9 +1202,9 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="PBIDecomposition">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.PBIDecomposition.html#saealib.PBIDecomposition">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">PBIDecomposition</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
+<div class="viewcode-block" id="PBI">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">PBI</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Penalty-Based Boundary Intersection (PBI) scalarization.</span>
 
@@ -1206,8 +1231,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-<div class="viewcode-block" id="PBIDecomposition.__init__">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.PBIDecomposition.html#saealib.PBIDecomposition.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="PBI.__init__">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">theta</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_theta</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span></div>
 
@@ -1217,8 +1242,8 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Penalty coefficient for the perpendicular distance component.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_theta</span>
 
-<div class="viewcode-block" id="PBIDecomposition.aggregate">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.PBIDecomposition.html#saealib.PBIDecomposition.aggregate">[ドキュメント]</a>
+<div class="viewcode-block" id="PBI.aggregate">
+<a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI.aggregate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -1261,132 +1286,20 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="c1"># ---------------------------------------------------------------------------</span>
-<span class="c1"># DecompositionComparator</span>
-<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;PBI&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Decomposition&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Tchebycheff&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;WeightedSum&quot;</span><span class="p">,</span>
+<span class="p">]</span>
 
 
-<div class="viewcode-block" id="DecompositionComparator">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">DecompositionComparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Comparator that ranks solutions by a scalarization (decomposition) score.</span>
+<span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
 
-<span class="sd">    Feasibility is handled by the comparator&#39;s constraint rule.  Within a</span>
-<span class="sd">    tier, the individual with the lower aggregate score returned by</span>
-<span class="sd">    ``decomposition.aggregate`` is ranked first; scores within ``eps_obj``</span>
-<span class="sd">    are considered equal for pairwise comparison.</span>
-
-<span class="sd">    **Direction handling**: ``weights`` contains non-negative magnitudes only.</span>
-<span class="sd">    Objectives are transformed as ``f_min = f * (-direction)`` before calling</span>
-<span class="sd">    ``decomposition.aggregate``.</span>
-
-<span class="sd">    **Ideal-point tracking**: when ``ideal_point=None``, the per-objective</span>
-<span class="sd">    minimum of the group being ranked is used.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    decomposition : Decomposition</span>
-<span class="sd">        Scalarization function (e.g. :class:`TchebycheffDecomposition`).</span>
-<span class="sd">    weights : np.ndarray</span>
-<span class="sd">        Importance of each objective, shape ``(n_obj,)``. Values are finite and</span>
-<span class="sd">        not negative, and at least one is positive.</span>
-<span class="sd">    ideal_point : np.ndarray or None</span>
-<span class="sd">        Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the</span>
-<span class="sd">        default) computes it from the rows being ranked.</span>
-<span class="sd">    eps_obj : float</span>
-<span class="sd">        Score tolerance: differences smaller than this are treated as equal.</span>
-<span class="sd">    constraint_rule : ConstraintRule or None</span>
-<span class="sd">        Rule mapping rows to tiers and values.</span>
-
-<span class="sd">    References</span>
-<span class="sd">    ----------</span>
-<span class="sd">    :cite:`zhang2007moead`: Zhang, Q., &amp; Li, H. (2007). MOEA/D: A</span>
-<span class="sd">    multiobjective evolutionary algorithm based on decomposition. *IEEE</span>
-<span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-
-<div class="viewcode-block" id="DecompositionComparator.__init__">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.__init__">[ドキュメント]</a>
-    <span class="nd">@_refuse_direction</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">decomposition</span><span class="p">:</span> <span class="n">Decomposition</span><span class="p">,</span>
-        <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">eps_obj</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">,</span>
-        <span class="n">constraint_rule</span><span class="p">:</span> <span class="n">ConstraintRule</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">_validate_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">),</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span> <span class="o">=</span> <span class="n">decomposition</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">ideal_point</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ideal_point</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="p">)</span></div>
-
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">decomposition</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Decomposition</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;The scalarization function used by this comparator.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">ideal_point</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fixed ideal point, or None for dynamic computation.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_to_min_frame</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">f</span>
-        <span class="k">return</span> <span class="n">f</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_scores</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return per-row aggregate scores for one tier.&quot;&quot;&quot;</span>
-
-        <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-            <span class="n">weights</span> <span class="o">=</span> <span class="n">_validate_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> requires weights&quot;</span><span class="p">)</span>
-            <span class="n">f_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">f_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">f_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">weights</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;DecompositionComparator expects </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">weights</span><span class="p">)</span><span class="si">}</span><span class="s2"> value &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;column(s), got </span><span class="si">{</span><span class="n">f_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">f_arr</span><span class="o">.</span><span class="n">ndim</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">0</span><span class="si">}</span><span class="s2">&quot;</span>
-                <span class="p">)</span>
-            <span class="n">f_min</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_min_frame</span><span class="p">(</span><span class="n">f_arr</span><span class="p">)</span>
-            <span class="n">z</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ideal_point</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="k">else</span> <span class="n">f_min</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-            <span class="p">)</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decomposition</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span><span class="n">f_min</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_group_value</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="s2">&quot;decomp_scores&quot;</span><span class="p">,</span> <span class="n">compute</span><span class="p">)</span>
-
-<div class="viewcode-block" id="DecompositionComparator.order">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.order">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">order</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Order rows by ascending aggregate score.&quot;&quot;&quot;</span>
-        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scores</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="DecompositionComparator.compare">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator.compare">[ドキュメント]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">idx_a</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">idx_b</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two rows by aggregate score within ``eps_obj``.&quot;&quot;&quot;</span>
-        <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scores</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
-        <span class="n">sa</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">idx_a</span><span class="p">])</span>
-        <span class="n">sb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">idx_b</span><span class="p">])</span>
-        <span class="k">if</span> <span class="n">sa</span> <span class="o">&lt;</span> <span class="n">sb</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
-            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
-        <span class="k">if</span> <span class="n">sa</span> <span class="o">&gt;</span> <span class="n">sb</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_obj</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">1</span>
-        <span class="k">return</span> <span class="mi">0</span></div>
-</div>
-
+    <span class="k">raise</span> <span class="n">_missing_attribute</span><span class="p">(</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 </pre></div>
 
                 </article>

@@ -1,0 +1,31 @@
+﻿saealib.RejectedChange
+======================
+
+.. currentmodule:: saealib
+
+.. autoclass:: RejectedChange
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RejectedChange.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.RejectedChange.__init__
+
+
+

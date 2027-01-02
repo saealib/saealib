@@ -1,0 +1,59 @@
+﻿saealib.parent\_selection.LinearRank
+====================================
+
+.. currentmodule:: saealib.parent_selection
+
+.. autoclass:: LinearRank
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~LinearRank.__init__
+   ~LinearRank.branch
+   ~LinearRank.check_problem
+   ~LinearRank.select
+   ~LinearRank.set_params
+   ~LinearRank.solve
+   ~LinearRank.take
+   ~LinearRank.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.parent_selection.LinearRank.__init__
+
+
+.. automethod:: saealib.parent_selection.LinearRank.branch
+
+
+.. automethod:: saealib.parent_selection.LinearRank.check_problem
+
+
+.. automethod:: saealib.parent_selection.LinearRank.select
+
+
+.. automethod:: saealib.parent_selection.LinearRank.set_params
+
+
+.. automethod:: saealib.parent_selection.LinearRank.solve
+
+
+.. automethod:: saealib.parent_selection.LinearRank.take
+
+
+.. automethod:: saealib.parent_selection.LinearRank.with_transform
+
+
+

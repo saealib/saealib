@@ -6,9 +6,9 @@ page_type: entry
 
 # 探索アルゴリズム
 
-`Algorithm`は候補を生成する`ask`と、評価結果を受け取る`tell`を担います。
-`Crossover`と`Mutation`が候補を変化させ、`ParentSelection`が交叉に使う親を選びます。
-生成された候補のうち次世代へ残す個体は`SurvivorSelection`が選びます。
+`sl.algorithm.Algorithm`は候補を生成する`ask`と、評価結果を受け取る`tell`を担います。
+`sl.crossover.Crossover`と`sl.mutation.Mutation`が候補を変化させ、`sl.parent_selection.ParentSelection`が交叉に使う親を選びます。
+生成された候補のうち次世代へ残す個体は`sl.survivor_selection.SurvivorSelection`が選びます。
 
 ::::{grid} 1 2 2 3
 :gutter: 3

@@ -1,0 +1,83 @@
+﻿saealib.comparator.Pareto
+=========================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: Pareto
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Pareto.__init__
+   ~Pareto.branch
+   ~Pareto.check_problem
+   ~Pareto.compare
+   ~Pareto.compare_population
+   ~Pareto.get_required_attrs
+   ~Pareto.order
+   ~Pareto.prepare_population
+   ~Pareto.rank_population
+   ~Pareto.set_params
+   ~Pareto.solve
+   ~Pareto.sort_population
+   ~Pareto.take
+   ~Pareto.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.Pareto.__init__
+
+
+.. automethod:: saealib.comparator.Pareto.branch
+
+
+.. automethod:: saealib.comparator.Pareto.check_problem
+
+
+.. automethod:: saealib.comparator.Pareto.compare
+
+
+.. automethod:: saealib.comparator.Pareto.compare_population
+
+
+.. automethod:: saealib.comparator.Pareto.get_required_attrs
+
+
+.. automethod:: saealib.comparator.Pareto.order
+
+
+.. automethod:: saealib.comparator.Pareto.prepare_population
+
+
+.. automethod:: saealib.comparator.Pareto.rank_population
+
+
+.. automethod:: saealib.comparator.Pareto.set_params
+
+
+.. automethod:: saealib.comparator.Pareto.solve
+
+
+.. automethod:: saealib.comparator.Pareto.sort_population
+
+
+.. automethod:: saealib.comparator.Pareto.take
+
+
+.. automethod:: saealib.comparator.Pareto.with_transform
+
+
+

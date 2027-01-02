@@ -6,9 +6,9 @@ page_type: entry
 
 # Surrogate modeling
 
-`TrainingSet` builds training data from an Archive or Population, and `Surrogate` predicts objective values from that data.
-`SurrogateManager` coordinates when fitting and prediction occur, while `AcquisitionFunction` converts predictions into scores for candidate selection.
-`AccuracyBasedSurrogateSwitcher` switches the `SurrogateManager` or `OptimizationStrategy` according to prediction-accuracy evaluations.
+`sl.surrogate.training_set.TrainingSet` builds training data from an Archive or Population, and `sl.surrogate.Surrogate` predicts objective values from that data.
+`sl.surrogate.manager.SurrogateManager` coordinates when fitting and prediction occur, while `sl.acquisition.AcquisitionFunction` converts predictions into scores for candidate selection.
+`sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher` switches the `sl.surrogate.manager.SurrogateManager` or `sl.strategy.OptimizationStrategy` according to prediction-accuracy evaluations.
 
 ::::{grid} 1 2 2 3
 :gutter: 3

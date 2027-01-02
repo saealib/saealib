@@ -6,12 +6,12 @@ page_type: concept
 
 # Dominator
 
-Comparators in the [ParetoComparator](comparators.md) family (`NSGA2Comparator`/`HypervolumeComparator`/`NSGA3Comparator`/`RNSGA2Comparator`/`EpsilonDominanceComparator`) delegate the definition of the dominance relation itself to `Dominator`, a swappable component.
+Comparators in the [sl.comparator.Pareto](comparators.md) family (`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`) delegate the definition of the dominance relation itself to `sl.comparator.dominator.Dominator`, a swappable component.
 When you want to use a preference relation other than Pareto dominance, you only need to swap out the `dominator` argument, not the Comparator itself.
 
 ## Dominator's role
 
-`Dominator` requires two methods, `dominance_matrix(f, direction=None)` and `dominates_many(fa, f_matrix, direction=None)`, to be implemented.
+`sl.comparator.dominator.Dominator` requires two methods, `dominance_matrix(f, direction=None)` and `dominates_many(fa, f_matrix, direction=None)`, to be implemented.
 `f` is a matrix of objective values with shape `(n, n_obj)`; `dominance_matrix` returns a boolean matrix of shape `(n, n)` where `D[i, j]` indicates "does row `i` dominate row `j`."
 `dominates_many` compares one objective vector `fa` with each row of `f_matrix` and returns `(fa_dominates, dominates_fa)`, each a boolean array of shape `(n,)`.
 `f`, `fa`, and `f_matrix` are assumed to contain no NaN; the caller is responsible for guaranteeing this.
@@ -24,10 +24,10 @@ If `fa` contains NaN, it always returns `False` (does not dominate), while NaN o
 
 | Class | Parameters | Characteristics |
 |---|---|---|
-| `ParetoDominator` | None | Standard Pareto dominance. Considered dominance when at or below on every objective, and strictly less on at least one objective (default) |
-| `EpsilonDominator` | `eps, mode="additive"` | Quantizes into ε-boxes and then delegates internally to `ParetoDominator` |
+| `sl.comparator.dominator.Pareto` | None | Standard Pareto dominance. Considered dominance when at or below on every objective, and strictly less on at least one objective (default) |
+| `sl.comparator.dominator.Epsilon` | `eps, mode="additive"` | Quantizes into ε-boxes and then delegates internally to `sl.comparator.dominator.Pareto` |
 
-`EpsilonDominator` implements the ε-dominance of {cite}`laumanns2002epsilon`.
+`sl.comparator.dominator.Epsilon` implements the ε-dominance of {cite}`laumanns2002epsilon`.
 There are two quantization modes.
 
 - **additive** (default): Computes each objective's box index as `floor(f_i / eps_i)`
@@ -35,28 +35,28 @@ There are two quantization modes.
 
 `eps` is specified as a scalar or an array of shape `(n_obj,)`, and every element must be positive (otherwise `ValueError` at construction time).
 
-[EpsilonDominanceComparator](comparators.md) is a thin wrapper that simply passes `EpsilonDominator(eps, mode)` to `ParetoComparator`'s `dominator` argument.
+[sl.comparator.EpsilonDominance](comparators.md) is a thin wrapper that simply passes `sl.comparator.dominator.Epsilon(eps, mode)` to `sl.comparator.Pareto`'s `dominator` argument.
 
 ```{note}
-For new code, use `ParetoDominator().dominates(...)`/`ParetoDominator().dominance_matrix(...)` directly.
+For new code, use `sl.comparator.dominator.Pareto().dominates(...)`/`sl.comparator.dominator.Pareto().dominance_matrix(...)` directly.
 ```
 
 ## Implementing a custom Dominator
 
-If you need a custom dominance relation, subclass `Dominator` and implement both `dominance_matrix()` and `dominates_many()`.
+If you need a custom dominance relation, subclass `sl.comparator.dominator.Dominator` and implement both `dominance_matrix()` and `dominates_many()`.
 The following example applies a scaling factor to each objective before applying Pareto dominance.
 
 ```python
 import numpy as np
-from saealib import Dominator, ParetoDominator
+import saealib as sl
 
 
-class WeightedDominator(Dominator):
+class WeightedDominator(sl.comparator.dominator.Dominator):
     """Applies a scaling factor to each objective, then applies standard Pareto dominance."""
 
     def __init__(self, scale):
         self.scale = np.asarray(scale, dtype=float)
-        self._pareto = ParetoDominator()
+        self._pareto = sl.comparator.dominator.Pareto()
 
     def dominance_matrix(self, f, direction=None):
         return self._pareto.dominance_matrix(
@@ -71,16 +71,16 @@ class WeightedDominator(Dominator):
         )
 ```
 
-As with `EpsilonDominator`, delegating to the existing `ParetoDominator` on the converted values means you don't have to write the objective-value comparison logic yourself.
+As with `sl.comparator.dominator.Epsilon`, delegating to the existing `sl.comparator.dominator.Pareto` on the converted values means you don't have to write the objective-value comparison logic yourself.
 
 ## Related components
 
-- [Comparator](comparators.md): Injects a `Dominator` via the `ParetoComparator` family's `dominator` argument
-- [NonDominatedSorter](nondominated_sorting.md): The paired swap point that controls how individuals are sorted into fronts, alongside `Dominator`
-- [Population](../observation_and_state/population.md): `ParetoArchive` uses `Dominator` to determine non-dominated solutions
+- [sl.comparator.Comparator](comparators.md): Injects a `sl.comparator.dominator.Dominator` via the `sl.comparator.Pareto` family's `dominator` argument
+- [NonDominatedSorter](nondominated_sorting.md): The paired swap point that controls how individuals are sorted into fronts, alongside `sl.comparator.dominator.Dominator`
+- [Population](../observation_and_state/population.md): `ParetoArchive` uses `sl.comparator.dominator.Dominator` to determine non-dominated solutions
 
 ## References
 
-- {py:class}`saealib.Dominator`
-- {py:class}`saealib.ParetoDominator`
-- {py:class}`saealib.EpsilonDominator`
+- {py:class}`sl.comparator.dominator.Dominator`
+- {py:class}`saealib.comparator.dominator.Pareto`
+- {py:class}`saealib.comparator.dominator.Epsilon`

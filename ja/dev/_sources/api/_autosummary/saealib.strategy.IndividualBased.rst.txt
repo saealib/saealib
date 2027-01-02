@@ -1,0 +1,63 @@
+﻿saealib.strategy.IndividualBased
+================================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: IndividualBased
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~IndividualBased.__init__
+   ~IndividualBased.apply_results
+   ~IndividualBased.branch
+   ~IndividualBased.check_problem
+   ~IndividualBased.propose
+   ~IndividualBased.set_params
+   ~IndividualBased.solve
+   ~IndividualBased.take
+   ~IndividualBased.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.IndividualBased.__init__
+
+
+.. automethod:: saealib.strategy.IndividualBased.apply_results
+
+
+.. automethod:: saealib.strategy.IndividualBased.branch
+
+
+.. automethod:: saealib.strategy.IndividualBased.check_problem
+
+
+.. automethod:: saealib.strategy.IndividualBased.propose
+
+
+.. automethod:: saealib.strategy.IndividualBased.set_params
+
+
+.. automethod:: saealib.strategy.IndividualBased.solve
+
+
+.. automethod:: saealib.strategy.IndividualBased.take
+
+
+.. automethod:: saealib.strategy.IndividualBased.with_transform
+
+
+

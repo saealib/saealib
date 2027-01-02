@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SMS-EMOA（S metric selection EMOA） &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>SMS-EMOA（S metric selection EMOA） &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -503,7 +503,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="索引" href="../genindex.html" />
     <link rel="search" title="検索" href="../search.html" />
-    <link rel="next" title="参照" href="../references.html" />
+    <link rel="next" title="移行ガイド" href="../migration.html" />
     <link rel="prev" title="NSGA-III" href="nsga3.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="ja"/>
@@ -631,18 +631,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -808,6 +832,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -1022,12 +1060,12 @@ window.runMermaid = runMermaid;</script>
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;Initializer&lt;br/&gt;Generate initial population P0 of μ individuals&lt;br/&gt;(L1)&quot;] --&gt; GEN
-    subgraph GEN[&quot;One generation (SteadyStateStrategy.step)&quot;]
+    subgraph GEN[&quot;One generation (sl.strategy.SteadyState.step)&quot;]
         direction TB
         ASK[&quot;GA.ask(n_offspring=1)&lt;br/&gt;Randomly select parent →&lt;br/&gt;SBX crossover →&lt;br/&gt;Polynomial mutation to generate one new individual q_t+1&lt;br/&gt;(手順 L2)&quot;] --&gt; EVAL[&quot;True evaluation&lt;br/&gt;(no surrogate involved)&quot;]
         EVAL --&gt; COMB[&quot;GA.tell()&lt;br/&gt;Combine Q = Pt ∪ {q_t+1}&lt;br/&gt;(L3)&quot;]
-        COMB --&gt; SORT[&quot;HypervolumeComparator.sort_population()&lt;br/&gt;Non-dominated sorting →&lt;br/&gt;HV contribution within front&lt;br/&gt;(L3〜5)&quot;]
-        SORT --&gt; TRUNC[&quot;TruncationSelection&lt;br/&gt;Cull the last individual&lt;br/&gt;(smallest contribution in the lowest front)&lt;br/&gt;(L4〜6)&quot;]
+        COMB --&gt; SORT[&quot;sl.comparator.Hypervolume.sort_population()&lt;br/&gt;Non-dominated sorting →&lt;br/&gt;HV contribution within front&lt;br/&gt;(L3〜5)&quot;]
+        SORT --&gt; TRUNC[&quot;sl.survivor_selection.Truncation&lt;br/&gt;Cull the last individual&lt;br/&gt;(smallest contribution in the lowest front)&lt;br/&gt;(L4〜6)&quot;]
     end
     GEN --&gt; TERM{&quot;Termination condition&lt;br/&gt;reached?&quot;}
     TERM -- &quot;Not yet (L7)&quot; --&gt; GEN
@@ -1044,67 +1082,56 @@ window.runMermaid = runMermaid;</script>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>探索アルゴリズム本体</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>（<code class="docutils literal notranslate"><span class="pre">ask(n_offspring=1)</span></code>で新個体を1体だけ生成、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で <span class="math notranslate nohighlight">\(Q=P_t\cup\{q_{t+1}\}\)</span> の結合と生存選択を実行）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>（<code class="docutils literal notranslate"><span class="pre">ask(n_offspring=1)</span></code>で新個体を1体だけ生成、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で <span class="math notranslate nohighlight">\(Q=P_t\cup\{q_{t+1}\}\)</span> の結合と生存選択を実行）</p></td>
 <td><p>L2〜3、L6</p></td>
 </tr>
 <tr class="row-odd"><td><p>親選択</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=1)</span></code>（比較処理を伴わない一様ランダム選択。論文は親選択方式を明記していない）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament(tournament_size=1)</span></code>（比較処理を伴わない一様ランダム選択。論文は親選択方式を明記していない）</p></td>
 <td><p>手順 L2</p></td>
 </tr>
 <tr class="row-even"><td><p>交叉</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">CrossoverSBX(prob=0.9,</span> <span class="pre">eta=20.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX(prob=0.9,</span> <span class="pre">eta=20.0)</span></code></p></td>
 <td><p>手順 L2</p></td>
 </tr>
 <tr class="row-odd"><td><p>突然変異</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MutationPolynomial(eta=20.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial(eta=20.0)</span></code></p></td>
 <td><p>手順 L2</p></td>
 </tr>
 <tr class="row-even"><td><p>非優越ソート＋フロント内HV寄与度</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>（<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>が内部で非優越ソートと<code class="docutils literal notranslate"><span class="pre">hypervolume_contributions</span></code>を呼ぶ）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>（<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>が内部で非優越ソートと<code class="docutils literal notranslate"><span class="pre">hypervolume_contributions</span></code>を呼ぶ）</p></td>
 <td><p>L3〜5</p></td>
 </tr>
 <tr class="row-odd"><td><p>生存選択</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection()</span></code>（<code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>の末尾1個体、すなわち最下位フロントで寄与度最小の個体を淘汰）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation()</span></code>（<code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>の末尾1個体、すなわち最下位フロントで寄与度最小の個体を淘汰）</p></td>
 <td><p>L4〜6</p></td>
 </tr>
 <tr class="row-even"><td><p>評価戦略</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>（逐次評価、<code class="docutils literal notranslate"><span class="pre">max_workers=1</span></code>、<code class="docutils literal notranslate"><span class="pre">max_pending=1</span></code>相当）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Serial</span></code>（逐次評価、<code class="docutils literal notranslate"><span class="pre">max_workers=1</span></code>、<code class="docutils literal notranslate"><span class="pre">max_pending=1</span></code>相当）</p></td>
 <td><p>L2, L6-7（世代内の評価）</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>は1ステップに1候補を要求します。以下の忠実な構成例は逐次評価を行い、非同期評価は別の拡張として説明します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">HypervolumeComparator</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">SerialEvaluator</span><span class="p">,</span>
-    <span class="n">SteadyStateStrategy</span><span class="p">,</span>
+<p><code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>は1ステップに1候補を要求します。以下の忠実な構成例は逐次評価を行い、非同期評価は別の拡張として説明します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">benchmarks</span><span class="o">.</span><span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">SBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Polynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Tournament</span><span class="p">(</span><span class="n">tournament_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<span class="n">evaluator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Serial</span><span class="p">()</span>
 
-
-<span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverSBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
-    <span class="n">MutationPolynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
-    <span class="n">TournamentSelection</span><span class="p">(</span><span class="n">tournament_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
-<span class="p">)</span>
-<span class="n">evaluator</span> <span class="o">=</span> <span class="n">SerialEvaluator</span><span class="p">()</span>
-
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">SteadyStateStrategy</span><span class="p">(),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">SteadyState</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">evaluator</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1112,16 +1139,16 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_</span><span class="p">,</span> <span class="n">pareto_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">comparator=HypervolumeComparator()</span></code>の指定は省略できません。 NSGA-IIでは<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>が<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。</p>
-<p><strong>非同期拡張</strong>：評価時間が異なる場合は、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>を<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>（例：<code class="docutils literal notranslate"><span class="pre">max_workers=2</span></code>、<code class="docutils literal notranslate"><span class="pre">max_pending=2</span></code>）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。同じシードでも完了順によって結果が変わるため、固定シードでの再現性が必要な場合は逐次構成を使ってください。現在のランタイムは非同期結果の適用順序とまとまりを記録・再生しません。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncEvaluator</span>
+<p><code class="docutils literal notranslate"><span class="pre">comparator=sl.comparator.Hypervolume()</span></code>の指定は省略できません。 NSGA-IIでは<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>が<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>のときの既定値なので同じ呼び出しを省略できましたが、SPEA2やNSGA-IIIと同様、SMS-EMOAでも明示的なcomparatorの設定が必要になります。</p>
+<p><strong>非同期拡張</strong>：評価時間が異なる場合は、<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>を<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>（例：<code class="docutils literal notranslate"><span class="pre">max_workers=2</span></code>、<code class="docutils literal notranslate"><span class="pre">max_pending=2</span></code>）と組み合わせられます。ただし、これは上の逐次構成とは評価順序が異なる拡張です。同じシードでも完了順によって結果が変わるため、固定シードでの再現性が必要な場合は逐次構成を使ってください。現在のランタイムは非同期結果の適用順序とまとまりを記録・再生しません。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">async_evaluator</span> <span class="o">=</span> <span class="n">AsyncEvaluator</span><span class="p">(</span><span class="n">SerialEvaluator</span><span class="p">(),</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_pending</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">async_evaluator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Async</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Serial</span><span class="p">(),</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_pending</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="n">async_opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">SteadyStateStrategy</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">SteadyState</span><span class="p">(),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">async_opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">async_evaluator</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1131,7 +1158,7 @@ window.runMermaid = runMermaid;</script>
 </section>
 <section id="id5">
 <h2>原法との差分<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>原法のSMS-EMOAは一度に1個体を評価する定常状態手続きを使います。この設計により、最下位フロントのハイパーボリューム計算は最大でも<span class="math notranslate nohighlight">\(\mu+1\)</span>個に制限されます。上の構成も<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>で一度に1個体を生成します。代わりに<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>が世代ごとに複数個体を生成すると、<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>は全フロントにわたるハイパーボリューム寄与を順位付けするため、最下位フロントだけを対象とする原法の手続きには従わなくなります。原法は親選択を指定していないため、例では比較を行わない<code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=1)</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>は論文に記載されたSMS-EMOAのdp変種も実装しておらず、基本的なハイパーボリューム寄与だけを提供します。</p>
+<p>原法のSMS-EMOAは一度に1個体を評価する定常状態手続きを使います。この設計により、最下位フロントのハイパーボリューム計算は最大でも<span class="math notranslate nohighlight">\(\mu+1\)</span>個に制限されます。上の構成も<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>で一度に1個体を生成します。代わりに<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>が世代ごとに複数個体を生成すると、<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>は全フロントにわたるハイパーボリューム寄与を順位付けするため、最下位フロントだけを対象とする原法の手続きには従わなくなります。原法は親選択を指定していないため、例では比較を行わない<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament(tournament_size=1)</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>は論文に記載されたSMS-EMOAのdp変種も実装しておらず、基本的なハイパーボリューム寄与だけを提供します。</p>
 </section>
 <section id="id6">
 <h2>パラメータと変種<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
@@ -1139,24 +1166,24 @@ window.runMermaid = runMermaid;</script>
 <h3>計算量<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
 <p>超体積計算自体は、点数について多項式だが目的数について指数的な計算量を持ちます。 saealibの<code class="docutils literal notranslate"><span class="pre">hypervolume</span></code>（再帰的スライシング）は<span class="math notranslate nohighlight">\(O(n^{m-1} n \log n)\)</span>（<span class="math notranslate nohighlight">\(n\)</span>は点数、<span class="math notranslate nohighlight">\(m\)</span>は目的数）です。</p>
 <p>排他的寄与度は1点抜きでサイズ<span class="math notranslate nohighlight">\(k\)</span>のフロントに対し<span class="math notranslate nohighlight">\(k\)</span>回のHV計算を要するため、フロント1つ分の計算は<span class="math notranslate nohighlight">\(O(k^{m} \log k)\)</span>になります。 論文の削減手順は最下位フロント（サイズ高々<span class="math notranslate nohighlight">\(\mu+1\)</span>）だけにこれを適用するため、1世代あたり<span class="math notranslate nohighlight">\(O(\mu^{m} \log \mu)\)</span>に収まります<span class="bibtex-citation" id="id8">[<a class="reference internal" href="../references.html#id26" title="Nicola Beume, Boris Naujoks, and Michael Emmerich. Sms-emoa: multiobjective selection based on dominated hypervolume. European Journal of Operational Research, 181(3):1653–1669, 2007. doi:10.1016/j.ejor.2006.08.008.">5</a>]</span>。</p>
-<p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>は全フロントに対して寄与度を計算する一般化を行いますが、フロントサイズの総和は<span class="math notranslate nohighlight">\(\mu+1\)</span>を超えないため、漸近的な上界は<span class="math notranslate nohighlight">\(O(\mu^{m} \log \mu)\)</span>のまま変わりません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>は全フロントに対して寄与度を計算する一般化を行いますが、フロントサイズの総和は<span class="math notranslate nohighlight">\(\mu+1\)</span>を超えないため、漸近的な上界は<span class="math notranslate nohighlight">\(O(\mu^{m} \log \mu)\)</span>のまま変わりません。</p>
 <p><strong>代替のreduce手続き（&quot;SMS-EMOA dp&quot;）</strong>：論文は、超体積寄与度の代わりに支配点数<span class="math notranslate nohighlight">\(d(s, P(t))\)</span>を使う高速な変種も提案しています。</p>
-<p><strong>参照点の扱い</strong>：<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator(reference_point=...)</span></code>では固定値を指定できます。<code class="docutils literal notranslate"><span class="pre">None</span></code>の場合は、論文の定義どおり各目的の最悪値に1.0を加えて、各世代の各フロントの参照点を計算します。2目的の場合は、参照点を計算せずに両端の境界解を残す論文の扱いに従います。</p>
-<p><strong>支配述語の差し替え</strong>：<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator(reference_point=...,</span> <span class="pre">dominator=...)</span></code>で、既定の<code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code>以外の<a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>を注入できます。非劣ソートの結果が変わるため、フロント分割と寄与度計算の対象となる個体群もこの支配述語に依存します。</p>
+<p><strong>参照点の扱い</strong>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume(reference_point=...)</span></code>では固定値を指定できます。<code class="docutils literal notranslate"><span class="pre">None</span></code>の場合は、論文の定義どおり各目的の最悪値に1.0を加えて、各世代の各フロントの参照点を計算します。2目的の場合は、参照点を計算せずに両端の境界解を残す論文の扱いに従います。</p>
+<p><strong>支配述語の差し替え</strong>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume(reference_point=...,</span> <span class="pre">dominator=...)</span></code>で、既定の<code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Pareto</span></code>以外の<a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>を注入できます。非劣ソートの結果が変わるため、フロント分割と寄与度計算の対象となる個体群もこの支配述語に依存します。</p>
 </section>
 </section>
 <section id="id9">
 <h2>関連<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">文献リファレンス</span></a>：出典の完全な書誌情報</p></li>
-<li><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>の詳しい仕様、個体群相対的なComparatorの扱い</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>: <code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code>を含む交叉演算子の一覧</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code>を含む突然変異演算子の一覧</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/parent_selection.html"><span class="std std-doc">ParentSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>の詳しい使い方</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>の詳しい使い方</p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>：独自Strategyの実装方法、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>引数</p></li>
+<li><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>の詳しい仕様、個体群相対的なComparatorの扱い</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>を含む交叉演算子の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>を含む突然変異演算子の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code>の詳しい使い方</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/survivor_selection.html"><span class="std std-doc">sl.survivor_selection.SurvivorSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code>の詳しい使い方</p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>：独自Strategyの実装方法、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>引数</p></li>
 <li><p><a class="reference internal" href="../concepts/problem_and_ranking/nondominated_sorting.html"><span class="std std-doc">NonDominatedSorting</span></a>：非劣ソートの実装詳細</p></li>
-<li><p><a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>：<code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数で差し替えられる支配述語の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>：<code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数で差し替えられる支配述語の一覧</p></li>
 </ul>
 </section>
 </section>
@@ -1181,11 +1208,11 @@ window.runMermaid = runMermaid;</script>
       </div>
     </a>
     <a class="right-next"
-       href="../references.html"
+       href="../migration.html"
        title="次ページ">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">次へ</p>
-        <p class="prev-next-title">参照</p>
+        <p class="prev-next-title">移行ガイド</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

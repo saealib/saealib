@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Transforming values &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Transforming values &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -598,11 +636,11 @@ Everything outside the component stays in the units of the problem: the archive,
 <h2>Defaults<a class="headerlink" href="#defaults" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Variables are scaled so that the bounds become 0 and 1, for every surrogate, nearest-neighbor training set, and acquisition function.</p></li>
-<li><p>Objectives are scaled for <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code> (by their range) and <code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code> (to mean 0 and standard deviation 1). Other components read them as they are.</p></li>
+<li><p>Objectives are scaled for <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code> (by their range) and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code> (to mean 0 and standard deviation 1). Other components read them as they are.</p></li>
 <li><p>Rows encoded by a <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code> and variables that have no bounds are left as they are.</p></li>
 </ul>
 <p>A length or distance you give a component counts in the transformed units.
-<code class="docutils literal notranslate"><span class="pre">GaussianKernel(length_scale=0.2)</span></code> is a fifth of the box, and so is <code class="docutils literal notranslate"><span class="pre">delta=0.2</span></code> of <code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian(length_scale=0.2)</span></code> is a fifth of the box, and so is <code class="docutils literal notranslate"><span class="pre">delta=0.2</span></code> of <code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code> lists the transforms in effect and where each comes from, under the code <code class="docutils literal notranslate"><span class="pre">transform_selected</span></code>.</p>
 </section>
 <section id="changing-them">
@@ -611,17 +649,9 @@ Everything outside the component stays in the units of the problem: the archive,
 On an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> it counts for the whole run; on a component it counts for that component and everything below it.
 The nearest setting wins, separately for <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">f</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">BoundsScaling</span><span class="p">,</span>
-    <span class="n">GlobalSurrogateManager</span><span class="p">,</span>
-    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
-    <span class="n">LogTransform</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">3.0</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -629,14 +659,14 @@ The nearest setting wins, separately for <code class="docutils literal notransla
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">1e-5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">surrogate</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">surrogate</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">()</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span>
-        <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span>
+        <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
     <span class="p">),</span>
 <span class="p">)</span>
-<span class="n">optimizer</span><span class="o">.</span><span class="n">with_transform</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="n">LogTransform</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">BoundsScaling</span><span class="p">()])</span>
+<span class="n">optimizer</span><span class="o">.</span><span class="n">with_transform</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">transform</span><span class="o">.</span><span class="n">Log</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">sl</span><span class="o">.</span><span class="n">transform</span><span class="o">.</span><span class="n">BoundsScaling</span><span class="p">()])</span>
 <span class="n">surrogate</span><span class="o">.</span><span class="n">with_transform</span><span class="p">(</span><span class="n">f</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -647,34 +677,34 @@ The nearest setting wins, separately for <code class="docutils literal notransla
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">x=BoundsScaling()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">x=sl.transform.BoundsScaling()</span></code></p></td>
 <td><p>The bounds become 0 and 1 (the default)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">x=LogTransform(columns=[0])</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">x=sl.transform.Log(columns=[0])</span></code></p></td>
 <td><p>Column 0 becomes its base-10 logarithm, so one unit is a factor of ten</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">x=[LogTransform(columns=[0]),</span> <span class="pre">BoundsScaling()]</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">x=[sl.transform.Log(columns=[0]),</span> <span class="pre">sl.transform.BoundsScaling()]</span></code></p></td>
 <td><p>First the logarithm, then the bounds of the logarithm become 0 and 1</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">x=None</span></code></p></td>
 <td><p>The units of the problem</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">f=RangeScaling()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">f=sl.transform.RangeScaling()</span></code></p></td>
 <td><p>The smallest and largest evaluated value become 0 and 1</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f=StandardScaling()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">f=sl.transform.StandardScaling()</span></code></p></td>
 <td><p>Mean 0 and standard deviation 1 over the evaluated rows</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>Steps run in order, and each one measures what the earlier steps left, including the bounds.
-<code class="docutils literal notranslate"><span class="pre">RangeScaling</span></code> and <code class="docutils literal notranslate"><span class="pre">StandardScaling</span></code> measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
+<code class="docutils literal notranslate"><span class="pre">sl.transform.RangeScaling</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.transform.StandardScaling</span></code> measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
 Each call of a surrogate manager measures them once, and when the archive has no such row these steps are not applied.
-Each nested <code class="docutils literal notranslate"><span class="pre">RowSelector</span></code> computes its distances and objective values with its own <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">f</span></code> transforms, so an outer selector and an inner selector can use different steps and an inner selector can read untransformed objectives with <code class="docutils literal notranslate"><span class="pre">f=None</span></code>.</p>
+Each nested <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.RowSelector</span></code> computes its distances and objective values with its own <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">f</span></code> transforms, so an outer selector and an inner selector can use different steps and an inner selector can read untransformed objectives with <code class="docutils literal notranslate"><span class="pre">f=None</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">columns</span></code> counts from 0. For <code class="docutils literal notranslate"><span class="pre">f</span></code>, a setting on the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> or on a component above names the objectives of the problem.
-In a manager that uses <code class="docutils literal notranslate"><span class="pre">training_set</span></code>, constraint values, labels, ranks, and win rates are not transformed. A surrogate that learns one objective, as in <code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>, takes the part of the transform that concerns it; a setting on that child surrogate itself names its own columns, so its only objective is column 0.
-In a manager that uses <code class="docutils literal notranslate"><span class="pre">targets</span></code>, <code class="docutils literal notranslate"><span class="pre">columns</span></code> always names objectives of the problem, also on a surrogate or on a child of <code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">with_transform(f=StandardScaling(columns=(0,)))</span></code> scales objective 0 even when <code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>. On a child, the same column number names objective 0, not the child’s own column 0. A transform on such a manager without <code class="docutils literal notranslate"><span class="pre">columns</span></code>, including the model’s default, applies to every learned target column, including <code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>. A <code class="docutils literal notranslate"><span class="pre">RowSelector</span></code> reads its objective values through its <code class="docutils literal notranslate"><span class="pre">f</span></code> setting, so <code class="docutils literal notranslate"><span class="pre">with_transform(f=...)</span></code> on a row selector (or above it) applies to <code class="docutils literal notranslate"><span class="pre">data.f</span></code>.
+In a manager that uses <code class="docutils literal notranslate"><span class="pre">training_set</span></code>, constraint values, labels, ranks, and win rates are not transformed. A surrogate that learns one objective, as in <code class="docutils literal notranslate"><span class="pre">sl.surrogate.PerObjective</span></code>, takes the part of the transform that concerns it; a setting on that child surrogate itself names its own columns, so its only objective is column 0.
+In a manager that uses <code class="docutils literal notranslate"><span class="pre">targets</span></code>, <code class="docutils literal notranslate"><span class="pre">columns</span></code> always names objectives of the problem, also on a surrogate or on a child of <code class="docutils literal notranslate"><span class="pre">sl.surrogate.PerObjective</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">with_transform(f=sl.transform.StandardScaling(columns=(0,)))</span></code> scales objective 0 even when <code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>. On a child, the same column number names objective 0, not the child’s own column 0. A transform on such a manager without <code class="docutils literal notranslate"><span class="pre">columns</span></code>, including the model’s default, applies to every learned target column, including <code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>. A <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.RowSelector</span></code> reads its objective values through its <code class="docutils literal notranslate"><span class="pre">f</span></code> setting, so <code class="docutils literal notranslate"><span class="pre">with_transform(f=...)</span></code> on a row selector (or above it) applies to <code class="docutils literal notranslate"><span class="pre">data.f</span></code>.
 <code class="docutils literal notranslate"><span class="pre">minimize</span></code> and <code class="docutils literal notranslate"><span class="pre">maximize</span></code> take the same setting as <code class="docutils literal notranslate"><span class="pre">transform={&quot;x&quot;:</span> <span class="pre">None}</span></code>, and a component spec takes it under the key <code class="docutils literal notranslate"><span class="pre">transform</span></code>.</p>
 <p>A setting is part of the configuration, so a run does not accept a new one.
 To change it, replace the component with one that has the new setting.
@@ -685,33 +715,33 @@ A component called outside a run reads the values as given.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">f</span></code> takes only steps that subtract and divide, because a predicted mean and standard deviation cannot be changed back exactly through another function. Return the logarithm of an objective from <code class="docutils literal notranslate"><span class="pre">func</span></code> instead.</p></li>
 <li><p>Before the first evaluation, each step for <code class="docutils literal notranslate"><span class="pre">x</span></code> is tried at 33 evenly spaced values between the bounds of each variable. A step that has no finite value there, such as a logarithm of 0 at a bound, or that is not strictly increasing or decreasing is refused. A gap between these values is found only when a component reads such a value, and stops the run.</p></li>
-<li><p>Every prediction channel that holds objectives is changed back. A channel that states no <code class="docutils literal notranslate"><span class="pre">kind</span></code> counts as objectives, unless a <code class="docutils literal notranslate"><span class="pre">predicts</span></code> mapping of the manager around the surrogate names another kind for that channel. The <code class="docutils literal notranslate"><span class="pre">objective</span></code> channel stays objectives. For several objectives, <code class="docutils literal notranslate"><span class="pre">samples</span></code> need exactly one axis, besides the first, as long as the number of objectives. <code class="docutils literal notranslate"><span class="pre">covariance</span></code> cannot be rescaled. The error names the component to call <code class="docutils literal notranslate"><span class="pre">with_transform(f=None)</span></code> on.</p></li>
+<li><p>Every <a class="reference internal" href="../../glossary.html#term-predicted-quantity"><span class="xref std std-term">prediction quantity</span></a> that holds objectives is changed back. A quantity that states no <code class="docutils literal notranslate"><span class="pre">kind</span></code> counts as objectives, unless a <code class="docutils literal notranslate"><span class="pre">predicts</span></code> mapping of the manager around the surrogate names another kind for that quantity. The <code class="docutils literal notranslate"><span class="pre">objective</span></code> quantity stays objectives. For several objectives, <code class="docutils literal notranslate"><span class="pre">samples</span></code> need exactly one axis, besides the first, as long as the number of objectives. <code class="docutils literal notranslate"><span class="pre">covariance</span></code> cannot be rescaled. The error names the component to call <code class="docutils literal notranslate"><span class="pre">with_transform(f=None)</span></code> on.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">with_transform</span></code> changes what components read, not where candidates are generated. Sampling, crossover, and mutation still work in the units of the problem.</p></li>
-<li><p>Comparators are not affected. <code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code> and <code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code> use the objectives as <code class="docutils literal notranslate"><span class="pre">func</span></code> returns them.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ExpectedImprovement(xi=...)</span></code> is in the units of the objective unless the acquisition function has a step for <code class="docutils literal notranslate"><span class="pre">f</span></code>.</p></li>
+<li><p>Comparators are not affected. <code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.comparator.WeightedSum</span></code> use the objectives as <code class="docutils literal notranslate"><span class="pre">func</span></code> returns them.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement(xi=...)</span></code> is in the units of the objective unless the acquisition function has a step for <code class="docutils literal notranslate"><span class="pre">f</span></code>.</p></li>
 </ul>
 </section>
 <section id="writing-your-own-step">
 <h2>Writing your own step<a class="headerlink" href="#writing-your-own-step" title="Link to this heading">#</a></h2>
 <p>A component contains no code for transforms. A class may state the default of its instances in one line:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBFSurrogate</span><span class="p">,</span> <span class="n">RangeScaling</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ScaledRBF</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">):</span>
-    <span class="n">default_transform</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">RangeScaling</span><span class="p">()}</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ScaledRBF</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">):</span>
+    <span class="n">default_transform</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">transform</span><span class="o">.</span><span class="n">RangeScaling</span><span class="p">()}</span>
 </pre></div>
 </div>
-<p>Subclass <code class="docutils literal notranslate"><span class="pre">Transform</span></code> for a function of one value, and <code class="docutils literal notranslate"><span class="pre">Scaling</span></code> for a shift and a width:</p>
+<p>Subclass <code class="docutils literal notranslate"><span class="pre">sl.transform.Transform</span></code> for a function of one value, and <code class="docutils literal notranslate"><span class="pre">sl.transform.Scaling</span></code> for a shift and a width:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.transforms</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scaling</span><span class="p">,</span> <span class="n">Transform</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">SquareRoot</span><span class="p">(</span><span class="n">Transform</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SquareRoot</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">transform</span><span class="o">.</span><span class="n">Transform</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MedianScaling</span><span class="p">(</span><span class="n">Scaling</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MedianScaling</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">transform</span><span class="o">.</span><span class="n">Scaling</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">bounds</span><span class="p">):</span>
         <span class="n">shift</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">shift</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span> <span class="o">-</span> <span class="n">shift</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
@@ -726,12 +756,12 @@ With a <code class="docutils literal notranslate"><span class="pre">feature_enco
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer.with_transform" title="saealib.Optimizer.with_transform"><code class="xref py py-meth docutils literal notranslate"><span class="pre">saealib.Optimizer.with_transform()</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.BoundsScaling.html#saealib.BoundsScaling" title="saealib.BoundsScaling"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BoundsScaling</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RangeScaling.html#saealib.RangeScaling" title="saealib.RangeScaling"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RangeScaling</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.StandardScaling.html#saealib.StandardScaling" title="saealib.StandardScaling"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.StandardScaling</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LogTransform.html#saealib.LogTransform" title="saealib.LogTransform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LogTransform</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.transforms.Transform.html#saealib.transforms.Transform" title="saealib.transforms.Transform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.transforms.Transform</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.transforms.Scaling.html#saealib.transforms.Scaling" title="saealib.transforms.Scaling"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.transforms.Scaling</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.transform.BoundsScaling</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.transform.RangeScaling</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.transform.StandardScaling</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.transform.Log.html#saealib.transform.Log" title="saealib.transform.Log"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.transform.Log</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.transform.Transform</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.transform.Scaling</span></code></p></li>
 </ul>
 </section>
 </section>

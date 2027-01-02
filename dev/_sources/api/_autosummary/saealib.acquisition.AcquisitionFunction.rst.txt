@@ -1,0 +1,63 @@
+﻿saealib.acquisition.AcquisitionFunction
+=======================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: AcquisitionFunction
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~AcquisitionFunction.__init__
+   ~AcquisitionFunction.branch
+   ~AcquisitionFunction.check_problem
+   ~AcquisitionFunction.evaluate
+   ~AcquisitionFunction.prepare
+   ~AcquisitionFunction.set_params
+   ~AcquisitionFunction.solve
+   ~AcquisitionFunction.take
+   ~AcquisitionFunction.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.__init__
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.branch
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.check_problem
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.evaluate
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.prepare
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.set_params
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.solve
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.take
+
+
+.. automethod:: saealib.acquisition.AcquisitionFunction.with_transform
+
+
+

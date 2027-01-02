@@ -1,0 +1,59 @@
+﻿saealib.problem.ViolationAggregator
+===================================
+
+.. currentmodule:: saealib.problem
+
+.. autoclass:: ViolationAggregator
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ViolationAggregator.__init__
+   ~ViolationAggregator.aggregate
+   ~ViolationAggregator.branch
+   ~ViolationAggregator.check_problem
+   ~ViolationAggregator.set_params
+   ~ViolationAggregator.solve
+   ~ViolationAggregator.take
+   ~ViolationAggregator.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.problem.ViolationAggregator.__init__
+
+
+.. automethod:: saealib.problem.ViolationAggregator.aggregate
+
+
+.. automethod:: saealib.problem.ViolationAggregator.branch
+
+
+.. automethod:: saealib.problem.ViolationAggregator.check_problem
+
+
+.. automethod:: saealib.problem.ViolationAggregator.set_params
+
+
+.. automethod:: saealib.problem.ViolationAggregator.solve
+
+
+.. automethod:: saealib.problem.ViolationAggregator.take
+
+
+.. automethod:: saealib.problem.ViolationAggregator.with_transform
+
+
+

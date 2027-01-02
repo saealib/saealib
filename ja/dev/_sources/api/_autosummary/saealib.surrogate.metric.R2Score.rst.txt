@@ -1,0 +1,35 @@
+﻿saealib.surrogate.metric.R2Score
+================================
+
+.. currentmodule:: saealib.surrogate.metric
+
+.. autoclass:: R2Score
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~R2Score.__init__
+   ~R2Score.compute
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.metric.R2Score.__init__
+
+
+.. automethod:: saealib.surrogate.metric.R2Score.compute
+
+
+

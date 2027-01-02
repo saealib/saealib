@@ -1,0 +1,75 @@
+﻿saealib.crossover.Pymoo
+=======================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: Pymoo
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Pymoo.__init__
+   ~Pymoo.branch
+   ~Pymoo.check_problem
+   ~Pymoo.crossover
+   ~Pymoo.crossover_batch
+   ~Pymoo.post_crossover
+   ~Pymoo.post_crossover_batch
+   ~Pymoo.set_params
+   ~Pymoo.solve
+   ~Pymoo.take
+   ~Pymoo.with_post
+   ~Pymoo.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.Pymoo.__init__
+
+
+.. automethod:: saealib.crossover.Pymoo.branch
+
+
+.. automethod:: saealib.crossover.Pymoo.check_problem
+
+
+.. automethod:: saealib.crossover.Pymoo.crossover
+
+
+.. automethod:: saealib.crossover.Pymoo.crossover_batch
+
+
+.. automethod:: saealib.crossover.Pymoo.post_crossover
+
+
+.. automethod:: saealib.crossover.Pymoo.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.Pymoo.set_params
+
+
+.. automethod:: saealib.crossover.Pymoo.solve
+
+
+.. automethod:: saealib.crossover.Pymoo.take
+
+
+.. automethod:: saealib.crossover.Pymoo.with_post
+
+
+.. automethod:: saealib.crossover.Pymoo.with_transform
+
+
+

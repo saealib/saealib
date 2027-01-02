@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,41 +630,40 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="acquisitionfunction">
 <h1>AcquisitionFunction<a class="headerlink" href="#acquisitionfunction" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>サロゲート支援戦略は<a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>の予測を渡し、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>で候補をスコア化します。
-<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>は候補、予測、アーカイブ、準備済みデータを受け取り、その判断のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>サロゲート支援戦略は<a class="reference internal" href="surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>の予測を渡し、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>で候補をスコア化します。
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>は候補、予測、アーカイブ、準備済みデータを受け取り、その判断のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。</p>
 <section id="id1">
 <h2>AcquisitionFunctionの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>が実装するメソッドは<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None)</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate(candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...)</span> <span class="pre">-&gt;</span> <span class="pre">AcquisitionResult</span></code>です。
+<p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>が実装するメソッドは<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None)</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate(candidates_x,</span> <span class="pre">prediction,</span> <span class="pre">archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">prepared=...)</span> <span class="pre">-&gt;</span> <span class="pre">AcquisitionResult</span></code>です。
 その判断のカウンター（step、評価回数、決定回数、世代）は<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。
-呼び出し時に渡した<code class="docutils literal notranslate"><span class="pre">rng</span></code>は常に使われます。省略すると、<code class="docutils literal notranslate"><span class="pre">prepare</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>は実行がそのコンポーネントに束縛した生成器を使います。どの実行にも束縛されていない場合、<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。
-<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>と<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>はコンストラクタでも<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。これが使われるのは、乱数を引くメソッドを<code class="docutils literal notranslate"><span class="pre">rng</span></code>なしで直接呼んだときだけです。該当するメソッドは、<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>では<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>、<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>では<code class="docutils literal notranslate"><span class="pre">score</span></code>です。実行内でも同じなので、独自のコンポーネントからこれらを直接呼ぶときは<code class="docutils literal notranslate"><span class="pre">rng</span></code>を渡してください。
-点ごとの基準には、便利な基底クラス<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>がこの処理を2つのメソッドに分けます。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
+呼び出し時に渡した<code class="docutils literal notranslate"><span class="pre">rng</span></code>は常に使われます。省略すると、<code class="docutils literal notranslate"><span class="pre">prepare</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>は実行がそのコンポーネントに束縛した生成器を使います。どの実行にも束縛されていない場合、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code>は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code>はコンストラクタでも<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。これが使われるのは、乱数を引くメソッドを<code class="docutils literal notranslate"><span class="pre">rng</span></code>なしで直接呼んだときだけです。該当するメソッドは、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code>では<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code>では<code class="docutils literal notranslate"><span class="pre">score</span></code>です。実行内でも同じなので、独自のコンポーネントからこれらを直接呼ぶときは<code class="docutils literal notranslate"><span class="pre">rng</span></code>を渡してください。
+点ごとの基準には、便利な基底クラス<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code>がこの処理を2つのメソッドに分けます。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">compute_reference(archive,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">Any</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code>で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
 参照値を使わない獲得関数は<code class="docutils literal notranslate"><span class="pre">None</span></code>を返してよいです。
 目的値から参照値を求める組み込み獲得関数は、境界内にあり目的値がすべて有限の行だけを使います。そのような行が残らない場合は、境界内に有限の目的値を持つ行がないと示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。無限大の予測は目的値の採点では利用できない値のままです。
-<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code>、<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">SMSEGOAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">BatchExpectedImprovement</span></code>の自動の参照値は、境界内にあり、目的値がすべて有限で、問題の制約定義のもとで厳密に実行可能な行だけから取ります。実行可能性は制約定義とアーカイブの<code class="docutils literal notranslate"><span class="pre">g</span></code>だけで決め、比較器の探索時の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>や集約値<code class="docutils literal notranslate"><span class="pre">cv</span></code>では決めません。問題が未束縛でアーカイブに制約列<code class="docutils literal notranslate"><span class="pre">g</span></code>がある場合、または制約付きの問題が束縛されているがアーカイブに<code class="docutils literal notranslate"><span class="pre">g</span></code>がない場合は判定できないため、呼び出しは拒否せずに境界内の有限な全行を使い、実行不可能な行を使った可能性があることと、獲得関数をコンポーネントの属性として保持するか<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">standalone(acquisition,</span> <span class="pre">problem=problem):</span></code>で問題を束縛する方法、または<code class="docutils literal notranslate"><span class="pre">g</span></code>を持つアーカイブを使う方法を<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で通知します。コンポーネントの属性として保持した獲得関数はそのコンポーネントとともに束縛され、警告を出さずに実行可能な行を使います。<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>の中で都度作成した獲得関数は未束縛なので、境界内の有限な全行を使い、同じ警告を出します。実行可能な行がない場合、これらの獲得関数は有限な予測に1、非有限な予測に0を付けます。そのため実行可能確率との積を取ると確率だけが残ります。<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>と<code class="docutils literal notranslate"><span class="pre">SMSEGOAcquisition</span></code>の自動のハイパーボリューム参照点は境界内の有限な全行から決め、Pareto frontだけを実行可能な行から取ります。<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code>の固定<code class="docutils literal notranslate"><span class="pre">reference=</span></code>は実行可能な行がない場合も含め常に優先され、警告を出しません。利用者が渡した<code class="docutils literal notranslate"><span class="pre">reference_point</span></code>はそのまま使います。<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine</span></code>では同点に同じ順位を与えるので、候補の並び順が合成点数に混ざりません。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">score(prediction,</span> <span class="pre">reference,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>で、<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>と参照値からスコアを計算します。
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.SMSEGO</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.BatchExpectedImprovement</span></code>の自動の参照値は、境界内にあり、目的値がすべて有限で、問題の制約定義のもとで厳密に実行可能な行だけから取ります。実行可能性は制約定義とアーカイブの<code class="docutils literal notranslate"><span class="pre">g</span></code>だけで決め、比較器の探索時の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>や集約値<code class="docutils literal notranslate"><span class="pre">cv</span></code>では決めません。問題が未束縛でアーカイブに制約列<code class="docutils literal notranslate"><span class="pre">g</span></code>がある場合、または制約付きの問題が束縛されているがアーカイブに<code class="docutils literal notranslate"><span class="pre">g</span></code>がない場合は判定できないため、呼び出しは拒否せずに境界内の有限な全行を使い、実行不可能な行を使った可能性があることと、獲得関数をコンポーネントの属性として保持するか<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">standalone(acquisition,</span> <span class="pre">problem=problem):</span></code>で問題を束縛する方法、または<code class="docutils literal notranslate"><span class="pre">g</span></code>を持つアーカイブを使う方法を<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で通知します。コンポーネントの属性として保持した獲得関数はそのコンポーネントとともに束縛され、警告を出さずに実行可能な行を使います。<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>の中で都度作成した獲得関数は未束縛なので、境界内の有限な全行を使い、同じ警告を出します。実行可能な行がない場合、これらの獲得関数は有限な予測に1、非有限な予測に0を付けます。そのため実行可能確率との積を取ると確率だけが残ります。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.acquisition.SMSEGO</span></code>の自動のハイパーボリューム参照点は境界内の有限な全行から決め、Pareto frontだけを実行可能な行から取ります。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code>の固定<code class="docutils literal notranslate"><span class="pre">reference=</span></code>は実行可能な行がない場合も含め常に優先され、警告を出しません。利用者が渡した<code class="docutils literal notranslate"><span class="pre">reference_point</span></code>はそのまま使います。<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine</span></code>では同点に同じ順位を与えるので、候補の並び順が合成点数に混ざりません。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">score(prediction,</span> <span class="pre">reference,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code>で、<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。</p>
-<p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>はカウンターを引数で受け取りません。コンポーネントは<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>は省略可能な<code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>を<code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code>から決めるため、<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None)</span></code>を直接オーバーライドします。その戻り値は<code class="docutils literal notranslate"><span class="pre">reference</span></code>として<code class="docutils literal notranslate"><span class="pre">score()</span></code>にそのまま渡されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>はカウンターを引数で受け取りません。コンポーネントは<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code>は省略可能な<code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>を<code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code>から決めるため、<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None)</span></code>を直接オーバーライドします。その戻り値は<code class="docutils literal notranslate"><span class="pre">reference</span></code>として<code class="docutils literal notranslate"><span class="pre">score()</span></code>にそのまま渡されます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>か<code class="docutils literal notranslate"><span class="pre">score()</span></code>を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">accepts</span></code>：採点で読める予測の種類のタプルです。<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>は目的値、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>は大きいほど良いラベルや順位、<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>は制約値です。予測を読まない場合は<code class="docutils literal notranslate"><span class="pre">()</span></code>にします。複数チャンネルを読む場合はチャンネル名ごとに種類を対応付けたマッピングにします。予測の種類は<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>の<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>で決まります。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">accepts</span></code>：採点で読める予測の種類のタプルです。<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>は目的値、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>は大きいほど良いラベルや順位、<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>は制約値です。予測を読まない場合は<code class="docutils literal notranslate"><span class="pre">()</span></code>にします。複数<a class="reference internal" href="../../glossary.html#term-predicted-quantity"><span class="xref std std-term">予測量</span></a>を読む場合は予測量名ごとに種類を対応付けたマッピングにします。予測の種類は<a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>の<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>で決まります。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>：採点に<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code>が必要かどうかです。</p></li>
 </ul>
-<p>読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>と実行中の変更で拒否されます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>は、2つの値を中の獲得関数から求めます。<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。</p>
-<p>省略できる<code class="docutils literal notranslate"><span class="pre">channels</span></code>は、獲得関数が読む予測チャンネルの名前のtupleで、既定は<code class="docutils literal notranslate"><span class="pre">(&quot;objective&quot;,)</span></code>です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>はどこから呼ばれても宣言チャンネルを読みます。利用者独自の<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は、渡された予測が指すチャンネルを読みます。<code class="docutils literal notranslate"><span class="pre">score()</span></code>の直接呼び出しもそのチャンネルを読みます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>の中の各部品は、担当するチャンネルを<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">score()</span></code>の中で<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">dataclasses.replace(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">select_channel()</span></code>から作った予測は新しい予測です。その<code class="docutils literal notranslate"><span class="pre">value</span></code>は新しい予測の<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>を読みます。作ったチャンネルの中身が採点中の予測と種類が違う場合は、そのチャンネルに<code class="docutils literal notranslate"><span class="pre">kind=</span></code>を指定します。</p>
+<p>読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>と実行中の変更で拒否されます。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.Composite</span></code>は、2つの値を中の獲得関数から求めます。<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を上書きしたサブクラスでは宣言が必要で、その予測量と各部品の両方で検査されます。</p>
+<p>省略できる<code class="docutils literal notranslate"><span class="pre">quantities</span></code>は、獲得関数が読む予測量の名前のtupleで、既定は<code class="docutils literal notranslate"><span class="pre">(&quot;objective&quot;,)</span></code>です。サロゲートマネージャーがその予測量を返さないと分かっている獲得関数は拒否されます。予測量の名前と中身は変わりません。ほかの予測量は名前で読めるままです。組み込みの<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>はどこから呼ばれても宣言予測量を読みます。利用者独自の<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は、渡された予測が指す予測量を読みます。<code class="docutils literal notranslate"><span class="pre">score()</span></code>の直接呼び出しもその予測量を読みます。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.Composite</span></code>の中の各部品は、担当する予測量を<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>という名前で受け取ります。別の予測量を宣言した部品は拒否されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">score()</span></code>の中で<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">dataclasses.replace(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">select_quantity()</span></code>から作った予測は新しい予測です。その<code class="docutils literal notranslate"><span class="pre">value</span></code>は新しい予測の<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>を読みます。作った予測量の中身が採点中の予測と種類が違う場合は、その予測量に<code class="docutils literal notranslate"><span class="pre">kind=</span></code>を指定します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredictionChannel</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ValueMean</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">):</span>
-    <span class="n">channels</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">,)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ValueMean</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">):</span>
+    <span class="n">quantities</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">,)</span>
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
 
-<span class="n">prediction</span> <span class="o">=</span> <span class="n">SurrogatePrediction</span><span class="p">({</span>
-    <span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">20.0</span><span class="p">]])),</span>
-    <span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]])),</span>
+<span class="n">prediction</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SurrogatePrediction</span><span class="p">({</span>
+    <span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">PredictedQuantity</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">20.0</span><span class="p">]])),</span>
+    <span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">PredictedQuantity</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]])),</span>
 <span class="p">})</span>
 <span class="n">scores</span> <span class="o">=</span> <span class="n">ValueMean</span><span class="p">()</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
     <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">prediction</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
@@ -648,67 +685,67 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code></p></td>
 <td><p>予測平均のみを使う、最も単純な獲得関数</p></td>
 <td><p>objective, score</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code></p></td>
 <td><p>期待改善量（EI）<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id9" title="Donald R. Jones, Matthias Schonlau, and William J. Welch. Efficient global optimization of expensive black-box functions. Journal of Global Optimization, 13(4):455–492, 1998. doi:10.1023/A:1008306431147.">24</a>]</span></p></td>
 <td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BatchExpectedImprovement</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.BatchExpectedImprovement</span></code></p></td>
 <td><p>バッチの多様性を考慮したqEI風選択用の同時EI</p></td>
 <td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code></p></td>
 <td><p>信頼下限（LCB）<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id44" title="Niranjan Srinivas, Andreas Krause, Sham M. Kakade, and Matthias W. Seeger. Information-theoretic regret bounds for gaussian process optimization in the bandit setting. IEEE Transactions on Information Theory, 58(5):3250–3265, 2012. doi:10.1109/TIT.2011.2182033.">25</a>]</span></p></td>
 <td><p>objective, score</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code></p></td>
 <td><p>予測の不確実性が大きいほど良い（探索寄り）</p></td>
 <td><p>3種類すべて</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code></p></td>
 <td><p>期待ハイパーボリューム改善量<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id51" title="Michael T. M. Emmerich, Kyriakos C. Giannakoglou, and Boris Naujoks. Single- and multiobjective evolutionary optimization assisted by gaussian random field metamodels. IEEE Transactions on Evolutionary Computation, 10(4):421–439, 2006. doi:10.1109/TEVC.2005.859463.">26</a>, <a class="reference internal" href="../../references.html#id52" title="Iris Hupkens, Andre H. Deutz, Kaifeng Yang, and Michael Emmerich. Faster exact algorithms for computing expected hypervolume improvement. In Evolutionary Multi-Criterion Optimization (EMO 2015), volume 9018 of LNCS, 65–79. 2015. doi:10.1007/978-3-319-15892-1_5.">27</a>, <a class="reference internal" href="../../references.html#id53" title="Samuel Daulton, Maximilian Balandat, and Eytan Bakshy. Differentiable expected hypervolume improvement for parallel multi-objective bayesian optimization. Advances in Neural Information Processing Systems, 33:9851–9864, 2020.">28</a>]</span>。多目的向け</p></td>
 <td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SMSEGOAcquisition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.SMSEGO</span></code></p></td>
 <td><p>SMS-EMOA風のハイパーボリューム指標（SMS-EGO、Ponweiser et al., 2008）。多目的向け</p></td>
 <td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code></p></td>
 <td><p>ランダムスカラー化によるParEGO<span class="bibtex-citation" id="id6">[<a class="reference internal" href="../../references.html#id48" title="Joshua Knowles. Parego: a hybrid algorithm with on-line landscape approximation for expensive multiobjective optimization problems. IEEE Transactions on Evolutionary Computation, 10(1):50–66, 2006. doi:10.1109/TEVC.2005.851274.">29</a>, <a class="reference internal" href="../../references.html#id49" title="Tinkle Chugh. Scalarizing functions in bayesian multiobjective optimization. In 2020 IEEE Congress on Evolutionary Computation (CEC), 1–8. 2020. doi:10.1109/CEC48606.2020.9185706.">30</a>]</span>。多目的向け</p></td>
 <td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code></p></td>
 <td><p>単一制約の実行可能性確率<span class="bibtex-citation" id="id7">[<a class="reference internal" href="../../references.html#id46" title="Matthias Schonlau. Computer Experiments and Global Optimization. PhD thesis, University of Waterloo, 1997.">31</a>, <a class="reference internal" href="../../references.html#id45" title="Michael A. Gelbart, Jasper Snoek, and Ryan P. Adams. Bayesian optimization with unknown constraints. In Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence (UAI). 2014.">32</a>]</span></p></td>
 <td><p>objective, constraint</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code></p></td>
 <td><p>複数制約の実行可能性確率の積<span class="bibtex-citation" id="id8">[<a class="reference internal" href="../../references.html#id45" title="Michael A. Gelbart, Jasper Snoek, and Ryan P. Adams. Bayesian optimization with unknown constraints. In Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence (UAI). 2014.">32</a>]</span></p></td>
 <td><p>objective, constraint</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.Novelty</span></code></p></td>
 <td><p>アーカイブの最近傍点までの平均距離</p></td>
 <td><p>—</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InverseDensityAcquisition</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.InverseDensity</span></code></p></td>
 <td><p>アーカイブ近傍密度の逆数</p></td>
 <td><p>—</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MaximinDistanceAcquisition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaximinDistance</span></code></p></td>
 <td><p>候補とアーカイブの多様性基準</p></td>
 <td><p>—</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
@@ -717,42 +754,22 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 </table>
 </div>
 <p>表の不確実性ベースの獲得関数は<code class="docutils literal notranslate"><span class="pre">requires_uncertainty=True</span></code>です。
-アーカイブベースの獲得関数（<code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">InverseDensityAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">MaximinDistanceAcquisition</span></code>）は予測の不確実性を必要としません。
-不確実性ベースの獲得関数を使うには、組み合わせる<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>が<code class="docutils literal notranslate"><span class="pre">std</span></code>を返す（<code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>）必要があります。
+アーカイブベースの獲得関数（<code class="docutils literal notranslate"><span class="pre">sl.acquisition.Novelty</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.InverseDensity</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaximinDistance</span></code>）は予測の不確実性を必要としません。
+不確実性ベースの獲得関数を使うには、組み合わせる<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>が<code class="docutils literal notranslate"><span class="pre">std</span></code>を返す（<code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>）必要があります。
 バッチ獲得関数には、候補の共分散など明示的な同時事後分布の表現も必要です。
-この契約の決定論的な実装例はサンプルを参照してください。組み込みSurrogateでは<code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code>だけがこれを満たします。詳細は<a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>の不確実性対応表を参照してください。</p>
-<p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>/<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>は<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>です。
+この契約の決定論的な実装例はサンプルを参照してください。組み込みSurrogateでは<code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>だけがこれを満たします。詳細は<a class="reference internal" href="surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>の不確実性対応表を参照してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code>は<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>です。
 不確実性の大きさや実行可能性確率は、目的の最大化と最小化という方向の概念を持たないためです。</p>
-<p><code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>は、制約値<code class="docutils literal notranslate"><span class="pre">g</span></code>を予測する回帰サロゲートと組み合わせて使います。分類サロゲートとは組み合わせません。<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>のラベルは実行可能な行を1とするため、小さいほど良い<code class="docutils literal notranslate"><span class="pre">g</span></code>とは向きが逆です。両部品はラベルや順位の予測（<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>）を拒否します。学習した実行可能性のラベルで行を順位付ける場合は、分類モデルと<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>を使ってください。
+<p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code>は、制約値<code class="docutils literal notranslate"><span class="pre">g</span></code>を予測する回帰サロゲートと組み合わせて使います。分類サロゲートとは組み合わせません。<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.FeasibilityClassification</span></code>のラベルは実行可能な行を1とするため、小さいほど良い<code class="docutils literal notranslate"><span class="pre">g</span></code>とは向きが逆です。両部品はラベルや順位の予測（<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>）を拒否します。学習した実行可能性のラベルで行を順位付ける場合は、分類モデルと<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code>を使ってください。
 制約付き問題に束縛されているときは、予測列ごとに対応する制約の<code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>を使います。不等式<code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>は<code class="docutils literal notranslate"><span class="pre">Phi((threshold</span> <span class="pre">-</span> <span class="pre">mu)</span> <span class="pre">/</span> <span class="pre">sigma)</span></code>、等式<code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code>は区間<code class="docutils literal notranslate"><span class="pre">[-tolerance,</span> <span class="pre">tolerance]</span></code>に入る確率、複数の区間ならその和で、列の順は制約の順に従います。束縛された問題がない場合や、その問題に制約がない場合、境界は0のままです。
 目的値の予測は制約のない問題では受け入れます。制約のある問題では、予測した目的値自体が制約されることを示す<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>または<code class="docutils literal notranslate"><span class="pre">constraint_indices</span></code>を渡さない限り拒否します。
-<code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>をオーバーライドする制約クラスは、<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>、<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>、<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>で使う場合に<code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>も定義する必要があります。詳しくは<a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>を参照してください。
-予測列が束縛された制約と一対一に対応しない場合は<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility(obj_idx=...,</span> <span class="pre">constraint_idx=...)</span></code>または<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility(constraint_indices=...)</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>を省略した<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>は、制約ごとに1列の予測か、すべての制約の実行可能区間が同じ場合のちょうど1列の予測だけを受け入れ、それ以外の列数はしきい値がすべて0のときも含めて拒否します。任意の列を読むには<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>と<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>の両方を渡します。複数の制約を1列にまとめた場合、そのうちの1つの制約を学習し忘れていても気づけません。<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>は複数制約への1列を拒否し、<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>を案内します。<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>を渡し、かつ予測が2列以上あるときは、<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>に<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>も明示する必要があります。明示した<code class="docutils literal notranslate"><span class="pre">0</span></code>は指定として扱い、<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>を省略した場合は他の箇所でも列0を意味します。保存したpresetは、省略した<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>と明示した<code class="docutils literal notranslate"><span class="pre">0</span></code>を区別したまま復元します。
-<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>の<code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>で学習データを抽出し、目的側の獲得関数（EIなど）と<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>の<code class="docutils literal notranslate"><span class="pre">product_combine</span></code>で組み合わせるのが典型的な使い方です。</p>
+<code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>をオーバーライドする制約クラスは、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.repair.Gradient</span></code>で使う場合に<code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>も定義する必要があります。詳しくは<a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>を参照してください。
+予測列が束縛された制約と一対一に対応しない場合は<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility(obj_idx=...,</span> <span class="pre">constraint_idx=...)</span></code>または<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility(constraint_indices=...)</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>を省略した<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>は、制約ごとに1列の予測か、すべての制約の実行可能区間が同じ場合のちょうど1列の予測だけを受け入れ、それ以外の列数はしきい値がすべて0のときも含めて拒否します。任意の列を読むには<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>と<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>の両方を渡します。複数の制約を1列にまとめた場合、そのうちの1つの制約を学習し忘れていても気づけません。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code>は複数制約への1列を拒否し、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>を案内します。<code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code>を渡し、かつ予測が2列以上あるときは、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>に<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>も明示する必要があります。明示した<code class="docutils literal notranslate"><span class="pre">0</span></code>は指定として扱い、<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>を省略した場合は他の箇所でも列0を意味します。保存したpresetは、省略した<code class="docutils literal notranslate"><span class="pre">obj_idx</span></code>と明示した<code class="docutils literal notranslate"><span class="pre">0</span></code>を区別したまま復元します。
+<a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>の<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code>で学習データを抽出し、目的側の獲得関数（EIなど）と<code class="docutils literal notranslate"><span class="pre">sl.acquisition.Composite</span></code>の<code class="docutils literal notranslate"><span class="pre">product_combine</span></code>で組み合わせるのが典型的な使い方です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">InequalityConstraint</span><span class="p">,</span>
-    <span class="n">MeanPrediction</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">CompositeAcquisition</span><span class="p">,</span>
-    <span class="n">ExpectedImprovement</span><span class="p">,</span>
-    <span class="n">ProductOfFeasibility</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ArchiveObjectiveSet</span><span class="p">,</span>
-    <span class="n">CompositeSurrogateManager</span><span class="p">,</span>
-    <span class="n">ConstraintObjectiveSet</span><span class="p">,</span>
-    <span class="n">GlobalSurrogateManager</span><span class="p">,</span>
-    <span class="n">PerObjectiveSurrogate</span><span class="p">,</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
-    <span class="n">product_combine</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -760,28 +777,28 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">5.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">],</span>
     <span class="n">constraints</span><span class="o">=</span><span class="p">[</span>
-        <span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">),</span>
-        <span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">),</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">),</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">),</span>
     <span class="p">],</span>
 <span class="p">)</span>
-<span class="n">gp_surrogate</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
-<span class="n">gp_g1</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
-<span class="n">gp_g2</span> <span class="o">=</span> <span class="n">SklearnGPRSurrogate</span><span class="p">()</span>
-<span class="n">ei_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">gp_surrogate</span><span class="p">,</span> <span class="n">ArchiveObjectiveSet</span><span class="p">())</span>
-<span class="n">pof_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span>
-    <span class="n">PerObjectiveSurrogate</span><span class="p">([</span><span class="n">gp_g1</span><span class="p">,</span> <span class="n">gp_g2</span><span class="p">]),</span>
-    <span class="n">ConstraintObjectiveSet</span><span class="p">(),</span>
+<span class="n">gp_surrogate</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">()</span>
+<span class="n">gp_g1</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">()</span>
+<span class="n">gp_g2</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">()</span>
+<span class="n">ei_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">gp_surrogate</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">ArchiveObjective</span><span class="p">())</span>
+<span class="n">pof_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">PerObjective</span><span class="p">([</span><span class="n">gp_g1</span><span class="p">,</span> <span class="n">gp_g2</span><span class="p">]),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">ConstraintObjective</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">surrogate</span><span class="o">=</span><span class="n">CompositeSurrogateManager</span><span class="p">(</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Composite</span><span class="p">(</span>
         <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ei_manager</span><span class="p">,</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">pof_manager</span><span class="p">}</span>
     <span class="p">),</span>
-    <span class="n">acquisition</span><span class="o">=</span><span class="n">CompositeAcquisition</span><span class="p">(</span>
-        <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">ExpectedImprovement</span><span class="p">(),</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">ProductOfFeasibility</span><span class="p">()},</span>
-        <span class="n">product_combine</span><span class="p">,</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">Composite</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">ExpectedImprovement</span><span class="p">(),</span> <span class="s2">&quot;feasibility&quot;</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">ProductOfFeasibility</span><span class="p">()},</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">product_combine</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">10</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">10</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -789,24 +806,24 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <section id="weightsdirection">
 <h2>weightsとdirectionの意味<a class="headerlink" href="#weightsdirection" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code>は各目的の重要度を表し、<code class="docutils literal notranslate"><span class="pre">direction</span></code>は目的を最大化するか（<code class="docutils literal notranslate"><span class="pre">+1</span></code>）最小化するか（<code class="docutils literal notranslate"><span class="pre">-1</span></code>）を表します。
-<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>と<code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>は、方向 × 重み × 予測平均を全目的について合計します。
-2目的とも最小化する問題で<code class="docutils literal notranslate"><span class="pre">MeanPrediction(weights=[2.0,</span> <span class="pre">1.0])</span></code>を使うと、予測が<code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">4)</span></code>の候補のスコアは<code class="docutils literal notranslate"><span class="pre">-6</span></code>、<code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">1)</span></code>の候補は<code class="docutils literal notranslate"><span class="pre">-7</span></code>となり、前者を優先します。重みがなければ後者を優先します。
-<code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>は、重み × 標準偏差を合計し、方向は使いません。</p>
-<p>重みは、有限で負でない値を目的ごとに1つ渡します。制約値のチャンネルを読む<code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>には、制約ごとに1つ渡します。
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code>は、方向 × 重み × 予測平均を全目的について合計します。
+2目的とも最小化する問題で<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction(weights=[2.0,</span> <span class="pre">1.0])</span></code>を使うと、予測が<code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">4)</span></code>の候補のスコアは<code class="docutils literal notranslate"><span class="pre">-6</span></code>、<code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">1)</span></code>の候補は<code class="docutils literal notranslate"><span class="pre">-7</span></code>となり、前者を優先します。重みがなければ後者を優先します。
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code>は、重み × 標準偏差を合計し、方向は使いません。</p>
+<p>重みは、有限で負でない値を目的ごとに1つ渡します。制約値の予測量を読む<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code>には、制約ごとに1つ渡します。
 重み<code class="docutils literal notranslate"><span class="pre">0</span></code>の目的は、予測が<code class="docutils literal notranslate"><span class="pre">nan</span></code>や無限大でも合計から除かれます。少なくとも1つは正の値にします。
 それ以外の値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。重みの数が違う場合は、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
 予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。</p>
 <p>実行の中の方向は<code class="docutils literal notranslate"><span class="pre">Problem.direction</span></code>だけが決めます。獲得関数のコンストラクタは<code class="docutils literal notranslate"><span class="pre">direction</span></code>を取りません。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は読めますが、代入はできません。
-自分で作って直接呼び出す獲得関数にはProblemがないため、<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>になり、全目的を最小化します。実行が使ったコピーは、実行が終わった後もそのProblemの方向を保ちます。直接の呼び出しで最大化する場合や、別の方向で採点する場合は、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>に<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡します。目的ごとに<code class="docutils literal notranslate"><span class="pre">+1</span></code>または<code class="docutils literal notranslate"><span class="pre">-1</span></code>を渡し、効果はその呼び出しに限られます。ラベルの採点でも、渡した値に従います。独自の<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">score</span></code>、<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>が<code class="docutils literal notranslate"><span class="pre">direction</span></code>を宣言する必要はありません。静的型検査に指摘される場合は、<code class="docutils literal notranslate"><span class="pre">prepare</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>に<code class="docutils literal notranslate"><span class="pre">direction=None</span></code>を宣言します。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>は、受け取った値を各獲得関数に渡します。ほかの獲得関数を内部に持つ独自の獲得関数は、<code class="docutils literal notranslate"><span class="pre">direction=self.direction</span></code>を渡します。</p>
-<p>予測値がラベルまたは順位の場合（<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照）、戦略が候補を採点する間の<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は全列で<code class="docutils literal notranslate"><span class="pre">+1</span></code>です。ラベルはどの問題でも大きいほど良いためです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。</p>
+自分で作って直接呼び出す獲得関数にはProblemがないため、<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>になり、全目的を最小化します。実行が使ったコピーは、実行が終わった後もそのProblemの方向を保ちます。直接の呼び出しで最大化する場合や、別の方向で採点する場合は、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>に<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡します。目的ごとに<code class="docutils literal notranslate"><span class="pre">+1</span></code>または<code class="docutils literal notranslate"><span class="pre">-1</span></code>を渡し、効果はその呼び出しに限られます。ラベルの採点でも、渡した値に従います。独自の<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">score</span></code>、<code class="docutils literal notranslate"><span class="pre">compute_reference</span></code>が<code class="docutils literal notranslate"><span class="pre">direction</span></code>を宣言する必要はありません。静的型検査に指摘される場合は、<code class="docutils literal notranslate"><span class="pre">prepare</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>に<code class="docutils literal notranslate"><span class="pre">direction=None</span></code>を宣言します。<code class="docutils literal notranslate"><span class="pre">sl.acquisition.Composite</span></code>は、受け取った値を各獲得関数に渡します。ほかの獲得関数を内部に持つ独自の獲得関数は、<code class="docutils literal notranslate"><span class="pre">direction=self.direction</span></code>を渡します。</p>
+<p>予測値がラベルまたは順位の場合（<a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>を参照）、戦略が候補を採点する間の<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は全列で<code class="docutils literal notranslate"><span class="pre">+1</span></code>です。ラベルはどの問題でも大きいほど良いためです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。</p>
 <p>これは、獲得関数を呼び出したスレッドで<code class="docutils literal notranslate"><span class="pre">score()</span></code>または<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>を読み、その値を渡します。ほかのスレッドの中で読むと問題の方向になり、呼び出しに渡された<code class="docutils literal notranslate"><span class="pre">direction</span></code>は見えません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ThreadedMean</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ThreadedMean</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;候補をいくつかに分け、複数のスレッドで採点する。&quot;&quot;&quot;</span>
 
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
@@ -825,13 +842,13 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 </section>
 <section id="id9">
 <h2>独自AcquisitionFunctionの実装方法<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
-<p>独自の点ごとのスコアリング方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>/<code class="docutils literal notranslate"><span class="pre">score()</span></code>を実装します。
+<p>独自の点ごとのスコアリング方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>/<code class="docutils literal notranslate"><span class="pre">score()</span></code>を実装します。
 アーカイブには境界の外の行が含まれることがあります。最良値は、<code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>列が<code class="docutils literal notranslate"><span class="pre">True</span></code>の行だけから求めてください。
 次の例は、予測平均が閾値を下回る候補ほど高いスコアを与える単純な獲得関数です。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ThresholdAcquisition</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ThresholdAcquisition</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization).&quot;&quot;&quot;</span>
 
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,)</span>
@@ -851,33 +868,33 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">acquisition=ThresholdAcquisition())</span></code>に渡すか、<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>でacquisitionの子を置き換えて組み込みます。</p>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>は予測チャネルごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、ERROR診断を報告します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>は予測量ごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、ERROR診断を報告します。</p>
 </div>
 </section>
 <section id="id10">
 <h2>関連コンポーネント<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>の提供元。不確実性対応表もこちらを参照する</p></li>
-<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>へ予測を提供する</p></li>
-<li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>：<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>と組み合わせる制約用データ抽出</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>：acquisitionを戦略のスコアリングフローに配置します</p></li>
+<li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>の提供元。不確実性対応表もこちらを参照する</p></li>
+<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>へ予測を提供する</p></li>
+<li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code>と組み合わせる制約用データ抽出</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>：acquisitionを戦略のスコアリング<a class="reference internal" href="../../glossary.html#term-flow"><span class="xref std std-term">フロー</span></a>に配置します</p></li>
 </ul>
 </section>
 <section id="id11">
 <h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.AcquisitionFunction.html#saealib.AcquisitionFunction" title="saealib.AcquisitionFunction"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AcquisitionFunction</span></code></a></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PointwiseAcquisition</span></code></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MeanPrediction.html#saealib.MeanPrediction" title="saealib.MeanPrediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MeanPrediction</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ExpectedImprovement.html#saealib.ExpectedImprovement" title="saealib.ExpectedImprovement"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ExpectedImprovement</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.BatchExpectedImprovement.html#saealib.BatchExpectedImprovement" title="saealib.BatchExpectedImprovement"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.BatchExpectedImprovement</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LowerConfidenceBound.html#saealib.LowerConfidenceBound" title="saealib.LowerConfidenceBound"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LowerConfidenceBound</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MaxUncertainty.html#saealib.MaxUncertainty" title="saealib.MaxUncertainty"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MaxUncertainty</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.EHVIAcquisition.html#saealib.EHVIAcquisition" title="saealib.EHVIAcquisition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EHVIAcquisition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SMSEGOAcquisition.html#saealib.SMSEGOAcquisition" title="saealib.SMSEGOAcquisition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SMSEGOAcquisition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ParEGOAcquisition.html#saealib.ParEGOAcquisition" title="saealib.ParEGOAcquisition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ParEGOAcquisition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ProbabilityOfFeasibility.html#saealib.ProbabilityOfFeasibility" title="saealib.ProbabilityOfFeasibility"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ProbabilityOfFeasibility</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ProductOfFeasibility.html#saealib.ProductOfFeasibility" title="saealib.ProductOfFeasibility"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ProductOfFeasibility</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.BatchExpectedImprovement</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.acquisition.EHVI.html#saealib.acquisition.EHVI" title="saealib.acquisition.EHVI"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.acquisition.EHVI</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.acquisition.SMSEGO.html#saealib.acquisition.SMSEGO" title="saealib.acquisition.SMSEGO"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.acquisition.SMSEGO</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.acquisition.ParEGO.html#saealib.acquisition.ParEGO" title="saealib.acquisition.ParEGO"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.acquisition.ParEGO</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/acquisition.html#saealib.gp_ucb_beta_schedule" title="saealib.gp_ucb_beta_schedule"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.gp_ucb_beta_schedule()</span></code></a></p></li>
 </ul>
 </section>

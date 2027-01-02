@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.Gaussian
+======================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: Gaussian
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Gaussian.__init__
+   ~Gaussian.evaluate
+   ~Gaussian.pairwise
+   ~Gaussian.resolve
+   ~Gaussian.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Gaussian.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Gaussian.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Gaussian.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Gaussian.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Gaussian.validate
+
+
+

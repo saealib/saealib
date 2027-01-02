@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SMS-EMOA (S Metric Selection EMOA) &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>SMS-EMOA (S Metric Selection EMOA) &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -502,7 +502,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="icon" href="../_static/icon.svg"/>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="References" href="../references.html" />
+    <link rel="next" title="Migration guide" href="../migration.html" />
     <link rel="prev" title="NSGA-III" href="nsga3.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -630,18 +630,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -807,6 +831,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -1028,12 +1066,12 @@ This avoids having to compare <span class="math notranslate nohighlight">\(\bino
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;Initializer&lt;br/&gt;Generate initial population P0 of μ individuals&lt;br/&gt;(L1)&quot;] --&gt; GEN
-    subgraph GEN[&quot;One generation (SteadyStateStrategy.step)&quot;]
+    subgraph GEN[&quot;One generation (sl.strategy.SteadyState.step)&quot;]
         direction TB
         ASK[&quot;GA.ask(n_offspring=1)&lt;br/&gt;Randomly select parent →&lt;br/&gt;SBX crossover →&lt;br/&gt;Polynomial mutation to generate one new individual q_t+1&lt;br/&gt;(L2)&quot;] --&gt; EVAL[&quot;True evaluation&lt;br/&gt;(no surrogate involved)&quot;]
         EVAL --&gt; COMB[&quot;GA.tell()&lt;br/&gt;Combine Q = Pt ∪ {q_t+1}&lt;br/&gt;(L3)&quot;]
-        COMB --&gt; SORT[&quot;HypervolumeComparator.sort_population()&lt;br/&gt;Non-dominated sorting →&lt;br/&gt;HV contribution within front&lt;br/&gt;(L3-5)&quot;]
-        SORT --&gt; TRUNC[&quot;TruncationSelection&lt;br/&gt;Cull the last individual&lt;br/&gt;(smallest contribution in the lowest front)&lt;br/&gt;(L4-6)&quot;]
+        COMB --&gt; SORT[&quot;sl.comparator.Hypervolume.sort_population()&lt;br/&gt;Non-dominated sorting →&lt;br/&gt;HV contribution within front&lt;br/&gt;(L3-5)&quot;]
+        SORT --&gt; TRUNC[&quot;sl.survivor_selection.Truncation&lt;br/&gt;Cull the last individual&lt;br/&gt;(smallest contribution in the lowest front)&lt;br/&gt;(L4-6)&quot;]
     end
     GEN --&gt; TERM{&quot;Termination condition&lt;br/&gt;reached?&quot;}
     TERM -- &quot;Not yet (L7)&quot; --&gt; GEN
@@ -1050,67 +1088,56 @@ This avoids having to compare <span class="math notranslate nohighlight">\(\bino
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Search algorithm</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code> (<code class="docutils literal notranslate"><span class="pre">ask(n_offspring=1)</span></code> generates only one new individual; <code class="docutils literal notranslate"><span class="pre">tell()</span></code> performs combining <span class="math notranslate nohighlight">\(Q=P_t\cup\{q_{t+1}\}\)</span> and survivor selection)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> (<code class="docutils literal notranslate"><span class="pre">ask(n_offspring=1)</span></code> generates only one new individual; <code class="docutils literal notranslate"><span class="pre">tell()</span></code> performs combining <span class="math notranslate nohighlight">\(Q=P_t\cup\{q_{t+1}\}\)</span> and survivor selection)</p></td>
 <td><p>L2-3, L6</p></td>
 </tr>
 <tr class="row-odd"><td><p>Parent selection</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=1)</span></code> (uniform random selection with no comparison; the paper does not specify a parent-selection scheme)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament(tournament_size=1)</span></code> (uniform random selection with no comparison; the paper does not specify a parent-selection scheme)</p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-even"><td><p>Crossover</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">CrossoverSBX(prob=0.9,</span> <span class="pre">eta=20.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX(prob=0.9,</span> <span class="pre">eta=20.0)</span></code></p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-odd"><td><p>Mutation</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MutationPolynomial(eta=20.0)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial(eta=20.0)</span></code></p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-even"><td><p>Non-dominated sorting + in-front HV contribution</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code> (<code class="docutils literal notranslate"><span class="pre">sort_population</span></code> internally calls non-dominated sorting and <code class="docutils literal notranslate"><span class="pre">hypervolume_contributions</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code> (<code class="docutils literal notranslate"><span class="pre">sort_population</span></code> internally calls non-dominated sorting and <code class="docutils literal notranslate"><span class="pre">hypervolume_contributions</span></code>)</p></td>
 <td><p>L3-5</p></td>
 </tr>
 <tr class="row-odd"><td><p>Survivor selection</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection()</span></code> (culls the last individual in <code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>’s order — i.e. the one with the smallest contribution in the lowest front)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation()</span></code> (culls the last individual in <code class="docutils literal notranslate"><span class="pre">comparator.sort_population</span></code>’s order — i.e. the one with the smallest contribution in the lowest front)</p></td>
 <td><p>L4-6</p></td>
 </tr>
 <tr class="row-even"><td><p>Evaluation strategy</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code> with <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> (sequential evaluation, equivalent to <code class="docutils literal notranslate"><span class="pre">max_workers=1</span></code>, <code class="docutils literal notranslate"><span class="pre">max_pending=1</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Serial</span></code> (sequential evaluation, equivalent to <code class="docutils literal notranslate"><span class="pre">max_workers=1</span></code>, <code class="docutils literal notranslate"><span class="pre">max_pending=1</span></code>)</p></td>
 <td><p>L2, L6-7 (in-generation evaluation)</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code> requests one candidate per step. The faithful configuration below uses sequential evaluation; asynchronous evaluation is described as a separate extension.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">HypervolumeComparator</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">SerialEvaluator</span><span class="p">,</span>
-    <span class="n">SteadyStateStrategy</span><span class="p">,</span>
+<p><code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> requests one candidate per step. The faithful configuration below uses sequential evaluation; asynchronous evaluation is described as a separate extension.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">benchmarks</span><span class="o">.</span><span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">SBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Polynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Tournament</span><span class="p">(</span><span class="n">tournament_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverSBX</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationPolynomial</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">TournamentSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<span class="n">evaluator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Serial</span><span class="p">()</span>
 
-
-<span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverSBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
-    <span class="n">MutationPolynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">),</span>
-    <span class="n">TournamentSelection</span><span class="p">(</span><span class="n">tournament_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
-<span class="p">)</span>
-<span class="n">evaluator</span> <span class="o">=</span> <span class="n">SerialEvaluator</span><span class="p">()</span>
-
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">SteadyStateStrategy</span><span class="p">(),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">SteadyState</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">evaluator</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1118,17 +1145,17 @@ This avoids having to compare <span class="math notranslate nohighlight">\(\bino
 <span class="n">_</span><span class="p">,</span> <span class="n">pareto_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">comparator=HypervolumeComparator()</span></code> argument cannot be omitted.
-In NSGA-II, <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code> is the default for <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>, so the same line could be omitted, but as with SPEA2 and NSGA-III, SMS-EMOA also requires an explicit assignment.</p>
-<p><strong>Asynchronous extension</strong>: When evaluation times vary, combine <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code> with <code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code> (for example, <code class="docutils literal notranslate"><span class="pre">max_workers=2</span></code>, <code class="docutils literal notranslate"><span class="pre">max_pending=2</span></code>). This extension has a different evaluation order from the sequential configuration above. Results depend on completion order even with the same seed, so use the sequential configuration when reproducibility with a fixed seed matters; the current runtime does not record or replay the order and batches in which asynchronous results are applied.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncEvaluator</span>
+<p>The <code class="docutils literal notranslate"><span class="pre">comparator=sl.comparator.Hypervolume()</span></code> argument cannot be omitted.
+In NSGA-II, <code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code> is the default for <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>, so the same line could be omitted, but as with SPEA2 and NSGA-III, SMS-EMOA also requires an explicit assignment.</p>
+<p><strong>Asynchronous extension</strong>: When evaluation times vary, combine <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code> (for example, <code class="docutils literal notranslate"><span class="pre">max_workers=2</span></code>, <code class="docutils literal notranslate"><span class="pre">max_pending=2</span></code>). This extension has a different evaluation order from the sequential configuration above. Results depend on completion order even with the same seed, so use the sequential configuration when reproducibility with a fixed seed matters; the current runtime does not record or replay the order and batches in which asynchronous results are applied.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">async_evaluator</span> <span class="o">=</span> <span class="n">AsyncEvaluator</span><span class="p">(</span><span class="n">SerialEvaluator</span><span class="p">(),</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_pending</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">async_evaluator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Async</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Serial</span><span class="p">(),</span> <span class="n">max_workers</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_pending</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="n">async_opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">SteadyStateStrategy</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">SteadyState</span><span class="p">(),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">async_opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">async_evaluator</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1140,9 +1167,9 @@ In NSGA-II, <code class="docutils literal notranslate"><span class="pre">NSGA2Co
 <h2>Differences from the source<a class="headerlink" href="#differences-from-the-source" title="Link to this heading">#</a></h2>
 <p>The original SMS-EMOA uses a steady-state procedure that evaluates one individual at a time.
 This design limits hypervolume calculations for the lowest front to at most <span class="math notranslate nohighlight">\(\mu+1\)</span>.
-The configuration above generates one individual at a time with <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>. If <code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code> generates several individuals per generation instead, <code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code> ranks hypervolume contributions across every front, so the configuration no longer follows the original procedure that targets only the lowest front.
-The original procedure does not specify parent selection, so the example uses <code class="docutils literal notranslate"><span class="pre">TournamentSelection(tournament_size=1)</span></code>, which performs no comparison.
-<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code> also does not implement the SMS-EMOA dp variant described in the paper; it provides only the base hypervolume contribution.</p>
+The configuration above generates one individual at a time with <code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>. If <code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code> generates several individuals per generation instead, <code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code> ranks hypervolume contributions across every front, so the configuration no longer follows the original procedure that targets only the lowest front.
+The original procedure does not specify parent selection, so the example uses <code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament(tournament_size=1)</span></code>, which performs no comparison.
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code> also does not implement the SMS-EMOA dp variant described in the paper; it provides only the base hypervolume contribution.</p>
 </section>
 <section id="parameters-and-variants">
 <h2>Parameters and variants<a class="headerlink" href="#parameters-and-variants" title="Link to this heading">#</a></h2>
@@ -1152,12 +1179,12 @@ The original procedure does not specify parent selection, so the example uses <c
 saealib’s <code class="docutils literal notranslate"><span class="pre">hypervolume</span></code> (recursive slicing) is <span class="math notranslate nohighlight">\(O(n^{m-1} n \log n)\)</span> (<span class="math notranslate nohighlight">\(n\)</span> the number of points, <span class="math notranslate nohighlight">\(m\)</span> the number of objectives).</p>
 <p>The exclusive contribution requires <span class="math notranslate nohighlight">\(k\)</span> leave-one-out HV computations for a front of size <span class="math notranslate nohighlight">\(k\)</span>, so computing one front costs <span class="math notranslate nohighlight">\(O(k^{m} \log k)\)</span>.
 Because the paper’s reduction procedure applies this only to the lowest front (size at most <span class="math notranslate nohighlight">\(\mu+1\)</span>), it stays within <span class="math notranslate nohighlight">\(O(\mu^{m} \log \mu)\)</span> per generation <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../references.html#id25" title="Nicola Beume, Boris Naujoks, and Michael Emmerich. Sms-emoa: multiobjective selection based on dominated hypervolume. European Journal of Operational Research, 181(3):1653–1669, 2007. doi:10.1016/j.ejor.2006.08.008.">5</a>]</span>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code> generalizes this by computing contributions across all fronts, but since the sum of front sizes never exceeds <span class="math notranslate nohighlight">\(\mu+1\)</span>, the asymptotic upper bound remains <span class="math notranslate nohighlight">\(O(\mu^{m} \log \mu)\)</span>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code> generalizes this by computing contributions across all fronts, but since the sum of front sizes never exceeds <span class="math notranslate nohighlight">\(\mu+1\)</span>, the asymptotic upper bound remains <span class="math notranslate nohighlight">\(O(\mu^{m} \log \mu)\)</span>.</p>
 <p><strong>Alternative reduce procedure (“SMS-EMOA dp”)</strong>: The paper also proposes a faster variant using the domination count <span class="math notranslate nohighlight">\(d(s, P(t))\)</span> instead of hypervolume contribution.</p>
-<p><strong>Handling the reference point</strong>: <code class="docutils literal notranslate"><span class="pre">HypervolumeComparator(reference_point=...)</span></code> accepts a fixed value.
+<p><strong>Handling the reference point</strong>: <code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume(reference_point=...)</span></code> accepts a fixed value.
 With <code class="docutils literal notranslate"><span class="pre">None</span></code>, it computes a reference point for each front in each generation according to the paper’s definition of adding 1.0 to the worst value of each objective.
 For two objectives, it follows the paper’s treatment of retaining the two boundary solutions without computing a reference point.</p>
-<p><strong>Swapping the dominator (dominance predicate)</strong>: <code class="docutils literal notranslate"><span class="pre">HypervolumeComparator(reference_point=...,</span> <span class="pre">dominator=...)</span></code> lets you inject a <a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a> other than the default <code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code>.
+<p><strong>Swapping the dominator (dominance predicate)</strong>: <code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume(reference_point=...,</span> <span class="pre">dominator=...)</span></code> lets you inject a <a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a> other than the default <code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Pareto</span></code>.
 Since this changes the result of non-dominated sorting, the population subjected to front splitting and contribution computation also depends on this dominance predicate.</p>
 </section>
 </section>
@@ -1165,14 +1192,14 @@ Since this changes the result of non-dominated sorting, the population subjected
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">References</span></a>: Full bibliographic details for the source</p></li>
-<li><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>: Detailed specification of <code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>, and how population-relative comparators are handled</p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>: List of crossover operators including <code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: List of mutation operators including <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/parent_selection.html"><span class="std std-doc">ParentSelection</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/search_algorithms/survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: Implementing a custom Strategy, and the <code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> argument of <code class="docutils literal notranslate"><span class="pre">ask()</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: Detailed specification of <code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>, and how population-relative comparators are handled</p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>: List of crossover operators including <code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>: List of mutation operators including <code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Tournament</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/search_algorithms/survivor_selection.html"><span class="std std-doc">sl.survivor_selection.SurvivorSelection</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>: Implementing a custom Strategy, and the <code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> argument of <code class="docutils literal notranslate"><span class="pre">ask()</span></code></p></li>
 <li><p><a class="reference internal" href="../concepts/problem_and_ranking/nondominated_sorting.html"><span class="std std-doc">NonDominatedSorting</span></a>: Implementation details of non-dominated sorting</p></li>
-<li><p><a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>: List of dominance predicates that can be swapped in via the <code class="docutils literal notranslate"><span class="pre">dominator</span></code> argument</p></li>
+<li><p><a class="reference internal" href="../concepts/problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>: List of dominance predicates that can be swapped in via the <code class="docutils literal notranslate"><span class="pre">dominator</span></code> argument</p></li>
 </ul>
 </section>
 </section>
@@ -1197,11 +1224,11 @@ Since this changes the result of non-dominated sorting, the population subjected
       </div>
     </a>
     <a class="right-next"
-       href="../references.html"
+       href="../migration.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">References</p>
+        <p class="prev-next-title">Migration guide</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

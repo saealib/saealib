@@ -1,0 +1,63 @@
+﻿saealib.acquisition.WinRate
+===========================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: WinRate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~WinRate.__init__
+   ~WinRate.branch
+   ~WinRate.check_problem
+   ~WinRate.evaluate
+   ~WinRate.prepare
+   ~WinRate.set_params
+   ~WinRate.solve
+   ~WinRate.take
+   ~WinRate.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.WinRate.__init__
+
+
+.. automethod:: saealib.acquisition.WinRate.branch
+
+
+.. automethod:: saealib.acquisition.WinRate.check_problem
+
+
+.. automethod:: saealib.acquisition.WinRate.evaluate
+
+
+.. automethod:: saealib.acquisition.WinRate.prepare
+
+
+.. automethod:: saealib.acquisition.WinRate.set_params
+
+
+.. automethod:: saealib.acquisition.WinRate.solve
+
+
+.. automethod:: saealib.acquisition.WinRate.take
+
+
+.. automethod:: saealib.acquisition.WinRate.with_transform
+
+
+

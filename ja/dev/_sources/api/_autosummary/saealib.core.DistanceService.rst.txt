@@ -1,0 +1,43 @@
+﻿saealib.core.DistanceService
+============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: DistanceService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DistanceService.__init__
+   ~DistanceService.create_index
+   ~DistanceService.pairwise_distance
+   ~DistanceService.query_knn
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.DistanceService.__init__
+
+
+.. automethod:: saealib.core.DistanceService.create_index
+
+
+.. automethod:: saealib.core.DistanceService.pairwise_distance
+
+
+.. automethod:: saealib.core.DistanceService.query_knn
+
+
+

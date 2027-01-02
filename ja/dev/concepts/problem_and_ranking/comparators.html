@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -195,18 +195,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -372,6 +396,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -594,13 +632,12 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="comparator">
 <h1>Comparator<a class="headerlink" href="#comparator" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、解の相対的な優劣を判断する処理を、差し替え可能なトップレベルコンポーネントである<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>に委ねています。
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、解の相対的な優劣を判断する処理を、差し替え可能なトップレベルコンポーネントである<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>に委ねています。
 <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>で渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;comparator&quot;,</span> <span class="pre">comparator)</span></code>で置き換えます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">HypervolumeComparator</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]]),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
@@ -608,10 +645,10 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">5</span><span class="p">),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">5</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -619,7 +656,7 @@
 </pre></div>
 </div>
 <p>comparatorはProblemの一部ではなく、Optimizerの結びつけ枠です。
-comparatorを設定しない場合、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は目的数から既定（<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>）を選び、その出どころをframework defaultとして記録します。明示的に設定したcomparatorは常に優先されます。
+comparatorを設定しない場合、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は目的数から既定（<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">sl.comparator.SingleObjective</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>なら<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>）を選び、その出どころをframework defaultとして記録します。明示的に設定したcomparatorは常に優先されます。
 comparatorはProblemの<code class="docutils literal notranslate"><span class="pre">direction</span></code>に従って順位を付けます。詳しくは<a class="reference internal" href="#comparator-direction">最適化方向</a>を参照してください。
 目的ごとの重みや参照点がProblemの目的数と一致しないcomparatorは、<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>や<code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code>によって診断コード <code class="docutils literal notranslate"><span class="pre">objective_count_mismatch</span></code>、<code class="docutils literal notranslate"><span class="pre">reference_points_dimension_mismatch</span></code> として報告されます。
 実行中、各コンポーネントは有効なcomparatorを<code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>から読みます。comparatorはfeasibilityの段を決める<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>子コンポーネントを持ち、探索は同じcomparatorと規則で解を順序付けます。</p>
@@ -627,9 +664,9 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 <p>アイランドでは、既定のcomparatorは<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数に同じインスタンスを渡した場合は制約規則も含めて意図どおり共有されるため、制約規則の異なる島で1つを共有することは勧めません。</p>
 <section id="id1">
 <h2>Comparatorの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code>の基底クラスが<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>と<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>を実装します。集団ごとに<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>子コンポーネントを1回適用し、段、比較値、各段の行・group・順序を持つ1つのランキングオブジェクトをキャッシュしてから、段ごとに<code class="docutils literal notranslate"><span class="pre">order</span></code>で並べ、同じ段の行を<code class="docutils literal notranslate"><span class="pre">compare</span></code>で比較します。並べ替えと2点比較は同じキャッシュ済みランキングを読むため、<code class="docutils literal notranslate"><span class="pre">order</span></code>が乱数を引く場合も一致します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>の基底クラスが<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>と<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>を実装します。集団ごとに<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>子コンポーネントを1回適用し、段、比較値、各段の行・group・順序を持つ1つのランキングオブジェクトをキャッシュしてから、段ごとに<code class="docutils literal notranslate"><span class="pre">order</span></code>で並べ、同じ段の行を<code class="docutils literal notranslate"><span class="pre">compare</span></code>で比較します。並べ替えと2点比較は同じキャッシュ済みランキングを読むため、<code class="docutils literal notranslate"><span class="pre">order</span></code>が乱数を引く場合も一致します。</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">__init__(weights,</span> <span class="pre">eps_obj,</span> <span class="pre">*,</span> <span class="pre">constraint_rule=None)</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">weights</span></code>/<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>と規則を保持します。<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>を省くと<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst()</span></code>を作ります</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">__init__(weights,</span> <span class="pre">eps_obj,</span> <span class="pre">*,</span> <span class="pre">constraint_rule=None)</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">weights</span></code>/<code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>と規則を保持します。<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>を省くと<code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst()</span></code>を作ります</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">sort_population(population,</span> <span class="pre">*,</span> <span class="pre">direction=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: 個体群全体を最良から最悪へ並べます</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">compare_population(population,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b,</span> <span class="pre">*,</span> <span class="pre">direction=None)</span> <span class="pre">-&gt;</span> <span class="pre">int</span></code></strong>: 個体群内の2行を比較します（<code class="docutils literal notranslate"><span class="pre">-1</span></code>: aがより良い、<code class="docutils literal notranslate"><span class="pre">1</span></code>: bがより良い、<code class="docutils literal notranslate"><span class="pre">0</span></code>: 同等）</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">order(group)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: 1つの段の<code class="docutils literal notranslate"><span class="pre">group</span></code>を最良から最悪へ並べます。<code class="docutils literal notranslate"><span class="pre">group.f</span></code>に規則が返した比較値が入ります</p></li>
@@ -637,7 +674,7 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 </ul>
 <p>1行だけの段では<code class="docutils literal notranslate"><span class="pre">order</span></code>を呼びません。<code class="docutils literal notranslate"><span class="pre">order</span></code>だけを実装した自作comparatorはどの規則でも動きます。自作規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>で<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返すだけで、先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列より右の列は小さいほど良い値です。基底のキャッシュ鍵はcomparator自身の属性と制約規則を含むため、<code class="docutils literal notranslate"><span class="pre">self.k</span></code>のような属性を変えると<code class="docutils literal notranslate"><span class="pre">_criterion_key</span></code>を上書きせずに新しい順位になります。目的列より右の追加の比較列は既定では拒否され、<code class="docutils literal notranslate"><span class="pre">order</span></code>や<code class="docutils literal notranslate"><span class="pre">compare</span></code>で使う自作comparatorはクラス属性<code class="docutils literal notranslate"><span class="pre">accepts_extra_values</span> <span class="pre">=</span> <span class="pre">True</span></code>を設定します。<code class="docutils literal notranslate"><span class="pre">f</span></code>にNaNがある行は、値のあるすべての行より後ろに並びます。規則には値のある行だけを渡し、残りの行を最後の段に置きます。値のある行が1つもないときは、すべての行を規則に渡します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">__init__</span></code>が抽象メソッドである点は、他のコンポーネントと異なります。
-独自の<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を実装するサブクラスは、必ず<code class="docutils literal notranslate"><span class="pre">super().__init__(weights,</span> <span class="pre">eps_obj,</span> <span class="pre">constraint_rule=...)</span></code>を呼び出さなければなりません。重みを使わない場合は、<code class="docutils literal notranslate"><span class="pre">weights</span></code>に空の配列を渡します。</p>
+独自の<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>を実装するサブクラスは、必ず<code class="docutils literal notranslate"><span class="pre">super().__init__(weights,</span> <span class="pre">eps_obj,</span> <span class="pre">constraint_rule=...)</span></code>を呼び出さなければなりません。重みを使わない場合は、<code class="docutils literal notranslate"><span class="pre">weights</span></code>に空の配列を渡します。</p>
 <p>また、選択をまたいで永続化すべきpopulation相対的なランキング状態のために、3つの具象メソッドを提供します。
 <code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>と<code class="docutils literal notranslate"><span class="pre">prepare_population</span></code>は既定で空/no-opですが、<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>はこの2つを組み合わせるものであり、それ自体はno-opではありません。</p>
 <ul class="simple">
@@ -645,8 +682,8 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">prepare_population(population)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: 指定された個体群についてそれらの属性を新たに再計算し、書き込みます。既定ではno-opです</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">rank_population(population,</span> <span class="pre">*,</span> <span class="pre">direction=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">prepare_population</span></code>に続けて<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>を実行します。新しくマージしたプールでの環境選択では、ランク付け前に永続化状態を新しい集合に対して再計算するため、<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>を直接呼ばずにこれを呼び出します</p></li>
 </ul>
-<p>現在ランク付け対象になっている個体群だけから完全なランキングを導出でき、population extractionをまたいで状態を持ち越す必要がない<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>は、この3つのいずれも必要としません。
-<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>は、環境選択を生き延びる必要がある状態の組み込み例です。段のgroupで計算した適応度を元の集団へ書き戻し、その後の小さい個体群の比較で再利用します。</p>
+<p>現在ランク付け対象になっている個体群だけから完全なランキングを導出でき、population extractionをまたいで状態を持ち越す必要がない<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>は、この3つのいずれも必要としません。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code>は、環境選択を生き延びる必要がある状態の組み込み例です。段のgroupで計算した適応度を元の集団へ書き戻し、その後の小さい個体群の比較で再利用します。</p>
 </section>
 <section id="comparator-direction">
 <span id="id2"></span><h2>最適化方向<a class="headerlink" href="#comparator-direction" title="Link to this heading">#</a></h2>
@@ -654,19 +691,18 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 <p>どのcomparatorでも<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>を読めますが、代入はできません。値は、現在の呼び出しに渡された<code class="docutils literal notranslate"><span class="pre">direction</span></code>があればその値、なければ解いているProblemの方向です。実行が使ったcomparatorは、実行が終わった後もそのProblemの方向を保ちます。自分で作って直接呼び出すcomparatorにはProblemがないため、<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>になり、全目的を最小化します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">sort_population</span></code>、<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>、<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>は<code class="docutils literal notranslate"><span class="pre">direction</span></code>を受け取ります。実行の外で呼び出すときや、別の方向で順位を付けるときに、目的ごとに<code class="docutils literal notranslate"><span class="pre">+1</span></code>または<code class="docutils literal notranslate"><span class="pre">-1</span></code>を渡します。効果はその呼び出しに限られます。<code class="docutils literal notranslate"><span class="pre">order</span></code>、<code class="docutils literal notranslate"><span class="pre">compare</span></code>、またはこの3つのメソッドを上書きするサブクラスが、<code class="docutils literal notranslate"><span class="pre">direction</span></code>を宣言する必要はありません。静的型検査に指摘される場合は、<code class="docutils literal notranslate"><span class="pre">direction=None</span></code>を宣言します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">SingleObjectiveComparator</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">population</span> <span class="o">=</span> <span class="n">Population</span><span class="p">(</span>
-    <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span> <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">())],</span> <span class="mi">3</span>
+<span class="n">population</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Population</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span> <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">())],</span> <span class="mi">3</span>
 <span class="p">)</span>
 <span class="n">population</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">]]),</span> <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)})</span>
-<span class="n">comparator</span> <span class="o">=</span> <span class="n">SingleObjectiveComparator</span><span class="p">()</span>
+<span class="n">comparator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">SingleObjective</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>  <span class="c1"># [1 0 2]</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">+</span><span class="mi">1</span><span class="p">]))</span>  <span class="c1"># [2 0 1]</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>は、<code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code>を計算したときの方向を<code class="docutils literal notranslate"><span class="pre">spea2_direction</span></code>列に保存します。保存した適応度を使うのは、全行の方向が今の方向と一致する場合だけです。それ以外では、渡された行から適応度を計算します。<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡した呼び出しは、別の方向で保存された適応度を上書きしません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code>は、<code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code>を計算したときの方向を<code class="docutils literal notranslate"><span class="pre">spea2_direction</span></code>列に保存します。保存した適応度を使うのは、全行の方向が今の方向と一致する場合だけです。それ以外では、渡された行から適応度を計算します。<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡した呼び出しは、別の方向で保存された適応度を上書きしません。</p>
 <p>別のcomparatorを内部に持つcomparatorは、<code class="docutils literal notranslate"><span class="pre">direction=self.direction</span></code>を渡します。渡された方向はほかのスレッドからは見えないため、処理を渡す前に<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>を読みます。</p>
 </section>
 <section id="id3">
@@ -678,89 +714,81 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SingleObjective</span></code></p></td>
 <td><p>単一目的問題</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.WeightedSum</span></code></p></td>
 <td><p>重み付き線形結合によるスカラー化。単一目的と多目的の両方に対応</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code></p></td>
 <td><p>支配関係だけでランク付け（混雑度などの副次的指標なし）</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code></p></td>
 <td><p>Paretoランク + 混雑度距離 <span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id23" title="Kalyanmoy Deb, Amrit Pratap, Sameer Agarwal, and T. Meyarivan. A fast and elitist multiobjective genetic algorithm: nsga-ii. IEEE Transactions on Evolutionary Computation, 6(2):182–197, 2002. doi:10.1109/4235.996017.">3</a>]</span></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code></p></td>
 <td><p>個体群全体に依存するSPEA2適応度 <span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id24" title="Eckart Zitzler, Marco Laumanns, and Lothar Thiele. Spea2: improving the strength pareto evolutionary algorithm. Technical Report 103, Computer Engineering and Networks Laboratory (TIK), ETH Zurich, 2001.">4</a>]</span></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code></p></td>
 <td><p>フロントランク + 排他的HV寄与度（SMS-EMOA方式） <span class="bibtex-citation" id="id6">[<a class="reference internal" href="../../references.html#id26" title="Nicola Beume, Boris Naujoks, and Michael Emmerich. Sms-emoa: multiobjective selection based on dominated hypervolume. European Journal of Operational Research, 181(3):1653–1669, 2007. doi:10.1016/j.ejor.2006.08.008.">5</a>]</span></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.EpsilonDominance</span></code></p></td>
 <td><p>ε-dominanceによるランキング <span class="bibtex-citation" id="id7">[<a class="reference internal" href="../../references.html#id27" title="Marco Laumanns, Lothar Thiele, Kalyanmoy Deb, and Eckart Zitzler. Combining convergence and diversity in evolutionary multiobjective optimization. Evolutionary Computation, 10(3):263–282, 2002. doi:10.1162/106365602760234108.">6</a>]</span></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code></p></td>
 <td><p>参照点によるニッチの維持 <span class="bibtex-citation" id="id8">[<a class="reference internal" href="../../references.html#id28" title="Kalyanmoy Deb and Himanshu Jain. An evolutionary many-objective optimization algorithm using reference-point-based nondominated sorting approach, part i: solving problems with box constraints. IEEE Transactions on Evolutionary Computation, 18(4):577–601, 2014. doi:10.1109/TEVC.2013.2281535.">7</a>]</span></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.RNSGA2</span></code></p></td>
 <td><p>ユーザー指定の参照点による選好誘導 <span class="bibtex-citation" id="id9">[<a class="reference internal" href="../../references.html#id29" title="Kalyanmoy Deb and J. Sundar. Reference point based multi-objective optimization using evolutionary algorithms. In Proceedings of GECCO 2006, 635–642. 2006. doi:10.1145/1143997.1144112.">8</a>]</span></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator(*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code>は、ただ1つの目的の値で順位を付けます。
-<code class="docutils literal notranslate"><span class="pre">WeightedSumComparator(weights=None,</span> <span class="pre">*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code>は、方向×重み×値を全目的について足した値で順位を付けます。大きいほど上位です。
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SingleObjective(*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code>は、ただ1つの目的の値で順位を付けます。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.WeightedSum(weights=None,</span> <span class="pre">*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code>は、方向×重み×値を全目的について足した値で順位を付けます。大きいほど上位です。
 <code class="docutils literal notranslate"><span class="pre">weights</span></code>は各目的の重要度で、<a class="reference internal" href="../surrogate_modeling/acquisition_functions.html"><span class="std std-doc">獲得関数</span></a>の<code class="docutils literal notranslate"><span class="pre">weights</span></code>と同じ規則に従います。目的ごとに1つの、有限で負でない値を渡し、少なくとも1つは正の値にします。重みが<code class="docutils literal notranslate"><span class="pre">0</span></code>の目的は無視し、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を省略すると全目的を等しく扱います。
-緩和の許容幅<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>は制約規則が持ちます。<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=0.0)</span></code>の既定は<code class="docutils literal notranslate"><span class="pre">0.0</span></code>なので、<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code>が実行可能を表します。<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>は毎世代<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule.eps_cv</span></code>を書き込み、その規則は<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を宣言している必要があります。<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>は比較器を作るときに規則へ渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">ParetoComparator(*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">sorter=non_dominated_sort,</span> <span class="pre">dominator=None,</span> <span class="pre">constraint_rule=None)</span></code>は、各段の中で支配関係のみにより個体群をランク付けします。
-<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>/<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code>の共通基底であり、具象クラスとして単独でも使えます。
-<code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数は<a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a>、<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数は<a class="reference internal" href="nondominated_sorting.html"><span class="std std-doc">NonDominatedSorter</span></a>を注入する差し替え点で、互いに独立した軸です。
-<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>に混雑度距離による副次的な順位付けを加えます。
+緩和の許容幅<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>は制約規則が持ちます。<code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)</span></code>の既定は<code class="docutils literal notranslate"><span class="pre">0.0</span></code>なので、<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code>が実行可能を表します。<code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code>は毎世代<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule.eps_cv</span></code>を書き込み、その規則は<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を宣言している必要があります。<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>は比較器を作るときに規則へ渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto(*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">sorter=non_dominated_sort,</span> <span class="pre">dominator=None,</span> <span class="pre">constraint_rule=None)</span></code>は、各段の中で支配関係のみにより個体群をランク付けします。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.RNSGA2</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.EpsilonDominance</span></code>の共通基底であり、具象クラスとして単独でも使えます。
+<code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数は<a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>、<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数は<a class="reference internal" href="nondominated_sorting.html"><span class="std std-doc">NonDominatedSorter</span></a>を注入する差し替え点で、互いに独立した軸です。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>は、<code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code>に混雑度距離による副次的な順位付けを加えます。
 ランキングは1つのオブジェクトとして<code class="docutils literal notranslate"><span class="pre">Population</span></code>のキャッシュ（<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>）に比較器の順序基準全体を鍵として保存され、個体群または基準が変更されるまで世代内で使い回されます。</p>
 <section id="id10">
 <h3>個体群相対的なComparator<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>と<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>は段のgroup全体から順序を計算するため、<code class="docutils literal notranslate"><span class="pre">order(group)</span></code>と<code class="docutils literal notranslate"><span class="pre">compare(group,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span></code>は渡されたgroupを使います。
-2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点比較が必要な利用者は行を1つの集団に入れて<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>を呼びます。PSOは新しい粒子の行に続けて各粒子のpbestを並べ、<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>は元の行に規則を1回適用して同じ段の組を2行だけの集団で比較し、<code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code>は<code class="docutils literal notranslate"><span class="pre">sort_population(ref_source)[0]</span></code>を参照行に選び、アーカイブの行とその参照行に規則を1回適用してラベル付けします。</p>
-<p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>は前述の<code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>/<code class="docutils literal notranslate"><span class="pre">prepare_population</span></code>の組を使います。<code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>が永続的な<code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code>属性と<code class="docutils literal notranslate"><span class="pre">spea2_direction</span></code>属性を宣言し、<code class="docutils literal notranslate"><span class="pre">prepare_population</span></code>が各段の比較値から<span class="math notranslate nohighlight">\(S(i)\)</span>/<span class="math notranslate nohighlight">\(R(i)\)</span>/<span class="math notranslate nohighlight">\(D(i)\)</span>/<span class="math notranslate nohighlight">\(F(i)\)</span>を計算し、計算時の方向と一緒に書き込み、ランキングを有効なまま保ちます。
-環境選択（<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>を呼ぶ<code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>）は、統合したプール全体に対して適応度を新しく再計算します。打ち切りを生き残った行はその適応度を保持するため、次世代の交配選択における<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>呼び出しは永続化された値を再利用します。
-<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>のHV計算は、フロントごとにO(N)回のleave-one-out評価を行います。
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>は段のgroup全体から順序を計算するため、<code class="docutils literal notranslate"><span class="pre">order(group)</span></code>と<code class="docutils literal notranslate"><span class="pre">compare(group,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span></code>は渡されたgroupを使います。
+2つの孤立した目的値/CVタプルだけを比べる関数はAPIにありません。2点比較が必要な利用者は行を1つの集団に入れて<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>を呼びます。PSOは新しい粒子の行に続けて各粒子のpbestを並べ、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>は元の行に規則を1回適用して同じ段の組を2行だけの集団で比較し、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code>は<code class="docutils literal notranslate"><span class="pre">sort_population(ref_source)[0]</span></code>を参照行に選び、アーカイブの行とその参照行に規則を1回適用してラベル付けします。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code>は前述の<code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>/<code class="docutils literal notranslate"><span class="pre">prepare_population</span></code>の組を使います。<code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>が永続的な<code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code>属性と<code class="docutils literal notranslate"><span class="pre">spea2_direction</span></code>属性を宣言し、<code class="docutils literal notranslate"><span class="pre">prepare_population</span></code>が各段の比較値から<span class="math notranslate nohighlight">\(S(i)\)</span>/<span class="math notranslate nohighlight">\(R(i)\)</span>/<span class="math notranslate nohighlight">\(D(i)\)</span>/<span class="math notranslate nohighlight">\(F(i)\)</span>を計算し、計算時の方向と一緒に書き込み、ランキングを有効なまま保ちます。
+環境選択（<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>を呼ぶ<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code>）は、統合したプール全体に対して適応度を新しく再計算します。打ち切りを生き残った行はその適応度を保持するため、次世代の交配選択における<code class="docutils literal notranslate"><span class="pre">compare_population()</span></code>呼び出しは永続化された値を再利用します。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>のHV計算は、フロントごとにO(N)回のleave-one-out評価を行います。
 目的数が多い問題では、この計算コストが大きくなります。</p>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>の内部実装とは別に、公開関数<code class="docutils literal notranslate"><span class="pre">saealib.hypervolume(f,</span> <span class="pre">reference_point)</span></code>があります。
-これは最適化後の結果を評価する性能指標として単独で使え、<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>とは関係ありません。
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>の内部実装とは別に、公開関数<code class="docutils literal notranslate"><span class="pre">saealib.hypervolume(f,</span> <span class="pre">reference_point)</span></code>があります。
+これは最適化後の結果を評価する性能指標として単独で使え、<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>とは関係ありません。
 詳細は<a class="reference internal" href="../../api/utils.html"><span class="std std-doc">Utils</span></a>を参照してください。</p>
 </div>
 </section>
 <section id="id11">
 <h3>参照点を使うComparator<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator(reference_points,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>（<code class="docutils literal notranslate"><span class="pre">shape</span> <span class="pre">(n_ref,</span> <span class="pre">n_obj)</span></code>、単体シンプレックス上の点）が必須引数です。
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3(reference_points,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">reference_points</span></code>（<code class="docutils literal notranslate"><span class="pre">shape</span> <span class="pre">(n_ref,</span> <span class="pre">n_obj)</span></code>、単体シンプレックス上の点）が必須引数です。
 通常は<code class="docutils literal notranslate"><span class="pre">saealib.uniform_weight_vectors(n_obj,</span> <span class="pre">n_divisions)</span></code>で一様に生成したものを渡します。
 ニッチの同点選択に使う乱数ストリームは<code class="docutils literal notranslate"><span class="pre">seed=</span></code>で制御でき、省略時は実行がストリームを供給します。
-<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>とは異なり、<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator(reference_points,</span> <span class="pre">epsilon=0.001,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code>とは異なり、<code class="docutils literal notranslate"><span class="pre">sl.comparator.RNSGA2(reference_points,</span> <span class="pre">epsilon=0.001,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
 <code class="docutils literal notranslate"><span class="pre">epsilon</span></code>は、同じ参照点に近い解同士を間引くε-clearingの半径です。
-<code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator(eps,</span> <span class="pre">mode=&quot;additive&quot;,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>の<code class="docutils literal notranslate"><span class="pre">dominator</span></code>を<a class="reference internal" href="dominance.html"><span class="std std-doc">EpsilonDominator</span></a>に差し替えるだけの薄いラッパーです。
-<a class="reference internal" href="decomposition.html"><span class="std std-doc">DecompositionComparator</span></a>は、MOEA/D風のスカラー化によるランク付けを行うComparatorです。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.EpsilonDominance(eps,</span> <span class="pre">mode=&quot;additive&quot;,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>は、<code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code>の<code class="docutils literal notranslate"><span class="pre">dominator</span></code>を<a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Epsilon</span></a>に差し替えるだけの薄いラッパーです。
+<a class="reference internal" href="decomposition.html"><span class="std std-doc">sl.comparator.Decomposition</span></a>は、MOEA/D風のスカラー化によるランク付けを行うComparatorです。
 詳細はそちらのページで扱います。</p>
 </section>
 </section>
 <section id="id12">
 <h2>独自Comparatorの実装方法<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code>をサブクラス化し、<code class="docutils literal notranslate"><span class="pre">super().__init__(...)</span></code>を呼び、<code class="docutils literal notranslate"><span class="pre">order(group)</span></code>を実装します。
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>をサブクラス化し、<code class="docutils literal notranslate"><span class="pre">super().__init__(...)</span></code>を呼び、<code class="docutils literal notranslate"><span class="pre">order(group)</span></code>を実装します。
 基底クラスが比較器の制約規則を適用し、個体群を段に分け、段ごとに<code class="docutils literal notranslate"><span class="pre">order</span></code>で並べ、その順位から<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>と既定の2点比較<code class="docutils literal notranslate"><span class="pre">compare</span></code>を導きます。順位の位置から2点比較を導けない場合だけ<code class="docutils literal notranslate"><span class="pre">compare(group,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span></code>を上書きします。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">DirectStrategy</span><span class="p">,</span>
-    <span class="n">InequalityConstraint</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">FirstObjectiveComparator</span><span class="p">(</span><span class="n">Comparator</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">FirstObjectiveComparator</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Order rows by the first objective in the problem&#39;s direction.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">eps_obj</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -772,21 +800,21 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">values</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">direction</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
-    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">)))],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">)))],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">Direct</span><span class="p">(),</span>
     <span class="n">comparator</span><span class="o">=</span><span class="n">FirstObjectiveComparator</span><span class="p">(),</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -797,31 +825,31 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 <section id="id13">
 <h2>関連コンポーネント<a class="headerlink" href="#id13" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a>: <code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>系の<code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数</p></li>
-<li><p><a class="reference internal" href="nondominated_sorting.html"><span class="std std-doc">NonDominatedSorter</span></a>: <code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>系の<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数</p></li>
-<li><p><a class="reference internal" href="decomposition.html"><span class="std std-doc">Decomposition</span></a>: <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>が使うスカラー化関数</p></li>
+<li><p><a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code>系の<code class="docutils literal notranslate"><span class="pre">dominator</span></code>引数</p></li>
+<li><p><a class="reference internal" href="nondominated_sorting.html"><span class="std std-doc">NonDominatedSorter</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code>系の<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数</p></li>
+<li><p><a class="reference internal" href="decomposition.html"><span class="std std-doc">sl.decomposition.Decomposition</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>が使うスカラー化関数</p></li>
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>: 生の目的値・制約値の評価と、comparatorを<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>が持つ理由</p></li>
-<li><p><a class="reference internal" href="../search_algorithms/parent_selection.html"><span class="std std-doc">ParentSelection</span></a> / <a class="reference internal" href="../search_algorithms/survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>: <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を使って個体を選択するオペレーター</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a> / <a class="reference internal" href="../search_algorithms/survivor_selection.html"><span class="std std-doc">sl.survivor_selection.SurvivorSelection</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>を使って個体を選択するオペレーター</p></li>
 <li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>: <code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code>が拡張する<code class="docutils literal notranslate"><span class="pre">PopulationAttribute</span></code>スキーマ</p></li>
 </ul>
 </section>
 <section id="id14">
 <h2>参照<a class="headerlink" href="#id14" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Comparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SingleObjectiveComparator.html#saealib.SingleObjectiveComparator" title="saealib.SingleObjectiveComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SingleObjectiveComparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.WeightedSumComparator.html#saealib.WeightedSumComparator" title="saealib.WeightedSumComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.WeightedSumComparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ParetoComparator.html#saealib.ParetoComparator" title="saealib.ParetoComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ParetoComparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator" title="saealib.NSGA2Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NSGA2Comparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator" title="saealib.SPEA2Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SPEA2Comparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator" title="saealib.HypervolumeComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.HypervolumeComparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.EpsilonDominanceComparator.html#saealib.EpsilonDominanceComparator" title="saealib.EpsilonDominanceComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EpsilonDominanceComparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator" title="saealib.NSGA3Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NSGA3Comparator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator" title="saealib.RNSGA2Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RNSGA2Comparator</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.SingleObjective.html#saealib.comparator.SingleObjective" title="saealib.comparator.SingleObjective"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.SingleObjective</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.WeightedSum.html#saealib.comparator.WeightedSum" title="saealib.comparator.WeightedSum"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.WeightedSum</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.NSGA2.html#saealib.comparator.NSGA2" title="saealib.comparator.NSGA2"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.NSGA2</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.SPEA2.html#saealib.comparator.SPEA2" title="saealib.comparator.SPEA2"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.SPEA2</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.Hypervolume.html#saealib.comparator.Hypervolume" title="saealib.comparator.Hypervolume"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.Hypervolume</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.EpsilonDominance.html#saealib.comparator.EpsilonDominance" title="saealib.comparator.EpsilonDominance"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.EpsilonDominance</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.NSGA3.html#saealib.comparator.NSGA3" title="saealib.comparator.NSGA3"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.NSGA3</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.comparator.RNSGA2.html#saealib.comparator.RNSGA2" title="saealib.comparator.RNSGA2"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.RNSGA2</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/utils.html#saealib.hypervolume" title="saealib.hypervolume"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.hypervolume()</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ConstraintRule.html#saealib.ConstraintRule" title="saealib.ConstraintRule"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ConstraintRule</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeasibilityFirst.html#saealib.FeasibilityFirst" title="saealib.FeasibilityFirst"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeasibilityFirst</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/comparators.html#saealib.comparators.default_comparator" title="saealib.comparators.default_comparator"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.comparators.default_comparator()</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.ConstraintRule</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/comparators.html#saealib.comparator.default_comparator" title="saealib.comparator.default_comparator"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.comparator.default_comparator()</span></code></a></p></li>
 </ul>
 </section>
 </section>

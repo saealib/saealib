@@ -1,0 +1,31 @@
+﻿saealib.component.ParameterSpec
+===============================
+
+.. currentmodule:: saealib.component
+
+.. autoclass:: ParameterSpec
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ParameterSpec.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.component.ParameterSpec.__init__
+
+
+

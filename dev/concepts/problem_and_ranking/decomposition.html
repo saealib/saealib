@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Decomposition &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Decomposition &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -591,15 +629,15 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="decomposition">
 <h1>Decomposition<a class="headerlink" href="#decomposition" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code> delegates aggregating multiple objectives into a single scalar value to <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>, a swappable component.
-Approaches like MOEA/D <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id29" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>, which guide the search using a per-subproblem weight vector, are realized by combining <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code> with <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code> delegates aggregating multiple objectives into a single scalar value to <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>, a swappable component.
+Approaches like MOEA/D <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id29" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>, which guide the search using a per-subproblem weight vector, are realized by combining <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code> with <code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>.</p>
 <section id="decomposition-s-role">
 <h2>Decomposition’s role<a class="headerlink" href="#decomposition-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Decomposition</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">aggregate(f,</span> <span class="pre">weights,</span> <span class="pre">ideal_point)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
+<p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">aggregate(f,</span> <span class="pre">weights,</span> <span class="pre">ideal_point)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
 <code class="docutils literal notranslate"><span class="pre">f</span></code> is a matrix of objective values with shape <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">n_obj)</span></code>, <code class="docutils literal notranslate"><span class="pre">weights</span></code> is a non-negative weight vector with shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>, and <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> is the ideal point with shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>; it returns a scalar score with shape <code class="docutils literal notranslate"><span class="pre">(N,)</span></code>.
 Scores are unified under the convention that lower is better.</p>
-<p><code class="docutils literal notranslate"><span class="pre">f</span></code> is passed already in a minimization frame, with the caller’s <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code> having already applied the <code class="docutils literal notranslate"><span class="pre">direction</span></code> conversion.
-When implementing a custom <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>, you don’t need to apply the <code class="docutils literal notranslate"><span class="pre">direction</span></code> conversion again inside <code class="docutils literal notranslate"><span class="pre">aggregate</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">f</span></code> is passed already in a minimization frame, with the caller’s <code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code> having already applied the <code class="docutils literal notranslate"><span class="pre">direction</span></code> conversion.
+When implementing a custom <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>, you don’t need to apply the <code class="docutils literal notranslate"><span class="pre">direction</span></code> conversion again inside <code class="docutils literal notranslate"><span class="pre">aggregate</span></code>.</p>
 </section>
 <section id="built-in-decompositions">
 <h2>Built-in Decompositions<a class="headerlink" href="#built-in-decompositions" title="Link to this heading">#</a></h2>
@@ -612,46 +650,47 @@ When implementing a custom <code class="docutils literal notranslate"><span clas
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">WeightedSumDecomposition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.WeightedSum</span></code></p></td>
 <td><p>None</p></td>
 <td><p>Linear weighted sum, <code class="docutils literal notranslate"><span class="pre">score</span> <span class="pre">=</span> <span class="pre">f</span> <span class="pre">&#64;</span> <span class="pre">weights</span></code>. Simplest, but cannot reach parts of a non-convex front</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TchebycheffDecomposition</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.Tchebycheff</span></code></p></td>
 <td><p>None</p></td>
 <td><p>Chebyshev distance, <code class="docutils literal notranslate"><span class="pre">score</span> <span class="pre">=</span> <span class="pre">max_j(w_j</span> <span class="pre">*</span> <span class="pre">|f_ij</span> <span class="pre">-</span> <span class="pre">z_j*|)</span></code>. Can also reach non-convex fronts</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PBIDecomposition</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.PBI</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">theta=5.0</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">d1</span> <span class="pre">+</span> <span class="pre">theta</span> <span class="pre">*</span> <span class="pre">d2</span></code> (projection distance along the weight-vector direction + penalty for orthogonal distance)</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">TchebycheffDecomposition</span></code> internally substitutes <code class="docutils literal notranslate"><span class="pre">1e-6</span></code> for weights that are exactly zero, since using zero directly would degenerate (<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id29" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span> Appendix A’s convention).</p>
-<p><code class="docutils literal notranslate"><span class="pre">PBIDecomposition</span></code>’s <code class="docutils literal notranslate"><span class="pre">theta</span></code> controls the trade-off between convergence (the projection distance <code class="docutils literal notranslate"><span class="pre">d1</span></code> along the weight-vector direction) and diversity (the penalty on the orthogonal distance <code class="docutils literal notranslate"><span class="pre">d2</span></code>).
+<p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.Tchebycheff</span></code> internally substitutes <code class="docutils literal notranslate"><span class="pre">1e-6</span></code> for weights that are exactly zero, since using zero directly would degenerate (<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id29" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span> Appendix A’s convention).</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.decomposition.PBI</span></code>’s <code class="docutils literal notranslate"><span class="pre">theta</span></code> controls the trade-off between convergence (the projection distance <code class="docutils literal notranslate"><span class="pre">d1</span></code> along the weight-vector direction) and diversity (the penalty on the orthogonal distance <code class="docutils literal notranslate"><span class="pre">d2</span></code>).
 A larger value applies a stronger penalty to solutions that deviate from the weight vector’s direction.
 <code class="docutils literal notranslate"><span class="pre">theta=5.0</span></code> is the default in <span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id29" title="Qingfu Zhang and Hui Li. Moea/d: a multiobjective evolutionary algorithm based on decomposition. IEEE Transactions on Evolutionary Computation, 11(6):712–731, 2007. doi:10.1109/TEVC.2007.892759.">9</a>]</span>.</p>
 </section>
-<section id="decompositioncomparator">
-<h2>DecompositionComparator<a class="headerlink" href="#decompositioncomparator" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator(decomposition,</span> <span class="pre">weights,</span> <span class="pre">ideal_point=None,</span> <span class="pre">*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code> implements MOEA/D-style ranking as a subclass of <a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>; the constraint rule handles feasibility tiers.</p>
+<section id="comparator">
+<h2>Comparator<a class="headerlink" href="#comparator" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code> is the comparator; <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code> is the scalarization component it ranks with.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition(decomposition,</span> <span class="pre">weights,</span> <span class="pre">ideal_point=None,</span> <span class="pre">*,</span> <span class="pre">eps_obj=1e-6,</span> <span class="pre">constraint_rule=None)</span></code> implements MOEA/D-style ranking as a subclass of <a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>; the constraint rule handles feasibility tiers.</p>
 <p>The ordering rule prioritizes feasibility (feasibility-first <span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id33" title="Kalyanmoy Deb. An efficient constraint handling method for genetic algorithms. Computer Methods in Applied Mechanics and Engineering, 186(2–4):311–338, 2000. doi:10.1016/S0045-7825(99)00389-8.">10</a>]</span>), then sorts by ascending aggregated score.</p>
 <p>If <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> is omitted (<code class="docutils literal notranslate"><span class="pre">None</span></code>), <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> dynamically computes the ideal point from the population’s feasible individuals.
 <code class="docutils literal notranslate"><span class="pre">compare</span></code>, which compares only two points, on the other hand, uses the minimum of those two points’ objective values as a local approximation of the ideal point.
 These two computation methods may not fully agree.
 <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> caches scores on the population under the full comparator criterion, including <code class="docutils literal notranslate"><span class="pre">direction</span></code>, <code class="docutils literal notranslate"><span class="pre">weights</span></code>, <code class="docutils literal notranslate"><span class="pre">eps_obj</span></code>, the decomposition object, <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code>, and the constraint rule criterion; changing any of these on an unchanged population recomputes the order, and comparators with different criteria do not share entries.</p>
-<p>A custom <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code> is keyed by object identity: changing an array or other attribute inside the same decomposition in place, or assigning a new array to one of its attributes, is not noticed and the cached order is reused. Replace the decomposition with another object, for example with <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;decomposition&quot;,</span> <span class="pre">new_decomposition)</span></code>, to recompute. The comparator’s own <code class="docutils literal notranslate"><span class="pre">weights</span></code> and <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> arrays are keyed by value: changing either in place or assigning a new <code class="docutils literal notranslate"><span class="pre">weights</span></code> array is noticed, and <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;weights&quot;,</span> <span class="pre">...)</span></code> and <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;ideal_point&quot;,</span> <span class="pre">...)</span></code> update them; <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> has no direct setter.</p>
+<p>A custom <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code> is keyed by object identity: changing an array or other attribute inside the same decomposition in place, or assigning a new array to one of its attributes, is not noticed and the cached order is reused. Replace the decomposition with another object, for example with <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;decomposition&quot;,</span> <span class="pre">new_decomposition)</span></code>, to recompute. The comparator’s own <code class="docutils literal notranslate"><span class="pre">weights</span></code> and <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> arrays are keyed by value: changing either in place or assigning a new <code class="docutils literal notranslate"><span class="pre">weights</span></code> array is noticed, and <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;weights&quot;,</span> <span class="pre">...)</span></code> and <code class="docutils literal notranslate"><span class="pre">SetParameter(&quot;comparator&quot;,</span> <span class="pre">&quot;ideal_point&quot;,</span> <span class="pre">...)</span></code> update them; <code class="docutils literal notranslate"><span class="pre">ideal_point</span></code> has no direct setter.</p>
 <p><code class="docutils literal notranslate"><span class="pre">weights</span></code> carries only non-negative magnitude, with the sign (minimize/maximize) expressed by <code class="docutils literal notranslate"><span class="pre">direction</span></code> — a role split corresponding to the <code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weight</span></code> role split described in <a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>.</p>
 </section>
 <section id="implementing-a-custom-decomposition">
 <h2>Implementing a custom Decomposition<a class="headerlink" href="#implementing-a-custom-decomposition" title="Link to this heading">#</a></h2>
-<p>If you need a custom scalarization function, subclass <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">aggregate()</span></code>.
+<p>If you need a custom scalarization function, subclass <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">aggregate()</span></code>.
 The following example is a simple implementation that aggregates via a weighted product (assuming all objectives are positive).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decomposition</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">WeightedProductDecomposition</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">WeightedProductDecomposition</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">decomposition</span><span class="o">.</span><span class="n">Decomposition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Aggregation via weighted product (a simple example assuming all objectives are positive).&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">aggregate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">ideal_point</span><span class="p">):</span>
@@ -665,18 +704,18 @@ The following example is a simple implementation that aggregates via a weighted 
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: The base class <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code> inherits from</p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: The base class <code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code> inherits from</p></li>
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>: The <code class="docutils literal notranslate"><span class="pre">direction</span></code>/<code class="docutils literal notranslate"><span class="pre">weights</span></code> role split</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Decomposition.html#saealib.Decomposition" title="saealib.Decomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Decomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.WeightedSumDecomposition.html#saealib.WeightedSumDecomposition" title="saealib.WeightedSumDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.WeightedSumDecomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TchebycheffDecomposition.html#saealib.TchebycheffDecomposition" title="saealib.TchebycheffDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TchebycheffDecomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PBIDecomposition.html#saealib.PBIDecomposition" title="saealib.PBIDecomposition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PBIDecomposition</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.DecompositionComparator.html#saealib.DecompositionComparator" title="saealib.DecompositionComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.DecompositionComparator</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.decomposition.WeightedSum.html#saealib.decomposition.WeightedSum" title="saealib.decomposition.WeightedSum"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.decomposition.WeightedSum</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.decomposition.Tchebycheff.html#saealib.decomposition.Tchebycheff" title="saealib.decomposition.Tchebycheff"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.decomposition.Tchebycheff</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI" title="saealib.decomposition.PBI"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.decomposition.PBI</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code></p></li>
 </ul>
 </section>
 </section>
@@ -730,7 +769,7 @@ The following example is a simple implementation that aggregates via a weighted 
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#decomposition-s-role">Decomposition’s role</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-decompositions">Built-in Decompositions</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#decompositioncomparator">DecompositionComparator</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparator">Comparator</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#implementing-a-custom-decomposition">Implementing a custom Decomposition</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#references">References</a></li>

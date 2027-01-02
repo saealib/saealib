@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>診断と観測 &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>診断と観測 &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -593,7 +631,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>診断と観測<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>問題や実行時情報の種類ごとに、異なる報告機構を使います。
-次の境界により、プログラミングエラー、ユーザーが対処できる通知、実行時メッセージ、構造化データ、準備時の診断を区別します。</p>
+次の境界により、プログラミングエラー、ユーザーが対処できる通知、実行時メッセージ、構造化データ、<a class="reference internal" href="../../glossary.html#term-preparation"><span class="xref std std-term">準備時</span></a>の診断を区別します。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>目的</p></th>
@@ -611,9 +649,9 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">saealib.*</span></code>ロガーによる標準の<code class="docutils literal notranslate"><span class="pre">logging</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>解析と可視化のための世代ごとの構造化された数値記録</p></td>
-<td><p>Historyチャンネル</p></td>
+<td><p><a class="reference internal" href="../../glossary.html#term-history-table"><span class="xref std std-term">Historyテーブル</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>実行の観測と拡張ポイント</p></td>
+<tr class="row-even"><td><p>実行の<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>と拡張ポイント</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>重大度、コード、パス、解決策を持つ準備時の所見</p></td>
@@ -634,10 +672,10 @@
 </section>
 <section id="id3">
 <h2>構造化された履歴とコールバック<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>世代をまたいで収集し、解析や可視化への入力とする構造化された数値記録には、Historyチャンネルを使います。
+<p>世代をまたいで収集し、解析や可視化への入力とする構造化された数値記録には、Historyテーブルを使います。
 これにより、データ利用側が人間可読なログメッセージに依存せずに済みます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>は実行イベントの観測と拡張の境界です。
-進捗ハンドラー、カスタムロギング、履歴収集を駆動できますが、例外やユーザー向け警告の代替ではありません。
+進捗ハンドラー、カスタムロギング、履歴収集を実行できますが、例外やユーザー向け警告の代替ではありません。
 イベントの登録と観測の詳細は<a class="reference internal" href="callbacks.html"><span class="std std-doc">CallbackManager</span></a>を参照してください。</p>
 </section>
 <section id="id4">

@@ -1,0 +1,75 @@
+﻿saealib.mutation.IntegerUniform
+===============================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: IntegerUniform
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~IntegerUniform.__init__
+   ~IntegerUniform.branch
+   ~IntegerUniform.check_problem
+   ~IntegerUniform.mutate
+   ~IntegerUniform.mutate_batch
+   ~IntegerUniform.post_mutation
+   ~IntegerUniform.post_mutation_batch
+   ~IntegerUniform.set_params
+   ~IntegerUniform.solve
+   ~IntegerUniform.take
+   ~IntegerUniform.with_post
+   ~IntegerUniform.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.IntegerUniform.__init__
+
+
+.. automethod:: saealib.mutation.IntegerUniform.branch
+
+
+.. automethod:: saealib.mutation.IntegerUniform.check_problem
+
+
+.. automethod:: saealib.mutation.IntegerUniform.mutate
+
+
+.. automethod:: saealib.mutation.IntegerUniform.mutate_batch
+
+
+.. automethod:: saealib.mutation.IntegerUniform.post_mutation
+
+
+.. automethod:: saealib.mutation.IntegerUniform.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.IntegerUniform.set_params
+
+
+.. automethod:: saealib.mutation.IntegerUniform.solve
+
+
+.. automethod:: saealib.mutation.IntegerUniform.take
+
+
+.. automethod:: saealib.mutation.IntegerUniform.with_post
+
+
+.. automethod:: saealib.mutation.IntegerUniform.with_transform
+
+
+

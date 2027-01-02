@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.base &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>saealib.acquisition.base &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,18 +626,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../references.html">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -801,6 +825,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -976,6 +1014,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._declared</span><span class="w"> </span><span class="kn">import</span> <span class="n">Declared</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -995,29 +1034,29 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_tree</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span>
+    <span class="n">_SCORE_TARGET</span><span class="p">,</span>
+    <span class="n">_reading_quantity</span><span class="p">,</span>
+    <span class="n">_stored_kind</span><span class="p">,</span>
+    <span class="n">_target_kind_of_prediction</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction_meaning</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_COMPARES</span><span class="p">,</span>
     <span class="n">_KIND_NAMES</span><span class="p">,</span>
     <span class="n">_accepts</span><span class="p">,</span>
     <span class="n">_advice</span><span class="p">,</span>
-    <span class="n">_channel_hint</span><span class="p">,</span>
-    <span class="n">_channel_read</span><span class="p">,</span>
-    <span class="n">_channels</span><span class="p">,</span>
     <span class="n">_mismatch_message</span><span class="p">,</span>
     <span class="n">_misreading</span><span class="p">,</span>
+    <span class="n">_quantities</span><span class="p">,</span>
+    <span class="n">_quantity_hint</span><span class="p">,</span>
+    <span class="n">_quantity_read</span><span class="p">,</span>
     <span class="n">_reads</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span>
-    <span class="n">_SCORE_TARGET</span><span class="p">,</span>
-    <span class="n">_reading_channel</span><span class="p">,</span>
-    <span class="n">_stored_kind</span><span class="p">,</span>
-    <span class="n">_target_kind_of_prediction</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">direction_to_minimize_sign</span><span class="p">(</span><span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">float</span><span class="p">:</span>
@@ -1050,6 +1089,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_UNSET</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
 
 
+<div class="viewcode-block" id="AcquisitionResult">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionResult.html#saealib.AcquisitionResult">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AcquisitionResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
@@ -1066,7 +1107,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">artifacts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">artifacts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span></div>
+
 
 
 <span class="c1"># An acquisition, what the prediction it reads holds, and the output count.</span>
@@ -1089,27 +1131,25 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_readable</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">prediction</span><span class="p">:</span> <span class="n">SurrogatePrediction</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a prediction whose values ``acquisition`` would misread.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_hands_on_channels</span><span class="p">(</span><span class="n">acquisition</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_hands_on_quantities</span><span class="p">(</span><span class="n">acquisition</span><span class="p">):</span>
         <span class="k">return</span>
 
-    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_channels</span><span class="p">(</span><span class="n">acquisition</span><span class="p">):</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">CompositeAcquisition</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">acquisition</span><span class="o">.</span><span class="n">acquisitions</span>
-        <span class="p">):</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_quantities</span><span class="p">(</span><span class="n">acquisition</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">Composite</span><span class="p">)</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">acquisition</span><span class="o">.</span><span class="n">acquisitions</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="n">channel</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">quantity</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">quantity</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">_reads</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="p">()):</span>
                 <span class="k">continue</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> reads prediction channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, but &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;the prediction has only </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">)</span><span class="si">}</span><span class="s2">. Write &quot;</span>
-                <span class="s2">&quot;channels = (&#39;&lt;name&gt;&#39;,) in the acquisition function to read &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;reads prediction quantity </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, but &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;the prediction has only </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">)</span><span class="si">}</span><span class="s2">. Write &quot;</span>
+                <span class="s2">&quot;quantities = (&#39;&lt;name&gt;&#39;,) in the acquisition function to read &quot;</span>
                 <span class="s2">&quot;another one&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;missing_acquisition_channel&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;missing_acquisition_quantity&quot;</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">kind</span> <span class="o">=</span> <span class="n">_stored_kind</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="n">_stored_kind</span><span class="p">(</span><span class="n">quantity</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">misreading</span> <span class="o">=</span> <span class="n">_misreading</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
@@ -1118,7 +1158,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">misreading</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                 <span class="n">kind</span><span class="p">,</span>
                 <span class="n">misreading</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
-                <span class="n">_channel_hint</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">misreading</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+                <span class="n">_quantity_hint</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">misreading</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
             <span class="p">)</span>
 
 
@@ -1139,7 +1179,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">kind</span> <span class="o">=</span> <span class="n">read_kind</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="n">_OBJECTIVE_TARGET</span><span class="p">:</span>
         <span class="n">_refuse_kind</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_COMPARES</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,)</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_COMPARES</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,)</span>
         <span class="p">)</span>
 
 
@@ -1167,17 +1207,17 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_SCORING</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_reads_kind</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="n">_reads</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">channel</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_reads_kind</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">quantity</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="n">_reads</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">quantity</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">reads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">reads</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_scoring_kind</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">prediction</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return what the prediction handed to the scoring holds.&quot;&quot;&quot;</span>
-    <span class="n">channel</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;channels&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+    <span class="n">quantity</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
         <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;_main&quot;</span><span class="p">,</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="n">kind</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="s2">&quot;kind&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">quantity</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">quantity</span><span class="p">,</span> <span class="s2">&quot;kind&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">kind</span>
     <span class="n">active</span> <span class="o">=</span> <span class="n">_SCORING</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
@@ -1232,8 +1272,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">std_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">std</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
         <span class="n">finite</span> <span class="o">=</span> <span class="n">finite</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">std_values</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">channel</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;_main&quot;</span><span class="p">,</span> <span class="s2">&quot;objective&quot;</span><span class="p">))</span>
-    <span class="n">covariance</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">channel</span><span class="o">.</span><span class="n">covariance</span>
+    <span class="n">quantity</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;_main&quot;</span><span class="p">,</span> <span class="s2">&quot;objective&quot;</span><span class="p">))</span>
+    <span class="n">covariance</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">quantity</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">quantity</span><span class="o">.</span><span class="n">covariance</span>
     <span class="k">if</span> <span class="n">covariance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">covariance_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">covariance</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">covariance_values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">covariance_values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">rows</span><span class="p">:</span>
@@ -1251,16 +1291,16 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_scoring_view</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">prediction</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the view of the declared channel and check a passed direction.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the view of the declared quantity and check a passed direction.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="n">_channel_read</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span>
-    <span class="n">channel</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;channels&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">_quantity_read</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span>
+    <span class="n">quantity</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">quantity</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">prediction</span>
-    <span class="n">view</span> <span class="o">=</span> <span class="n">_reading_channel</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+    <span class="n">view</span> <span class="o">=</span> <span class="n">_reading_quantity</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">acquisition</span><span class="o">.</span><span class="n">direction_sensitive</span><span class="p">:</span>
-        <span class="n">_checked_direction</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">channel</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">_checked_direction</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">quantity</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">view</span>
 
 
@@ -1307,9 +1347,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_unusable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.accepts </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">; use a tuple of kinds from &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.accepts </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">; use a tuple of kinds from &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span><span class="w"> </span><span class="n">_KIND_NAMES</span><span class="p">))</span><span class="si">}</span><span class="s2">, or a mapping from prediction &quot;</span>
-            <span class="s2">&quot;channel names to such tuples&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;quantity names to such tuples&quot;</span><span class="p">,</span>
             <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -1319,10 +1359,12 @@ window.runMermaid = runMermaid;</script>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="p">{</span>
                 <span class="kc">False</span><span class="p">:</span> <span class="s2">&quot;works without uncertainty estimates&quot;</span><span class="p">,</span>
-                <span class="kc">True</span><span class="p">:</span> <span class="s2">&quot;needs the standard deviation of its prediction channel&quot;</span><span class="p">,</span>
+                <span class="kc">True</span><span class="p">:</span> <span class="s2">&quot;needs the standard deviation of its prediction quantity&quot;</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="n">about</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;evaluate&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">),</span>
-            <span class="n">meaning</span><span class="o">=</span><span class="s2">&quot;whether it needs the standard deviation of its prediction channel&quot;</span><span class="p">,</span>
+            <span class="n">meaning</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">&quot;whether it needs the standard deviation of its prediction quantity&quot;</span>
+            <span class="p">),</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">accepts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1351,8 +1393,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_unusable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.requires_uncertainty </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">; use True, False, a &quot;</span>
-            <span class="s2">&quot;non-empty tuple of distinct kinds, or a mapping from channel names&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.requires_uncertainty &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">; use True, False, a &quot;</span>
+            <span class="s2">&quot;non-empty tuple of distinct kinds, or a mapping from quantity names&quot;</span><span class="p">,</span>
             <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -1362,7 +1405,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
             <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unusable</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;is </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="n">accepted</span> <span class="o">=</span> <span class="n">_declaration_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;accepts&quot;</span><span class="p">)</span>
-        <span class="n">channels_value</span> <span class="o">=</span> <span class="n">_declaration_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;channels&quot;</span><span class="p">)</span>
+        <span class="n">quantities_value</span> <span class="o">=</span> <span class="n">_declaration_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">accepted</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="n">allowed</span> <span class="o">=</span> <span class="p">{</span>
                 <span class="n">kind</span>
@@ -1370,25 +1413,25 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">kinds</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">kinds</span>
             <span class="p">}</span>
-            <span class="n">allowed_channels</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span>
+            <span class="n">allowed_quantities</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">accepted</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
             <span class="n">allowed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span>
-            <span class="n">allowed_channels</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">set</span><span class="p">(</span><span class="n">channels_value</span><span class="p">)</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channels_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
+            <span class="n">allowed_quantities</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">set</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
                 <span class="k">else</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">}</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">allowed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-            <span class="n">allowed_channels</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">set</span><span class="p">(</span><span class="n">channels_value</span><span class="p">)</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channels_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
+            <span class="n">allowed_quantities</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">set</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
                 <span class="k">else</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">}</span>
             <span class="p">)</span>
         <span class="n">named</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">held</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed_channels</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed_quantities</span><span class="p">:</span>
                     <span class="n">named</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">held</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
                     <span class="n">named</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">kind</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">held</span> <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">)</span>
@@ -1416,7 +1459,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">property</span><span class="p">,</span> <span class="n">cached_property</span><span class="p">))</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_validate_channels_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_quantities_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">_computed_value</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
         <span class="k">return</span>
     <span class="k">if</span> <span class="p">(</span>
@@ -1426,7 +1469,7 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">value</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.channels must be a non-empty tuple of distinct &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.quantities must be a non-empty tuple of distinct &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;strings, or a property, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
             <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
         <span class="p">)</span>
@@ -1434,26 +1477,30 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_validate_effective_acquisitions</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">accepted</span> <span class="o">=</span> <span class="n">_effective_raw_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;accepts&quot;</span><span class="p">)</span>
-    <span class="n">channels_value</span> <span class="o">=</span> <span class="n">_effective_raw_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;channels&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">_computed_value</span><span class="p">(</span><span class="n">channels_value</span><span class="p">):</span>
+    <span class="n">quantities_value</span> <span class="o">=</span> <span class="n">_effective_raw_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_computed_value</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">):</span>
         <span class="k">return</span>
-    <span class="k">if</span> <span class="n">channels_value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_validate_channels_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">channels_value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">quantities_value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_validate_quantities_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">quantities_value</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">accepted</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channels_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">channels_value</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span>
+            <span class="n">quantities_value</span>
+        <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.accepts names channels </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span><span class="si">}</span><span class="s2">, but &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;channels is </span><span class="si">{</span><span class="n">channels_value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.accepts &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;names quantities </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span><span class="si">}</span><span class="s2">, but &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;quantities is </span><span class="si">{</span><span class="n">quantities_value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
             <span class="p">)</span>
     <span class="k">elif</span> <span class="p">(</span>
         <span class="nb">isinstance</span><span class="p">(</span><span class="n">accepted</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channels_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">channels_value</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.channels names </span><span class="si">{</span><span class="n">channels_value</span><span class="si">!r}</span><span class="s2">; with more than &quot;</span>
-            <span class="s2">&quot;one channel, accepts must map each channel to its kinds&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.quantities &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;names </span><span class="si">{</span><span class="n">quantities_value</span><span class="si">!r}</span><span class="s2">; with more than &quot;</span>
+            <span class="s2">&quot;one quantity, accepts must map each quantity to its kinds&quot;</span><span class="p">,</span>
             <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="p">(</span>
@@ -1469,49 +1516,47 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_validate_declaration_assignment</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate a declaration assigned after class creation.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;reads_targets&quot;</span><span class="p">,</span> <span class="s2">&quot;channel&quot;</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot assign the retired acquisition attribute &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; use accepts = (kinds...) and channels = (names...)&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;channels&quot;</span><span class="p">:</span>
-        <span class="n">_validate_channels_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;quantities&quot;</span><span class="p">:</span>
+        <span class="n">_validate_quantities_value</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
         <span class="n">accepted</span> <span class="o">=</span> <span class="n">_effective_raw_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;accepts&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">_computed_value</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
             <span class="k">return</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">accepted</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.accepts names channels </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;but channels is </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.accepts &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;names quantities </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;but quantities is </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
                     <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">accepted</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.channels names </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">; with more than one &quot;</span>
-                <span class="s2">&quot;channel, accepts must map each channel to its kinds&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.quantities &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;names </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">; with more than one &quot;</span>
+                <span class="s2">&quot;quantity, accepts must map each quantity to its kinds&quot;</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
             <span class="p">)</span>
     <span class="k">elif</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;accepts&quot;</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Declared</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_computed_value</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
             <span class="n">_ACCEPTS</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
-            <span class="n">channels_value</span> <span class="o">=</span> <span class="n">_effective_raw_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;channels&quot;</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channels_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
-                <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">channels_value</span><span class="p">):</span>
+            <span class="n">quantities_value</span> <span class="o">=</span> <span class="n">_effective_raw_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+                <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">):</span>
                     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.accepts names channels </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
-                        <span class="sa">f</span><span class="s2">&quot;but channels is </span><span class="si">{</span><span class="n">channels_value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.accepts &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;names quantities </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;but quantities is </span><span class="si">{</span><span class="n">quantities_value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
                         <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
                     <span class="p">)</span>
             <span class="k">elif</span> <span class="p">(</span>
                 <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channels_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
-                <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">channels_value</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
+                <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">quantities_value</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.channels names </span><span class="si">{</span><span class="n">channels_value</span><span class="si">!r}</span><span class="s2">; with &quot;</span>
-                    <span class="s2">&quot;more than one channel, accepts must map each channel to &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.quantities &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;names </span><span class="si">{</span><span class="n">quantities_value</span><span class="si">!r}</span><span class="s2">; with &quot;</span>
+                    <span class="s2">&quot;more than one quantity, accepts must map each quantity to &quot;</span>
                     <span class="s2">&quot;its kinds&quot;</span><span class="p">,</span>
                     <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
                 <span class="p">)</span>
@@ -1525,13 +1570,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">about</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;evaluate&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">),</span>
     <span class="n">meaning</span><span class="o">=</span><span class="s2">&quot;which kinds of predictions it can handle&quot;</span><span class="p">,</span>
     <span class="n">several</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">by_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">by_quantity</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_REQUIRES_UNCERTAINTY</span> <span class="o">=</span> <span class="n">_RequiresUncertainty</span><span class="p">()</span>
 
 
 <div class="viewcode-block" id="AcquisitionFunction">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionFunction.html#saealib.AcquisitionFunction">[ドキュメント]</a>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.AcquisitionFunction.html#saealib.AcquisitionFunction">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AcquisitionFunction</span><span class="p">(</span><span class="n">_Directed</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Abstract base class for acquisition functions (infill criteria).</span>
@@ -1553,11 +1598,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The kinds of prediction values the scoring can handle: ``&quot;objective&quot;``</span>
 <span class="sd">        for objective values, ``&quot;score&quot;`` for labels or ranks, and</span>
 <span class="sd">        ``&quot;constraint&quot;`` for constraint values, or a mapping from prediction</span>
-<span class="sd">        channel names to such tuples. There is no default: a class that</span>
+<span class="sd">        quantity names to such tuples. There is no default: a class that</span>
 <span class="sd">        defines ``evaluate()`` or ``score()`` states it.</span>
-<span class="sd">    channels : tuple of str</span>
-<span class="sd">        Prediction channel names the scoring reads; ``(&quot;objective&quot;,)`` by</span>
-<span class="sd">        default. When several are named, ``accepts`` maps each channel to the</span>
+<span class="sd">    quantities : tuple of str</span>
+<span class="sd">        Prediction quantity names the scoring reads; ``(&quot;objective&quot;,)`` by</span>
+<span class="sd">        default. When several are named, ``accepts`` maps each quantity to the</span>
 <span class="sd">        kinds it handles.</span>
 <span class="sd">    requires_uncertainty : bool, tuple of str, or mapping</span>
 <span class="sd">        Whether the scoring needs uncertainty estimates.</span>
@@ -1567,9 +1612,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">accepts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_ACCEPTS</span><span class="p">)</span>
-    <span class="n">channels</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,))</span>
+    <span class="n">quantities</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,))</span>
     <span class="n">requires_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_REQUIRES_UNCERTAINTY</span><span class="p">)</span>
 
+    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">&quot;acquisition&quot;</span>
     <span class="n">direction_sensitive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__init_subclass__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1587,14 +1633,11 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">dotted</span> <span class="ow">and</span> <span class="n">declared_reads</span> <span class="o">!=</span> <span class="p">():</span>
                 <span class="n">retired</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;reads&quot;</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;reads_targets&quot;</span><span class="p">,</span> <span class="s2">&quot;channel&quot;</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
-                <span class="n">retired</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">retired</span><span class="p">:</span>
             <span class="n">names</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">retired</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> declares the retired acquisition attribute(s) &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">; use accepts = (kinds...) and channels = (names...) on &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> declares the retired acquisition attribute(s) &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">; use accepts = (kinds...) and quantities = (names...) on &quot;</span>
                 <span class="s2">&quot;the class&quot;</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_declared_value&quot;</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1637,14 +1680,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">arguments</span><span class="p">[</span><span class="s2">&quot;prediction&quot;</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_objective_columns</span><span class="p">(</span><span class="n">arguments</span><span class="p">[</span><span class="s2">&quot;archive&quot;</span><span class="p">])</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="n">_channel_read</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">_quantity_read</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;_main&quot;</span><span class="p">,</span> <span class="s2">&quot;objective&quot;</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">None</span>
-        <span class="n">channel</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;channels&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">channel</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">quantity</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="s2">&quot;quantities&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">quantity</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">quantity</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
 <div class="viewcode-block" id="AcquisitionFunction.prepare">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionFunction.html#saealib.AcquisitionFunction.prepare">[ドキュメント]</a>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.AcquisitionFunction.html#saealib.AcquisitionFunction.prepare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
@@ -1680,7 +1723,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <div class="viewcode-block" id="AcquisitionFunction.evaluate">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionFunction.html#saealib.AcquisitionFunction.evaluate">[ドキュメント]</a>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.AcquisitionFunction.html#saealib.AcquisitionFunction.evaluate">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1766,6 +1809,8 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
+<div class="viewcode-block" id="PointwiseAcquisition">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.PointwiseAcquisition.html#saealib.PointwiseAcquisition">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PointwiseAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Base for acquisitions using the existing ``compute_reference()``/``score()`` split.</span>
@@ -1778,6 +1823,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">accepts</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_ACCEPTS</span><span class="p">)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_REQUIRES_UNCERTAINTY</span><span class="p">)</span>
 
+<div class="viewcode-block" id="PointwiseAcquisition.compute_reference">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.PointwiseAcquisition.html#saealib.PointwiseAcquisition.compute_reference">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1811,8 +1858,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Reference value passed to ``score``. Return ``None`` if this</span>
 <span class="sd">            acquisition function does not use a reference.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="o">...</span>
+        <span class="o">...</span></div>
 
+
+<div class="viewcode-block" id="PointwiseAcquisition.score">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.PointwiseAcquisition.html#saealib.PointwiseAcquisition.score">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1841,8 +1891,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Acquisition scores. shape: (n_samples,)</span>
 <span class="sd">            Higher scores indicate more promising candidates.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="o">...</span>
+        <span class="o">...</span></div>
 
+
+<div class="viewcode-block" id="PointwiseAcquisition.prepare">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.PointwiseAcquisition.html#saealib.PointwiseAcquisition.prepare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
@@ -1857,8 +1910,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        run bound to the component, and raises ``ConfigurationError`` (code</span>
 <span class="sd">        ``component_unbound``) when no run bound it.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_reference</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_reference</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span></div>
 
+
+<div class="viewcode-block" id="PointwiseAcquisition.evaluate">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.PointwiseAcquisition.html#saealib.PointwiseAcquisition.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -1883,7 +1939,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> requires a prediction, got None&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> requires a prediction, got None&quot;</span><span class="p">)</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">_scoring_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">direction</span><span class="p">)</span>
         <span class="k">with</span> <span class="n">_reading</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">):</span>
@@ -1894,28 +1950,32 @@ window.runMermaid = runMermaid;</script>
         <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">scores</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">),):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.score() returned shape </span><span class="si">{</span><span class="n">scores</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.score() returned shape </span><span class="si">{</span><span class="n">scores</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;expected (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)</span><span class="si">}</span><span class="s2">,)&quot;</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">scores</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">scores</span><span class="p">)</span></div>
+</div>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">CompositeAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
+
+<div class="viewcode-block" id="Composite">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.Composite.html#saealib.Composite">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Composite</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Combine per-channel acquisition scores from a multi-channel prediction.</span>
+<span class="sd">    Combine per-quantity acquisition scores from a multi-quantity prediction.</span>
 
-<span class="sd">    Pairs with :class:`~saealib.surrogate.manager.CompositeSurrogateManager`</span>
-<span class="sd">    The manager only composes predictions (one named ``PredictionChannel`` per</span>
+<span class="sd">    Pairs with :class:`~saealib.surrogate.manager.Composite`</span>
+<span class="sd">    The manager only composes predictions (one named ``PredictedQuantity`` per</span>
 <span class="sd">    sub-manager); this acquisition composes the</span>
 <span class="sd">    *scores*. It never stores or invokes a ``SurrogateManager`` -- it only</span>
-<span class="sd">    projects each configured channel out of an already-produced</span>
-<span class="sd">    ``SurrogatePrediction`` (via :meth:`SurrogatePrediction.select_channel`)</span>
-<span class="sd">    and hands it to that channel&#39;s child ``AcquisitionFunction``.</span>
+<span class="sd">    projects each configured quantity out of an already-produced</span>
+<span class="sd">    ``SurrogatePrediction`` (via :meth:`SurrogatePrediction.select_quantity`)</span>
+<span class="sd">    and hands it to that quantity&#39;s child ``AcquisitionFunction``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    acquisitions : dict[str, AcquisitionFunction]</span>
-<span class="sd">        Maps a prediction channel name to the acquisition function that</span>
+<span class="sd">        Maps a prediction quantity name to the acquisition function that</span>
 <span class="sd">        scores it. Must be non-empty. Insertion order is the deterministic</span>
 <span class="sd">        order of the score arrays passed to ``combine_fn``.</span>
 <span class="sd">    combine_fn : callable(list[np.ndarray]) -&gt; np.ndarray</span>
@@ -1928,6 +1988,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        rank-normalised weighted average.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
+<div class="viewcode-block" id="Composite.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.Composite.html#saealib.Composite.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">acquisitions</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">AcquisitionFunction</span><span class="p">],</span>
@@ -1935,22 +1997,23 @@ window.runMermaid = runMermaid;</script>
     <span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">acquisitions</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;CompositeAcquisition requires at least one acquisition.&quot;</span>
+                <span class="s2">&quot;acquisition.Composite requires at least one acquisition.&quot;</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span> <span class="o">=</span> <span class="n">acquisitions</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">combine_fn</span> <span class="o">=</span> <span class="n">combine_fn</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">combine_fn</span> <span class="o">=</span> <span class="n">combine_fn</span></div>
+
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">channels</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;The prediction channel names of the parts of this composite.&quot;&quot;&quot;</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">quantities</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The prediction quantity names of the parts of this composite.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">accepts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;The kinds each part accepts from the channel of its name.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The kinds each part accepts from the quantity of its name.&quot;&quot;&quot;</span>
         <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">part</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">kinds</span> <span class="o">=</span> <span class="n">_accepts</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">_channel_read</span><span class="p">(</span><span class="n">part</span><span class="p">))</span>
+            <span class="n">kinds</span> <span class="o">=</span> <span class="n">_accepts</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">_quantity_read</span><span class="p">(</span><span class="n">part</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">kinds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">kinds</span> <span class="o">=</span> <span class="p">()</span>
             <span class="n">found</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">kinds</span>
@@ -1978,24 +2041,24 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">names</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">names</span>
-        <span class="n">channel_names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">quantity_names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">quantity</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
                 <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">held</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">channel</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">for</span> <span class="n">quantity</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">item</span>
             <span class="p">)</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">channel_names</span> <span class="k">if</span> <span class="n">channel_names</span> <span class="k">else</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="n">quantity_names</span> <span class="k">if</span> <span class="n">quantity_names</span> <span class="k">else</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_direction_columns</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">&quot;prepare&quot;</span><span class="p">:</span>
             <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_direction_columns</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">arguments</span><span class="p">)</span>
-        <span class="c1"># Each part checks the length against its own channel.</span>
+        <span class="c1"># Each part checks the length against its own quantity.</span>
         <span class="k">return</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_passed_on</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -2007,6 +2070,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">_passed_to</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="s2">&quot;direction&quot;</span><span class="p">:</span> <span class="n">direction</span><span class="p">}</span>
 
+<div class="viewcode-block" id="Composite.prepare">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.Composite.html#saealib.Composite.prepare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
@@ -2019,8 +2084,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="p">{</span>
             <span class="n">name</span><span class="p">:</span> <span class="n">acq</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span> <span class="o">**</span><span class="n">passed</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">acq</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="p">}</span>
+        <span class="p">}</span></div>
 
+
+<div class="viewcode-block" id="Composite.evaluate">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.Composite.html#saealib.Composite.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -2042,22 +2110,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        TypeError</span>
 <span class="sd">            If ``prediction is None``.</span>
 <span class="sd">        ValidationError</span>
-<span class="sd">            If a configured channel is missing from ``prediction.channels``,</span>
+<span class="sd">            If a configured quantity is missing from ``prediction.quantities``,</span>
 <span class="sd">            a child acquisition returns no scores, a child&#39;s or the combined</span>
 <span class="sd">            result&#39;s score shape is not ``(len(candidates_x),)``.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> requires a prediction, got None&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> requires a prediction, got None&quot;</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)</span>
         <span class="n">projections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SurrogatePrediction</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;CompositeAcquisition: missing configured channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;acquisition.Composite: missing configured quantity </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
                 <span class="p">)</span>
-            <span class="n">projections</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">select_channel</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">projections</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">select_quantity</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="n">passed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_passed_on</span><span class="p">()</span>
         <span class="n">prepared_map</span> <span class="o">=</span> <span class="n">prepared</span>
         <span class="k">if</span> <span class="n">prepared</span> <span class="ow">is</span> <span class="n">_UNSET</span><span class="p">:</span>
@@ -2084,30 +2152,40 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">scores</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;CompositeAcquisition: acquisition </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> returned no scores&quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;acquisition.Composite: acquisition </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> returned no scores&quot;</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">scores</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n</span><span class="p">,):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;CompositeAcquisition: acquisition </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> returned scores of &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;acquisition.Composite: acquisition </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> returned scores of &quot;</span>
                     <span class="sa">f</span><span class="s2">&quot;shape </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">scores</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, expected (</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">,)&quot;</span>
                 <span class="p">)</span>
             <span class="n">score_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">scores</span><span class="p">)</span>
         <span class="n">combined</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">combine_fn</span><span class="p">(</span><span class="n">score_list</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">combined</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n</span><span class="p">,):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;CompositeAcquisition: combine_fn returned shape </span><span class="si">{</span><span class="n">combined</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;acquisition.Composite: combine_fn returned shape </span><span class="si">{</span><span class="n">combined</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, &quot;</span>
                 <span class="sa">f</span><span class="s2">&quot;expected (</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">,)&quot;</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">combined</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">combined</span><span class="p">)</span></div>
+</div>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_hands_on_channels</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether each part of ``acquisition`` gets the channel of its name.&quot;&quot;&quot;</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_hands_on_quantities</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether each part of ``acquisition`` gets the quantity of its name.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">CompositeAcquisition</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="n">evaluate</span> <span class="ow">is</span> <span class="n">CompositeAcquisition</span><span class="o">.</span><span class="n">evaluate</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">Composite</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="n">evaluate</span> <span class="ow">is</span> <span class="n">Composite</span><span class="o">.</span><span class="n">evaluate</span>
         <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="o">.</span><span class="n">acquisitions</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
+
+    <span class="k">raise</span> <span class="n">_missing_attribute</span><span class="p">(</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 </pre></div>
 
                 </article>

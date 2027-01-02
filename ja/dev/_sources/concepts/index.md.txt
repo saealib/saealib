@@ -40,7 +40,7 @@ Problemの定義、制約処理、順位付け、非劣解処理を扱います�
 :::{grid-item-card} {fa}`eye;sd-mr-1` 観測と状態
 :link: observation_and_state
 :link-type: doc
-イベント観測、ランタイムコマンド、実行状態、集団データを扱います。
+イベント{term}`観測 <observation>`、ランタイムコマンド、実行状態、集団データを扱います。
 :::
 
 :::{grid-item-card} {fa}`wand-magic-sparkles;sd-mr-1` 拡張のガイドライン

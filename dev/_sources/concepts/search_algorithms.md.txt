@@ -6,9 +6,9 @@ page_type: entry
 
 # Search algorithms
 
-`Algorithm` handles `ask`, which generates candidates, and `tell`, which receives evaluation results.
-`Crossover` and `Mutation` change candidates, and `ParentSelection` chooses the parents used for crossover.
-`SurvivorSelection` chooses which generated candidates remain for the next generation.
+`sl.algorithm.Algorithm` handles `ask`, which generates candidates, and `tell`, which receives evaluation results.
+`sl.crossover.Crossover` and `sl.mutation.Mutation` change candidates, and `sl.parent_selection.ParentSelection` chooses the parents used for crossover.
+`sl.survivor_selection.SurvivorSelection` chooses which generated candidates remain for the next generation.
 
 ::::{grid} 1 2 2 3
 :gutter: 3

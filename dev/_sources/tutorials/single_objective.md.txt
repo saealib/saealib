@@ -50,9 +50,9 @@ The objective function is defined as a `Callable` that takes a `DIM`-dimensional
 `minimize` is a high-level API that runs an optimization just by specifying `dim`, `lb`, and `ub`.
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, seed=0)
 
 print(result.x)  # optimal design variables  shape: (dim,)
 print(result.f)  # optimal objective value  shape: (n_obj,)
@@ -74,7 +74,7 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
 
 For all three, you can also pass an instance directly instead of a string.
 
-The internal behavior and customization of each component are covered on the [Algorithm](../concepts/search_algorithms/algorithm.md), [Surrogate](../concepts/surrogate_modeling/surrogate.md), and [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) pages.
+The internal behavior and customization of each component are covered on the [sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md), [sl.surrogate.Surrogate](../concepts/surrogate_modeling/surrogate.md), and [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) pages.
 
 ### Algorithm
 
@@ -82,8 +82,8 @@ The `algorithm` argument selects the evolutionary algorithm that generates candi
 
 | String | Class | Characteristics |
 |--------|--------|------|
-| `'GA'` | `GA` | Search via crossover and mutation (default) |
-| `'PSO'` | `PSO` | Search via particle velocity updates |
+| `'GA'` | `sl.algorithm.GA` | Search via crossover and mutation (default) |
+| `'PSO'` | `sl.algorithm.PSO` | Search via particle velocity updates |
 
 ```python
 result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0)
@@ -95,7 +95,7 @@ The `surrogate` argument selects the surrogate model that approximates the objec
 
 | String | Resolved configuration | Description |
 |--------|--------|------|
-| `'rbf'` | `RBFSurrogate` + `LocalSurrogateManager` (default) | Local fit over nearby points using a Gaussian RBF kernel |
+| `'rbf'` | `sl.surrogate.RBF` + `sl.surrogate.manager.Local` (default) | Local fit over nearby points using a Gaussian RBF kernel |
 
 ```python
 result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0)
@@ -107,9 +107,9 @@ The `strategy` argument selects the evaluation strategy that decides which of th
 
 | String | Class | Behavior |
 |--------|--------|------|
-| `'ib'` | `IndividualBasedStrategy` | Evaluates each candidate individually with the surrogate and truly evaluates only the top `evaluation_ratio` fraction (default) |
-| `'gb'` | `GenerationBasedStrategy` | Advances `gen_ctrl` generations using only the surrogate, then truly evaluates a single generation |
-| `'ps'` | `PreSelectionStrategy` | Narrows down a large pool of candidates with the surrogate and truly evaluates only the top `n_select` |
+| `'ib'` | `sl.strategy.IndividualBased` | Evaluates each candidate individually with the surrogate and truly evaluates only the top `evaluation_ratio` fraction (default) |
+| `'gb'` | `sl.strategy.GenerationBased` | Advances `gen_ctrl` generations using only the surrogate, then truly evaluates a single generation |
+| `'ps'` | `sl.strategy.PreSelection` | Narrows down a large pool of candidates with the surrogate and truly evaluates only the top `n_select` |
 
 ```python
 result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
@@ -120,5 +120,5 @@ When the default `minimize()` configuration is insufficient, configure component
 ## Related concepts and reference
 
 - {py:func}`saealib.minimize` / {py:func}`saealib.maximize`
-- {py:class}`saealib.GA` / {py:class}`saealib.PSO`
-- {py:class}`saealib.IndividualBasedStrategy` / {py:class}`saealib.GenerationBasedStrategy` / {py:class}`saealib.PreSelectionStrategy`
+- {py:class}`sl.algorithm.GA` / {py:class}`sl.algorithm.PSO`
+- {py:class}`saealib.strategy.IndividualBased` / {py:class}`saealib.strategy.GenerationBased` / {py:class}`saealib.strategy.PreSelection`

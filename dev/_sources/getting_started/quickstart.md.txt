@@ -9,11 +9,10 @@ See [here](./installation.md) for installation instructions.
 ## Your first run
 Let's solve an optimization problem with the least amount of code.
 ```python
-from saealib import minimize
-from saealib.benchmarks import rastrigin
+import saealib as sl
 
-problem = rastrigin(n_var=10)
-result = minimize(func=problem)
+problem = sl.benchmarks.rastrigin(n_var=10)
+result = sl.minimize(func=problem)
 print(f"objective: {result.f}")
 print(f"solution: {result.x}")
 print(f"evaluated: {result.fe}")
@@ -26,15 +25,15 @@ Here we solve a minimization problem for the 10-dimensional Rastrigin function (
 The previous section used a benchmark problem; here, let's look at an example of optimizing an arbitrary function.
 When using `saealib`'s benchmark package, the required parameters are passed to the API automatically, but when passing an arbitrary function (`callable`), you need to specify a few parameters yourself.
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def rastrigin(x: np.ndarray) -> float:
     return 10 * len(x) + np.sum(x**2 - 10 * np.cos(2 * np.pi * x))
 
 
-result = minimize(func=rastrigin, dim=10, lb=[-5.12] * 10, ub=[5.12] * 10)
+result = sl.minimize(func=rastrigin, dim=10, lb=[-5.12] * 10, ub=[5.12] * 10)
 print(f"objective: {result.f}")
 print(f"solution: {result.x}")
 ```

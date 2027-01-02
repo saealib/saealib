@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Choose a Hook, Controller, or Callback &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Choose a Hook, Controller, or Callback &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -590,7 +628,7 @@
 <td><p>Can update the model or external state in the Hook</p></td>
 <td><p>Fit records and model post-processing</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code> / <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code> / <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code></p></td>
 <td><p>Change a parameter or component from an observation</p></td>
 <td><p>At the next commit point</p></td>
 <td><p>Applies validated <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> / <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> commands</p></td>
@@ -617,14 +655,14 @@
 <p>To change an Operator’s candidate array, use <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> rather than <code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>.
 <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> returns a copy with the Hook added without modifying the original instance.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">snap_to_grid</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">offspring</span> <span class="o">*</span> <span class="mf">10.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">10.0</span>
 
 
-<span class="n">mutation</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
+<span class="n">mutation</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>For post-processing after a Surrogate fit, pass <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code> to <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>.
@@ -632,25 +670,17 @@ See the <a class="reference internal" href="../concepts/surrogate_modeling/surro
 <p>The selections take a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">comparator</span></code> they borrow, and an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them.
 The acquisition functions take an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them, and read the counters of the decision being made through <code class="docutils literal notranslate"><span class="pre">self.progress</span></code>.
 The feedback builders borrow the population and comparator of the run as keyword-only, required arguments.
-The context-dependent component arguments — <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> — have their own named keyword arguments; check the base-class signature before overriding.
+The context-dependent component arguments — <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner.plan</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> — have their own named keyword arguments; check the base-class signature before overriding.
 See <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a> for the rule and how custom implementations declare it.</p>
 </section>
 <section id="change-configuration-at-a-commit-point">
 <h2>Change configuration at a commit point<a class="headerlink" href="#change-configuration-at-a-commit-point" title="Link to this heading">#</a></h2>
-<p>Use a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> to change a parameter or component.
+<p>Use a <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> to change a parameter or component.
 The change is queued and applied at the next commit point; direct writes to a bound component’s attributes are refused.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">FixedSchedule</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">PSO</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">ReplaceComponent</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -658,14 +688,14 @@ The change is queued and applied at the next commit point; direct writes to a bo
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
-        <span class="n">FixedSchedule</span><span class="p">({</span><span class="mi">1</span><span class="p">:</span> <span class="p">[</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">())]})</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">FixedSchedule</span><span class="p">({</span><span class="mi">1</span><span class="p">:</span> <span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">())]})</span>
     <span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
@@ -681,14 +711,14 @@ Replacement-time column changes and true-evaluation requests belong in a <code c
 <p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register()</span></code> registers a function that receives an Event type and <code class="docutils literal notranslate"><span class="pre">event</span></code>.
 The <code class="docutils literal notranslate"><span class="pre">event.ctx</span></code> read by the handler is the public read boundary for generation and evaluation counts.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">LHSInitializer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -696,10 +726,10 @@ The <code class="docutils literal notranslate"><span class="pre">event.ctx</span
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 
 <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
@@ -710,7 +740,7 @@ The <code class="docutils literal notranslate"><span class="pre">event.ctx</span
 
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">GenerationEndEvent</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </pre></div>

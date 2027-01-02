@@ -1,0 +1,59 @@
+﻿saealib.feedback.Mixed
+======================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: Mixed
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Mixed.__init__
+   ~Mixed.branch
+   ~Mixed.build
+   ~Mixed.check_problem
+   ~Mixed.set_params
+   ~Mixed.solve
+   ~Mixed.take
+   ~Mixed.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.Mixed.__init__
+
+
+.. automethod:: saealib.feedback.Mixed.branch
+
+
+.. automethod:: saealib.feedback.Mixed.build
+
+
+.. automethod:: saealib.feedback.Mixed.check_problem
+
+
+.. automethod:: saealib.feedback.Mixed.set_params
+
+
+.. automethod:: saealib.feedback.Mixed.solve
+
+
+.. automethod:: saealib.feedback.Mixed.take
+
+
+.. automethod:: saealib.feedback.Mixed.with_transform
+
+
+

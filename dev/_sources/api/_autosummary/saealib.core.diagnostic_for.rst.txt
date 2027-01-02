@@ -1,0 +1,6 @@
+﻿saealib.core.diagnostic\_for
+============================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: diagnostic_for

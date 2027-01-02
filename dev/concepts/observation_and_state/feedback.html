@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Feedback &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Feedback &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -591,12 +629,12 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="feedback">
 <h1>Feedback<a class="headerlink" href="#feedback" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Feedback is the value that passes observations associated with candidates in a form the Algorithm can use.
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><a class="reference internal" href="../../glossary.html#term-feedback"><span class="xref std std-term">Feedback</span></a> is the value that passes <a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">observations</span></a> associated with candidates in a form the Algorithm can use.
 It matches records by candidate ID and keeps the source and evaluated mask of each row, rather than assuming that a result row corresponds to a proposal row by position.</p>
 <section id="feedback-s-role">
 <h2>Feedback’s role<a class="headerlink" href="#feedback-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code> builds a <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> from the candidates of a proposal, the surrogate prediction (when one exists), and the true evaluation result (when one exists).
-The builder does not generate candidate representations or reevaluate the objective; it selects and materializes the values the algorithm’s <code class="docutils literal notranslate"><span class="pre">tell()</span></code> call consumes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code> builds a <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> from the candidates of a proposal, the surrogate prediction (when one exists), and the true evaluation result (when one exists).
+The builder does not generate candidate <a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">representations</span></a> or reevaluate the objective; it selects and materializes the values the algorithm’s <code class="docutils literal notranslate"><span class="pre">tell()</span></code> call consumes.</p>
 <p>The build boundary is:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">build</span><span class="p">(</span>
     <span class="n">candidates</span><span class="p">,</span>
@@ -610,11 +648,11 @@ The builder does not generate candidate representations or reevaluate the object
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> carries candidate IDs, <code class="docutils literal notranslate"><span class="pre">evaluation</span></code> carries true values with their own candidate IDs, and <code class="docutils literal notranslate"><span class="pre">evaluated_indices</span></code> names rows with true results. <code class="docutils literal notranslate"><span class="pre">population</span></code> and <code class="docutils literal notranslate"><span class="pre">comparator</span></code> give the builder access to the working collection and the active comparison when a fallback needs them.</p>
+<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> carries candidate IDs, <code class="docutils literal notranslate"><span class="pre">evaluation</span></code> carries true values with their own candidate IDs, and <code class="docutils literal notranslate"><span class="pre">evaluated_indices</span></code> names rows with true results. <code class="docutils literal notranslate"><span class="pre">population</span></code> and <code class="docutils literal notranslate"><span class="pre">comparator</span></code> give the builder access to the working <a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">collection</span></a> and the active comparison when a fallback needs them.</p>
 </section>
 <section id="feedbackresult">
 <h2>FeedbackResult<a class="headerlink" href="#feedbackresult" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> is the dense value passed to <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code> is the dense value passed to <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code>.
 Each row is identified by <code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code>; IDs are unique, and <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, and <code class="docutils literal notranslate"><span class="pre">artifacts</span></code> follow the same row-count and shape rules.
 <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> marks rows with a completed evaluation and <code class="docutils literal notranslate"><span class="pre">source</span></code> records the objective-source code for each row, so later algorithms and training data can distinguish true values from predictions or imputed values.</p>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -651,22 +689,22 @@ Each row is identified by <code class="docutils literal notranslate"><span class
 </section>
 <section id="true-predicted-mixed-and-empty-feedback">
 <h2>True, predicted, mixed, and empty feedback<a class="headerlink" href="#true-predicted-mixed-and-empty-feedback" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code> returns only rows completed by true evaluation.
-A true evaluation that returns <code class="docutils literal notranslate"><span class="pre">+inf</span></code> or <code class="docutils literal notranslate"><span class="pre">-inf</span></code> is a value: <code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code> and <code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> keep it with <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> true and the true source, and only NaN makes a true value unusable.
-<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> returns the objective prediction channel for all candidates with <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> false for every row, and requires an <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
-<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> gives priority to true evaluation and fills the remaining rows with objective predictions. An infinite prediction remains unusable, so <code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> does not use it; <code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> still returns predictions as they are.
-When the surrogate predicts something other than objective values, a builder receives a prediction without the <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel. <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> then passes only the rows that have a value to <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>, and calls it for no row if none was evaluated.
-<code class="docutils literal notranslate"><span class="pre">PSO</span></code> receives a row for every particle from every strategy and every builder; a particle the builder gives no value has NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code> (see <a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>).
-With such a surrogate, <code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code> and <code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code> need every candidate evaluated unless <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>, so a plan that skips one is refused. DEAP’s <code class="docutils literal notranslate"><span class="pre">cma.Strategy</span></code> and <code class="docutils literal notranslate"><span class="pre">cma.StrategyOnePlusLambda</span></code> have a fixed number of candidates; with a built-in evaluation planner and a built-in surrogate manager, <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> refuses the configuration before any evaluation, and a change during a run is refused when it is applied. Otherwise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> is raised once the candidates are known: the initial points have been evaluated by then, the candidates of that generation have not.
-An explicit <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code> takes precedence over <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>, so with one <code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code> does not evaluate every candidate; use <code class="docutils literal notranslate"><span class="pre">EvaluateAll()</span></code>. <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code> on the algorithm or <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback()</span></code> also resolves the refusal.
-<code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code> returns an empty feedback result.
-<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code> wraps another builder and fills missing rows with the comparator’s worst finite population objective, ignoring population rows whose objective is not finite. It records the rows it fills in a private boolean mask in the feedback artifacts so that only those rows receive a violation floor once, even without constraint predictions; the mask is not carried further and filled rows stay unrecorded in the constraint-source column; see <a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">Constraints</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.feedback.TrueOnly</span></code> returns only rows completed by true evaluation.
+A true evaluation that returns <code class="docutils literal notranslate"><span class="pre">+inf</span></code> or <code class="docutils literal notranslate"><span class="pre">-inf</span></code> is a value: <code class="docutils literal notranslate"><span class="pre">sl.feedback.TrueOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.feedback.Mixed</span></code> keep it with <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> true and the true source, and only NaN makes a true value unusable.
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code> returns the objective <a class="reference internal" href="../../glossary.html#term-predicted-quantity"><span class="xref std std-term">prediction quantity</span></a> for all candidates with <code class="docutils literal notranslate"><span class="pre">evaluated_mask</span></code> false for every row, and requires an <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> quantity in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.Mixed</span></code> gives priority to true evaluation and fills the remaining rows with objective predictions. An infinite prediction remains unusable, so <code class="docutils literal notranslate"><span class="pre">sl.feedback.Mixed</span></code> does not use it; <code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code> still returns predictions as they are.
+When the surrogate predicts something other than objective values, a builder receives a prediction without the <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> quantity. <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code> then passes only the rows that have a value to <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code>, and calls it for no row if none was evaluated.
+<code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code> receives a row for every particle from every strategy and every builder; a particle the builder gives no value has NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code> (see <a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>).
+With such a surrogate, <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Pymoo</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.algorithm.DeapGenerateUpdate</span></code> need every candidate evaluated unless <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>, so a plan that skips one is refused. DEAP’s <code class="docutils literal notranslate"><span class="pre">cma.Strategy</span></code> and <code class="docutils literal notranslate"><span class="pre">cma.StrategyOnePlusLambda</span></code> have a fixed number of candidates; with a built-in evaluation planner and a built-in surrogate manager, <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> refuses the configuration before any evaluation, and a change during a run is refused when it is applied. Otherwise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> is raised once the candidates are known: the initial points have been evaluated by then, the candidates of that generation have not.
+An explicit <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code> takes precedence over <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>, so with one <code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code> does not evaluate every candidate; use <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluateAll()</span></code>. <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code> on the algorithm or <code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback()</span></code> also resolves the refusal.
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.NoFeedback</span></code> returns an empty feedback result.
+<code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback</span></code> wraps another builder and fills missing rows with the comparator’s worst finite population objective, ignoring population rows whose objective is not finite. It records the rows it fills in a private boolean mask in the feedback artifacts so that only those rows receive a violation floor once, even without constraint predictions; the mask is not carried further and filled rows stay unrecorded in the constraint-source column; see <a class="reference internal" href="../problem_and_ranking/constraints.html"><span class="std std-doc">Constraints</span></a>.</p>
 <p>These are policies for selecting available observations and placing them in one <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>, not functions that decide which value is correct.
 Sources such as <code class="docutils literal notranslate"><span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">human</span></code>, and <code class="docutils literal notranslate"><span class="pre">simulator</span></code> remain on the observation side, so later contracts and training data can validate usage conditions.</p>
 </section>
 <section id="policies">
 <h2>Policies<a class="headerlink" href="#policies" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code> orders competing records for the same quantity by source priority, fidelity, sequence, status, and batch index.
+<p><code class="docutils literal notranslate"><span class="pre">SelectionPolicy</span></code> orders competing records for the same quantity by source priority, <a class="reference internal" href="../../glossary.html#term-fidelity"><span class="xref std std-term">fidelity</span></a>, sequence, status, and batch index.
 <code class="docutils literal notranslate"><span class="pre">FallbackPolicy</span></code> decides the value, source label, and evaluated mask for a candidate with no usable observation.</p>
 </section>
 <section id="invariants">
@@ -677,7 +715,7 @@ The runtime prevents the same evaluation result from being applied twice while t
 </section>
 <section id="extending-feedback">
 <h2>Extending Feedback<a class="headerlink" href="#extending-feedback" title="Link to this heading">#</a></h2>
-<p>When adding a Feedback policy, subclass <code class="docutils literal notranslate"><span class="pre">FeedbackBuilder</span></code> and implement <code class="docutils literal notranslate"><span class="pre">build()</span></code>, or compose an existing builder with <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>.
+<p>When adding a Feedback policy, subclass <code class="docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code> and implement <code class="docutils literal notranslate"><span class="pre">build()</span></code>, or compose an existing builder with <code class="docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback</span></code>.
 Preserve observation sources and the evaluated mask when selecting values.
 For the asynchronous application boundary, see <a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>.
 See the <a class="reference internal" href="../../api/feedback.html"><span class="std std-doc">API reference</span></a> for public import paths.</p>
@@ -685,8 +723,8 @@ See the <a class="reference internal" href="../../api/feedback.html"><span class
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>: Consumes Feedback with <code class="docutils literal notranslate"><span class="pre">tell()</span></code>.</p></li>
-<li><p><a class="reference internal" href="../execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator</span></a>: Produces evaluation results.</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>: Consumes Feedback with <code class="docutils literal notranslate"><span class="pre">tell()</span></code>.</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/evaluation.html"><span class="std std-doc">sl.evaluator.Evaluator</span></a>: Produces evaluation results.</p></li>
 <li><p><a class="reference internal" href="optimization_state.html"><span class="std std-doc">OptimizationState</span></a>: Holds execution state.</p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Selects the feedback builder used by a step.</p></li>
 </ul>
@@ -695,12 +733,12 @@ See the <a class="reference internal" href="../../api/feedback.html"><span class
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackResult.html#saealib.FeedbackResult" title="saealib.FeedbackResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackResult</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeedbackBuilder.html#saealib.FeedbackBuilder" title="saealib.FeedbackBuilder"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeedbackBuilder</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TrueOnlyFeedback.html#saealib.TrueOnlyFeedback" title="saealib.TrueOnlyFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TrueOnlyFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PredictedFeedback.html#saealib.PredictedFeedback" title="saealib.PredictedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PredictedFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MixedFeedback.html#saealib.MixedFeedback" title="saealib.MixedFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MixedFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.NoFeedback.html#saealib.NoFeedback" title="saealib.NoFeedback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NoFeedback</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback" title="saealib.ComparatorWorstFallback"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ComparatorWorstFallback</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.feedback.FeedbackBuilder</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.TrueOnly.html#saealib.feedback.TrueOnly" title="saealib.feedback.TrueOnly"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.TrueOnly</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.Predicted.html#saealib.feedback.Predicted" title="saealib.feedback.Predicted"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.Predicted</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.Mixed.html#saealib.feedback.Mixed" title="saealib.feedback.Mixed"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.Mixed</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.feedback.NoFeedback</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.feedback.ComparatorWorstFallback</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.feedback.SelectionPolicy" title="saealib.feedback.SelectionPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.SelectionPolicy</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.feedback.FallbackPolicy.html#saealib.feedback.FallbackPolicy" title="saealib.feedback.FallbackPolicy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.feedback.FallbackPolicy</span></code></a></p></li>
 </ul>

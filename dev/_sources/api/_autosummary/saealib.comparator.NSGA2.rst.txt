@@ -1,0 +1,83 @@
+﻿saealib.comparator.NSGA2
+========================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: NSGA2
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~NSGA2.__init__
+   ~NSGA2.branch
+   ~NSGA2.check_problem
+   ~NSGA2.compare
+   ~NSGA2.compare_population
+   ~NSGA2.get_required_attrs
+   ~NSGA2.order
+   ~NSGA2.prepare_population
+   ~NSGA2.rank_population
+   ~NSGA2.set_params
+   ~NSGA2.solve
+   ~NSGA2.sort_population
+   ~NSGA2.take
+   ~NSGA2.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.NSGA2.__init__
+
+
+.. automethod:: saealib.comparator.NSGA2.branch
+
+
+.. automethod:: saealib.comparator.NSGA2.check_problem
+
+
+.. automethod:: saealib.comparator.NSGA2.compare
+
+
+.. automethod:: saealib.comparator.NSGA2.compare_population
+
+
+.. automethod:: saealib.comparator.NSGA2.get_required_attrs
+
+
+.. automethod:: saealib.comparator.NSGA2.order
+
+
+.. automethod:: saealib.comparator.NSGA2.prepare_population
+
+
+.. automethod:: saealib.comparator.NSGA2.rank_population
+
+
+.. automethod:: saealib.comparator.NSGA2.set_params
+
+
+.. automethod:: saealib.comparator.NSGA2.solve
+
+
+.. automethod:: saealib.comparator.NSGA2.sort_population
+
+
+.. automethod:: saealib.comparator.NSGA2.take
+
+
+.. automethod:: saealib.comparator.NSGA2.with_transform
+
+
+

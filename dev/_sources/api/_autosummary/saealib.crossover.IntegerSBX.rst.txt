@@ -1,0 +1,75 @@
+﻿saealib.crossover.IntegerSBX
+============================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: IntegerSBX
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~IntegerSBX.__init__
+   ~IntegerSBX.branch
+   ~IntegerSBX.check_problem
+   ~IntegerSBX.crossover
+   ~IntegerSBX.crossover_batch
+   ~IntegerSBX.post_crossover
+   ~IntegerSBX.post_crossover_batch
+   ~IntegerSBX.set_params
+   ~IntegerSBX.solve
+   ~IntegerSBX.take
+   ~IntegerSBX.with_post
+   ~IntegerSBX.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.IntegerSBX.__init__
+
+
+.. automethod:: saealib.crossover.IntegerSBX.branch
+
+
+.. automethod:: saealib.crossover.IntegerSBX.check_problem
+
+
+.. automethod:: saealib.crossover.IntegerSBX.crossover
+
+
+.. automethod:: saealib.crossover.IntegerSBX.crossover_batch
+
+
+.. automethod:: saealib.crossover.IntegerSBX.post_crossover
+
+
+.. automethod:: saealib.crossover.IntegerSBX.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.IntegerSBX.set_params
+
+
+.. automethod:: saealib.crossover.IntegerSBX.solve
+
+
+.. automethod:: saealib.crossover.IntegerSBX.take
+
+
+.. automethod:: saealib.crossover.IntegerSBX.with_post
+
+
+.. automethod:: saealib.crossover.IntegerSBX.with_transform
+
+
+

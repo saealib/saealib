@@ -1,0 +1,59 @@
+﻿saealib.algorithm.DuplicateElimination
+======================================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: DuplicateElimination
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DuplicateElimination.__init__
+   ~DuplicateElimination.branch
+   ~DuplicateElimination.check_problem
+   ~DuplicateElimination.find_duplicates
+   ~DuplicateElimination.set_params
+   ~DuplicateElimination.solve
+   ~DuplicateElimination.take
+   ~DuplicateElimination.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.__init__
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.branch
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.check_problem
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.find_duplicates
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.set_params
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.solve
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.take
+
+
+.. automethod:: saealib.algorithm.DuplicateElimination.with_transform
+
+
+

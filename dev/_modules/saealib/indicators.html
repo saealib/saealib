@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.indicators &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>saealib.indicators &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -625,18 +625,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -805,6 +829,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../references.html">
     References
   </a>
@@ -962,9 +1000,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">ParetoDominator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator.dominator</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pareto</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.indicators.weight_vectors</span><span class="w"> </span><span class="kn">import</span> <span class="n">uniform_weight_vectors</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.indicators._weight_vectors</span><span class="w"> </span><span class="kn">import</span> <span class="n">uniform_weight_vectors</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_objective_array</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -1350,7 +1388,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Per-objective optimisation direction: ``+1`` to maximise, ``-1``</span>
 <span class="sd">        to minimise.  ``None`` defaults to all-minimise (equivalent to</span>
 <span class="sd">        ``np.full(n_obj, -1.0)``).  Same convention as</span>
-<span class="sd">        :func:`saealib.comparators.spea2_fitness`.</span>
+<span class="sd">        :func:`saealib.comparator.spea2_fitness`.</span>
 <span class="sd">    margin : float, optional</span>
 <span class="sd">        Fractional padding used when auto-computing the reference point.</span>
 <span class="sd">        For each objective axis the auto reference is placed at</span>
@@ -1459,7 +1497,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">f</span>
     <span class="c1"># dom[i, j] = True iff row i dominates row j; a row is dominated when any</span>
     <span class="c1"># column of dom is True for it (i.e. dom.any(axis=0)[j] is True).</span>
-    <span class="n">dom</span> <span class="o">=</span> <span class="n">ParetoDominator</span><span class="p">()</span><span class="o">.</span><span class="n">dominance_matrix</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+    <span class="n">dom</span> <span class="o">=</span> <span class="n">Pareto</span><span class="p">()</span><span class="o">.</span><span class="n">dominance_matrix</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
     <span class="n">dominated</span> <span class="o">=</span> <span class="n">dom</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">f</span><span class="p">[</span><span class="o">~</span><span class="n">dominated</span><span class="p">]</span>
 
@@ -1475,6 +1513,14 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">&quot;spread&quot;</span><span class="p">,</span>
     <span class="s2">&quot;uniform_weight_vectors&quot;</span><span class="p">,</span>
 <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
+
+    <span class="k">raise</span> <span class="n">_missing_attribute</span><span class="p">(</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 </pre></div>
 
                 </article>

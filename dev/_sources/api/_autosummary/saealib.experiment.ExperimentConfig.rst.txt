@@ -1,0 +1,47 @@
+﻿saealib.experiment.ExperimentConfig
+===================================
+
+.. currentmodule:: saealib.experiment
+
+.. autoclass:: ExperimentConfig
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ExperimentConfig.__init__
+   ~ExperimentConfig.build_optimizer
+   ~ExperimentConfig.from_yaml
+   ~ExperimentConfig.to_yaml
+   ~ExperimentConfig.trials
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.experiment.ExperimentConfig.__init__
+
+
+.. automethod:: saealib.experiment.ExperimentConfig.build_optimizer
+
+
+.. automethod:: saealib.experiment.ExperimentConfig.from_yaml
+
+
+.. automethod:: saealib.experiment.ExperimentConfig.to_yaml
+
+
+.. automethod:: saealib.experiment.ExperimentConfig.trials
+
+
+

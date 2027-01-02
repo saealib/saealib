@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>TrainingSet &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>TrainingSet &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -591,11 +629,11 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="trainingset">
 <h1>TrainingSet<a class="headerlink" href="#trainingset" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>/<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager</span></code> delegate building the training data to <code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>, a swappable component.
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Pairwise</span></code> delegate building the training data to <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code>, a swappable component.
 Pass it via the <code class="docutils literal notranslate"><span class="pre">training_set</span></code> argument.</p>
 <section id="trainingset-s-role">
 <h2>TrainingSet’s role<a class="headerlink" href="#trainingset-s-role" title="Link to this heading">#</a></h2>
-<p>The implementation boundary for <code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code> is:</p>
+<p>The implementation boundary for <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code> is:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">build</span><span class="p">(</span>
     <span class="n">archive</span><span class="p">,</span>
     <span class="n">population</span><span class="p">,</span>
@@ -606,10 +644,10 @@ Pass it via the <code class="docutils literal notranslate"><span class="pre">tra
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingData</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">candidate_x</span></code> is the k-NN query center per candidate that <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code> passes; <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code> calls it with <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">candidate_x</span></code> is the k-NN query center per candidate that <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code> passes; <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code> calls it with <code class="docutils literal notranslate"><span class="pre">None</span></code>.
 <code class="docutils literal notranslate"><span class="pre">comparator</span></code> is needed by ranking-based sets and <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code> is supplied by the prepared manager when it encodes features.
-<code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code> is a component bound to the problem, so it reads the problem’s constraints and space when building labels and features.</p>
-<p><code class="docutils literal notranslate"><span class="pre">TrainingData</span></code> is a dataclass holding <code class="docutils literal notranslate"><span class="pre">train_x</span></code> (normally shape <code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">dim)</span></code>; only <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code> uses <code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">2*dim)</span></code>) and <code class="docutils literal notranslate"><span class="pre">train_y</span></code> (<code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">n_obj)</span></code> for regression, <code class="docutils literal notranslate"><span class="pre">(n_train,)</span></code> for classification or ranking).</p>
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code> is a component bound to the problem, so it reads the problem’s constraints and space when building labels and features.</p>
+<p><code class="docutils literal notranslate"><span class="pre">TrainingData</span></code> is a dataclass holding <code class="docutils literal notranslate"><span class="pre">train_x</span></code> (normally shape <code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">dim)</span></code>; only <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code> uses <code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">2*dim)</span></code>) and <code class="docutils literal notranslate"><span class="pre">train_y</span></code> (<code class="docutils literal notranslate"><span class="pre">(n_train,</span> <span class="pre">n_obj)</span></code> for regression, <code class="docutils literal notranslate"><span class="pre">(n_train,)</span></code> for classification or ranking).</p>
 <p>The 9 built-in classes are organized along two orthogonal axes.</p>
 <ul class="simple">
 <li><p><strong>Data-source axis</strong>: Where training data is drawn from — archive / population / k nearest neighbors / pairs / reference point</p></li>
@@ -627,17 +665,17 @@ Pass it via the <code class="docutils literal notranslate"><span class="pre">tra
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ArchiveObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNObjective</span></code></p></td>
 <td><p>Objective values</p></td>
 <td><p>In the problem’s direction</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>, <code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>, <code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>, <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>, <code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.FeasibilityClassification</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TopKBipartition</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.LevelBased</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code></p></td>
 <td><p>Labels or ranks</p></td>
 <td><p>Larger is better, on minimization and maximization problems alike</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNConstraintObjective</span></code></p></td>
 <td><p>Constraint values</p></td>
-<td><p>By <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code> or <code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code></p></td>
+<td><p>By <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -647,16 +685,16 @@ There is no default. A class that defines <code class="docutils literal notransl
 A subclass that leaves <code class="docutils literal notranslate"><span class="pre">build()</span></code> alone inherits the value. A class that takes <code class="docutils literal notranslate"><span class="pre">build()</span></code> from one training set and <code class="docutils literal notranslate"><span class="pre">target_kind</span></code> from another is refused until it declares its own.
 An abstract class, one with methods marked <code class="docutils literal notranslate"><span class="pre">&#64;abstractmethod</span></code>, may leave the declaration to its first concrete subclass.
 Any other value is refused when the class is defined. <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> and a change during a run check what is not known at that point: a value computed by a property, set on an instance, or given as a dataclass <code class="docutils literal notranslate"><span class="pre">field()</span></code>, and a <code class="docutils literal notranslate"><span class="pre">build()</span></code> assigned to the class later. A <code class="docutils literal notranslate"><span class="pre">target_kind</span></code> that cannot be read, such as a property that raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>, is refused there too.
-<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code> and <code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet</span></code> count as labels when they are used with a <code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code>. Set <code class="docutils literal notranslate"><span class="pre">target_kind</span> <span class="pre">=</span> <span class="pre">&quot;objective&quot;</span></code> in a subclass or on the instance when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
-A <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> training set also declares <code class="docutils literal notranslate"><span class="pre">learns_constraints</span> <span class="pre">=</span> <span class="pre">True</span></code> when its labels or ranks use the problem’s constraints. The bundled score sets set it to <code class="docutils literal notranslate"><span class="pre">True</span></code>; a custom score set that reads only objective values leaves it <code class="docutils literal notranslate"><span class="pre">False</span></code>, and preparation then reports <code class="docutils literal notranslate"><span class="pre">constraints_not_learned</span></code> for an explicit manager that uses it.</p>
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ArchiveObjective</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNObjective</span></code> count as labels when they are used with a <code class="docutils literal notranslate"><span class="pre">sl.surrogate.ComparisonSurrogate</span></code>. Set <code class="docutils literal notranslate"><span class="pre">target_kind</span> <span class="pre">=</span> <span class="pre">&quot;objective&quot;</span></code> in a subclass or on the instance when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
+A <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> training set also declares <code class="docutils literal notranslate"><span class="pre">learns_constraints</span> <span class="pre">=</span> <span class="pre">True</span></code> when its labels or ranks use the problem’s constraints. The bundled score sets set it to <code class="docutils literal notranslate"><span class="pre">True</span></code>; a custom score set that reads only objective values leaves it <code class="docutils literal notranslate"><span class="pre">False</span></code>, and <a class="reference internal" href="../../glossary.html#term-preparation"><span class="xref std std-term">preparation</span></a> then reports <code class="docutils literal notranslate"><span class="pre">constraints_not_learned</span></code> for an explicit manager that uses it.</p>
 <p>Labels and constraint values guide which candidates are evaluated, but they are never stored as objective values.
-<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> and changes during a run raise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> or refuse the change when such predictions meet a part that needs objective values: <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code> with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>, and the acquisitions that compare predictions with the archive (<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code>, <code class="docutils literal notranslate"><span class="pre">BatchExpectedImprovement</span></code>, <code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>, <code class="docutils literal notranslate"><span class="pre">SMSEGOAcquisition</span></code>, <code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>).
-Use them with <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code> or <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>: labels with an acquisition such as <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>, and constraint values with <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code> or <code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>.
-<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>, <code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>, and <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code> are refused for constraint values, also when <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code> is only the default: they follow the direction of the objectives, which on a maximization problem prefers the largest violation.
-Inside a <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code> each acquisition is checked against the channel it reads, so <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code> on an objective channel and <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code> on a constraint channel work together.
-A custom acquisition states the kinds it reads with <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">accepts</span></code></span></a> and the channels it reads with <code class="docutils literal notranslate"><span class="pre">channels</span></code>, and is refused for the others; one for constraint values gives higher scores to smaller values.
-A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in <code class="docutils literal notranslate"><span class="pre">score()</span></code> or the built-in reference from the archive, also through <code class="docutils literal notranslate"><span class="pre">super()</span></code> and whatever <code class="docutils literal notranslate"><span class="pre">accepts</span></code> and <code class="docutils literal notranslate"><span class="pre">channels</span></code> say; overriding both <code class="docutils literal notranslate"><span class="pre">score()</span></code> and <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> without calling them makes it a custom one.
-A custom surrogate manager with its own <code class="docutils literal notranslate"><span class="pre">predict()</span></code> declares what it returns with <code class="docutils literal notranslate"><span class="pre">predicts</span></code>, and is checked the same way; see <a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>. With <code class="docutils literal notranslate"><span class="pre">predicts</span> <span class="pre">=</span> <span class="pre">&quot;unknown&quot;</span></code> the check runs before the scoring and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> during the run.</p>
+<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> and changes during a run raise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> or refuse the change when such predictions meet a part that needs objective values: <code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code> with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code>, and the acquisitions that compare predictions with the archive (<code class="docutils literal notranslate"><span class="pre">sl.acquisition.ExpectedImprovement</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.BatchExpectedImprovement</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.EHVI</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.SMSEGO</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ParEGO</span></code>).
+Use them with <code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>: labels with an acquisition such as <code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code>, and constraint values with <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProductOfFeasibility</span></code>.
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code> are refused for constraint values, also when <code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code> is only the default: they follow the direction of the objectives, which on a maximization problem prefers the largest violation.
+Inside a <code class="docutils literal notranslate"><span class="pre">sl.acquisition.Composite</span></code> each acquisition is checked against the quantity it reads, so <code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code> on an objective quantity and <code class="docutils literal notranslate"><span class="pre">sl.acquisition.ProbabilityOfFeasibility</span></code> on a constraint quantity work together.
+A custom acquisition states the kinds it reads with <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">accepts</span></code></span></a> and the quantities it reads with <code class="docutils literal notranslate"><span class="pre">quantities</span></code>, and is refused for the others; one for constraint values gives higher scores to smaller values.
+A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in <code class="docutils literal notranslate"><span class="pre">score()</span></code> or the built-in reference from the archive, also through <code class="docutils literal notranslate"><span class="pre">super()</span></code> and whatever <code class="docutils literal notranslate"><span class="pre">accepts</span></code> and <code class="docutils literal notranslate"><span class="pre">quantities</span></code> say; overriding both <code class="docutils literal notranslate"><span class="pre">score()</span></code> and <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> without calling them makes it a custom one.
+A custom surrogate manager with its own <code class="docutils literal notranslate"><span class="pre">predict()</span></code> declares what it returns with <code class="docutils literal notranslate"><span class="pre">predicts</span></code>, and is checked the same way; see <a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>. With <code class="docutils literal notranslate"><span class="pre">predicts</span> <span class="pre">=</span> <span class="pre">&quot;unknown&quot;</span></code> the check runs before the scoring and raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> during the run.</p>
 </section>
 <section id="correspondence-with-literature-patterns">
 <h2>Correspondence with literature patterns<a class="headerlink" href="#correspondence-with-literature-patterns" title="Link to this heading">#</a></h2>
@@ -670,27 +708,27 @@ A custom surrogate manager with its own <code class="docutils literal notranslat
 <tbody>
 <tr class="row-even"><td><p>P1 CA-LLSO</p></td>
 <td><p><span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id56" title="Feng-Feng Wei, Wei-Neng Chen, Qiang Yang, Jeremiah D. Deng, Xiao-Nan Luo, Hu Jin, and Jun Zhang. A classifier-assisted level-based learning swarm optimizer for expensive optimization. IEEE Transactions on Evolutionary Computation, 25(2):219–233, 2021. doi:10.1109/TEVC.2020.3017865.">20</a>]</span></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.LevelBased</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>P2 CPS-MOEA</p></td>
 <td><p><span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id57" title="Jinyuan Zhang, Aimin Zhou, Ke Tang, and Guixu Zhang. Preselection via classification: a case study on evolutionary multiobjective optimization. Information Sciences, 465:388–403, 2018. doi:10.1016/j.ins.2018.06.073.">21</a>]</span></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TopKBipartition</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>P3 Pairwise SAEA</p></td>
 <td><p><span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id58" title="Hao Hao, Xiaoqun Zhang, and Aimin Zhou. Enhancing saeas with unevaluated solutions: a case study of relation model for expensive optimization. Science China Information Sciences, 67(2):120103, 2024. doi:10.1007/s11432-023-3909-x.">22</a>]</span></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>P4 SAPSO pbest</p></td>
 <td><p>(general)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>P5 CSEA / pre-selection</p></td>
 <td><p>(general)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ArchiveObjective</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>P6 Constraint BO</p></td>
 <td><p><span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id38" title="Rommel G. Regis and Christine A. Shoemaker. Constrained global optimization of expensive black box functions using radial basis functions. Journal of Global Optimization, 31(1):153–171, 2005. doi:10.1007/s10898-004-0570-0.">17</a>, <a class="reference internal" href="../../references.html#id60" title="Benjamin Letham, Brian Karrer, Guilherme Ottoni, and Eytan Bakshy. Constrained bayesian optimization with noisy experiments. Bayesian Analysis, 14(2):495–519, 2019. doi:10.1214/18-BA1110.">23</a>]</span></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNConstraintObjective</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -706,72 +744,72 @@ A custom surrogate manager with its own <code class="docutils literal notranslat
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ArchiveObjective</span></code></p></td>
 <td><p>None</p></td>
-<td><p>Uses the entire archive with raw objective values. <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>’s default</p></td>
+<td><p>Uses the entire archive with raw objective values. <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>’s default</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNObjective</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">n_neighbors=50</span></code></p></td>
-<td><p>The k nearest archive points to <code class="docutils literal notranslate"><span class="pre">candidate_x</span></code>. <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>’s default</p></td>
+<td><p>The k nearest archive points to <code class="docutils literal notranslate"><span class="pre">candidate_x</span></code>. <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code>’s default</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code></p></td>
 <td><p>None</p></td>
 <td><p>Uses the entire archive with raw constraint values <code class="docutils literal notranslate"><span class="pre">g</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNConstraintObjective</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">n_neighbors=50</span></code></p></td>
-<td><p>The k-NN version of <code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code></p></td>
+<td><p>The k-NN version of <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.FeasibilityClassification</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">source=&quot;archive&quot;</span></code></p></td>
 <td><p>Binary classification labels from the per-constraint feasibility decision</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TopKBipartition</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">source=&quot;archive&quot;,</span> <span class="pre">top_ratio=0.5</span></code></p></td>
 <td><p>After sorting, labels the top <code class="docutils literal notranslate"><span class="pre">floor(n</span> <span class="pre">*</span> <span class="pre">top_ratio)</span></code> as label=1 and the rest as label=0</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.LevelBased</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;,</span> <span class="pre">n_levels=5</span></code></p></td>
 <td><p>After sorting, assigns multi-level labels across <code class="docutils literal notranslate"><span class="pre">n_levels</span></code> equally divided groups</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">source=&quot;archive&quot;,</span> <span class="pre">n_pairs=None</span></code></p></td>
 <td><p>Pairs up two points and labels the win/loss of their comparison</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ref_source=&quot;population_best&quot;</span></code></p></td>
 <td><p>A binary label for whether an archive point dominates a reference point</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>/<code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> if the problem has no constraints (<code class="docutils literal notranslate"><span class="pre">archive.g</span></code> has 0 columns). They leave out constraints marked <code class="docutils literal notranslate"><span class="pre">computed=True</span></code>, since those are evaluated directly for candidates; local leave-one-out accuracy fits also use only the remaining constraint columns. When every constraint is computed they raise because no constraint column remains to learn.</p>
-<p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code> labels a sample feasible when every per-constraint violation in <code class="docutils literal notranslate"><span class="pre">g</span></code> is zero after its own tolerance, the same decision <code class="docutils literal notranslate"><span class="pre">Result</span></code> and the summary history use; this includes constraints marked <code class="docutils literal notranslate"><span class="pre">computed=True</span></code>. When the bound problem exposes no constraints, it falls back to <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>.</p>
-<p>Classes with a <code class="docutils literal notranslate"><span class="pre">source</span></code> argument (<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>/<code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>) all raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> if <code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code> is specified while <code class="docutils literal notranslate"><span class="pre">population=None</span></code>.
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNConstraintObjective</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> if the problem has no constraints (<code class="docutils literal notranslate"><span class="pre">archive.g</span></code> has 0 columns). They leave out constraints marked <code class="docutils literal notranslate"><span class="pre">computed=True</span></code>, since those are evaluated directly for candidates; local leave-one-out accuracy fits also use only the remaining constraint columns. When every constraint is computed they raise because no constraint column remains to learn.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.FeasibilityClassification</span></code> labels a sample feasible when every per-constraint violation in <code class="docutils literal notranslate"><span class="pre">g</span></code> is zero after its own tolerance, the same decision <code class="docutils literal notranslate"><span class="pre">Result</span></code> and the summary history use; this includes constraints marked <code class="docutils literal notranslate"><span class="pre">computed=True</span></code>. When the bound problem exposes no constraints, it falls back to <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>.</p>
+<p>Classes with a <code class="docutils literal notranslate"><span class="pre">source</span></code> argument (<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.FeasibilityClassification</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TopKBipartition</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.LevelBased</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>) all raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> if <code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code> is specified while <code class="docutils literal notranslate"><span class="pre">population=None</span></code>.
 Ranking-based sets also raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> when no comparator is available.
-Population rows without a value, such as <code class="docutils literal notranslate"><span class="pre">PSO</span></code> particles that were not evaluated, are left out of <code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">ref_source=&quot;population_best&quot;</span></code>; when no row has a value, the archive is used.
-An infinite objective or constraint target is an evaluated value, but the numeric training sets (<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>, <code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code>) leave out rows with an infinite target before selecting neighbors, so a k-nearest set still returns <code class="docutils literal notranslate"><span class="pre">k</span></code> rows with finite targets. Label, rank, and pair sets keep those rows. A manager applies the same finite-target filter to a custom training set based on its declared <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code> leave infinite targets out, while <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> keeps them. When no finite row remains, it raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> saying that all objective values are infinite. Once per run, leaving rows out emits a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> with their count and the advice to raise an exception for a failed evaluation, or to return NaN together with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>.
+Population rows without a value, such as <code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code> particles that were not evaluated, are left out of <code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">ref_source=&quot;population_best&quot;</span></code>; when no row has a value, the archive is used.
+An infinite objective or constraint target is an evaluated value, but the numeric training sets (<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ArchiveObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ConstraintObjective</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.KNNConstraintObjective</span></code>) leave out rows with an infinite target before selecting neighbors, so a k-nearest set still returns <code class="docutils literal notranslate"><span class="pre">k</span></code> rows with finite targets. Label, rank, and pair sets keep those rows. A manager applies the same finite-target filter to a custom training set based on its declared <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code> leave infinite targets out, while <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> keeps them. When no finite row remains, it raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> saying that all objective values are infinite. Once per run, leaving rows out emits a <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> with their count and the advice to raise an exception for a failed evaluation, or to return NaN together with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code>.
 A model that learns the numbers does not learn where the infinite values lie, so it does not steer candidates away from them; state such a region as a constraint, or use a training set of labels.</p>
-<p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code> builds an array of shape <code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code> by concatenating <code class="docutils literal notranslate"><span class="pre">train_x</span> <span class="pre">=</span> <span class="pre">[x_a,</span> <span class="pre">x_b]</span></code> for each pair <code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>, applying the constraint rule once to the source rows, deciding pairs in different tiers by tier, and comparing two rows of one tier as a two-row group; it labels <code class="docutils literal notranslate"><span class="pre">1</span></code> if a beats or ties b and <code class="docutils literal notranslate"><span class="pre">0</span></code> otherwise.
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code> builds an array of shape <code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code> by concatenating <code class="docutils literal notranslate"><span class="pre">train_x</span> <span class="pre">=</span> <span class="pre">[x_a,</span> <span class="pre">x_b]</span></code> for each pair <code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>, applying the constraint rule once to the source rows, deciding pairs in different tiers by tier, and comparing two rows of one tier as a two-row group; it labels <code class="docutils literal notranslate"><span class="pre">1</span></code> if a beats or ties b and <code class="docutils literal notranslate"><span class="pre">0</span></code> otherwise.
 The order inside each pair is drawn from the component’s random stream, so the labels do not depend on the order of the source rows. With ties or a small <code class="docutils literal notranslate"><span class="pre">n_pairs</span></code>, all labels can still be equal.
 This keeps crowding elsewhere in the set from deciding a pair’s label.
-<code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code> chooses its reference row as <code class="docutils literal notranslate"><span class="pre">comparator.sort_population(ref_source)[0]</span></code> and labels archive rows against that row with the same whole-set rule application and two-row same-tier comparison.
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code> chooses its reference row as <code class="docutils literal notranslate"><span class="pre">comparator.sort_population(ref_source)[0]</span></code> and labels archive rows against that row with the same whole-set rule application and two-row same-tier comparison.
 If <code class="docutils literal notranslate"><span class="pre">n_pairs=None</span></code>, every pair, <code class="docutils literal notranslate"><span class="pre">n*(n-1)/2</span></code> of them, is used; when <code class="docutils literal notranslate"><span class="pre">n_pairs</span></code> is smaller, pairs are sampled with the component’s bound random stream.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>’s <code class="docutils literal notranslate"><span class="pre">train_x</span></code> has the special shape <code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>, incompatible in shape with a standard regression surrogate such as <code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>.
-It needs to be paired with a dedicated pairwise-comparison surrogate from the <a class="reference internal" href="surrogate.html"><span class="std std-doc">ComparisonSurrogate</span></a> family.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>’s <code class="docutils literal notranslate"><span class="pre">train_x</span></code> has the special shape <code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code>, incompatible in shape with a standard regression surrogate such as <code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>.
+It needs to be paired with a dedicated pairwise-comparison surrogate from the <a class="reference internal" href="surrogate.html"><span class="std std-doc">sl.surrogate.ComparisonSurrogate</span></a> family.</p>
 </div>
-<p>Unlike <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>, <code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code>’s <code class="docutils literal notranslate"><span class="pre">train_x</span></code> is only <code class="docutils literal notranslate"><span class="pre">(n_archive,</span> <span class="pre">dim)</span></code>, so it’s compatible with <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>/<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>.</p>
+<p>Unlike <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code>’s <code class="docutils literal notranslate"><span class="pre">train_x</span></code> is only <code class="docutils literal notranslate"><span class="pre">(n_archive,</span> <span class="pre">dim)</span></code>, so it’s compatible with <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code>.</p>
 </section>
 <section id="implementing-a-custom-trainingset">
 <h2>Implementing a custom TrainingSet<a class="headerlink" href="#implementing-a-custom-trainingset" title="Link to this heading">#</a></h2>
-<p>If you need a custom training-data extraction scheme, subclass <code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code>, declare <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>, and implement <code class="docutils literal notranslate"><span class="pre">build()</span></code>.
+<p>If you need a custom training-data extraction scheme, subclass <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code>, declare <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>, and implement <code class="docutils literal notranslate"><span class="pre">build()</span></code>.
 The following example is an implementation that uses only the most recently added <code class="docutils literal notranslate"><span class="pre">k</span></code> entries as training data.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingData</span><span class="p">,</span> <span class="n">TrainingSet</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">RecentKSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RecentKSet</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Uses only the most recently added k entries as training data.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span>
@@ -790,15 +828,15 @@ The following example is an implementation that uses only the most recently adde
     <span class="p">):</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)[</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="p">:]</span>
         <span class="n">y</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="p">:]</span>
-        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">y</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">y</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">target_kind</span></code> follows from what <code class="docutils literal notranslate"><span class="pre">train_y</span></code> holds. Here a regression surrogate learns labels, and larger predictions are preferred on every problem:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArchiveObjectiveSet</span><span class="p">,</span> <span class="n">TrainingData</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">BetterHalfSet</span><span class="p">(</span><span class="n">ArchiveObjectiveSet</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">BetterHalfSet</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">ArchiveObjective</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Label the better half of the archive on the first objective as 1.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="s2">&quot;score&quot;</span>
@@ -815,32 +853,32 @@ The following example is an implementation that uses only the most recently adde
         <span class="n">data</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">)</span>
         <span class="n">gain</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">train_y</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">labels</span> <span class="o">=</span> <span class="p">(</span><span class="n">gain</span> <span class="o">&gt;=</span> <span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">gain</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">labels</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">labels</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span>
 </pre></div>
 </div>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: The managers with a <code class="docutils literal notranslate"><span class="pre">training_set</span></code> argument</p></li>
-<li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">Surrogate</span></a>: Where <code class="docutils literal notranslate"><span class="pre">TrainingData</span></code> is passed. <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code> needs to be paired with the <code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code> family</p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>: The sorting and comparison used by <code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>/<code class="docutils literal notranslate"><span class="pre">ReferencePointComparisonSet</span></code></p></li>
+<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: The managers with a <code class="docutils literal notranslate"><span class="pre">training_set</span></code> argument</p></li>
+<li><p><a class="reference internal" href="surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>: Where <code class="docutils literal notranslate"><span class="pre">TrainingData</span></code> is passed. <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code> needs to be paired with the <code class="docutils literal notranslate"><span class="pre">sl.surrogate.ComparisonSurrogate</span></code> family</p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: The sorting and comparison used by <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TopKBipartition</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.LevelBased</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.ReferencePointComparison</span></code></p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TrainingSet.html#saealib.TrainingSet" title="saealib.TrainingSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TrainingSet</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.TrainingData.html#saealib.TrainingData" title="saealib.TrainingData"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TrainingData</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ArchiveObjectiveSet.html#saealib.ArchiveObjectiveSet" title="saealib.ArchiveObjectiveSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ArchiveObjectiveSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.KNNObjectiveSet.html#saealib.KNNObjectiveSet" title="saealib.KNNObjectiveSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.KNNObjectiveSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ConstraintObjectiveSet.html#saealib.ConstraintObjectiveSet" title="saealib.ConstraintObjectiveSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ConstraintObjectiveSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.KNNConstraintObjectiveSet.html#saealib.KNNConstraintObjectiveSet" title="saealib.KNNConstraintObjectiveSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.KNNConstraintObjectiveSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.FeasibilityClassificationSet.html#saealib.FeasibilityClassificationSet" title="saealib.FeasibilityClassificationSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.FeasibilityClassificationSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TopKBipartitionSet.html#saealib.TopKBipartitionSet" title="saealib.TopKBipartitionSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TopKBipartitionSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LevelBasedSet.html#saealib.LevelBasedSet" title="saealib.LevelBasedSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LevelBasedSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PairwiseComparisonSet.html#saealib.PairwiseComparisonSet" title="saealib.PairwiseComparisonSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PairwiseComparisonSet</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ReferencePointComparisonSet.html#saealib.ReferencePointComparisonSet" title="saealib.ReferencePointComparisonSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ReferencePointComparisonSet</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.ArchiveObjective.html#saealib.surrogate.training_set.ArchiveObjective" title="saealib.surrogate.training_set.ArchiveObjective"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.ArchiveObjective</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.KNNObjective.html#saealib.surrogate.training_set.KNNObjective" title="saealib.surrogate.training_set.KNNObjective"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.KNNObjective</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.ConstraintObjective.html#saealib.surrogate.training_set.ConstraintObjective" title="saealib.surrogate.training_set.ConstraintObjective"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.ConstraintObjective</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.KNNConstraintObjective.html#saealib.surrogate.training_set.KNNConstraintObjective" title="saealib.surrogate.training_set.KNNConstraintObjective"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.KNNConstraintObjective</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.FeasibilityClassification.html#saealib.surrogate.training_set.FeasibilityClassification" title="saealib.surrogate.training_set.FeasibilityClassification"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.FeasibilityClassification</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.TopKBipartition.html#saealib.surrogate.training_set.TopKBipartition" title="saealib.surrogate.training_set.TopKBipartition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.TopKBipartition</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.LevelBased.html#saealib.surrogate.training_set.LevelBased" title="saealib.surrogate.training_set.LevelBased"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.LevelBased</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.PairwiseComparison.html#saealib.surrogate.training_set.PairwiseComparison" title="saealib.surrogate.training_set.PairwiseComparison"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.PairwiseComparison</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.training_set.ReferencePointComparison.html#saealib.surrogate.training_set.ReferencePointComparison" title="saealib.surrogate.training_set.ReferencePointComparison"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.training_set.ReferencePointComparison</span></code></a></p></li>
 </ul>
 </section>
 </section>

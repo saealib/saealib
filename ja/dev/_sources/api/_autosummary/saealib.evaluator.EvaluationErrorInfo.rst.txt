@@ -1,0 +1,31 @@
+﻿saealib.evaluator.EvaluationErrorInfo
+=====================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationErrorInfo
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationErrorInfo.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationErrorInfo.__init__
+
+
+

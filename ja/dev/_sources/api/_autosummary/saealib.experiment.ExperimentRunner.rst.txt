@@ -1,0 +1,35 @@
+﻿saealib.experiment.ExperimentRunner
+===================================
+
+.. currentmodule:: saealib.experiment
+
+.. autoclass:: ExperimentRunner
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ExperimentRunner.__init__
+   ~ExperimentRunner.run
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.experiment.ExperimentRunner.__init__
+
+
+.. automethod:: saealib.experiment.ExperimentRunner.run
+
+
+

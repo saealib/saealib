@@ -1,0 +1,63 @@
+﻿saealib.core.Position
+=====================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: Position
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Position.__init__
+   ~Position.child
+   ~Position.child_attribute
+   ~Position.child_index
+   ~Position.child_key
+   ~Position.from_segments
+   ~Position.is_ancestor_of
+   ~Position.parse
+   ~Position.root
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.Position.__init__
+
+
+.. automethod:: saealib.core.Position.child
+
+
+.. automethod:: saealib.core.Position.child_attribute
+
+
+.. automethod:: saealib.core.Position.child_index
+
+
+.. automethod:: saealib.core.Position.child_key
+
+
+.. automethod:: saealib.core.Position.from_segments
+
+
+.. automethod:: saealib.core.Position.is_ancestor_of
+
+
+.. automethod:: saealib.core.Position.parse
+
+
+.. automethod:: saealib.core.Position.root
+
+
+

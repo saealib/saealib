@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Crossover &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Crossover &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,12 +630,12 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="crossover">
 <h1>Crossover<a class="headerlink" href="#crossover" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>(<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>)は、選択した親個体から子個体を生成する処理を、<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>という差し替え可能な演算子に委ねています。 交叉の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>だけを差し替えればよいです。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>(<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>)は、選択した親個体から子個体を生成する処理を、<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>という差し替え可能な演算子に委ねています。 交叉の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>だけを差し替えればよいです。</p>
 <section id="id1">
 <h2>Crossoverの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Crossover</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">crossover_batch(parents_batch,</span> <span class="pre">bounds=None,</span> <span class="pre">rng=...)</span></code>の1つだけです。形状<code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">dim)</span></code>の<code class="docutils literal notranslate"><span class="pre">n_pair</span></code>個の親グループを受け取り、形状<code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_children,</span> <span class="pre">dim)</span></code>の子を返します。既定では各グループが<code class="docutils literal notranslate"><span class="pre">n_parents</span> <span class="pre">=</span> <span class="pre">2</span></code>個の親を含み、<code class="docutils literal notranslate"><span class="pre">n_children</span> <span class="pre">=</span> <span class="pre">2</span></code>個の子を生成します。2親2子以外の交叉方式を実装するには、サブクラスで<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>/<code class="docutils literal notranslate"><span class="pre">n_children</span></code>クラス属性を上書きします。<code class="docutils literal notranslate"><span class="pre">bounds</span></code>には設計変数の下限と上限が<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>タプルとして渡され、<code class="docutils literal notranslate"><span class="pre">None</span></code>の場合は上限・下限なしです。</p>
-<p>基底クラスは、<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を1つの親グループで呼び出すことで、簡便メソッド<code class="docutils literal notranslate"><span class="pre">crossover(parent,</span> <span class="pre">bounds=None,</span> <span class="pre">rng=...)</span></code>を提供します。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>でこのメソッドを使います。<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>だけを上書きしても既定のバッチモードには影響しません。<code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>については<a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>と<code class="docutils literal notranslate"><span class="pre">GA</span></code>のAPIリファレンスを参照してください。</p>
-<p>交叉を実行するかどうかを決める個体レベルの確率は、どちらの交叉メソッド内でもなく<code class="docutils literal notranslate"><span class="pre">GA</span></code>が判定します。既定のバッチモードでは<code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code>がゲートを抽選し、通過した親グループだけを<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>へ渡します。逐次モードでは、通過したグループごとに<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼びます。ゲートを通過しなかったグループは親をそのまま子として複製するため、どちらのメソッドも交叉が実行される前提で実装できます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">crossover_batch(parents_batch,</span> <span class="pre">bounds=None,</span> <span class="pre">rng=...)</span></code>の1つだけです。形状<code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">dim)</span></code>の<code class="docutils literal notranslate"><span class="pre">n_pair</span></code>個の親グループを受け取り、形状<code class="docutils literal notranslate"><span class="pre">(n_pair,</span> <span class="pre">n_children,</span> <span class="pre">dim)</span></code>の子を返します。既定では各グループが<code class="docutils literal notranslate"><span class="pre">n_parents</span> <span class="pre">=</span> <span class="pre">2</span></code>個の親を含み、<code class="docutils literal notranslate"><span class="pre">n_children</span> <span class="pre">=</span> <span class="pre">2</span></code>個の子を生成します。2親2子以外の交叉方式を実装するには、サブクラスで<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>/<code class="docutils literal notranslate"><span class="pre">n_children</span></code>クラス属性を上書きします。<code class="docutils literal notranslate"><span class="pre">bounds</span></code>には設計変数の下限と上限が<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>タプルとして渡され、<code class="docutils literal notranslate"><span class="pre">None</span></code>の場合は上限・下限なしです。</p>
+<p>基底クラスは、<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を1つの親グループで呼び出すことで、簡便メソッド<code class="docutils literal notranslate"><span class="pre">crossover(parent,</span> <span class="pre">bounds=None,</span> <span class="pre">rng=...)</span></code>を提供します。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>でこのメソッドを使います。<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>だけを上書きしても既定のバッチモードには影響しません。<code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>については<a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>と<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>のAPIリファレンスを参照してください。</p>
+<p>交叉を実行するかどうかを決める個体レベルの確率は、どちらの交叉メソッド内でもなく<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が判定します。既定のバッチモードでは<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA.ask()</span></code>がゲートを抽選し、通過した親グループだけを<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>へ渡します。逐次モードでは、通過したグループごとに<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼びます。ゲートを通過しなかったグループは親をそのまま子として複製するため、どちらのメソッドも交叉が実行される前提で実装できます。</p>
 </section>
 <section id="id2">
 <h2>組み込みCrossover<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -609,62 +647,62 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.BLXAlpha</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">alpha</span></code></p></td>
 <td><p>BLX-α交叉（Eshelman &amp; Schaffer, 1993が導入）。<code class="docutils literal notranslate"><span class="pre">alpha</span></code>が大きいほど、子が親の値の範囲外まで広がりうる</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">eta,</span> <span class="pre">*,</span> <span class="pre">prob_var=0.5</span></code></p></td>
 <td><p>シミュレーテッドバイナリ交叉<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id13" title="Kalyanmoy Deb and Ram Bhushan Agrawal. Simulated binary crossover for continuous search space. Complex Systems, 9(2):115–148, 1995.">11</a>]</span>。<code class="docutils literal notranslate"><span class="pre">bounds</span></code>が有限値なら境界付き版に自動で切り替わる。<code class="docutils literal notranslate"><span class="pre">eta</span></code>が大きいほど子個体は親に近づく</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverUniform</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Uniform</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">swap_rate=0.5</span></code></p></td>
 <td><p>各次元を独立に<code class="docutils literal notranslate"><span class="pre">swap_rate</span></code>の確率で親同士を入れ替える（Syswerda, 1989が導入）</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverOnePoint</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.OnePoint</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob</span></code></p></td>
 <td><p>1点交叉</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverTwoPoint</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.TwoPoint</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob</span></code></p></td>
 <td><p>2点交叉</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.IntegerSBX</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">eta,</span> <span class="pre">*,</span> <span class="pre">prob_var=0.5</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code><span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id13" title="Kalyanmoy Deb and Ram Bhushan Agrawal. Simulated binary crossover for continuous search space. Complex Systems, 9(2):115–148, 1995.">11</a>]</span>と同じ計算をしたのち整数に丸める。整数変数向け</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code><span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id13" title="Kalyanmoy Deb and Ram Bhushan Agrawal. Simulated binary crossover for continuous search space. Complex Systems, 9(2):115–148, 1995.">11</a>]</span>と同じ計算をしたのち整数に丸める。整数変数向け</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Categorical</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prob</span></code></p></td>
 <td><p>各次元を50/50でどちらかの親の値をそのままコピーする。カテゴリ変数向け</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>のスカラー確率で、<code class="docutils literal notranslate"><span class="pre">Fraction</span></code>を含む任意の実数スカラーを受け付けます。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>と<code class="docutils literal notranslate"><span class="pre">swap_rate</span></code>はスカラー、0次元配列、または各要素が<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の変数ごとの1次元配列を受け付け、無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。基底の<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>を直接継承したサブクラスは独自の<code class="docutils literal notranslate"><span class="pre">prob</span></code>の扱いを保てますが、同梱の交叉演算子を継承したサブクラスは構築時と<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>の検査を引き継ぎます。</p>
-<p>組み込みの交叉は範囲外の親の値に自分で備えます。<code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code>と<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>は入力を有限の境界へ切り詰め、子をその境界内に収め、分数の<code class="docutils literal notranslate"><span class="pre">eta</span></code>でも有限の値を返します。ほかの組み込みは親の値をコピーまたは混合し、NaNを作りません。<code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>は境界外の子を作ることがありますが、その場合はask出口の最適化の修復と最終的な切り詰めが処理します。pymooとDEAPの交叉アダプタは、ラップした演算子を呼ぶ前に範囲外の親の入力を切り詰め、演算子が返した子は切り詰めずに返します。境界外の子はask出口の最適化の修復と最終的な切り詰めが処理します。
-連続変数だけの問題であれば、この中から1つを選んで<code class="docutils literal notranslate"><span class="pre">GA(crossover=...,</span> <span class="pre">...)</span></code>に渡せばよいです。 <code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverUniform</span></code>は無制約な問題で素直に使え、境界を活かした交叉が必要なら<code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code>を選ぶ、という判断が基本になります。</p>
-<p>設計変数に整数変数やカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code>は変数の型ごとに異なる<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>インスタンスを使い分けます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>コンストラクタの<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>引数を省略すると、<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>が自動的に補われます（<code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">GA</span></code>の構築時に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>からコピーされます）。構築後に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>の確率を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの<code class="docutils literal notranslate"><span class="pre">prob</span></code>の値は変わりません。</p>
-<p>交叉を行うかどうかは、親の組ごとに、全型に共通の現在の<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>で決まります。組み込みの整数・カテゴリ用交叉演算子に別の<code class="docutils literal notranslate"><span class="pre">prob</span></code>を指定しても、この判定は変わりません。整数交叉の変数ごとの確率を設定するには、<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>を指定した<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>を<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>に渡してください。</p>
-<p><code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code>は親個体を変数型ごとの列に分割し、各<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を各列に適用し、逐次モードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>へ独自クラスを渡す場合、その<code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>を、問題にその変数型があるときに連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>と一致させる必要があります。有効な変数型で一致しない場合は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。問題に含まれない型の演算子は無視されるため、連続変数だけの問題では<code class="docutils literal notranslate"><span class="pre">PymooCrossover(PCX())</span></code>のような親3・子1の交叉を既定の整数用・カテゴリ用演算子のまま使えます。</p>
-<p>変数の型と<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>の対応づけは<a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">variables</span></code>引数で決まります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>のスカラー確率で、<code class="docutils literal notranslate"><span class="pre">Fraction</span></code>を含む任意の実数スカラーを受け付けます。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>と<code class="docutils literal notranslate"><span class="pre">swap_rate</span></code>はスカラー、0次元配列、または各要素が<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の変数ごとの1次元配列を受け付け、無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。基底の<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>を直接継承したサブクラスは独自の<code class="docutils literal notranslate"><span class="pre">prob</span></code>の扱いを保てますが、同梱の交叉演算子を継承したサブクラスは構築時と<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>の検査を引き継ぎます。</p>
+<p>組み込みの交叉は範囲外の親の値に自分で備えます。<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.crossover.IntegerSBX</span></code>は入力を有限の境界へ切り詰め、子をその境界内に収め、分数の<code class="docutils literal notranslate"><span class="pre">eta</span></code>でも有限の値を返します。ほかの組み込みは親の値をコピーまたは混合し、NaNを作りません。<code class="docutils literal notranslate"><span class="pre">sl.crossover.BLXAlpha</span></code>は境界外の子を作ることがありますが、その場合はask出口の最適化の修復と最終的な切り詰めが処理します。pymooとDEAPの交叉アダプタは、ラップした演算子を呼ぶ前に範囲外の親の入力を切り詰め、演算子が返した子は切り詰めずに返します。境界外の子はask出口の最適化の修復と最終的な切り詰めが処理します。
+連続変数だけの問題であれば、この中から1つを選んで<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA(crossover=...,</span> <span class="pre">...)</span></code>に渡せばよいです。 <code class="docutils literal notranslate"><span class="pre">sl.crossover.BLXAlpha</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.crossover.Uniform</span></code>は無制約な問題で素直に使え、境界を活かした交叉が必要なら<code class="docutils literal notranslate"><span class="pre">sl.crossover.SBX</span></code>を選ぶ、という判断が基本になります。</p>
+<p>設計変数に整数変数やカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は変数の型ごとに異なる<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>インスタンスを使い分けます。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>コンストラクタの<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>引数を省略すると、<code class="docutils literal notranslate"><span class="pre">sl.crossover.IntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.crossover.Categorical</span></code>が自動的に補われます（<code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>の構築時に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>からコピーされます）。構築後に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>の確率を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの<code class="docutils literal notranslate"><span class="pre">prob</span></code>の値は変わりません。</p>
+<p>交叉を行うかどうかは、親の組ごとに、全型に共通の現在の<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>で決まります。組み込みの整数・カテゴリ用交叉演算子に別の<code class="docutils literal notranslate"><span class="pre">prob</span></code>を指定しても、この判定は変わりません。整数交叉の変数ごとの確率を設定するには、<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>を指定した<code class="docutils literal notranslate"><span class="pre">sl.crossover.IntegerSBX</span></code>を<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>に渡してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA.ask()</span></code>は親個体を変数型ごとの列に分割し、各<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を各列に適用し、逐次モードでは型ごとの<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>へ独自クラスを渡す場合、その<code class="docutils literal notranslate"><span class="pre">n_children</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>を、問題にその変数型があるときに連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>と一致させる必要があります。有効な変数型で一致しない場合は<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。問題に含まれない型の演算子は無視されるため、連続変数だけの問題では<code class="docutils literal notranslate"><span class="pre">sl.crossover.Pymoo(PCX())</span></code>のような親3・子1の交叉を既定の整数用・カテゴリ用演算子のまま使えます。</p>
+<p>変数の型と<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>の対応づけは<a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>の<code class="docutils literal notranslate"><span class="pre">variables</span></code>引数で決まります。</p>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>のみ<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、他の6クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.crossover.BLXAlpha</span></code>のみ<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、registry名は<code class="docutils literal notranslate"><span class="pre">crossover.BLXAlpha</span></code>です。他の6クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。</p>
 </div>
 <section id="id5">
 <h3>外部ライブラリアダプタ<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">PymooCrossover(operator,</span> <span class="pre">*,</span> <span class="pre">prob=None,</span> <span class="pre">n_parents=None,</span> <span class="pre">n_children=None)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>交叉演算子（例：<code class="docutils literal notranslate"><span class="pre">SBX()</span></code>）をラップし、既存のpymooベースの研究コードを<code class="docutils literal notranslate"><span class="pre">GA</span></code>内でそのまま再利用できるようにします。 <code class="docutils literal notranslate"><span class="pre">prob</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>/<code class="docutils literal notranslate"><span class="pre">n_children</span></code>は、ラップした演算子自身の値が既定になります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">GA</span></code>の既定のバッチモードでは、<code class="docutils literal notranslate"><span class="pre">PymooCrossover.crossover_batch()</span></code>がゲートを通過したバッチ全体に対して、ラップした演算子の<code class="docutils literal notranslate"><span class="pre">_do()</span></code>を1回だけ呼び、pymooの集団単位のベクトル化を維持します。<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>では、継承した<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>が1つの親グループをバッチ実装へ渡すため、直接<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼ぶ場合と同じくグループごとに<code class="docutils literal notranslate"><span class="pre">_do()</span></code>が1回呼ばれます。大きな集団でこのグループ単位のオーバーヘッドを避けられることが、既定のバッチモードでアダプタを使う主な利点です。<code class="docutils literal notranslate"><span class="pre">rng</span></code>はpymooの<code class="docutils literal notranslate"><span class="pre">random_state</span></code>引数を介してラップした演算子へ渡され、saealibのシード管理下で再現性が保たれます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Pymoo(operator,</span> <span class="pre">*,</span> <span class="pre">prob=None,</span> <span class="pre">n_parents=None,</span> <span class="pre">n_children=None)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>交叉演算子（例：<code class="docutils literal notranslate"><span class="pre">SBX()</span></code>）をラップし、既存のpymooベースの研究コードを<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>内でそのまま再利用できるようにします。 <code class="docutils literal notranslate"><span class="pre">prob</span></code>/<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>/<code class="docutils literal notranslate"><span class="pre">n_children</span></code>は、ラップした演算子自身の値が既定になります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>の既定のバッチモードでは、<code class="docutils literal notranslate"><span class="pre">sl.crossover.Pymoo.crossover_batch()</span></code>がゲートを通過したバッチ全体に対して、ラップした演算子の<code class="docutils literal notranslate"><span class="pre">_do()</span></code>を1回だけ呼び、pymooの集団単位のベクトル化を維持します。<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>では、継承した<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>が1つの親グループをバッチ実装へ渡すため、直接<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>を呼ぶ場合と同じくグループごとに<code class="docutils literal notranslate"><span class="pre">_do()</span></code>が1回呼ばれます。大きな集団でこのグループ単位のオーバーヘッドを避けられることが、既定のバッチモードでアダプタを使う主な利点です。<code class="docutils literal notranslate"><span class="pre">rng</span></code>はpymooの<code class="docutils literal notranslate"><span class="pre">random_state</span></code>引数を介してラップした演算子へ渡され、saealibのシード管理下で再現性が保たれます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extraのインストールについては<a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
 </section>
 </section>
 <section id="id6">
 <h2>拡張フック<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>境界外に出た値を丸めるといった後処理だけを足したい場合、サブクラスを新設せずに<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>で既存の<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>インスタンスへ処理を追加できます。 <code class="docutils literal notranslate"><span class="pre">with_post</span></code>は元のインスタンスを変更せず、<code class="docutils literal notranslate"><span class="pre">fn</span></code>を追加したコピーを返します。</p>
+<p>境界外に出た値を丸めるといった後処理だけを足したい場合、サブクラスを新設せずに<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>で既存の<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>インスタンスへ処理を追加できます。 <code class="docutils literal notranslate"><span class="pre">with_post</span></code>は元のインスタンスを変更せず、<code class="docutils literal notranslate"><span class="pre">fn</span></code>を追加したコピーを返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">base</span> <span class="o">=</span> <span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">base</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">clip_to_bounds</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -675,16 +713,16 @@
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(offspring,</span> <span class="pre">parents,</span> <span class="pre">rng,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>で、既存のフック（既定では何もしない恒等関数）の結果を受け取って追加の変換を返します。 複数回<code class="docutils literal notranslate"><span class="pre">with_post</span></code>を呼べば、フックは呼び出した順に連結されます。</p>
-<p>バッチモードでは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>が<code class="docutils literal notranslate"><span class="pre">post_crossover_batch(offspring_batch,</span> <span class="pre">parents_batch,</span> <span class="pre">rng,</span> <span class="pre">ctx)</span></code>を呼びます。既定の実装は親グループごとに<code class="docutils literal notranslate"><span class="pre">post_crossover()</span></code>を呼ぶため、<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>で追加したフックも引き続き動作します。後処理自体をベクトル化する場合は<code class="docutils literal notranslate"><span class="pre">post_crossover_batch()</span></code>を上書きします。この上書きでは、維持したい<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>フックも自ら合成する必要があります。</p>
+<p>バッチモードでは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が<code class="docutils literal notranslate"><span class="pre">post_crossover_batch(offspring_batch,</span> <span class="pre">parents_batch,</span> <span class="pre">rng,</span> <span class="pre">ctx)</span></code>を呼びます。既定の実装は親グループごとに<code class="docutils literal notranslate"><span class="pre">post_crossover()</span></code>を呼ぶため、<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>で追加したフックも引き続き動作します。後処理自体をベクトル化する場合は<code class="docutils literal notranslate"><span class="pre">post_crossover_batch()</span></code>を上書きします。この上書きでは、維持したい<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>フックも自ら合成する必要があります。</p>
 </section>
 <section id="id7">
 <h2>独自Crossoverの実装方法<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
-<p>独自の交叉方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を実装します。次の例は、各親ペアの平均を2個の子として返します。</p>
+<p>独自の交叉方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>を実装します。次の例は、各親ペアの平均を2個の子として返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Crossover</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">AverageCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">AverageCrossover</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">Crossover</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
@@ -697,16 +735,15 @@
 <p><code class="docutils literal notranslate"><span class="pre">n_parents</span></code>/<code class="docutils literal notranslate"><span class="pre">n_children</span></code>を2以外にする場合や、<code class="docutils literal notranslate"><span class="pre">bounds</span></code>を使う独自の丸め処理が必要な場合は、クラス属性を上書きして<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>内で<code class="docutils literal notranslate"><span class="pre">bounds</span></code>を使います。継承した<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>が1つの親グループを自動的に処理します。<code class="docutils literal notranslate"><span class="pre">crossover()</span></code>だけの上書きが有効なのは、実装済みの具体的な交叉を<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>専用に拡張する場合です。</p>
 <section id="genome">
 <h3>Genomeネイティブの交叉<a class="headerlink" href="#genome" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は密な配列ではなく<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>の値を変化させます。
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GenomeGA</span></code>は密な配列ではなく<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>の値を変化させます。
 <code class="docutils literal notranslate"><span class="pre">crossover_genomes(parents,</span> <span class="pre">*,</span> <span class="pre">n_pair,</span> <span class="pre">n_parents,</span> <span class="pre">rng=None)</span></code>を定義する交叉は<code class="docutils literal notranslate"><span class="pre">apply()</span></code>の代わりに呼ばれます。<code class="docutils literal notranslate"><span class="pre">parents</span></code>は<code class="docutils literal notranslate"><span class="pre">n_parents</span></code>行の連続するグループを<code class="docutils literal notranslate"><span class="pre">n_pair</span></code>個持つ<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>で、メソッドは各グループの子を1行ずつ持つ<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>（通常は<code class="docutils literal notranslate"><span class="pre">n_pair</span> <span class="pre">*</span> <span class="pre">n_children</span></code>行）を返します。
-<code class="docutils literal notranslate"><span class="pre">crossover_genomes</span></code>がなければ、<code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は<code class="docutils literal notranslate"><span class="pre">apply(parents,</span> <span class="pre">rng=rng)</span></code>へフォールバックします。
+<code class="docutils literal notranslate"><span class="pre">crossover_genomes</span></code>がなければ、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GenomeGA</span></code>は<code class="docutils literal notranslate"><span class="pre">apply(parents,</span> <span class="pre">rng=rng)</span></code>へフォールバックします。
 例は<code class="docutils literal notranslate"><span class="pre">PermutationBatch</span></code>の行を使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Crossover</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationBatch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ReverseParentsCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ReverseParentsCrossover</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">Crossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Swap the two parent rows of every group.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">crossover_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -714,10 +751,10 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">crossover_genomes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">:]</span>
-        <span class="k">return</span> <span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">length</span><span class="o">=</span><span class="n">parents</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">genome</span><span class="o">.</span><span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">length</span><span class="o">=</span><span class="n">parents</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
 
 
-<span class="n">parents</span> <span class="o">=</span> <span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">parents</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">genome</span><span class="o">.</span><span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">children</span> <span class="o">=</span> <span class="n">ReverseParentsCrossover</span><span class="p">()</span><span class="o">.</span><span class="n">crossover_genomes</span><span class="p">(</span>
     <span class="n">parents</span><span class="p">,</span> <span class="n">n_pair</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_parents</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span>
 <span class="p">)</span>
@@ -729,9 +766,9 @@
 <section id="id8">
 <h2>関連コンポーネント<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>をどう組み合わせるか</p></li>
-<li><p><a class="reference internal" href="mutation.html"><span class="std std-doc">Mutation</span></a>：交叉の次に呼ばれる、対になる演算子</p></li>
-<li><p><a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>に渡す親個体を選ぶ演算子</p></li>
+<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>をどう組み合わせるか</p></li>
+<li><p><a class="reference internal" href="mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>：交叉の次に呼ばれる、対になる演算子</p></li>
+<li><p><a class="reference internal" href="parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>に渡す親個体を選ぶ演算子</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>：整数変数とカテゴリ変数の定義と、混合変数向けCrossoverの対応関係</p></li>
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">拡張のガイドライン</span></a>：<code class="docutils literal notranslate"><span class="pre">with_post</span></code>系フックの一般的な設計思想</p></li>
 </ul>
@@ -739,15 +776,15 @@
 <section id="id9">
 <h2>参照<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Crossover.html#saealib.Crossover" title="saealib.Crossover"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Crossover</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverBLXAlpha.html#saealib.CrossoverBLXAlpha" title="saealib.CrossoverBLXAlpha"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverBLXAlpha</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverSBX.html#saealib.CrossoverSBX" title="saealib.CrossoverSBX"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverSBX</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverUniform.html#saealib.CrossoverUniform" title="saealib.CrossoverUniform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverUniform</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverOnePoint.html#saealib.CrossoverOnePoint" title="saealib.CrossoverOnePoint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverOnePoint</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverTwoPoint.html#saealib.CrossoverTwoPoint" title="saealib.CrossoverTwoPoint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverTwoPoint</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverIntegerSBX.html#saealib.CrossoverIntegerSBX" title="saealib.CrossoverIntegerSBX"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverIntegerSBX</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CrossoverCategorical.html#saealib.CrossoverCategorical" title="saealib.CrossoverCategorical"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CrossoverCategorical</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PymooCrossover.html#saealib.PymooCrossover" title="saealib.PymooCrossover"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooCrossover</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.BLXAlpha.html#saealib.crossover.BLXAlpha" title="saealib.crossover.BLXAlpha"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.BLXAlpha</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.SBX.html#saealib.crossover.SBX" title="saealib.crossover.SBX"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.SBX</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.Uniform.html#saealib.crossover.Uniform" title="saealib.crossover.Uniform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.Uniform</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.OnePoint.html#saealib.crossover.OnePoint" title="saealib.crossover.OnePoint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.OnePoint</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.TwoPoint.html#saealib.crossover.TwoPoint" title="saealib.crossover.TwoPoint"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.TwoPoint</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.IntegerSBX.html#saealib.crossover.IntegerSBX" title="saealib.crossover.IntegerSBX"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.IntegerSBX</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.Categorical.html#saealib.crossover.Categorical" title="saealib.crossover.Categorical"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.Categorical</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.crossover.Pymoo.html#saealib.crossover.Pymoo" title="saealib.crossover.Pymoo"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.crossover.Pymoo</span></code></a></p></li>
 </ul>
 </section>
 </section>

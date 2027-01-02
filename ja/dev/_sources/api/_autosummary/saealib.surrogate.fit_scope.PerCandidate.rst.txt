@@ -1,0 +1,59 @@
+﻿saealib.surrogate.fit\_scope.PerCandidate
+=========================================
+
+.. currentmodule:: saealib.surrogate.fit_scope
+
+.. autoclass:: PerCandidate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PerCandidate.__init__
+   ~PerCandidate.branch
+   ~PerCandidate.check_problem
+   ~PerCandidate.groups
+   ~PerCandidate.set_params
+   ~PerCandidate.solve
+   ~PerCandidate.take
+   ~PerCandidate.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.__init__
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.branch
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.check_problem
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.groups
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.set_params
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.solve
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.take
+
+
+.. automethod:: saealib.surrogate.fit_scope.PerCandidate.with_transform
+
+
+

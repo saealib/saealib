@@ -31,7 +31,7 @@ def func(x):
 ```
 
 `x[2]` represents one of three categories (`0`, `1`, `2`), and no penalty is applied only when `1` is chosen.
-When a problem contains continuous and integer variables without categorical ones, `x` is a floating-point array; cast integer entries with `int(x[i])` when an integer is needed. When every variable is an `IntegerVariable`, `x` passed to the objective and constraints is an integer array. Initial rows that already carry `f`, stored rows, and values passed directly to `Problem.evaluate`/`Problem.evaluate_constraints` must be integral (fractional values are refused rather than rounded), while candidates returned by `ask()` and unevaluated initial rows are rounded to integers before evaluation; payload rows returned by an `EvaluationAdapter` are passed through unchanged. `GradientRepair` works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.
+When a problem contains continuous and integer variables without categorical ones, `x` is a floating-point array; cast integer entries with `int(x[i])` when an integer is needed. When every variable is an `IntegerVariable`, `x` passed to the objective and constraints is an integer array. Initial rows that already carry `f`, stored rows, and values passed directly to `Problem.evaluate`/`Problem.evaluate_constraints` must be integral (fractional values are refused rather than rounded), while candidates returned by `ask()` and unevaluated initial rows are rounded to integers before evaluation; payload rows returned by an `EvaluationAdapter` are passed through unchanged. `sl.repair.Gradient` works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.
 
 ## Define variables
 
@@ -44,16 +44,16 @@ Each dimension's type is specified with a subclass of `Variable`, passed to `Pro
 | `CategoricalVariable(categories)` | Selects one from a list of categories |
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Problem, ContinuousVariable, IntegerVariable, CategoricalVariable
 
 variables = [
-    ContinuousVariable(-5.0, 5.0),
-    IntegerVariable(0, 10),
-    CategoricalVariable([0, 1, 2]),
+    sl.ContinuousVariable(-5.0, 5.0),
+    sl.IntegerVariable(0, 10),
+    sl.CategoricalVariable([0, 1, 2]),
 ]
 
-problem = Problem(
+problem = sl.Problem(
     func=func,
     dim=3,
     n_obj=1,
@@ -67,57 +67,47 @@ Passing `variables` automatically derives `Problem.lb`/`Problem.ub` from each el
 ## Run minimize
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(problem, max_fe=500, seed=0)
+result = sl.minimize(problem, max_fe=500, seed=0)
 print(result.x, result.f)
 ```
 
-`GA` comes with dedicated crossover and mutation operators for each variable type by default (`CrossoverIntegerSBX`/`MutationIntegerUniform` for integers, `CrossoverCategorical`/`MutationCategorical` for categorical variables), so passing `variables` alone gives you type-aware search.
-At construction, `GA` copies `crossover.prob` and `mutation.prob_var` into the default integer and categorical operators when the bundled operators accept them; otherwise those defaults use `prob=1.0` and `prob_var=None`. It does not copy `mutation.prob`. Later assignments and `SetParameter` calls leave the copied attributes unchanged.
+`sl.algorithm.GA` comes with dedicated crossover and mutation operators for each variable type by default (`sl.crossover.IntegerSBX`/`sl.mutation.IntegerUniform` for integers, `sl.crossover.Categorical`/`sl.mutation.Categorical` for categorical variables), so passing `variables` alone gives you type-aware search.
+At construction, `sl.algorithm.GA` copies `crossover.prob` and `mutation.prob_var` into the default integer and categorical operators when the bundled operators accept them; otherwise those defaults use `prob=1.0` and `prob_var=None`. It does not copy `mutation.prob`. Later assignments and `SetParameter` calls leave the copied attributes unchanged.
 
-For each parent pair, `GA` uses the current `crossover.prob` to make one crossover decision for all variable types. Changing `prob` on a built-in integer or categorical crossover has no effect on that decision. To set mutation rates by type, pass `integer_mutation` or `categorical_mutation`. To change the per-variable probability for integer crossover, set `prob_var` on `integer_crossover`.
+For each parent pair, `sl.algorithm.GA` uses the current `crossover.prob` to make one crossover decision for all variable types. Changing `prob` on a built-in integer or categorical crossover has no effect on that decision. To set mutation rates by type, pass `integer_mutation` or `categorical_mutation`. To change the per-variable probability for integer crossover, set `prob_var` on `integer_crossover`.
 
-`PSO` is a velocity-based update scheme and cannot correctly handle integer and categorical variables.
+`sl.algorithm.PSO` is a velocity-based update scheme and cannot correctly handle integer and categorical variables.
 
 For mixed-variable problems, stick with `algorithm='GA'` (the default).
 
 ## Customize operators
 
-The operators for integer and categorical variables can also be specified individually via `GA`'s keyword arguments.
+The operators for integer and categorical variables can also be specified individually via `sl.algorithm.GA`'s keyword arguments.
 
 ```python
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-    CrossoverIntegerSBX,
-    CrossoverCategorical,
-    MutationIntegerUniform,
-    MutationCategorical,
-)
+import saealib as sl
 
-ga = GA(
-    crossover=CrossoverBLXAlpha(0.7, 0.4),
-    mutation=MutationUniform(prob_var=0.3),
-    parent_selection=SequentialSelection(),
-    survivor_selection=TruncationSelection(),
-    integer_crossover=CrossoverIntegerSBX(0.7, eta=15.0),
-    integer_mutation=MutationIntegerUniform(prob_var=0.3),
-    categorical_crossover=CrossoverCategorical(0.7),
-    categorical_mutation=MutationCategorical(prob_var=0.3),
+ga = sl.algorithm.GA(
+    crossover=sl.crossover.BLXAlpha(0.7, 0.4),
+    mutation=sl.mutation.Uniform(prob_var=0.3),
+    parent_selection=sl.parent_selection.Sequential(),
+    survivor_selection=sl.survivor_selection.Truncation(),
+    integer_crossover=sl.crossover.IntegerSBX(0.7, eta=15.0),
+    integer_mutation=sl.mutation.IntegerUniform(prob_var=0.3),
+    categorical_crossover=sl.crossover.Categorical(0.7),
+    categorical_mutation=sl.mutation.Categorical(prob_var=0.3),
 )
 
 result = minimize(problem, algorithm=ga, max_fe=500, seed=0)
 ```
 
-See [Algorithm](../concepts/search_algorithms/algorithm.md) for details on each operator.
+See [sl.algorithm.Algorithm](../concepts/search_algorithms/algorithm.md) for details on each operator.
 
 ## Related concepts and reference
 
 - {py:class}`saealib.Problem`
 - {py:class}`saealib.ContinuousVariable` / {py:class}`saealib.IntegerVariable` / {py:class}`saealib.CategoricalVariable`
-- {py:class}`saealib.GA`
+- {py:class}`sl.algorithm.GA`
 - {py:func}`saealib.minimize`

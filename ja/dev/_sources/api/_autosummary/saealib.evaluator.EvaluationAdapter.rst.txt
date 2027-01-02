@@ -1,0 +1,35 @@
+﻿saealib.evaluator.EvaluationAdapter
+===================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationAdapter
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationAdapter.__init__
+   ~EvaluationAdapter.transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationAdapter.__init__
+
+
+.. automethod:: saealib.evaluator.EvaluationAdapter.transform
+
+
+

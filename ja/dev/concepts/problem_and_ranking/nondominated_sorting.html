@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -195,18 +195,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -372,6 +396,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -594,7 +632,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="nondominatedsorter">
 <h1>NonDominatedSorter<a class="headerlink" href="#nondominatedsorter" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><a class="reference internal" href="comparators.html"><span class="std std-doc">ParetoComparator</span></a>系のComparator（<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>/<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code>）は、個体群をフロントへ振り分ける処理を<code class="docutils literal notranslate"><span class="pre">sorter</span></code>という差し替え可能な引数に委ねています。<a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a>が「2点間の支配関係の定義」を担うのに対し、<code class="docutils literal notranslate"><span class="pre">sorter</span></code>は「その支配関係を使ってどうフロントに割り振るか」というもう1つの独立した差し替え軸です。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Pareto</span></a>系のComparator（<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.RNSGA2</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.EpsilonDominance</span></code>）は、個体群をフロントへ振り分ける処理を<code class="docutils literal notranslate"><span class="pre">sorter</span></code>という差し替え可能な引数に委ねています。<a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>が「2点間の支配関係の定義」を担うのに対し、<code class="docutils literal notranslate"><span class="pre">sorter</span></code>は「その支配関係を使ってどうフロントに割り振るか」というもう1つの独立した差し替え軸です。</p>
 <section id="id1">
 <h2>NonDominatedSorterの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">NonDominatedSorter</span></code>は、抽象基底クラスではなく<code class="docutils literal notranslate"><span class="pre">Protocol</span></code>（構造的部分型）として定義されています。<code class="docutils literal notranslate"><span class="pre">__call__(f,</span> <span class="pre">direction=None,</span> <span class="pre">*,</span> <span class="pre">dominator=None)</span> <span class="pre">-&gt;</span> <span class="pre">tuple[ranks,</span> <span class="pre">fronts]</span></code>というシグネチャを満たす呼び出し可能オブジェクトであれば、クラスを継承しなくても<code class="docutils literal notranslate"><span class="pre">sorter</span></code>として渡せます。</p>
@@ -621,14 +659,14 @@
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>の計算量はO(MN²)ですが、支配行列をNumPyでベクトル化して構築するため実測では高速に動作します。<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code>は、<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>と完全に同一の<code class="docutils literal notranslate"><span class="pre">(ranks,</span> <span class="pre">fronts)</span></code>を返すことが保証されているそのまま置き換え可能な代替関数であり、個体数<code class="docutils literal notranslate"><span class="pre">N</span></code>や目的数<code class="docutils literal notranslate"><span class="pre">M</span></code>が大きい場合（<code class="docutils literal notranslate"><span class="pre">M</span> <span class="pre">&gt;</span> <span class="pre">100</span></code>）のスケーラビリティ向けに用意されています。</p>
 <p>両者とも、NaNを含む行の扱いは共通しています。NaNを含む行は通常のフロント分割から除外されます。<code class="docutils literal notranslate"><span class="pre">fronts</span></code>では最終の実フロントの後に1行ずつのセンチネルフロントとして追加されますが、<code class="docutils literal notranslate"><span class="pre">ranks</span></code>ではすべてのNaN行が同じ番号（そのセンチネルフロントのランク、<code class="docutils literal notranslate"><span class="pre">len(real</span> <span class="pre">fronts)</span></code>）を共有します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">sorter</span></code>と<code class="docutils literal notranslate"><span class="pre">dominator</span></code>は独立した差し替え軸です。<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>/<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code>はどちらも、内部で<code class="docutils literal notranslate"><span class="pre">dominator.dominance_matrix()</span></code>を呼ぶだけで、支配関係の定義自体には関与しません。<code class="docutils literal notranslate"><span class="pre">dominator</span></code>を省略すると<code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code>が既定として使われます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sorter</span></code>と<code class="docutils literal notranslate"><span class="pre">dominator</span></code>は独立した差し替え軸です。<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>/<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code>はどちらも、内部で<code class="docutils literal notranslate"><span class="pre">dominator.dominance_matrix()</span></code>を呼ぶだけで、支配関係の定義自体には関与しません。<code class="docutils literal notranslate"><span class="pre">dominator</span></code>を省略すると<code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Pareto</span></code>が既定として使われます。</p>
 </section>
 <section id="id4">
 <h2>補助関数<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>Pareto系Comparatorの内部実装で使われる補助関数も、公開APIとして単体で利用できます。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">crowding_distance(f_front)</span></code></strong>：単一フロント内の混雑度距離を計算します。<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>が使います。境界解（各目的の最小値と最大値を取る解）には<code class="docutils literal notranslate"><span class="pre">inf</span></code>が割り当てられます。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">crowding_distance(f_front)</span></code></strong>：単一フロント内の混雑度距離を計算します。<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>が使います。境界解（各目的の最小値と最大値を取る解）には<code class="docutils literal notranslate"><span class="pre">inf</span></code>が割り当てられます。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">crowding_distance_all_fronts(f,</span> <span class="pre">fronts)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>が返す全フロントに対して<code class="docutils literal notranslate"><span class="pre">crowding_distance</span></code>を適用します。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">spea2_fitness(f,</span> <span class="pre">direction=None,</span> <span class="pre">dominator=None)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>が使う適応度計算<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id24" title="Eckart Zitzler, Marco Laumanns, and Lothar Thiele. Spea2: improving the strength pareto evolutionary algorithm. Technical Report 103, Computer Engineering and Networks Laboratory (TIK), ETH Zurich, 2001.">4</a>]</span>。強度（支配する個体数）、生の適応度（それを支配する個体の強度の総和）、密度（<span class="math notranslate nohighlight">\(k\)</span>近傍距離の逆数）の3要素から算出します。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">spea2_fitness(f,</span> <span class="pre">direction=None,</span> <span class="pre">dominator=None)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code>が使う適応度計算<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id24" title="Eckart Zitzler, Marco Laumanns, and Lothar Thiele. Spea2: improving the strength pareto evolutionary algorithm. Technical Report 103, Computer Engineering and Networks Laboratory (TIK), ETH Zurich, 2001.">4</a>]</span>。強度（支配する個体数）、生の適応度（それを支配する個体の強度の総和）、密度（<span class="math notranslate nohighlight">\(k\)</span>近傍距離の逆数）の3要素から算出します。</p>
 <div class="admonition warning">
 <p class="admonition-title">警告</p>
 <p><code class="docutils literal notranslate"><span class="pre">spea2_fitness</span></code>の戻り値は「低いほど良い」という規約であり、saealib全体の「高いほど良い」というスコア規約とは逆です。他のComparatorへそのまま渡さないよう注意してください。</p>
@@ -637,23 +675,23 @@
 <section id="id6">
 <h2>NonDominatedSorterの拡張方法<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">NonDominatedSorter</span></code>はProtocolであるため、<code class="docutils literal notranslate"><span class="pre">(ranks,</span> <span class="pre">fronts)</span></code>契約を満たす関数を1つ書くだけで独自実装として使えます。基底クラスを継承する必要はありません。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">logged_non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;The minimal function satisfying the Protocol, simply adding pre-processing to the existing implementation.&quot;&quot;&quot;</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;sorting </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="si">}</span><span class="s2"> individuals&quot;</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ParetoComparator(sorter=logged_non_dominated_sort,</span> <span class="pre">...)</span></code>のように渡せば、既存の<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>実装を変更せずにソート方式を差し替えられます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto(sorter=logged_non_dominated_sort,</span> <span class="pre">...)</span></code>のように渡せば、既存の<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>実装を変更せずにソート方式を差し替えられます。</p>
 </section>
 <section id="id7">
 <h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a>：<code class="docutils literal notranslate"><span class="pre">sorter</span></code>と対になる、2点間の支配関係の定義</p></li>
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数を持つ<code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code>系のComparator</p></li>
+<li><p><a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>：<code class="docutils literal notranslate"><span class="pre">sorter</span></code>と対になる、2点間の支配関係の定義</p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">sorter</span></code>引数を持つ<code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code>系のComparator</p></li>
 </ul>
 </section>
 <section id="id8">

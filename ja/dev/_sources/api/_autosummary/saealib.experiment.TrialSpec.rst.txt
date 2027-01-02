@@ -1,0 +1,31 @@
+﻿saealib.experiment.TrialSpec
+============================
+
+.. currentmodule:: saealib.experiment
+
+.. autoclass:: TrialSpec
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~TrialSpec.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.experiment.TrialSpec.__init__
+
+
+

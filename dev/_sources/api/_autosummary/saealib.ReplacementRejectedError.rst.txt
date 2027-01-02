@@ -1,0 +1,6 @@
+﻿saealib.ReplacementRejectedError
+================================
+
+.. currentmodule:: saealib
+
+.. autoexception:: ReplacementRejectedError

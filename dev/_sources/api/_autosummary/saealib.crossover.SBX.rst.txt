@@ -1,0 +1,75 @@
+﻿saealib.crossover.SBX
+=====================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: SBX
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SBX.__init__
+   ~SBX.branch
+   ~SBX.check_problem
+   ~SBX.crossover
+   ~SBX.crossover_batch
+   ~SBX.post_crossover
+   ~SBX.post_crossover_batch
+   ~SBX.set_params
+   ~SBX.solve
+   ~SBX.take
+   ~SBX.with_post
+   ~SBX.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.SBX.__init__
+
+
+.. automethod:: saealib.crossover.SBX.branch
+
+
+.. automethod:: saealib.crossover.SBX.check_problem
+
+
+.. automethod:: saealib.crossover.SBX.crossover
+
+
+.. automethod:: saealib.crossover.SBX.crossover_batch
+
+
+.. automethod:: saealib.crossover.SBX.post_crossover
+
+
+.. automethod:: saealib.crossover.SBX.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.SBX.set_params
+
+
+.. automethod:: saealib.crossover.SBX.solve
+
+
+.. automethod:: saealib.crossover.SBX.take
+
+
+.. automethod:: saealib.crossover.SBX.with_post
+
+
+.. automethod:: saealib.crossover.SBX.with_transform
+
+
+

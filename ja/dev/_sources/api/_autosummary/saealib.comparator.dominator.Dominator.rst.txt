@@ -1,0 +1,43 @@
+﻿saealib.comparator.dominator.Dominator
+======================================
+
+.. currentmodule:: saealib.comparator.dominator
+
+.. autoclass:: Dominator
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Dominator.__init__
+   ~Dominator.dominance_matrix
+   ~Dominator.dominates
+   ~Dominator.dominates_many
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.dominator.Dominator.__init__
+
+
+.. automethod:: saealib.comparator.dominator.Dominator.dominance_matrix
+
+
+.. automethod:: saealib.comparator.dominator.Dominator.dominates
+
+
+.. automethod:: saealib.comparator.dominator.Dominator.dominates_many
+
+
+

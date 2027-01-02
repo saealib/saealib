@@ -1,0 +1,75 @@
+﻿saealib.surrogate.PostFitSurrogate
+==================================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: PostFitSurrogate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PostFitSurrogate.__init__
+   ~PostFitSurrogate.branch
+   ~PostFitSurrogate.check_fit
+   ~PostFitSurrogate.check_problem
+   ~PostFitSurrogate.fit
+   ~PostFitSurrogate.post_fit
+   ~PostFitSurrogate.predict
+   ~PostFitSurrogate.set_params
+   ~PostFitSurrogate.solve
+   ~PostFitSurrogate.take
+   ~PostFitSurrogate.with_post_fit
+   ~PostFitSurrogate.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.__init__
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.branch
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.check_fit
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.check_problem
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.fit
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.post_fit
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.predict
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.set_params
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.solve
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.take
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.with_post_fit
+
+
+.. automethod:: saealib.surrogate.PostFitSurrogate.with_transform
+
+
+

@@ -1,0 +1,75 @@
+﻿saealib.crossover.BLXAlpha
+==========================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: BLXAlpha
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~BLXAlpha.__init__
+   ~BLXAlpha.branch
+   ~BLXAlpha.check_problem
+   ~BLXAlpha.crossover
+   ~BLXAlpha.crossover_batch
+   ~BLXAlpha.post_crossover
+   ~BLXAlpha.post_crossover_batch
+   ~BLXAlpha.set_params
+   ~BLXAlpha.solve
+   ~BLXAlpha.take
+   ~BLXAlpha.with_post
+   ~BLXAlpha.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.BLXAlpha.__init__
+
+
+.. automethod:: saealib.crossover.BLXAlpha.branch
+
+
+.. automethod:: saealib.crossover.BLXAlpha.check_problem
+
+
+.. automethod:: saealib.crossover.BLXAlpha.crossover
+
+
+.. automethod:: saealib.crossover.BLXAlpha.crossover_batch
+
+
+.. automethod:: saealib.crossover.BLXAlpha.post_crossover
+
+
+.. automethod:: saealib.crossover.BLXAlpha.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.BLXAlpha.set_params
+
+
+.. automethod:: saealib.crossover.BLXAlpha.solve
+
+
+.. automethod:: saealib.crossover.BLXAlpha.take
+
+
+.. automethod:: saealib.crossover.BLXAlpha.with_post
+
+
+.. automethod:: saealib.crossover.BLXAlpha.with_transform
+
+
+

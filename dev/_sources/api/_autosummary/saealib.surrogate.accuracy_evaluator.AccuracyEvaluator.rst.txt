@@ -1,0 +1,35 @@
+﻿saealib.surrogate.accuracy\_evaluator.AccuracyEvaluator
+=======================================================
+
+.. currentmodule:: saealib.surrogate.accuracy_evaluator
+
+.. autoclass:: AccuracyEvaluator
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~AccuracyEvaluator.__init__
+   ~AccuracyEvaluator.evaluate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.AccuracyEvaluator.__init__
+
+
+.. automethod:: saealib.surrogate.accuracy_evaluator.AccuracyEvaluator.evaluate
+
+
+

@@ -1,0 +1,6 @@
+﻿saealib.core.build\_tree
+========================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: build_tree

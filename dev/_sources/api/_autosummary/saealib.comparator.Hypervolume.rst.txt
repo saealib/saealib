@@ -1,0 +1,83 @@
+﻿saealib.comparator.Hypervolume
+==============================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: Hypervolume
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Hypervolume.__init__
+   ~Hypervolume.branch
+   ~Hypervolume.check_problem
+   ~Hypervolume.compare
+   ~Hypervolume.compare_population
+   ~Hypervolume.get_required_attrs
+   ~Hypervolume.order
+   ~Hypervolume.prepare_population
+   ~Hypervolume.rank_population
+   ~Hypervolume.set_params
+   ~Hypervolume.solve
+   ~Hypervolume.sort_population
+   ~Hypervolume.take
+   ~Hypervolume.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.Hypervolume.__init__
+
+
+.. automethod:: saealib.comparator.Hypervolume.branch
+
+
+.. automethod:: saealib.comparator.Hypervolume.check_problem
+
+
+.. automethod:: saealib.comparator.Hypervolume.compare
+
+
+.. automethod:: saealib.comparator.Hypervolume.compare_population
+
+
+.. automethod:: saealib.comparator.Hypervolume.get_required_attrs
+
+
+.. automethod:: saealib.comparator.Hypervolume.order
+
+
+.. automethod:: saealib.comparator.Hypervolume.prepare_population
+
+
+.. automethod:: saealib.comparator.Hypervolume.rank_population
+
+
+.. automethod:: saealib.comparator.Hypervolume.set_params
+
+
+.. automethod:: saealib.comparator.Hypervolume.solve
+
+
+.. automethod:: saealib.comparator.Hypervolume.sort_population
+
+
+.. automethod:: saealib.comparator.Hypervolume.take
+
+
+.. automethod:: saealib.comparator.Hypervolume.with_transform
+
+
+

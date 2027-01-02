@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.Linear
+====================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: Linear
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Linear.__init__
+   ~Linear.evaluate
+   ~Linear.pairwise
+   ~Linear.resolve
+   ~Linear.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Linear.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Linear.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Linear.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Linear.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Linear.validate
+
+
+

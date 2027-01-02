@@ -5,12 +5,12 @@ page_type: concept
 
 # Surrogate
 
-`saealib`は、目的関数を近似する予測モデルの責務を`Surrogate`という差し替え可能なコンポーネントに限定しています。
-`Surrogate`はfit/predictだけを知り、予測値をどうスコアに変換するか（[AcquisitionFunction](acquisition_functions.md)）や、学習データをどこから集めるか（[TrainingSet](training_set.md)、[SurrogateManager](surrogate_manager.md)経由）は一切知りません。
+`saealib`は、目的関数を近似する予測モデルの責務を`sl.surrogate.Surrogate`という差し替え可能なコンポーネントに限定しています。
+`sl.surrogate.Surrogate`はfit/predictだけを知り、予測値をどうスコアに変換するか（[sl.acquisition.AcquisitionFunction](acquisition_functions.md)）や、学習データをどこから集めるか（[sl.surrogate.training_set.TrainingSet](training_set.md)、[sl.surrogate.manager.SurrogateManager](surrogate_manager.md)経由）は一切知りません。
 
 ## Surrogateの役割
 
-`Surrogate`が実装を要求するメソッドは2つあります。
+`sl.surrogate.Surrogate`が実装を要求するメソッドは2つあります。
 
 **`fit(train_x, train_y) -> None`**：形状`(n_samples, n_features)`の入力と、形状`(n_samples, n_obj)`（単目的では`(n_samples,)`）の出力でモデルを学習します。
 
@@ -19,11 +19,11 @@ page_type: concept
 クラス属性`provides_uncertainty: bool = False`は、予測が不確実性（標準偏差）を伴うかどうかを示します。
 既定は`False`で、ガウス過程の実装だけが`True`にオーバーライドします。
 
-`Surrogate`と`predict()`の間には2つのマーカー基底クラスがあります。
+`sl.surrogate.Surrogate`と`predict()`の間には2つのマーカー基底クラスがあります。
 
-**`RegressionSurrogate`**：`train_y`が実数値の目的関数出力である回帰サロゲート向けのマーカー。
+**`sl.surrogate.RegressionSurrogate`**：`train_y`が実数値の目的関数出力である回帰サロゲート向けのマーカー。
 
-**`ComparisonSurrogate`**：`train_y`が`{0, 1}`の二値比較ラベルである比較サロゲート向け。
+**`sl.surrogate.ComparisonSurrogate`**：`train_y`が`{0, 1}`の二値比較ラベルである比較サロゲート向け。
 `predict_proba(test_x) -> SurrogatePrediction`（値は`[0, 1]`の勝率）が主インターフェースで、`predict()`は既定で`predict_proba()`に委譲します。
 
 ## SurrogatePrediction
@@ -32,28 +32,28 @@ page_type: concept
 
 | フィールド | 内容 |
 |---|---|
-| `channels` | 名前付き`PredictionChannel`の辞書。各チャンネルは形状`(n_samples, n_output)`の`value`と任意の`std`を保持します。省略できる`kind`は値の中身を表します |
+| `quantities` | 名前付き`PredictedQuantity`の辞書。各{term}`予測量 <predicted quantity>`は形状`(n_samples, n_output)`の`value`と任意の`std`を保持します。省略できる`kind`は値の中身を表します |
 | `label` | 分類モデルのみが持つクラスラベル |
 | `metadata` | SHAP値など実装固有の付加情報を格納する`dict` |
 | `x` | 任意のクエリ点。形状`(n_samples, n_features)` |
 
-`value`と`std`は、予測が指すチャンネル（既定は`"objective"`）の便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。獲得関数が宣言する[`channels`](acquisition_functions.md)が、読むチャンネルを決めます。
+`value`と`std`は、予測が指す予測量（既定は`"objective"`）の便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。獲得関数が宣言する[`quantities`](acquisition_functions.md)が、読む予測量を決めます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
-`NoveltyAcquisition`などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。
+`sl.acquisition.Novelty`などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。
 
 ## 組み込みSurrogate
 
-**`RBFSurrogate(kernel, polynomial_degree="auto", solver="lstsq", alpha=1e-8)`**：RBF補間によるサロゲートです{cite}`gutmann2001rbf,regis2005cors,rasmussen2006gpml`（RBF補間自体の起源はHardy, 1971）。
-`kernel`は既定値を持たない必須の`RBFKernel`オブジェクトです（組み込みカーネルは以下に示します）。カスタムカーネルは`evaluate(r)`を実装するサブクラスとして作ります。
+**`sl.surrogate.RBF(kernel, polynomial_degree="auto", solver="lstsq", alpha=1e-8)`**：RBF補間によるサロゲートです{cite}`gutmann2001rbf,regis2005cors,rasmussen2006gpml`（RBF補間自体の起源はHardy, 1971）。
+`kernel`は既定値を持たない必須の`sl.surrogate.rbf_kernel.RBFKernel`オブジェクトです（組み込みカーネルは以下に示します）。カスタムカーネルは`evaluate(r)`を実装するサブクラスとして作ります。
 `predict()`は`std=None`を明示的に返します（RBF補間は不確実性を提供しません）。
 
 | パラメータ | 値 | 役割 |
 |---|---|---|
-| `polynomial_degree` | `"auto"`（既定） / `None` / `0` / `1` | 補間系を多項式項で拡張します（`kernel.auto_polynomial_degree`から決定 / なし / 定数 / 線形）。`ThinPlateSplineKernel`のような条件付き正定値カーネルには多項式項が必要です。`GaussianKernel`のような狭義正定値カーネルには不要ですが、`"auto"`は定数項に解決されます。目的関数値すべてに同じ定数を足しても予測が変わらないようにするためです。 |
+| `polynomial_degree` | `"auto"`（既定） / `None` / `0` / `1` | 補間系を多項式項で拡張します（`kernel.auto_polynomial_degree`から決定 / なし / 定数 / 線形）。`sl.surrogate.rbf_kernel.ThinPlateSpline`のような条件付き正定値カーネルには多項式項が必要です。`sl.surrogate.rbf_kernel.Gaussian`のような狭義正定値カーネルには不要ですが、`"auto"`は定数項に解決されます。目的関数値すべてに同じ定数を足しても予測が変わらないようにするためです。 |
 | `solver` | `"lstsq"`（既定） / `"solve"` / `"tikhonov"` | 線形系（多項式項で拡張されている場合を含む）の解法：最小二乗法（ランク落ちした系にも対応） / 直接法 / `alpha`によるリッジ正則化。 |
 | `alpha` | `1e-8`（既定） | リッジ正則化の強さ。`solver="tikhonov"`の場合だけ使われます。 |
 
-`kernel`と`polynomial_degree`は設定した値そのものです。`resolved_kernel`と`resolved_polynomial_degree`は、`fit()`が実際に解決して使う値を公開し、設定した`RBFKernel`インスタンス自体は不変に保ちます。
+`kernel`と`polynomial_degree`は設定した値そのものです。`resolved_kernel`と`resolved_polynomial_degree`は、`fit()`が実際に解決して使う値を公開し、設定した`sl.surrogate.rbf_kernel.RBFKernel`インスタンス自体は不変に保ちます。
 `kernel`/`polynomial_degree`/`solver`/`alpha`を再設定すると、fit済みの状態は無効になり、次の`fit()`まで`predict()`は`RuntimeError`を送出します。
 
 `length_scale`フィールドを持つカーネル（[変換後の変数](transforms.md)の単位で、既定では上下限の幅が1）は、`None`のままにすると訓練点間のペアワイズ距離の中央値へ自動的に解決されます。
@@ -62,16 +62,16 @@ page_type: concept
 
 | カーネル | 式 | `min_polynomial_degree` | `"auto"`の解決先 |
 |---|---|---|---|
-| `GaussianKernel` | $\exp\left(-\dfrac{r^2}{2\,\ell^2}\right)$ | なし | `0`（定数） |
-| `ThinPlateSplineKernel` | $r^2 \log r$（`length_scale`は未使用） | `1`（線形） | `1`（線形） |
-| `LinearKernel` | $r$（`length_scale`は未使用） | `0`（定数） | `0`（定数） |
-| `CubicKernel` | $r^3$（`length_scale`は未使用） | `1`（線形） | `1`（線形） |
-| `MultiquadricKernel` | $\sqrt{r^2 + \ell^2}$ | `0`（定数） | `0`（定数） |
-| `MaternKernel`（`nu=0.5/1.5/2.5`） | Matérn共分散。`length_scale` = $\ell$ | なし | `0`（定数） |
+| `sl.surrogate.rbf_kernel.Gaussian` | $\exp\left(-\dfrac{r^2}{2\,\ell^2}\right)$ | なし | `0`（定数） |
+| `sl.surrogate.rbf_kernel.ThinPlateSpline` | $r^2 \log r$（`length_scale`は未使用） | `1`（線形） | `1`（線形） |
+| `sl.surrogate.rbf_kernel.Linear` | $r$（`length_scale`は未使用） | `0`（定数） | `0`（定数） |
+| `sl.surrogate.rbf_kernel.Cubic` | $r^3$（`length_scale`は未使用） | `1`（線形） | `1`（線形） |
+| `sl.surrogate.rbf_kernel.Multiquadric` | $\sqrt{r^2 + \ell^2}$ | `0`（定数） | `0`（定数） |
+| `sl.surrogate.rbf_kernel.Matern`（`nu=0.5/1.5/2.5`） | Matérn共分散。`length_scale` = $\ell$ | なし | `0`（定数） |
 
-6種類のカーネルと3種類の`solver`はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。`GaussianKernel`や`MaternKernel`に`polynomial_degree=None`を渡すこともサポートしており、`"auto"`が追加する定数項を落とせます。
+6種類のカーネルと3種類の`solver`はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。`sl.surrogate.rbf_kernel.Gaussian`や`sl.surrogate.rbf_kernel.Matern`に`polynomial_degree=None`を渡すこともサポートしており、`"auto"`が追加する定数項を落とせます。
 
-**`PerObjectiveSurrogate(surrogates)`**：`RegressionSurrogate`のサブクラスで、目的ごとに異なるサロゲートを割り当てる合成クラス。
+**`sl.surrogate.PerObjective(surrogates)`**：`sl.surrogate.RegressionSurrogate`のサブクラスで、目的ごとに異なるサロゲートを割り当てる合成クラス。
 `fit`時に`train_y`の列数と`len(surrogates)`が一致しないと`ValueError`になります。
 `check_fit(data)`はまずその列数を確認し、次に各子モデルへ対応する1列と`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。
 `provides_uncertainty`は、構成する全サロゲートが`True`の場合のみ`True`を返す複合判定になっています。
@@ -82,59 +82,59 @@ scikit-learn互換API経由の回帰サロゲートには`Sklearn`という接�
 
 | クラス | モデル |
 |---|---|
-| `SklearnGPRSurrogate` | ガウス過程{cite}`sacks1989dace,rasmussen2006gpml`。`provides_uncertainty=True`の唯一の実装 |
-| `SklearnRFRSurrogate` | ランダムフォレスト回帰 |
-| `SklearnSVMSurrogate` | SVM |
-| `SklearnNNSurrogate` | MLP |
-| `SklearnXGBSurrogate` | XGBoost（`xgboost` 追加機能） |
-| `SklearnLGBMSurrogate` | LightGBM（`lightgbm` 追加機能） |
-| `TorchSurrogate` | PyTorchベースのモデル（`torch` 追加機能） |
+| `sl.surrogate.SklearnGPR` | ガウス過程{cite}`sacks1989dace,rasmussen2006gpml`。`provides_uncertainty=True`の唯一の実装 |
+| `sl.surrogate.SklearnRFR` | ランダムフォレスト回帰 |
+| `sl.surrogate.SklearnSVM` | SVM |
+| `sl.surrogate.SklearnNN` | MLP |
+| `sl.surrogate.SklearnXGB` | XGBoost（`xgboost` 追加機能） |
+| `sl.surrogate.SklearnLGBM` | LightGBM（`lightgbm` 追加機能） |
+| `sl.surrogate.Torch` | PyTorchベースのモデル（`torch` 追加機能） |
 
-`SklearnGPRSurrogate`は`return_std=True`でGPカーネルから標準偏差を計算し、`provides_uncertainty=True`を返します。
+`sl.surrogate.SklearnGPR`は`return_std=True`でGPカーネルから標準偏差を計算し、`provides_uncertainty=True`を返します。
 
 実行可能性予測向けの分類サロゲートには次のクラスがあります。
 
 | クラス | モデル |
 |---|---|
-| `SklearnClassificationSurrogate` | scikit-learn互換の分類モデル全般 |
-| `SklearnRFCClassificationSurrogate` | ランダムフォレスト分類 |
-| `SklearnSVCClassificationSurrogate` | SVM分類 |
+| `sl.surrogate.SklearnClassificationSurrogate` | scikit-learn互換の分類モデル全般 |
+| `sl.surrogate.SklearnRFCClassification` | ランダムフォレスト分類 |
+| `sl.surrogate.SklearnSVCClassification` | SVM分類 |
 
-これらの分類サロゲートの学習データ抽出方法は[TrainingSet](training_set.md)の`FeasibilityClassificationSet`を参照してください。
-ペア比較には、これらの分類サロゲートではなく`ComparisonSurrogate`系の専用実装を使い、[SurrogateManager](surrogate_manager.md)の`PairwiseSurrogateManager`および`PairwiseComparisonSet`と組み合わせます。
+これらの分類サロゲートの学習データ抽出方法は[sl.surrogate.training_set.TrainingSet](training_set.md)の`sl.surrogate.training_set.FeasibilityClassification`を参照してください。
+ペア比較には、これらの分類サロゲートではなく`sl.surrogate.ComparisonSurrogate`系の専用実装を使い、[sl.surrogate.manager.SurrogateManager](surrogate_manager.md)の`sl.surrogate.manager.Pairwise`および`sl.surrogate.training_set.PairwiseComparison`と組み合わせます。
 
 各追加機能のインストール方法は[インストール](../../getting_started/installation.md)を参照してください。
 
 ```{note}
 scikit-learn/XGBoost/LightGBM/PyTorch以外のBoTorch/SMTサロゲート用アダプターは、現時点で
-`saealib` に実装されていません。`pyproject.toml` に対応する追加機能もありません。pymooにはアダプターがありますが、[Problem](../problem_and_ranking/problem.md)/[Crossover](../search_algorithms/crossover.md)/[Mutation](../search_algorithms/mutation.md)/[Algorithm](../search_algorithms/algorithm.md)
-のレベルであり、`Surrogate` としてではありません。pymooはサロゲートモデルを提供しません。
+`saealib` に実装されていません。`pyproject.toml` に対応する追加機能もありません。pymooにはアダプターがありますが、[Problem](../problem_and_ranking/problem.md)/[sl.crossover.Crossover](../search_algorithms/crossover.md)/[sl.mutation.Mutation](../search_algorithms/mutation.md)/[sl.algorithm.Algorithm](../search_algorithms/algorithm.md)
+のレベルであり、`sl.surrogate.Surrogate` としてではありません。pymooはサロゲートモデルを提供しません。
 ```
 
 ## 拡張フック
 
-フィット後の後処理だけを足したい場合、サブクラスを新設せずに`with_post_fit(fn)`で既存の`Surrogate`インスタンスへ処理を追加できます。
+フィット後の後処理だけを足したい場合、サブクラスを新設せずに`with_post_fit(fn)`で既存の`sl.surrogate.Surrogate`インスタンスへ処理を追加できます。
 `with_post_fit`は元のインスタンスを変更せず、`fn`を追加したコピーを返します。
 
 ```python
-from saealib import GaussianKernel, RBFSurrogate
+import saealib as sl
 
 
 def log_fit(train_x, train_y, ctx=None):
     print(f"fit on {len(train_x)} samples")
 
 
-base = RBFSurrogate(kernel=GaussianKernel())
+base = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
 logged = base.with_post_fit(log_fit)
 ```
 
 `fn`のシグネチャは`fn(train_x, train_y, progress) -> None`で、マネージャーは第3引数に自分の`self.progress`を渡します。
-`PostFitSurrogate`は別のサロゲートを包み、`check_fit`では内側のモデルの答えを返します。
+`sl.surrogate.PostFitSurrogate`は別のサロゲートを包み、`check_fit`では内側のモデルの答えを返します。
 
 ## 独自Surrogateの実装方法
 
-独自の予測モデルが必要な場合は、`Surrogate`を継承して`fit()`/`predict()`を実装します。
-回帰なら`RegressionSurrogate`、比較なら`ComparisonSurrogate`（`predict_proba()`を実装）を継承先に選びます。
+独自の予測モデルが必要な場合は、`sl.surrogate.Surrogate`を継承して`fit()`/`predict()`を実装します。
+回帰なら`sl.surrogate.RegressionSurrogate`、比較なら`sl.surrogate.ComparisonSurrogate`（`predict_proba()`を実装）を継承先に選びます。
 
 `targets`を使う管理部品が学習した状態を保存するとき（`fit_scope.one_fit=True`）、その状態は通常のインスタンス属性で表します。学習後の値を`__slots__`の属性に保持するモデルは、継承元のスロットと子モデルも含めて確認され、クラス名と属性名を示して拒否されます。候補ごとの学習は状態を保存しません。
 
@@ -142,10 +142,10 @@ logged = base.with_post_fit(log_fit)
 
 ```python
 import numpy as np
-from saealib import RegressionSurrogate, SurrogatePrediction
+import saealib as sl
 
 
-class NearestNeighborSurrogate(RegressionSurrogate):
+class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
     """A simple surrogate that returns the nearest point's objective value directly as the prediction."""
 
     def fit(self, train_x, train_y):
@@ -157,51 +157,51 @@ class NearestNeighborSurrogate(RegressionSurrogate):
         dists = np.linalg.norm(self.train_x[None, :, :] - test_x[:, None, :], axis=2)
         nearest = dists.argmin(axis=1)
         value = self.train_y[nearest]
-        return SurrogatePrediction.objective(value)
+        return sl.SurrogatePrediction.objective(value)
 ```
 
 ## 不確実性対応表
 
-不確実性ベースの[AcquisitionFunction](acquisition_functions.md)を使うには、`Surrogate`が`std`を返す必要があります。
+不確実性ベースの[sl.acquisition.AcquisitionFunction](acquisition_functions.md)を使うには、`sl.surrogate.Surrogate`が`std`を返す必要があります。
 
 | クラス | `provides_uncertainty` |
 |---|---|
-| `SklearnGPRSurrogate` | `True` |
-| `RBFSurrogate` / `SklearnRFRSurrogate` / `SklearnSVMSurrogate` / `SklearnNNSurrogate` / `SklearnXGBSurrogate` / `SklearnLGBMSurrogate` / `TorchSurrogate` | `False` |
-| `PerObjectiveSurrogate` | 構成する全サロゲートが`True`の場合のみ`True` |
+| `sl.surrogate.SklearnGPR` | `True` |
+| `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
+| `sl.surrogate.PerObjective` | 構成する全サロゲートが`True`の場合のみ`True` |
 
-`Optimizer.validate()`は予測チャネルごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
+`Optimizer.validate()`は{term}`予測量 <predicted quantity>`ごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
 
 ## 関連コンポーネント
 
-- [SurrogateManager](surrogate_manager.md)：`Surrogate`のfit/predictを協調させる
-- [TrainingSet](training_set.md)：`Surrogate`に渡す学習データの抽出方法
-- [AcquisitionFunction](acquisition_functions.md)：`predict()`の結果をスコアへ変換する
+- [sl.surrogate.manager.SurrogateManager](surrogate_manager.md)：`sl.surrogate.Surrogate`のfit/predictを協調させる
+- [sl.surrogate.training_set.TrainingSet](training_set.md)：`sl.surrogate.Surrogate`に渡す学習データの抽出方法
+- [sl.acquisition.AcquisitionFunction](acquisition_functions.md)：`predict()`の結果をスコアへ変換する
 - [サロゲート精度評価と動的切り替え](surrogate_switching.md)：サロゲートの汎化性能の評価
 - [インストール](../../getting_started/installation.md)：各追加機能のインストール方法
 
 ## 参照
 
-- {py:class}`saealib.Surrogate`
-- {py:class}`saealib.RegressionSurrogate`
-- {py:class}`saealib.ComparisonSurrogate`
+- {py:class}`sl.surrogate.Surrogate`
+- {py:class}`sl.surrogate.RegressionSurrogate`
+- {py:class}`sl.surrogate.ComparisonSurrogate`
 - {py:class}`saealib.SurrogatePrediction`
-- {py:class}`saealib.RBFSurrogate`
-- {py:class}`saealib.RBFKernel`
-- {py:class}`saealib.GaussianKernel`
-- {py:class}`saealib.ThinPlateSplineKernel`
-- {py:class}`saealib.LinearKernel`
-- {py:class}`saealib.CubicKernel`
-- {py:class}`saealib.MultiquadricKernel`
-- {py:class}`saealib.MaternKernel`
-- {py:class}`saealib.PerObjectiveSurrogate`
-- {py:class}`saealib.SklearnGPRSurrogate`
-- {py:class}`saealib.SklearnRFRSurrogate`
-- {py:class}`saealib.SklearnSVMSurrogate`
-- {py:class}`saealib.SklearnNNSurrogate`
-- {py:class}`saealib.SklearnXGBSurrogate`
-- {py:class}`saealib.SklearnLGBMSurrogate`
-- {py:class}`saealib.TorchSurrogate`
-- {py:class}`saealib.SklearnClassificationSurrogate`
-- {py:class}`saealib.SklearnRFCClassificationSurrogate`
-- {py:class}`saealib.SklearnSVCClassificationSurrogate`
+- {py:class}`saealib.surrogate.RBF`
+- {py:class}`sl.surrogate.rbf_kernel.RBFKernel`
+- {py:class}`saealib.surrogate.rbf_kernel.Gaussian`
+- {py:class}`saealib.surrogate.rbf_kernel.ThinPlateSpline`
+- {py:class}`saealib.surrogate.rbf_kernel.Linear`
+- {py:class}`saealib.surrogate.rbf_kernel.Cubic`
+- {py:class}`saealib.surrogate.rbf_kernel.Multiquadric`
+- {py:class}`saealib.surrogate.rbf_kernel.Matern`
+- {py:class}`saealib.surrogate.PerObjective`
+- {py:class}`saealib.surrogate.SklearnGPR`
+- {py:class}`saealib.surrogate.SklearnRFR`
+- {py:class}`saealib.surrogate.SklearnSVM`
+- {py:class}`saealib.surrogate.SklearnNN`
+- {py:class}`saealib.surrogate.SklearnXGB`
+- {py:class}`saealib.surrogate.SklearnLGBM`
+- {py:class}`saealib.surrogate.Torch`
+- {py:class}`sl.surrogate.SklearnClassificationSurrogate`
+- {py:class}`saealib.surrogate.SklearnRFCClassification`
+- {py:class}`saealib.surrogate.SklearnSVCClassification`

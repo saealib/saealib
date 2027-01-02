@@ -1,0 +1,59 @@
+﻿saealib.surrogate.training\_set.TrainingSet
+===========================================
+
+.. currentmodule:: saealib.surrogate.training_set
+
+.. autoclass:: TrainingSet
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~TrainingSet.__init__
+   ~TrainingSet.branch
+   ~TrainingSet.build
+   ~TrainingSet.check_problem
+   ~TrainingSet.set_params
+   ~TrainingSet.solve
+   ~TrainingSet.take
+   ~TrainingSet.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.__init__
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.branch
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.build
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.check_problem
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.set_params
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.solve
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.take
+
+
+.. automethod:: saealib.surrogate.training_set.TrainingSet.with_transform
+
+
+

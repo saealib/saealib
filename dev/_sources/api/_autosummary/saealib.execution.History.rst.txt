@@ -19,10 +19,10 @@
    ~History.append
    ~History.append_block
    ~History.blocks
-   ~History.channel
    ~History.get
    ~History.is_enabled
    ~History.records
+   ~History.table
 
 
 
@@ -44,9 +44,6 @@
 .. automethod:: saealib.execution.History.blocks
 
 
-.. automethod:: saealib.execution.History.channel
-
-
 .. automethod:: saealib.execution.History.get
 
 
@@ -54,6 +51,9 @@
 
 
 .. automethod:: saealib.execution.History.records
+
+
+.. automethod:: saealib.execution.History.table
 
 
 

@@ -1,0 +1,63 @@
+﻿saealib.comparator.constraint\_rule.StochasticRanking
+=====================================================
+
+.. currentmodule:: saealib.comparator.constraint_rule
+
+.. autoclass:: StochasticRanking
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~StochasticRanking.__init__
+   ~StochasticRanking.apply
+   ~StochasticRanking.branch
+   ~StochasticRanking.check_problem
+   ~StochasticRanking.rank_objectives
+   ~StochasticRanking.set_params
+   ~StochasticRanking.solve
+   ~StochasticRanking.take
+   ~StochasticRanking.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.__init__
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.apply
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.branch
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.check_problem
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.rank_objectives
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.set_params
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.solve
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.take
+
+
+.. automethod:: saealib.comparator.constraint_rule.StochasticRanking.with_transform
+
+
+

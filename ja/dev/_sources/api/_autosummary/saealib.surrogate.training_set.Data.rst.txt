@@ -1,0 +1,31 @@
+﻿saealib.surrogate.training\_set.Data
+====================================
+
+.. currentmodule:: saealib.surrogate.training_set
+
+.. autoclass:: Data
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Data.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.training_set.Data.__init__
+
+
+

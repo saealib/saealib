@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,18 +630,18 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="optimizationstrategy">
 <h1>OptimizationStrategy<a class="headerlink" href="#optimizationstrategy" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code>は、高コストな真の評価へ送る候補の選択を<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>に委譲します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code>は、高コストな真の評価へ送る候補の選択を<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>に委譲します。</p>
 <section id="id1">
 <h2>OptimizationStrategyの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p>戦略は各ステップの提案と、評価結果による作業コレクションの更新を記述します。
-2つのロールメソッドを実装します。</p>
+<p>戦略は各ステップの<a class="reference internal" href="../../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>と、評価結果による作業<a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">コレクション</span></a>の更新を記述します。
+2つの<a class="reference internal" href="../../glossary.html#term-role"><span class="xref std std-term">ロール</span></a>メソッドを実装します。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">propose(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">Proposal</span></code></strong>：1ステップが進める候補、評価計画、予測、世代数を組み立てます。作業用PopulationとArchiveは読み取りのために受け取り、ここでは変更しません。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">apply_results(results,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></strong>：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>を受け取り、次のPopulationを返します。渡された集団と配列は変更せず、<code class="docutils literal notranslate"><span class="pre">None</span></code>を返すと拒否されます。同じ解の複数の席は戦略の状態として持ちます。</p>
 <p>戦略はステップのカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">completion</span></code>は計画ごとに1回の配送を求めるか（<code class="docutils literal notranslate"><span class="pre">&quot;complete_batch&quot;</span></code>）、単一リクエスト計画の部分配送を許すか（<code class="docutils literal notranslate"><span class="pre">&quot;partial_allowed&quot;</span></code>）を宣言します。
-<code class="docutils literal notranslate"><span class="pre">supports_async_refill</span></code>は、計画が提案したステップより長く存続することを許すかを宣言し、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>が非同期評価のために有効にします。
-<code class="docutils literal notranslate"><span class="pre">requires_surrogate</span></code>はサロゲートマネージャーと獲得関数を期待するかを宣言します。<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>は<code class="docutils literal notranslate"><span class="pre">False</span></code>、<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>は<code class="docutils literal notranslate"><span class="pre">True</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>から導きます。</p>
-<p>Optimizerコンストラクタは<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>引数を戦略の対応する位置に配置します。
+<p><code class="docutils literal notranslate"><span class="pre">completion</span></code>は計画ごとに1回の<a class="reference internal" href="../../glossary.html#term-delivery"><span class="xref std std-term">配送</span></a>を求めるか（<code class="docutils literal notranslate"><span class="pre">&quot;complete_batch&quot;</span></code>）、単一リクエスト計画の部分配送を許すか（<code class="docutils literal notranslate"><span class="pre">&quot;partial_allowed&quot;</span></code>）を宣言します。
+<code class="docutils literal notranslate"><span class="pre">supports_async_refill</span></code>は、計画が提案したステップより長く存続することを許すかを宣言し、<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>が非同期評価のために有効にします。
+<code class="docutils literal notranslate"><span class="pre">requires_surrogate</span></code>はサロゲートマネージャーと獲得関数を期待するかを宣言します。<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>は<code class="docutils literal notranslate"><span class="pre">False</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code>は<code class="docutils literal notranslate"><span class="pre">True</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>は<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>から導きます。</p>
+<p>Optimizerコンストラクタは<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>引数を戦略の対応する<a class="reference internal" href="../../glossary.html#term-position"><span class="xref std std-term">位置</span></a>に配置します。
 戦略がすでにその子を保持している場合は同じ引数を拒否し、その位置を持たない戦略は配置を拒否します。
 エラーと警告は<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>または<code class="docutils literal notranslate"><span class="pre">Optimizer.diagnose()</span></code>で確認します。</p>
 </section>
@@ -611,13 +649,13 @@
 <h2>組み込み省略形と明示的な方針コンポーネント<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>組み込みコンストラクタは、戦略と既定の方針コンポーネントを組み合わせた省略形です。</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy(evaluation_ratio)</span></code>は<code class="docutils literal notranslate"><span class="pre">RatioEvaluation(evaluation_ratio)</span></code>と既定のフィードバックビルダーを束ねます。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(n_candidates,</span> <span class="pre">n_select)</span></code>は<code class="docutils literal notranslate"><span class="pre">TopKEvaluation(min(n_select,</span> <span class="pre">n_candidates))</span></code>と既定のフィードバックビルダーを束ねます。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は該当箇所で<code class="docutils literal notranslate"><span class="pre">EvaluateAll()</span></code>と<code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback()</span></code>を束ねます。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased(evaluation_ratio)</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio(evaluation_ratio)</span></code>と既定の<a class="reference internal" href="../../glossary.html#term-feedback"><span class="xref std std-term">フィードバック</span></a>ビルダーを束ねます。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection(n_candidates,</span> <span class="pre">n_select)</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK(min(n_select,</span> <span class="pre">n_candidates))</span></code>と既定のフィードバックビルダーを束ねます。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>は該当箇所で<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluateAll()</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.feedback.TrueOnly()</span></code>を束ねます。</p></li>
 </ul>
-<p>明示的に渡した<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate_manager</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code>、<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>のコンストラクタ引数は戦略の既定より優先され、provenanceに記録されます。
+<p>明示的に渡した<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">surrogate_manager</span></code>、<code class="docutils literal notranslate"><span class="pre">acquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code>、<code class="docutils literal notranslate"><span class="pre">feedback</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>のコンストラクタ引数は戦略の既定より優先され、<a class="reference internal" href="../../glossary.html#term-provenance"><span class="xref std std-term">provenance</span></a>に記録されます。
 候補数（<code class="docutils literal notranslate"><span class="pre">n_candidates</span></code>、<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>）と内側世代数（<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>）は提案の形を決めるため、コンストラクタ引数に留まります。</p>
-<p><code class="docutils literal notranslate"><span class="pre">pending</span></code>、<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>、コントローラーによる<code class="docutils literal notranslate"><span class="pre">strategy.evaluation_ratio</span></code>のようなruntime parameterの変更は、次のコミットポイントで有効になり、明示的に指定した方針コンポーネントには影響しません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">pending</span></code>、<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>、コントローラーによる<code class="docutils literal notranslate"><span class="pre">strategy.evaluation_ratio</span></code>のようなruntime parameterの変更は、次の<a class="reference internal" href="../../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>で有効になり、明示的に指定した方針コンポーネントには影響しません。</p>
 </section>
 <section id="strategy">
 <h2>組み込みStrategy<a class="headerlink" href="#strategy" title="Link to this heading">#</a></h2>
@@ -629,101 +667,85 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">n_offspring:</span> <span class="pre">int</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code></p></td>
 <td><p>サロゲートを使わず、生成した候補を全件真に評価する</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code></p></td>
 <td><p>なし</p></td>
 <td><p>1ステップにつき1候補を提案し、非同期補充に対応する</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluation_ratio:</span> <span class="pre">float</span> <span class="pre">=</span> <span class="pre">0.1</span></code></p></td>
 <td><p>全候補をサロゲートでスコアリングし、上位<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>の割合だけ真に評価する</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">n_candidates:</span> <span class="pre">int,</span> <span class="pre">n_select:</span> <span class="pre">int</span></code>（共に必須）</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">n_candidates</span></code>件を生成してスコアリングし、上位<code class="docutils literal notranslate"><span class="pre">n_select</span></code>件だけ真に評価する</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">gen_ctrl:</span> <span class="pre">int</span></code>（必須）</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>世代分をサロゲートのみで進め、その後1世代だけ真に評価する</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>は個体の割合、<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>は個体の件数で選抜します。
-<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は個体単位ではなく世代単位でサロゲートと真の評価を切り替えます。
-Plannerがスコアを必要とする場合（<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>、<code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>）や、FeedbackBuilderが予測を必要とする場合（<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>）、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（<a class="reference internal" href="../surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照）。<code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code>では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
-<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は提出する評価行の上限です。戦略は、残りの予算に収めるために、アルゴリズムが作った候補やPlannerが選んだ計画を切り詰めません。計画を作った後、評価数（複製を含む）が残りの予算を超える場合は、その世代を評価せず、<code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>で終了し、<code class="docutils literal notranslate"><span class="pre">tell</span></code>には値を渡しません。予算にちょうど収まる計画は全体を評価して課金します。そのため、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>や<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>の組み合わせでは、選んだ計画が収まらないときに予算が使われずに残ることがあります。
-<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>はサロゲートを一切使わない比較対象です。
-定常状態の非同期実行では、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>を組み合わせ、<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>は個体の割合、<code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code>は個体の件数で選抜します。
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>は個体単位ではなく世代単位でサロゲートと真の評価を切り替えます。
+Plannerがスコアを必要とする場合（<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK</span></code>）や、FeedbackBuilderが予測を必要とする場合（<code class="docutils literal notranslate"><span class="pre">sl.feedback.Predicted</span></code>）、<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（<a class="reference internal" href="../surrogate_modeling/training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>を参照）。<code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code>では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
+<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は提出する評価行の上限です。戦略は、残りの予算に収めるために、アルゴリズムが作った候補やPlannerが選んだ計画を切り詰めません。計画を作った後、評価数（複製を含む）が残りの予算を超える場合は、その世代を評価せず、<code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>で終了し、<code class="docutils literal notranslate"><span class="pre">tell</span></code>には値を渡しません。予算にちょうど収まる計画は全体を評価して課金します。そのため、<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.TopK</span></code>や<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.Ratio</span></code>の組み合わせでは、選んだ計画が収まらないときに予算が使われずに残ることがあります。
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>はサロゲートを一切使わない比較対象です。
+定常状態の非同期実行では、<code class="docutils literal notranslate"><span class="pre">sl.strategy.SteadyState</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Async</span></code>を組み合わせ、<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡します。</p>
 </section>
 <section id="id3">
 <h2>どのStrategyを選ぶか<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>評価コストが極めて高い問題では、サロゲートで大半の候補を足切りする<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>や<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>が有効です。
-サロゲートの信頼度がまだ低い探索初期や、サロゲートの学習コスト自体を頻繁に払いたくない場合は、複数世代をまとめてサロゲートのみで進める<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>が適しています。
-サロゲートの近似誤差そのものが許容できない、あるいは評価コストが十分低い問題では、<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>で真の評価だけに頼るのが妥当です。</p>
+<p>評価コストが極めて高い問題では、サロゲートで大半の候補を足切りする<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>や<code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code>が有効です。
+サロゲートの信頼度がまだ低い探索初期や、サロゲートの学習コスト自体を頻繁に払いたくない場合は、複数世代をまとめてサロゲートのみで進める<code class="docutils literal notranslate"><span class="pre">sl.strategy.GenerationBased</span></code>が適しています。
+サロゲートの近似誤差そのものが許容できない、あるいは評価コストが十分低い問題では、<code class="docutils literal notranslate"><span class="pre">sl.strategy.Direct</span></code>で真の評価だけに頼るのが妥当です。</p>
 </section>
 <section id="id4">
 <h2>実行中のコンポーネント変更<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>実行中は、結び付け済みの戦略やその子へ直接書き込みません。
-<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(&quot;strategy&quot;,</span> <span class="pre">replacement))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(&quot;strategy&quot;,</span> <span class="pre">&quot;evaluation_ratio&quot;,</span> <span class="pre">0.5))</span></code>、<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>で変更を予約するか、<code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>で<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を登録します。
-受け付けられた変更は次のコミットポイントで適用され、構造が変われば新しいバインディングバージョンが公開されます。
+<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(&quot;strategy&quot;,</span> <span class="pre">replacement))</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(&quot;strategy&quot;,</span> <span class="pre">&quot;evaluation_ratio&quot;,</span> <span class="pre">0.5))</span></code>、<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>で変更を予約するか、<code class="docutils literal notranslate"><span class="pre">runtime.add_controller()</span></code>で<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>を登録します。
+受け付けられた変更は次のコミットポイントで適用され、構造が変われば新しい<a class="reference internal" href="../../glossary.html#term-binding"><span class="xref std std-term">バインディング</span></a>バージョンが公開されます。
 準備済み構成のコンポーネント位置は<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>で確認できます。</p>
 </section>
 <section id="id5">
 <h2>独自Strategyの実装方法<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">propose()</span></code>と<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>を実装します。
-<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>、<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>、<code class="docutils literal notranslate"><span class="pre">Progress</span></code>は<code class="docutils literal notranslate"><span class="pre">saealib.execution.driving</span></code>で定義されています。公開パッケージは<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>をルートと<code class="docutils literal notranslate"><span class="pre">saealib.strategies</span></code>から公開します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">propose()</span></code>と<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code>を実装します。
+<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>、<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>、<code class="docutils literal notranslate"><span class="pre">Progress</span></code>は<code class="docutils literal notranslate"><span class="pre">saealib.strategy</span></code>から公開されます。<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>が戦略の基底クラスです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
-    <span class="n">EvaluateAll</span><span class="p">,</span>
-    <span class="n">EvaluationResult</span><span class="p">,</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">MutationUniform</span><span class="p">,</span>
-    <span class="n">OptimizationStrategy</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">SequentialSelection</span><span class="p">,</span>
-    <span class="n">TournamentSelection</span><span class="p">,</span>
-    <span class="n">TruncationSelection</span><span class="p">,</span>
-    <span class="n">TrueOnlyFeedback</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proposal</span><span class="p">,</span> <span class="n">ProposalResults</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MyDirectStrategy</span><span class="p">(</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyDirectStrategy</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate and truly evaluate candidates through an explicit algorithm.&quot;&quot;&quot;</span>
 
-    <span class="n">_required_children</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="s2">&quot;feedback_builder&quot;</span><span class="p">)</span>
+    <span class="n">_required_children</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">evaluation_planner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">feedback_builder</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="n">algorithm</span> <span class="ow">or</span> <span class="n">GA</span><span class="p">(</span>
-            <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-            <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-            <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-            <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">evaluation_planner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">feedback</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="n">algorithm</span> <span class="ow">or</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+            <span class="n">crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+            <span class="n">mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+            <span class="n">parent_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+            <span class="n">survivor_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">evaluation_planner</span> <span class="ow">or</span> <span class="n">EvaluateAll</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span> <span class="o">=</span> <span class="n">feedback_builder</span> <span class="ow">or</span> <span class="n">TrueOnlyFeedback</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">evaluation_planner</span> <span class="ow">or</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">EvaluateAll</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span> <span class="o">=</span> <span class="n">feedback</span> <span class="ow">or</span> <span class="n">sl</span><span class="o">.</span><span class="n">feedback</span><span class="o">.</span><span class="n">TrueOnly</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">propose</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="n">count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">limit</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
             <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">count</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">Proposal</span><span class="p">(</span>
             <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
             <span class="n">plan</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">apply_results</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">results</span><span class="p">:</span> <span class="n">ProposalResults</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply_results</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">results</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">ProposalResults</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="o">.</span><span class="n">final</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">population</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
@@ -731,12 +753,12 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">evaluated</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">))</span>
         <span class="n">evaluation</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
-            <span class="n">evaluation</span> <span class="o">=</span> <span class="n">EvaluationResult</span><span class="p">(</span>
+            <span class="n">evaluation</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">EvaluationResult</span><span class="p">(</span>
                 <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
             <span class="p">)</span>
-        <span class="n">feedback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+        <span class="n">feedback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">evaluation</span><span class="p">,</span> <span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
             <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
         <span class="p">)</span>
@@ -747,7 +769,7 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
         <span class="k">return</span> <span class="n">population</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -755,11 +777,11 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">MyDirectStrategy</span><span class="p">(),</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -767,13 +789,13 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Proposal.candidates</span></code>は<code class="docutils literal notranslate"><span class="pre">id</span></code>列を持つ<code class="docutils literal notranslate"><span class="pre">Population</span></code>でなければなりません。例は<code class="docutils literal notranslate"><span class="pre">self.algorithm.ask()</span></code>から候補を返しており、そのロール境界がすべての行に新しい候補IDを割り当てるため、<code class="docutils literal notranslate"><span class="pre">propose()</span></code>はそのIDを<code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code>に書けます。独自の<code class="docutils literal notranslate"><span class="pre">propose()</span></code>が未割り当ての目印<code class="docutils literal notranslate"><span class="pre">-1</span></code>の行を自ら組み立てた場合、IDは<code class="docutils literal notranslate"><span class="pre">propose()</span></code>が返った後にだけ割り当てられます。そのため評価を要求する計画には、<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>が返す行のように、候補行がすでに持つIDを書く必要があります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Proposal.candidates</span></code>は<code class="docutils literal notranslate"><span class="pre">id</span></code>列を持つ<code class="docutils literal notranslate"><span class="pre">Population</span></code>でなければなりません。例は<code class="docutils literal notranslate"><span class="pre">self.algorithm.ask()</span></code>から候補を返しており、その<a class="reference internal" href="../../glossary.html#term-boundary"><span class="xref std std-term">ロール境界</span></a>がすべての行に新しい候補IDを割り当てるため、<code class="docutils literal notranslate"><span class="pre">propose()</span></code>はそのIDを<code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code>に書けます。独自の<code class="docutils literal notranslate"><span class="pre">propose()</span></code>が未割り当ての目印<code class="docutils literal notranslate"><span class="pre">-1</span></code>の行を自ら組み立てた場合、IDは<code class="docutils literal notranslate"><span class="pre">propose()</span></code>が返った後にだけ割り当てられます。そのため評価を要求する計画には、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code>が返す行のように、候補行がすでに持つIDを書く必要があります。</p>
 </section>
 <section id="id6">
 <h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：候補を生成し、作業用Populationを更新します</p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：サロゲート支援戦略が使う予測機構</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>：候補を生成し、作業用Populationを更新します</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>：サロゲート支援戦略が使う予測機構</p></li>
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>：コンポーネント、フック、コントローラー、コールバックの使い分け</p></li>
 <li><p><a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>：コミットポイントとランタイムコマンド</p></li>
 </ul>
@@ -781,12 +803,12 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
 <section id="id7">
 <h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.OptimizationStrategy.html#saealib.OptimizationStrategy" title="saealib.OptimizationStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.OptimizationStrategy</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.IndividualBasedStrategy.html#saealib.IndividualBasedStrategy" title="saealib.IndividualBasedStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.IndividualBasedStrategy</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GenerationBasedStrategy.html#saealib.GenerationBasedStrategy" title="saealib.GenerationBasedStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GenerationBasedStrategy</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PreSelectionStrategy.html#saealib.PreSelectionStrategy" title="saealib.PreSelectionStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PreSelectionStrategy</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.DirectStrategy.html#saealib.DirectStrategy" title="saealib.DirectStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.DirectStrategy</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SteadyStateStrategy.html#saealib.SteadyStateStrategy" title="saealib.SteadyStateStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SteadyStateStrategy</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.strategy.IndividualBased.html#saealib.strategy.IndividualBased" title="saealib.strategy.IndividualBased"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.strategy.IndividualBased</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.strategy.GenerationBased.html#saealib.strategy.GenerationBased" title="saealib.strategy.GenerationBased"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.strategy.GenerationBased</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.strategy.PreSelection.html#saealib.strategy.PreSelection" title="saealib.strategy.PreSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.strategy.PreSelection</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.strategy.Direct.html#saealib.strategy.Direct" title="saealib.strategy.Direct"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.strategy.Direct</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.strategy.SteadyState.html#saealib.strategy.SteadyState" title="saealib.strategy.SteadyState"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.strategy.SteadyState</span></code></a></p></li>
 </ul>
 </section>
 </section>

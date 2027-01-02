@@ -1,0 +1,59 @@
+﻿saealib.feedback.Predicted
+==========================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: Predicted
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Predicted.__init__
+   ~Predicted.branch
+   ~Predicted.build
+   ~Predicted.check_problem
+   ~Predicted.set_params
+   ~Predicted.solve
+   ~Predicted.take
+   ~Predicted.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.Predicted.__init__
+
+
+.. automethod:: saealib.feedback.Predicted.branch
+
+
+.. automethod:: saealib.feedback.Predicted.build
+
+
+.. automethod:: saealib.feedback.Predicted.check_problem
+
+
+.. automethod:: saealib.feedback.Predicted.set_params
+
+
+.. automethod:: saealib.feedback.Predicted.solve
+
+
+.. automethod:: saealib.feedback.Predicted.take
+
+
+.. automethod:: saealib.feedback.Predicted.with_transform
+
+
+

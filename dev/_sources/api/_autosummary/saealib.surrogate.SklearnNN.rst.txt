@@ -1,0 +1,75 @@
+﻿saealib.surrogate.SklearnNN
+===========================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: SklearnNN
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SklearnNN.__init__
+   ~SklearnNN.branch
+   ~SklearnNN.check_fit
+   ~SklearnNN.check_problem
+   ~SklearnNN.fit
+   ~SklearnNN.post_fit
+   ~SklearnNN.predict
+   ~SklearnNN.set_params
+   ~SklearnNN.solve
+   ~SklearnNN.take
+   ~SklearnNN.with_post_fit
+   ~SklearnNN.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.SklearnNN.__init__
+
+
+.. automethod:: saealib.surrogate.SklearnNN.branch
+
+
+.. automethod:: saealib.surrogate.SklearnNN.check_fit
+
+
+.. automethod:: saealib.surrogate.SklearnNN.check_problem
+
+
+.. automethod:: saealib.surrogate.SklearnNN.fit
+
+
+.. automethod:: saealib.surrogate.SklearnNN.post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnNN.predict
+
+
+.. automethod:: saealib.surrogate.SklearnNN.set_params
+
+
+.. automethod:: saealib.surrogate.SklearnNN.solve
+
+
+.. automethod:: saealib.surrogate.SklearnNN.take
+
+
+.. automethod:: saealib.surrogate.SklearnNN.with_post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnNN.with_transform
+
+
+

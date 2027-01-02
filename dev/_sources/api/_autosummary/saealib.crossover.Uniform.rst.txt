@@ -1,0 +1,75 @@
+﻿saealib.crossover.Uniform
+=========================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: Uniform
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Uniform.__init__
+   ~Uniform.branch
+   ~Uniform.check_problem
+   ~Uniform.crossover
+   ~Uniform.crossover_batch
+   ~Uniform.post_crossover
+   ~Uniform.post_crossover_batch
+   ~Uniform.set_params
+   ~Uniform.solve
+   ~Uniform.take
+   ~Uniform.with_post
+   ~Uniform.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.Uniform.__init__
+
+
+.. automethod:: saealib.crossover.Uniform.branch
+
+
+.. automethod:: saealib.crossover.Uniform.check_problem
+
+
+.. automethod:: saealib.crossover.Uniform.crossover
+
+
+.. automethod:: saealib.crossover.Uniform.crossover_batch
+
+
+.. automethod:: saealib.crossover.Uniform.post_crossover
+
+
+.. automethod:: saealib.crossover.Uniform.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.Uniform.set_params
+
+
+.. automethod:: saealib.crossover.Uniform.solve
+
+
+.. automethod:: saealib.crossover.Uniform.take
+
+
+.. automethod:: saealib.crossover.Uniform.with_post
+
+
+.. automethod:: saealib.crossover.Uniform.with_transform
+
+
+

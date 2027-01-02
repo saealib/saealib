@@ -1,0 +1,35 @@
+﻿saealib.surrogate.metric.SpearmanCorrelation
+============================================
+
+.. currentmodule:: saealib.surrogate.metric
+
+.. autoclass:: SpearmanCorrelation
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SpearmanCorrelation.__init__
+   ~SpearmanCorrelation.compute
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.metric.SpearmanCorrelation.__init__
+
+
+.. automethod:: saealib.surrogate.metric.SpearmanCorrelation.compute
+
+
+

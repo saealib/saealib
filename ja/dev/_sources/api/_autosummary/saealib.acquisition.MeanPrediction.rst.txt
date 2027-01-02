@@ -1,0 +1,71 @@
+﻿saealib.acquisition.MeanPrediction
+==================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: MeanPrediction
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~MeanPrediction.__init__
+   ~MeanPrediction.branch
+   ~MeanPrediction.check_problem
+   ~MeanPrediction.compute_reference
+   ~MeanPrediction.evaluate
+   ~MeanPrediction.prepare
+   ~MeanPrediction.score
+   ~MeanPrediction.set_params
+   ~MeanPrediction.solve
+   ~MeanPrediction.take
+   ~MeanPrediction.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.__init__
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.branch
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.check_problem
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.compute_reference
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.evaluate
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.prepare
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.score
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.set_params
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.solve
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.take
+
+
+.. automethod:: saealib.acquisition.MeanPrediction.with_transform
+
+
+

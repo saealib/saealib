@@ -1,0 +1,67 @@
+﻿saealib.algorithm.Algorithm
+===========================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: Algorithm
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Algorithm.__init__
+   ~Algorithm.ask
+   ~Algorithm.branch
+   ~Algorithm.check_problem
+   ~Algorithm.repair_candidate
+   ~Algorithm.set_params
+   ~Algorithm.solve
+   ~Algorithm.take
+   ~Algorithm.tell
+   ~Algorithm.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.Algorithm.__init__
+
+
+.. automethod:: saealib.algorithm.Algorithm.ask
+
+
+.. automethod:: saealib.algorithm.Algorithm.branch
+
+
+.. automethod:: saealib.algorithm.Algorithm.check_problem
+
+
+.. automethod:: saealib.algorithm.Algorithm.repair_candidate
+
+
+.. automethod:: saealib.algorithm.Algorithm.set_params
+
+
+.. automethod:: saealib.algorithm.Algorithm.solve
+
+
+.. automethod:: saealib.algorithm.Algorithm.take
+
+
+.. automethod:: saealib.algorithm.Algorithm.tell
+
+
+.. automethod:: saealib.algorithm.Algorithm.with_transform
+
+
+

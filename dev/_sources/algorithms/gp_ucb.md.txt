@@ -39,7 +39,7 @@ Increasing $\beta_t$ according to a specific logarithmic schedule derived from a
 ```{mermaid}
 flowchart TD
     INIT["Initializer<br/>Sample initial population<br/>via LHS etc. → true evaluation"] --> ASK
-    subgraph GEN["One generation (IndividualBasedStrategy.step)"]
+    subgraph GEN["One generation (sl.strategy.IndividualBased.step)"]
         direction TB
         ASK["GA.ask()<br/>Generate candidates"] --> SCORE["SurrogateManager<br/>Fit GP (L4)<br/>→ Score with LCB (L2)"]
         SCORE --> SORT["Select top<br/>evaluation_ratio fraction by LCB<br/>(approximates argmax UCB)"]
@@ -53,58 +53,46 @@ flowchart TD
 
 ## Configuration in saealib
 
-The cited GP-UCB formulation is expressed as **maximizing** a reward, whereas `LowerConfidenceBound` assumes minimization and computes $\mathrm{LCB}(x) = \mu(x) - \kappa\sigma(x)$, returning it with its sign flipped so that score comparisons line up with saealib's other acquisition functions (to match saealib's overall convention that "higher score is better").
+The cited GP-UCB formulation is expressed as **maximizing** a reward, whereas `sl.acquisition.LowerConfidenceBound` assumes minimization and computes $\mathrm{LCB}(x) = \mu(x) - \kappa\sigma(x)$, returning it with its sign flipped so that score comparisons line up with saealib's other acquisition functions (to match saealib's overall convention that "higher score is better").
 
 Converting $\mu(x)$ into a minimization space and then flipping the sign gives $-(\mu(x) - \kappa\sigma(x)) = -\mu(x) + \kappa\sigma(x)$, which matches the direction of the upper confidence bound $\mu(x) + \kappa\sigma(x)$ in the maximization space.
-Therefore, `LowerConfidenceBound`'s `kappa` corresponds to the paper's $\sqrt{\beta_t}$.
+Therefore, `sl.acquisition.LowerConfidenceBound`'s `kappa` corresponds to the paper's $\sqrt{\beta_t}$.
 
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
-| Search algorithm | `GA` (the specific combination of crossover, mutation, and selection is not part of GP-UCB's definition) | L2 |
-| Surrogate model | `SklearnGPRSurrogate` (GP regression; requires the `sklearn` extra) | L4 |
-| Acquisition function | `LowerConfidenceBound` (`kappa` corresponds to the paper's $\sqrt{\beta_t}$; see the next section for details) | L2 |
-| Surrogate management | `GlobalSurrogateManager` (fits the GP over the entire archive) | L2, L4 |
-| Evaluation strategy | `IndividualBasedStrategy` (truly evaluates only the individuals with the top UCB scores) | L2-3 |
+| Search algorithm | `sl.algorithm.GA` (the specific combination of crossover, mutation, and selection is not part of GP-UCB's definition) | L2 |
+| Surrogate model | `sl.surrogate.SklearnGPR` (GP regression; requires the `sklearn` extra) | L4 |
+| Acquisition function | `sl.acquisition.LowerConfidenceBound` (`kappa` corresponds to the paper's $\sqrt{\beta_t}$; see the next section for details) | L2 |
+| Surrogate management | `sl.surrogate.manager.Global` (fits the GP over the entire archive) | L2, L4 |
+| Evaluation strategy | `sl.strategy.IndividualBased` (truly evaluates only the individuals with the top UCB scores) | L2-3 |
 
 ```python
 import numpy as np
-from saealib import (
-    GA,
-    Optimizer,
-    Problem,
-    IndividualBasedStrategy,
-    SklearnGPRSurrogate,
-    LowerConfidenceBound,
-)
-from saealib.crossover import CrossoverBLXAlpha
-from saealib.mutation import MutationUniform
-from saealib.selection import SequentialSelection, TruncationSelection
-from saealib.surrogate import GlobalSurrogateManager
-from saealib.termination import max_fe
+import saealib as sl
 
 
 def sphere(x: np.ndarray) -> float:
     return np.sum(x**2)
 
 
-problem = Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
+problem = sl.Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
 
-algorithm = GA(
-    CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-    MutationUniform(prob_var=0.3),
-    SequentialSelection(),
-    TruncationSelection(),
+algorithm = sl.algorithm.GA(
+    sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+    sl.mutation.Uniform(prob_var=0.3),
+    sl.parent_selection.Sequential(),
+    sl.survivor_selection.Truncation(),
 )
-surrogate_manager = GlobalSurrogateManager(SklearnGPRSurrogate())
-strategy = IndividualBasedStrategy(evaluation_ratio=0.2)
+surrogate_manager = sl.surrogate.manager.Global(sl.surrogate.SklearnGPR())
+strategy = sl.strategy.IndividualBased(evaluation_ratio=0.2)
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     algorithm=algorithm,
     surrogate=surrogate_manager,
-    acquisition=LowerConfidenceBound(kappa=2.0),
+    acquisition=sl.acquisition.LowerConfidenceBound(kappa=2.0),
     strategy=strategy,
-    termination=max_fe(200),
+    termination=sl.termination.max_fe(200),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
@@ -113,7 +101,7 @@ with opt.create_runtime(seed=0) as runtime:
 
 ## Differences from the source
 
-The original GP-UCB procedure finds the UCB maximizer at every iteration. saealib approximates this `argmax UCB` by selecting the top UCB candidates from the pool `GA` generates; `IndividualBasedStrategy.evaluation_ratio` lets several of the selected candidates receive true evaluation together.
+The original GP-UCB procedure finds the UCB maximizer at every iteration. saealib approximates this `argmax UCB` by selecting the top UCB candidates from the pool `sl.algorithm.GA` generates; `sl.strategy.IndividualBased.evaluation_ratio` lets several of the selected candidates receive true evaluation together.
 
 For a finite set $D$, the original method chooses the following $\beta_t$, increasing logarithmically in the round index $t$, to obtain a theoretical upper bound on cumulative regret:
 
@@ -124,14 +112,14 @@ saealib's default (`kappa=2.0`, fixed regardless of $t$) does not follow this sc
 
 ## Parameters and variants
 
-**κ (exploration–exploitation trade-off)**: Adjusted via `LowerConfidenceBound(kappa=...)`. The default is `2.0`.
+**κ (exploration–exploitation trade-off)**: Adjusted via `sl.acquisition.LowerConfidenceBound(kappa=...)`. The default is `2.0`.
 
 **β_t schedule**: Pass `beta_schedule=gp_ucb_beta_schedule(domain_size, delta)` to reproduce the $\beta_t$ formula from "Differences from the source" above instead of a fixed `kappa`; `domain_size` is the cardinality $|D|$ of a finite decision set, not a discretization-count proxy for saealib's continuous search space (see below).
 `t = decision_count + 1` -- the number of genuinely new evaluation plans the runtime has confirmed so far (synchronous or async), plus one for the decision about to be made.
-One confirmed plan is one decision regardless of how many candidates it evaluates, so under the `GA` + `evaluation_ratio` configuration in this page's own example, `t` is not the paper's per-observation round index whenever `evaluation_ratio` selects more than one candidate per generation.
+One confirmed plan is one decision regardless of how many candidates it evaluates, so under the `sl.algorithm.GA` + `evaluation_ratio` configuration in this page's own example, `t` is not the paper's per-observation round index whenever `evaluation_ratio` selects more than one candidate per generation.
 `t` matches the paper's round index only when every confirmed plan evaluates exactly one candidate (synchronous execution, one true evaluation per decision) -- but a matching `t` alone does not reproduce the cited regret bound.
-Theorem 1 assumes exhaustively optimizing $\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)$ over an actual finite set $D$; saealib's `GA`-generated candidate pool only approximates this argmax over a resampled subset each generation, and passing an integer to `gp_ucb_beta_schedule(domain_size=...)` does not turn the continuous search space into that finite $D$ -- it only substitutes a number into the formula.
-Reproducing the theorem's guarantee additionally requires a component that optimizes exhaustively over a literal finite $D$ (not part of saealib's built-in `GA`/`PSO` algorithms) and a GP model matching the paper's noise and kernel assumptions; saealib does not ship such a component.
+Theorem 1 assumes exhaustively optimizing $\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)$ over an actual finite set $D$; saealib's `sl.algorithm.GA`-generated candidate pool only approximates this argmax over a resampled subset each generation, and passing an integer to `gp_ucb_beta_schedule(domain_size=...)` does not turn the continuous search space into that finite $D$ -- it only substitutes a number into the formula.
+Reproducing the theorem's guarantee additionally requires a component that optimizes exhaustively over a literal finite $D$ (not part of saealib's built-in `sl.algorithm.GA`/`sl.algorithm.PSO` algorithms) and a GP model matching the paper's noise and kernel assumptions; saealib does not ship such a component.
 The table below therefore describes only how `t` and `kappa` behave under each setting, not whether the cited regret bound holds.
 
 | Setting | `kappa` used | `t` vs. the paper's round index |
@@ -143,8 +131,8 @@ The table below therefore describes only how `t` and `kappa` behave under each s
 ## Related
 
 - [References](../references.md): Full bibliographic details for the source, and a list of sources for acquisition functions other than LCB
-- [SurrogateManager](../concepts/surrogate_modeling/surrogate_manager.md): Detailed usage of `GlobalSurrogateManager`
-- [AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md): List of acquisition functions including `LowerConfidenceBound`
-- [Surrogate](../concepts/surrogate_modeling/surrogate.md): List of surrogate models including `SklearnGPRSurrogate`, and an explanation of the `sklearn` extra
-- [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): List of strategies including `IndividualBasedStrategy`'s `evaluation_ratio`
-- [EGO](ego.md): A method with the same GP surrogate model + `IndividualBasedStrategy` configuration, replacing the acquisition function with Expected Improvement (EI)
+- [sl.surrogate.manager.SurrogateManager](../concepts/surrogate_modeling/surrogate_manager.md): Detailed usage of `sl.surrogate.manager.Global`
+- [sl.acquisition.AcquisitionFunction](../concepts/surrogate_modeling/acquisition_functions.md): List of acquisition functions including `sl.acquisition.LowerConfidenceBound`
+- [sl.surrogate.Surrogate](../concepts/surrogate_modeling/surrogate.md): List of surrogate models including `sl.surrogate.SklearnGPR`, and an explanation of the `sklearn` extra
+- [sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md): List of strategies including `sl.strategy.IndividualBased`'s `evaluation_ratio`
+- [EGO](ego.md): A method with the same GP surrogate model + `sl.strategy.IndividualBased` configuration, replacing the acquisition function with Expected Improvement (EI)

@@ -1,0 +1,39 @@
+﻿saealib.population.PermutationBatch
+===================================
+
+.. currentmodule:: saealib.population
+
+.. autoclass:: PermutationBatch
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PermutationBatch.__init__
+   ~PermutationBatch.concat
+   ~PermutationBatch.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.population.PermutationBatch.__init__
+
+
+.. automethod:: saealib.population.PermutationBatch.concat
+
+
+.. automethod:: saealib.population.PermutationBatch.take
+
+
+

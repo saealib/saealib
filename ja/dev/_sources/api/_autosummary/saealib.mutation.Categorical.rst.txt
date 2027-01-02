@@ -1,0 +1,75 @@
+﻿saealib.mutation.Categorical
+============================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Categorical
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Categorical.__init__
+   ~Categorical.branch
+   ~Categorical.check_problem
+   ~Categorical.mutate
+   ~Categorical.mutate_batch
+   ~Categorical.post_mutation
+   ~Categorical.post_mutation_batch
+   ~Categorical.set_params
+   ~Categorical.solve
+   ~Categorical.take
+   ~Categorical.with_post
+   ~Categorical.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Categorical.__init__
+
+
+.. automethod:: saealib.mutation.Categorical.branch
+
+
+.. automethod:: saealib.mutation.Categorical.check_problem
+
+
+.. automethod:: saealib.mutation.Categorical.mutate
+
+
+.. automethod:: saealib.mutation.Categorical.mutate_batch
+
+
+.. automethod:: saealib.mutation.Categorical.post_mutation
+
+
+.. automethod:: saealib.mutation.Categorical.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Categorical.set_params
+
+
+.. automethod:: saealib.mutation.Categorical.solve
+
+
+.. automethod:: saealib.mutation.Categorical.take
+
+
+.. automethod:: saealib.mutation.Categorical.with_post
+
+
+.. automethod:: saealib.mutation.Categorical.with_transform
+
+
+

@@ -1,0 +1,75 @@
+﻿saealib.surrogate.RBF
+=====================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: RBF
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RBF.__init__
+   ~RBF.branch
+   ~RBF.check_fit
+   ~RBF.check_problem
+   ~RBF.fit
+   ~RBF.post_fit
+   ~RBF.predict
+   ~RBF.set_params
+   ~RBF.solve
+   ~RBF.take
+   ~RBF.with_post_fit
+   ~RBF.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.RBF.__init__
+
+
+.. automethod:: saealib.surrogate.RBF.branch
+
+
+.. automethod:: saealib.surrogate.RBF.check_fit
+
+
+.. automethod:: saealib.surrogate.RBF.check_problem
+
+
+.. automethod:: saealib.surrogate.RBF.fit
+
+
+.. automethod:: saealib.surrogate.RBF.post_fit
+
+
+.. automethod:: saealib.surrogate.RBF.predict
+
+
+.. automethod:: saealib.surrogate.RBF.set_params
+
+
+.. automethod:: saealib.surrogate.RBF.solve
+
+
+.. automethod:: saealib.surrogate.RBF.take
+
+
+.. automethod:: saealib.surrogate.RBF.with_post_fit
+
+
+.. automethod:: saealib.surrogate.RBF.with_transform
+
+
+

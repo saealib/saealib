@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurvivorSelection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>SurvivorSelection &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -195,18 +195,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -372,6 +396,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -594,12 +632,12 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="survivorselection">
 <h1>SurvivorSelection<a class="headerlink" href="#survivorselection" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>(<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>)は、次世代に残す個体を選択プールから選ぶ処理を、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>という差し替え可能な演算子に委ねています。 世代交代の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>だけを差し替えればよいです。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>(<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>)は、次世代に残す個体を選択プールから選ぶ処理を、<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>という差し替え可能な演算子に委ねています。 世代交代の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>だけを差し替えればよいです。</p>
 <section id="id1">
 <h2>SurvivorSelectionの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>が実装を要求するメソッドは<code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。 <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>と同様に、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">None</span></code>はrunがその選択に束縛した生成器を使います。 <code class="docutils literal notranslate"><span class="pre">pool</span></code>は、親個体群と子個体群など<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側が構築した統合済みの<code class="docutils literal notranslate"><span class="pre">Population</span></code>で、その中から生き残る<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>件のインデックスを返します。
-<code class="docutils literal notranslate"><span class="pre">first_child</span></code>は<code class="docutils literal notranslate"><span class="pre">pool</span></code>で子個体が始まる行の番号で、選択が境界を推測せずに親と子を見分けられます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は親を先に置き、親の行数を渡します。引数の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>なので、この引数を書いていない選択もそのまま動き、値は渡されません。</p>
-<p><span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>方式（親と子を合わせたプールから選ぶ）か<span class="math notranslate nohighlight">\((\mu,\lambda)\)</span>方式（子だけのプールから選ぶ）かは、<code class="docutils literal notranslate"><span class="pre">pool</span></code>に何を含めるかという<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側の構築方法で決まります。 <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>のインターフェース自体はどちらの方式かを区別しません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>が実装を要求するメソッドは<code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。 <a class="reference internal" href="parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a>と同様に、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">None</span></code>はrunがその選択に束縛した生成器を使います。 <code class="docutils literal notranslate"><span class="pre">pool</span></code>は、親個体群と子個体群など<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>側が構築した統合済みの<code class="docutils literal notranslate"><span class="pre">Population</span></code>で、その中から生き残る<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>件のインデックスを返します。
+<code class="docutils literal notranslate"><span class="pre">first_child</span></code>は<code class="docutils literal notranslate"><span class="pre">pool</span></code>で子個体が始まる行の番号で、選択が境界を推測せずに親と子を見分けられます。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は親を先に置き、親の行数を渡します。引数の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>なので、この引数を書いていない選択もそのまま動き、値は渡されません。</p>
+<p><span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>方式（親と子を合わせたプールから選ぶ）か<span class="math notranslate nohighlight">\((\mu,\lambda)\)</span>方式（子だけのプールから選ぶ）かは、<code class="docutils literal notranslate"><span class="pre">pool</span></code>に何を含めるかという<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>側の構築方法で決まります。 <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>のインターフェース自体はどちらの方式かを区別しません。</p>
 </section>
 <section id="id2">
 <h2>組み込みのSurvivorSelection<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -611,7 +649,7 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">randomize_ties=False</span></code></p></td>
 <td><p>打ち切り選択：<code class="docutils literal notranslate"><span class="pre">comparator.rank_population(pool)</span></code>でランク付けし、上位<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>個体を採用</p></td>
 </tr>
@@ -619,16 +657,16 @@
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code>を設定すると、打ち切り境界でタイになった個体（<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>が<code class="docutils literal notranslate"><span class="pre">0</span></code>を返す場合）を、打ち切る前にシャッフルします。 既定の<code class="docutils literal notranslate"><span class="pre">False</span></code>では、<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは<code class="docutils literal notranslate"><span class="pre">rng</span></code>を消費するため、<code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code>の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。</p>
-<p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code>は<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code>は<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、registry名は<code class="docutils literal notranslate"><span class="pre">survivor_selection.Truncation</span></code>です。</p>
 </section>
 <section id="id3">
 <h2>独自SurvivorSelectionの実装方法<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>独自の世代交代方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">select()</span></code>だけを実装すればよいです。 次の例は、最良個体1件を必ず残し、残りはランダムに選ぶ生存選択です。</p>
+<p>独自の世代交代方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">select()</span></code>だけを実装すればよいです。 次の例は、最良個体1件を必ず残し、残りはランダムに選ぶ生存選択です。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ElitistSurvivorSelection</span><span class="p">(</span><span class="n">SurvivorSelection</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ElitistSurvivorSelection</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">SurvivorSelection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Always keeps the single best individual, choosing the rest at random.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
@@ -638,7 +676,7 @@
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">del</span> <span class="n">first_child</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
@@ -649,20 +687,20 @@
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">best</span><span class="p">,</span> <span class="n">rest</span><span class="p">])</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">pool</span></code>は呼び出しごとに<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>が新しく組み立てるため、独自の<code class="docutils literal notranslate"><span class="pre">select()</span></code>は<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>を直接ではなく<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>でランク付けすべきです——理由は<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>を参照してください。 トーナメント方式の生存者選択や年齢ベースの入れ替えのように、そもそもランキングを前提としない方式も同じ<code class="docutils literal notranslate"><span class="pre">select()</span></code>シグネチャの中で実装できます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">pool</span></code>は呼び出しごとに<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>が新しく組み立てるため、独自の<code class="docutils literal notranslate"><span class="pre">select()</span></code>は<code class="docutils literal notranslate"><span class="pre">sort_population</span></code>を直接ではなく<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>でランク付けすべきです——理由は<a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>を参照してください。 トーナメント方式の生存者選択や年齢ベースの入れ替えのように、そもそもランキングを前提としない方式も同じ<code class="docutils literal notranslate"><span class="pre">select()</span></code>シグネチャの中で実装できます。</p>
 </section>
 <section id="id4">
 <h2>関連コンポーネント<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>が<code class="docutils literal notranslate"><span class="pre">pool</span></code>をどう構築し<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>をどう呼ぶか</p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>/<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>による個体のランク付け</p></li>
+<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA.tell()</span></code>が<code class="docutils literal notranslate"><span class="pre">pool</span></code>をどう構築し<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>をどう呼ぶか</p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">rank_population</span></code>/<code class="docutils literal notranslate"><span class="pre">compare_population</span></code>による個体のランク付け</p></li>
 </ul>
 </section>
 <section id="id5">
 <h2>参照<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurvivorSelection.html#saealib.SurvivorSelection" title="saealib.SurvivorSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurvivorSelection</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TruncationSelection.html#saealib.TruncationSelection" title="saealib.TruncationSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TruncationSelection</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.survivor_selection.Truncation.html#saealib.survivor_selection.Truncation" title="saealib.survivor_selection.Truncation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.survivor_selection.Truncation</span></code></a></p></li>
 </ul>
 </section>
 </section>

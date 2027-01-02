@@ -6,12 +6,12 @@ page_type: concept
 
 # Initializer
 
-実行の開始時に、`Optimizer`は初期候補行の提案を`Initializer`へ委譲します。
+実行の開始時に、`Optimizer`は初期候補行の{term}`提案 <propose>`を`sl.initializer.Initializer`へ委譲します。
 サンプリング方法を変える場合は、`Optimizer(problem, initializer=...)`に別のInitializerを渡します。
 
 ## Initializerの役割
 
-`Initializer`の実装境界は次のとおりです。
+`sl.initializer.Initializer`の実装境界は次のとおりです。
 
 ```python
 initial_candidates(
@@ -24,7 +24,7 @@ initial_candidates(
 
 Initializerは候補行を返すだけです。評価や評価回数の計上は行いません。Runtimeがステップ0で目的値を持たない行を修復し、1つの計画で評価します。その後、解決済みの比較器でArchiveを順位付けして、その先頭を初期Populationとして保持します。
 `limit`はステップがハード評価予算に追加できる行数、ハード予算がなければ`None`です。組み込みInitializerは最大`min(n_init_archive, limit)`件の候補を生成します。
-戦略のプランナーが`RepeatedEvaluation(k)`なら、初期候補も1件につき`k`回評価します。このとき`limit`は予算を`k`で割った値になり、`k * n_init_population`に満たないハード予算は実行の開始前にエラーになります。
+戦略のプランナーが`sl.evaluation_planner.Repeated(k)`なら、初期候補も1件につき`k`回評価します。このとき`limit`は予算を`k`で割った値になり、`k * n_init_population`に満たないハード予算は実行の開始前にエラーになります。
 
 コンポーネントはステップ0のカウンターを`self.progress`として読みます。
 
@@ -32,17 +32,17 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 
 | クラス | サンプリング方法 |
 |---|---|
-| `GenomeInitializer` | `Problem.space.sample()`でGenomeを生成し検証する |
-| `LHSInitializer` | ベクトル`x`形式で`scipy.stats.qmc.LatinHypercube`を使う |
-| `RandomInitializer` | ベクトル`x`形式で`rng.uniform`を使う |
-| `SobolInitializer` | ベクトル`x`形式で`scipy.stats.qmc.Sobol(scramble=True)`を使う |
+| `sl.initializer.Genome` | `Problem.space.sample()`で{term}`Genome <genome>`を生成し検証する |
+| `sl.initializer.LHS` | ベクトル`x`形式で`scipy.stats.qmc.LatinHypercube`を使う |
+| `sl.initializer.Random` | ベクトル`x`形式で`rng.uniform`を使う |
+| `sl.initializer.Sobol` | ベクトル`x`形式で`scipy.stats.qmc.Sobol(scramble=True)`を使う |
 
 4クラスともコンストラクタ`(n_init_archive, n_init_population, seed=None)`を共有します。
-ベクトル用の3クラスは境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると、最初の評価前に`ValidationError`を送出します。`GenomeInitializer`が有限の境界を必要とするのは、空間の`sample()`が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自の初期化子を使ってください。
-ベクトル用Initializerは候補をPopulationの`x`列に書き込み、`GenomeInitializer`は問題の`SearchSpace`を通じて`genome`に書き込みます。
+ベクトル用の3クラスは境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると、最初の評価前に`ValidationError`を送出します。`sl.initializer.Genome`が有限の境界を必要とするのは、空間の`sample()`が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自の初期化子を使ってください。
+ベクトル用Initializerは候補をPopulationの`x`列に書き込み、`sl.initializer.Genome`は問題の`SearchSpace`を通じて`genome`に書き込みます。
 ランキング後のArchiveとPopulationのサイズはRuntimeが適用し、上位候補を残すために`n_init_population`を使います。
 小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が`n_init_population`に届くまで初期Populationを埋めます。
-`n_init_archive`と`n_init_population`は初期化ステップの数だけを決めます。それ以降の世代はアルゴリズム自身の実行中パラメータ`population_size`（`GA`では省略可能な正の整数で、`SetParameter`または`ParameterSchedule`で変更できます）に従うため、初期の行数と実行中の大きさは別々に設定できます。
+`n_init_archive`と`n_init_population`は初期化ステップの数だけを決めます。それ以降の世代はアルゴリズム自身の実行中パラメータ`population_size`（`sl.algorithm.GA`では省略可能な正の整数で、`SetParameter`または`sl.controller.ParameterSchedule`で変更できます）に従うため、初期の行数と実行中の大きさは別々に設定できます。
 
 ## Runtimeによる初期行の扱い
 
@@ -67,15 +67,15 @@ Runtimeは、メインのArchiveに入るすべての行について真偽値の
 
 ## 独自Initializerの実装方法
 
-独自のサンプリング方式を追加する場合は、`Initializer`を継承して`initial_candidates()`を実装します。
+独自のサンプリング方式を追加する場合は、`sl.initializer.Initializer`を継承して`initial_candidates()`を実装します。
 引数の`population`と同じスキーマの`Population`を返します。例えば`population.empty_like(capacity=...)`を作り、`extend({"x": rows})`します。
 
 ```python
 import numpy as np
-from saealib import Initializer
+import saealib as sl
 
 
-class StoredSolutions(Initializer):
+class StoredSolutions(sl.initializer.Initializer):
     """Start a run from stored decision vectors."""
 
     def __init__(self, x: np.ndarray) -> None:
@@ -92,10 +92,10 @@ class StoredSolutions(Initializer):
 
 ```python
 import numpy as np
-from saealib import Initializer
+import saealib as sl
 
 
-class EvaluatedSolutions(Initializer):
+class EvaluatedSolutions(sl.initializer.Initializer):
     """Start a run from solutions with known values."""
 
     def __init__(self, x: np.ndarray, f: np.ndarray) -> None:
@@ -121,9 +121,9 @@ class EvaluatedSolutions(Initializer):
 Initializerは`Optimizer`コンストラクタで選択します。
 
 ```python
-from saealib import LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(sum(v * v for v in x)),
     dim=2,
     n_obj=1,
@@ -131,25 +131,25 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
-    termination=max_fe(16),
+    initializer=sl.initializer.LHS(8, 4),
+    termination=sl.max_fe(16),
 )
 ```
 
 ## 関連コンポーネント
 
-- [OptimizationState](../observation_and_state/optimization_state.md)：各ステップ後に公開される状態
-- [Population](../observation_and_state/population.md)：`Population`/`Archive`/`ParetoArchive`のコレクション
-- [Evaluator](evaluation.md)：初期候補を評価します
-- [CallbackManager](../observation_and_state/callbacks.md)：`InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`の観測
-- [Comparator](../problem_and_ranking/comparators.md)：初期Archiveを順位付けします
+- [OptimizationState](../observation_and_state/optimization_state.md)：各ステップ後に{term}`公開 <publication>`される状態
+- [Population](../observation_and_state/population.md)：`Population`/`Archive`/`ParetoArchive`の{term}`コレクション <collection>`
+- [sl.evaluator.Evaluator](evaluation.md)：初期候補を評価します
+- [CallbackManager](../observation_and_state/callbacks.md)：`InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`の{term}`観測 <observation>`
+- [sl.comparator.Comparator](../problem_and_ranking/comparators.md)：初期Archiveを順位付けします
 
 ## 参照
 
-- {py:class}`saealib.Initializer`
-- {py:class}`saealib.GenomeInitializer`
-- {py:class}`saealib.LHSInitializer`
-- {py:class}`saealib.RandomInitializer`
-- {py:class}`saealib.SobolInitializer`
+- {py:class}`sl.initializer.Initializer`
+- {py:class}`saealib.initializer.Genome`
+- {py:class}`saealib.initializer.LHS`
+- {py:class}`saealib.initializer.Random`
+- {py:class}`saealib.initializer.Sobol`

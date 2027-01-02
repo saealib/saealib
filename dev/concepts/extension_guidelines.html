@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -589,7 +627,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="extension-guidelines">
 <h1>Extension guidelines<a class="headerlink" href="#extension-guidelines" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>This page covers lightweight swaps of existing components, custom components, runtime controllers, and callbacks.
-Extensions fall into swapping existing components, implementing a component role, and extending the framework.</p>
+Extensions fall into swapping existing components, implementing a component <a class="reference internal" href="../glossary.html#term-role"><span class="xref std std-term">role</span></a>, and extending the framework.</p>
 <ul class="simple">
 <li><p>To add a component within an existing role, see <a class="reference internal" href="../tutorials/custom_components.html"><span class="std std-doc">Implement a custom Component</span></a>.</p></li>
 <li><p>To add a controller or replacement transition, see <a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">Extend the framework</span></a>.</p></li>
@@ -609,22 +647,22 @@ Move into the framework only when a new role or runtime behavior is required; im
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Change candidate generation or individual updates</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
-<td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code></p></td>
+<td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a></p></td>
 <td><p><a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithms</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Change crossover, mutation, or selection</p></td>
 <td><p>Operator</p></td>
-<td><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>, <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a></p></td>
+<td><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>, <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a></p></td>
 <td><p><a class="reference internal" href="../api/operators.html"><span class="std std-doc">Operators</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Change a prediction model or training data</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></p></td>
-<td><p><a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code></p></td>
+<td><p><a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a></p></td>
 <td><p><a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Surrogate models</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Change candidate selection or evaluation order</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner</span></code></p></td>
 <td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">Strategy</span></a></p></td>
 <td><p><a class="reference internal" href="../api/strategies.html"><span class="std std-doc">Strategies</span></a></p></td>
 </tr>
@@ -633,13 +671,13 @@ Move into the framework only when a new role or runtime behavior is required; im
 <td><p><a class="reference internal" href="execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluation</span></a></p></td>
 <td><p><a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Evaluation</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Add candidate representations or variable constraints</p></td>
+<tr class="row-odd"><td><p>Add candidate <a class="reference internal" href="../glossary.html#term-representation"><span class="xref std std-term">representations</span></a> or variable constraints</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code></p></td>
 <td><p><a class="reference internal" href="problem_and_ranking/search_space.html"><span class="std std-doc">SearchSpace</span></a></p></td>
 <td><p><a class="reference internal" href="../api/space.html"><span class="std std-doc">Space</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Add a runtime decision rule</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></td>
 <td><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></td>
 <td><p><a class="reference internal" href="../api/execution.html"><span class="std std-doc">Execution reference</span></a></p></td>
 </tr>
@@ -652,18 +690,18 @@ Move into the framework only when a new role or runtime behavior is required; im
 </table>
 </div>
 <p>Component base classes and role definitions are in <code class="docutils literal notranslate"><span class="pre">saealib.component</span></code>; runtime commands and handles are in <code class="docutils literal notranslate"><span class="pre">saealib.execution</span></code>; do not use private implementation modules as extension APIs.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> each have a swappable role.
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code> each have a swappable role.
 To implement custom search or prediction, subclass the relevant domain component and pass it to the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> constructor, or replace it at runtime with <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>.
 To change only part of an existing component, use the following lightweight extension mechanisms.</p>
 </section>
 <section id="selection-hooks">
 <h2>Selection hooks<a class="headerlink" href="#selection-hooks" title="Link to this heading">#</a></h2>
 <p>Both selections take a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">comparator</span></code> they borrow for comparison, and an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to the selection.
-<code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code> and <code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code> follow that rule; custom overrides declare it the same way.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">ParentSelection</span>
+<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection.select</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection.select</span></code> follow that rule; custom overrides declare it the same way.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MySelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MySelection</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">ParentSelection</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">population</span><span class="p">,</span>
@@ -671,44 +709,43 @@ To change only part of an existing component, use the following lightweight exte
         <span class="n">n_parents</span><span class="p">,</span>
         <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="o">...</span>
 </pre></div>
 </div>
-<p>A standalone call passes its own <code class="docutils literal notranslate"><span class="pre">rng</span></code>. <code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code> performs no comparison and draws nothing; it accepts both arguments and ignores them.</p>
+<p>A standalone call passes its own <code class="docutils literal notranslate"><span class="pre">rng</span></code>. <code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Sequential</span></code> performs no comparison and draws nothing; it accepts both arguments and ignores them.</p>
 </section>
 <section id="context-dependent-hooks">
 <h2>Context-dependent hooks<a class="headerlink" href="#context-dependent-hooks" title="Link to this heading">#</a></h2>
 <p>Some hooks take context keyword arguments.
-<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code> takes <code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code> takes <code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>, and <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> take <code class="docutils literal notranslate"><span class="pre">rng</span></code> and their documented keyword-only arguments.
-<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code> and <code class="docutils literal notranslate"><span class="pre">predict</span></code> take <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, and <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code> as keyword arguments.
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build</span></code> takes <code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner.plan</span></code> takes <code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> take <code class="docutils literal notranslate"><span class="pre">rng</span></code> and their documented keyword-only arguments.
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.fit</span></code> and <code class="docutils literal notranslate"><span class="pre">predict</span></code> take <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, and <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code> as keyword arguments.
 Components read the counters of their optimization through <code class="docutils literal notranslate"><span class="pre">self.progress</span></code>.
 Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding, and a <code class="docutils literal notranslate"><span class="pre">progress</span></code> parameter on a role-method override, defaulted or not, is refused when the class is defined.
-A class that defines <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code> also declares <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>; see <a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>.
-A class that defines <code class="docutils literal notranslate"><span class="pre">SurrogateManager.predict</span></code> also declares <code class="docutils literal notranslate"><span class="pre">predicts</span></code> and <code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>; see <a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>.
-A class that defines <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate</span></code> or <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition.score</span></code> also declares <code class="docutils literal notranslate"><span class="pre">accepts</span></code> and <code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>, and declares <code class="docutils literal notranslate"><span class="pre">channels</span></code> when it reads a channel other than <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>; see <a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>.</p>
-<p>Hooks that stay pure computation — <code class="docutils literal notranslate"><span class="pre">Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>, crossover/mutation bodies, <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>, <code class="docutils literal notranslate"><span class="pre">Variable</span></code> — take no context argument.</p>
+A class that defines <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build</span></code> also declares <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>; see <a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>.
+A class that defines <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.predict</span></code> also declares <code class="docutils literal notranslate"><span class="pre">predicts</span></code> and <code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>; see <a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>.
+A class that defines <code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction.evaluate</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition.score</span></code> also declares <code class="docutils literal notranslate"><span class="pre">accepts</span></code> and <code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>, and declares <code class="docutils literal notranslate"><span class="pre">quantities</span></code> when it reads a quantity other than <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>; see <a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>.</p>
+<p>Hooks that stay pure computation — <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>, crossover/mutation bodies, <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>, <code class="docutils literal notranslate"><span class="pre">Variable</span></code> — take no context argument.</p>
 </section>
 <section id="with-post-with-post-fit">
 <h2>with_post / with_post_fit<a class="headerlink" href="#with-post-with-post-fit" title="Link to this heading">#</a></h2>
-<p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>’s <code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code> and <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>’s <code class="docutils literal notranslate"><span class="pre">with_post_fit(fn)</span></code> add post-processing to an existing instance without subclassing.
+<p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>/<a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>’s <code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code> and <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>’s <code class="docutils literal notranslate"><span class="pre">with_post_fit(fn)</span></code> add post-processing to an existing instance without subclassing.
 They don’t modify the original instance — they return a copy with the hook added.</p>
-<p>Typical uses are adding a repair function to <code class="docutils literal notranslate"><span class="pre">Crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>, or post-fit processing on <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>.
+<p>Typical uses are adding a repair function to <code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>, or post-fit processing on <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>.
 Each component page’s “Extension hooks” section has concrete examples per component.</p>
 </section>
 <section id="controllers-and-runtime-commands">
 <h2>Controllers and runtime commands<a class="headerlink" href="#controllers-and-runtime-commands" title="Link to this heading">#</a></h2>
-<p>Use a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> when a step needs to decide a parameter write or component replacement from the published observation.
-<code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code> runs once per committed step and returns <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code> commands. Register it with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>.
-Positions are shown by <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>, for example <code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>.</p>
-<p>Use <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code> for a one-off change, or <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code> for a pending value.
-A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with <code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>.
-When the replaced algorithm is a <code class="docutils literal notranslate"><span class="pre">PSO</span></code>, a particle without a value is handed over as its personal best after the transition; a row the transition evaluated keeps its new value.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">PSO</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">,</span> <span class="n">max_fe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepStatus</span>
+<p>Use a <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code> when a step needs to decide a parameter write or component replacement from the published <a class="reference internal" href="../glossary.html#term-observation"><span class="xref std std-term">observation</span></a>.
+<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide(state)</span></code> runs once per committed step and returns <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code> commands. Register it with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>.
+<a class="reference internal" href="../glossary.html#term-position"><span class="xref std std-term">Positions</span></a> are shown by <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>, for example <code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code> for a one-off change, or <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code> for a <a class="reference internal" href="../glossary.html#term-pending"><span class="xref std std-term">pending value</span></a>.
+A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with <code class="docutils literal notranslate"><span class="pre">EvaluateRows</span></code>.
+When the replaced algorithm is a <code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code>, a particle without a value is handed over as its personal best after the transition; a row the transition evaluated keeps its new value.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span> <span class="o">*</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">x</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -716,11 +753,11 @@ When the replaced algorithm is a <code class="docutils literal notranslate"><spa
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">()))</span>
-    <span class="k">while</span> <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">StepStatus</span><span class="o">.</span><span class="n">FINISHED</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">()))</span>
+    <span class="k">while</span> <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">sl</span><span class="o">.</span><span class="n">execution</span><span class="o">.</span><span class="n">step_status</span><span class="o">.</span><span class="n">StepStatus</span><span class="o">.</span><span class="n">FINISHED</span><span class="p">:</span>
         <span class="k">pass</span>
 </pre></div>
 </div>
@@ -729,48 +766,50 @@ When the replaced algorithm is a <code class="docutils literal notranslate"><spa
 <h2>CallbackManager<a class="headerlink" href="#callbackmanager" title="Link to this heading">#</a></h2>
 <p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a> is an observation mechanism that calls handlers when events fire.
 Event fields such as <code class="docutils literal notranslate"><span class="pre">candidates</span></code> are for observation; reassigning them does not change the run’s inputs.
-Choose <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> for data-flow post-processing, a <code class="docutils literal notranslate"><span class="pre">Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> for configuration changes, and a <code class="docutils literal notranslate"><span class="pre">Transition</span></code> for replacement-time column or evaluation work.</p>
+Choose <code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code> for <a class="reference internal" href="../glossary.html#term-flow"><span class="xref std std-term">data-flow</span></a> post-processing, a <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code> for configuration changes, and a <code class="docutils literal notranslate"><span class="pre">Transition</span></code> for replacement-time column or evaluation work.</p>
 <p>Callbacks are observation-only; handlers cannot return runtime commands.
 Register callbacks on <code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code> before or during a run.
-A callback that raises propagates to the caller, and an observer notification such as <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> cannot veto the publication already made.
+A callback that raises propagates to the caller, and an observer notification such as <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> cannot veto the <a class="reference internal" href="../glossary.html#term-publication"><span class="xref std std-term">publication</span></a> already made.
 After a publication, the later handlers of the same event and the remaining events of that publication still run before the first exception is re-raised, with later failures attached as notes; a handler that closes stops the remaining handlers and events.
 Events sent before publication and role-method errors keep fail-fast behavior.</p>
 </section>
 <section id="registry">
 <h2>Registry<a class="headerlink" href="#registry" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">saealib.registry</span></code> is a mechanism for constructing an actual instance from a name (string) or a spec (<code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;Name&quot;,</span> <span class="pre">&quot;params&quot;:</span> <span class="pre">{...}}</span></code>).
-Where <code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">Controller</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> are mechanisms for changing behavior during a run, Registry serves a different purpose: assembling components from strings or a config file.
-Use it in situations that don’t directly import classes, such as config-driven construction via preset YAML or a preset passed to <code class="docutils literal notranslate"><span class="pre">minimize</span></code>.</p>
+Built-in components use their public module-qualified names, such as <code class="docutils literal notranslate"><span class="pre">crossover.Uniform</span></code> or <code class="docutils literal notranslate"><span class="pre">surrogate.manager.Local</span></code>; the module of a built-in name is imported on first lookup. Errors, warnings, diagnostics, and other messages name built-in components by the same path, and keep the class name of a custom component. Custom components registered with <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> use their class name, or the name passed to <code class="docutils literal notranslate"><span class="pre">register(name=...)</span></code>.
+Where <code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code> are mechanisms for changing behavior during a run, Registry serves a different purpose: assembling components from strings or a config file.
+Use it in situations that don’t directly import classes, such as configuration-based construction via preset YAML or a preset passed to <code class="docutils literal notranslate"><span class="pre">minimize</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">register(name=None)</span></code></strong> (decorator): Registers a class or function with the registry.
-Adding <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> subclass lets it be referenced by a short name just like a built-in component.
+Adding <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code> to a custom <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> subclass lets it be referenced by its class name.
 A name that another class holds raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. Defining the same class again, for example by running a notebook cell twice, replaces the entry.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surrogate</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">MyCustomSurrogate</span><span class="p">(</span><span class="n">Surrogate</span><span class="p">):</span>
+<span class="nd">@sl</span><span class="o">.</span><span class="n">register</span><span class="p">()</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyCustomSurrogate</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">Surrogate</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
 
     <span class="o">...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">get</span></code>/<code class="docutils literal notranslate"><span class="pre">build</span></code>/<code class="docutils literal notranslate"><span class="pre">to_spec</span></code> are not exposed from saealib’s top level; import them directly from <code class="docutils literal notranslate"><span class="pre">saealib.registry</span></code>.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">get(name)</span></code></strong>: Resolves a registered name, or, if unregistered, a dotted path in <code class="docutils literal notranslate"><span class="pre">&quot;module.submodule.ClassName&quot;</span></code> form.</p>
+<p><code class="docutils literal notranslate"><span class="pre">get</span></code>, <code class="docutils literal notranslate"><span class="pre">build</span></code>, and <code class="docutils literal notranslate"><span class="pre">to_spec</span></code> are not exposed at the top level; use <code class="docutils literal notranslate"><span class="pre">sl.registry.get</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.registry.build</span></code>, and <code class="docutils literal notranslate"><span class="pre">sl.registry.to_spec</span></code>.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">get(name)</span></code></strong>: Resolves a registered name, a built-in public module-qualified name, or, if unregistered, a dotted path in <code class="docutils literal notranslate"><span class="pre">&quot;module.submodule.ClassName&quot;</span></code> form.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">build(spec)</span></code></strong>: Recursively builds a spec into an actual instance.
 If a value inside the spec is itself a nested spec, it is built recursively.
 The form <code class="docutils literal notranslate"><span class="pre">{&quot;callable&quot;:</span> <span class="pre">&quot;dotted.path&quot;}</span></code> resolves a function or built-in function itself (without calling it).</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">to_spec(obj)</span></code></strong>: The inverse of <code class="docutils literal notranslate"><span class="pre">build()</span></code>.
 It reflects the constructor signature, reads same-named attributes, and recursively serializes them into a spec.
-Classes with a <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code> attribute (such as <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>) return that attribute instead of generic reflection.
+Classes with a <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code> attribute (such as <code class="docutils literal notranslate"><span class="pre">sl.termination.TerminationCondition</span></code>) return that attribute instead of generic reflection.
 This is the path <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> uses.
-For an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">to_spec()</span></code> and <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> write the shared start values (never running values), preserving tuples and array dtypes and shapes through YAML; arrays of <code class="docutils literal notranslate"><span class="pre">longdouble</span></code> or <code class="docutils literal notranslate"><span class="pre">clongdouble</span></code> dtype are refused with <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>). A subclass with its own constructor and shared values runs it once more on the written arguments and is refused with <code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code> when it does not give back the same shared values; the check is skipped when <code class="docutils literal notranslate"><span class="pre">shared</span></code> is empty or an argument that could not be written is among the arguments (supply the missing argument with <code class="docutils literal notranslate"><span class="pre">fill</span></code>, keyed by the marker’s position), so arguments changed after construction can give other shared values after loading.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">to_spec</span>
+For an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">to_spec()</span></code> and <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> write the shared start values (never running values), preserving tuples and array dtypes and shapes through YAML; arrays of <code class="docutils literal notranslate"><span class="pre">longdouble</span></code> or <code class="docutils literal notranslate"><span class="pre">clongdouble</span></code> dtype are refused with <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>). A subclass with its own constructor and shared values runs it once more on the written arguments and is refused with <code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code> when it does not give back the same shared values; the check is skipped when <code class="docutils literal notranslate"><span class="pre">shared</span></code> is empty or an argument that could not be written is among the arguments (supply the missing argument with <code class="docutils literal notranslate"><span class="pre">fill</span></code>, keyed by the marker’s position), so arguments changed after construction can give other shared values after loading.
+Saved preset YAML documents use <code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">4</span></code>, and schema version 4 documents are used as written. <code class="docutils literal notranslate"><span class="pre">load_preset()</span></code>, <code class="docutils literal notranslate"><span class="pre">minimize()</span></code>, <code class="docutils literal notranslate"><span class="pre">maximize()</span></code>, and <code class="docutils literal notranslate"><span class="pre">Optimizer.from_problem_file(...,</span> <span class="pre">preset=...)</span></code> read saved schema versions 1 to 3 (an omitted version is read as 1) and replace earlier component names from the migration table once at the read boundary before validation; the <code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code> key is renamed to <code class="docutils literal notranslate"><span class="pre">feedback</span></code> only on the strategy constructors that renamed that parameter, and registered custom components keep their own names and parameters. Unqualified names are converted only for the 62 short names registered in the baseline, and those names remain reserved for the built-in components. Only names are repaired: a changed argument or behaviour still raises its normal error. Random streams are derived from component positions, so custom feedback that draws random numbers can produce different values for the same seed after moving from <code class="docutils literal notranslate"><span class="pre">strategy.feedback_builder</span></code> to <code class="docutils literal notranslate"><span class="pre">strategy.feedback</span></code>. Saving a preset always writes schema version 4.</p>
+<p>Experiment configuration YAML and HDF5 trial metadata convert the earlier <code class="docutils literal notranslate"><span class="pre">history_channels</span></code> key to <code class="docutils literal notranslate"><span class="pre">record</span></code> when read and refuse documents containing both keys; trial <code class="docutils literal notranslate"><span class="pre">meta.json</span></code> files are written with <code class="docutils literal notranslate"><span class="pre">record</span></code> but are not read or converted by the library. <code class="docutils literal notranslate"><span class="pre">Configuration.to_spec()</span></code> and <code class="docutils literal notranslate"><span class="pre">registry.to_spec()</span></code> produce unversioned standalone exports; <code class="docutils literal notranslate"><span class="pre">build_from_spec()</span></code>, <code class="docutils literal notranslate"><span class="pre">registry.build()</span></code>, and <code class="docutils literal notranslate"><span class="pre">registry.get()</span></code> do not convert earlier names and instead raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> with migration guidance when the earlier name is known.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
-<span class="n">get</span><span class="p">(</span><span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
-<span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
+<span class="n">obj</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
+<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
+<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
 </pre></div>
 </div>
 </section>
@@ -787,7 +826,7 @@ For an <code class="docutils literal notranslate"><span class="pre">Optimizer</s
 <td><p><code class="docutils literal notranslate"><span class="pre">with_post</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Change a parameter or component from the published observation</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code>, <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>, or <code class="docutils literal notranslate"><span class="pre">pending</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>, <code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>, or <code class="docutils literal notranslate"><span class="pre">pending</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Add column writes or evaluations to a replacement</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Transition</span></code> on <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code></p></td>
@@ -805,18 +844,18 @@ For an <code class="docutils literal notranslate"><span class="pre">Optimizer</s
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a> / <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>: Components with <code class="docutils literal notranslate"><span class="pre">with_post</span></code>-style hooks</p></li>
+<li><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a> / <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a> / <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>: Components with <code class="docutils literal notranslate"><span class="pre">with_post</span></code>-style hooks</p></li>
 <li><p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>: The event list and observation mechanism</p></li>
 <li><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>: Proposal and apply-results roles</p></li>
-<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>: Commit point, controllers, and transitions</p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>: <a class="reference internal" href="../glossary.html#term-commit-point"><span class="xref std std-term">Commit point</span></a>, controllers, and transitions</p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.register.html#saealib.register" title="saealib.register"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.register()</span></code></a></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Controller</span></code></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.Transition.html#saealib.Transition" title="saealib.Transition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Transition</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.transition.Transition.html#saealib.transition.Transition" title="saealib.transition.Transition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.transition.Transition</span></code></a></p></li>
 </ul>
 </section>
 </section>

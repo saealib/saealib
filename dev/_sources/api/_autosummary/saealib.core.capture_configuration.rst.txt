@@ -1,0 +1,6 @@
+﻿saealib.core.capture\_configuration
+===================================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: capture_configuration

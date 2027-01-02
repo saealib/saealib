@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate modeling &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Surrogate modeling &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -588,9 +626,9 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="surrogate-modeling">
 <h1>Surrogate modeling<a class="headerlink" href="#surrogate-modeling" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code> builds training data from an Archive or Population, and <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> predicts objective values from that data.
-<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> coordinates when fitting and prediction occur, while <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> converts predictions into scores for candidate selection.
-<code class="docutils literal notranslate"><span class="pre">AccuracyBasedSurrogateSwitcher</span></code> switches the <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> or <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code> according to prediction-accuracy evaluations.</p>
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet</span></code> builds training data from an Archive or Population, and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> predicts objective values from that data.
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code> coordinates when fitting and prediction occur, while <code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code> converts predictions into scores for candidate selection.
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher</span></code> switches the <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code> according to prediction-accuracy evaluations.</p>
 <div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
 <div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-2 sd-row-cols-md-2 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
 <div class="sd-col sd-d-flex-row docutils">

@@ -1,0 +1,75 @@
+﻿saealib.crossover.TwoPoint
+==========================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: TwoPoint
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~TwoPoint.__init__
+   ~TwoPoint.branch
+   ~TwoPoint.check_problem
+   ~TwoPoint.crossover
+   ~TwoPoint.crossover_batch
+   ~TwoPoint.post_crossover
+   ~TwoPoint.post_crossover_batch
+   ~TwoPoint.set_params
+   ~TwoPoint.solve
+   ~TwoPoint.take
+   ~TwoPoint.with_post
+   ~TwoPoint.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.TwoPoint.__init__
+
+
+.. automethod:: saealib.crossover.TwoPoint.branch
+
+
+.. automethod:: saealib.crossover.TwoPoint.check_problem
+
+
+.. automethod:: saealib.crossover.TwoPoint.crossover
+
+
+.. automethod:: saealib.crossover.TwoPoint.crossover_batch
+
+
+.. automethod:: saealib.crossover.TwoPoint.post_crossover
+
+
+.. automethod:: saealib.crossover.TwoPoint.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.TwoPoint.set_params
+
+
+.. automethod:: saealib.crossover.TwoPoint.solve
+
+
+.. automethod:: saealib.crossover.TwoPoint.take
+
+
+.. automethod:: saealib.crossover.TwoPoint.with_post
+
+
+.. automethod:: saealib.crossover.TwoPoint.with_transform
+
+
+

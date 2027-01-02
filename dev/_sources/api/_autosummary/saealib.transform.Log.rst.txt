@@ -1,0 +1,35 @@
+﻿saealib.transform.Log
+=====================
+
+.. currentmodule:: saealib.transform
+
+.. autoclass:: Log
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Log.__init__
+   ~Log.apply
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.transform.Log.__init__
+
+
+.. automethod:: saealib.transform.Log.apply
+
+
+

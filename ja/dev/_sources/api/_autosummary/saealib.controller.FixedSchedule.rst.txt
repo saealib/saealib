@@ -1,0 +1,35 @@
+﻿saealib.controller.FixedSchedule
+================================
+
+.. currentmodule:: saealib.controller
+
+.. autoclass:: FixedSchedule
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FixedSchedule.__init__
+   ~FixedSchedule.decide
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.controller.FixedSchedule.__init__
+
+
+.. automethod:: saealib.controller.FixedSchedule.decide
+
+
+

@@ -1,0 +1,75 @@
+﻿saealib.crossover.Deap
+======================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: Deap
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Deap.__init__
+   ~Deap.branch
+   ~Deap.check_problem
+   ~Deap.crossover
+   ~Deap.crossover_batch
+   ~Deap.post_crossover
+   ~Deap.post_crossover_batch
+   ~Deap.set_params
+   ~Deap.solve
+   ~Deap.take
+   ~Deap.with_post
+   ~Deap.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.Deap.__init__
+
+
+.. automethod:: saealib.crossover.Deap.branch
+
+
+.. automethod:: saealib.crossover.Deap.check_problem
+
+
+.. automethod:: saealib.crossover.Deap.crossover
+
+
+.. automethod:: saealib.crossover.Deap.crossover_batch
+
+
+.. automethod:: saealib.crossover.Deap.post_crossover
+
+
+.. automethod:: saealib.crossover.Deap.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.Deap.set_params
+
+
+.. automethod:: saealib.crossover.Deap.solve
+
+
+.. automethod:: saealib.crossover.Deap.take
+
+
+.. automethod:: saealib.crossover.Deap.with_post
+
+
+.. automethod:: saealib.crossover.Deap.with_transform
+
+
+

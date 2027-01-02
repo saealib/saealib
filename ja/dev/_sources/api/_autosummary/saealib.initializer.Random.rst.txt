@@ -1,0 +1,59 @@
+﻿saealib.initializer.Random
+==========================
+
+.. currentmodule:: saealib.initializer
+
+.. autoclass:: Random
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Random.__init__
+   ~Random.branch
+   ~Random.check_problem
+   ~Random.initial_candidates
+   ~Random.set_params
+   ~Random.solve
+   ~Random.take
+   ~Random.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.initializer.Random.__init__
+
+
+.. automethod:: saealib.initializer.Random.branch
+
+
+.. automethod:: saealib.initializer.Random.check_problem
+
+
+.. automethod:: saealib.initializer.Random.initial_candidates
+
+
+.. automethod:: saealib.initializer.Random.set_params
+
+
+.. automethod:: saealib.initializer.Random.solve
+
+
+.. automethod:: saealib.initializer.Random.take
+
+
+.. automethod:: saealib.initializer.Random.with_transform
+
+
+

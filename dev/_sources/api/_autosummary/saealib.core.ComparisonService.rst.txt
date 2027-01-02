@@ -1,0 +1,35 @@
+﻿saealib.core.ComparisonService
+==============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ComparisonService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ComparisonService.__init__
+   ~ComparisonService.compare
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ComparisonService.__init__
+
+
+.. automethod:: saealib.core.ComparisonService.compare
+
+
+

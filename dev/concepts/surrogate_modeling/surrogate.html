@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -194,18 +194,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -371,6 +395,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -593,18 +631,18 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="surrogate">
 <h1>Surrogate<a class="headerlink" href="#surrogate" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code> restricts the responsibility of the predictive model approximating the objective function to <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, a swappable component.
-<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> knows only fit/predict — it knows nothing about how a prediction is converted into a score (<a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>), or where training data comes from (<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>, via <a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>).</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">saealib</span></code> restricts the responsibility of the predictive model approximating the objective function to <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>, a swappable component.
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> knows only fit/predict — it knows nothing about how a prediction is converted into a score (<a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>), or where training data comes from (<a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>, via <a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>).</p>
 <section id="surrogate-s-role">
 <h2>Surrogate’s role<a class="headerlink" href="#surrogate-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> requires two methods to be implemented.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> requires two methods to be implemented.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">fit(train_x,</span> <span class="pre">train_y)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: Trains the model on inputs of shape <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_features)</span></code> and outputs of shape <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_obj)</span></code> (or <code class="docutils literal notranslate"><span class="pre">(n_samples,)</span></code> for single-objective).</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">predict(test_x)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong>: Returns predictions for inputs of shape <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_features)</span></code>.</p>
 <p>The class attribute <code class="docutils literal notranslate"><span class="pre">provides_uncertainty:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">False</span></code> indicates whether predictions carry uncertainty (standard deviation).
 The default is <code class="docutils literal notranslate"><span class="pre">False</span></code>; only Gaussian Process implementations override it to <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
-<p>There are two marker base classes between <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> and <code class="docutils literal notranslate"><span class="pre">predict()</span></code>.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code></strong>: A marker for regression surrogates where <code class="docutils literal notranslate"><span class="pre">train_y</span></code> is a real-valued objective function output.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code></strong>: For comparison surrogates where <code class="docutils literal notranslate"><span class="pre">train_y</span></code> is a <code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">1}</span></code>-valued binary comparison label.
+<p>There are two marker base classes between <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> and <code class="docutils literal notranslate"><span class="pre">predict()</span></code>.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">sl.surrogate.RegressionSurrogate</span></code></strong>: A marker for regression surrogates where <code class="docutils literal notranslate"><span class="pre">train_y</span></code> is a real-valued objective function output.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">sl.surrogate.ComparisonSurrogate</span></code></strong>: For comparison surrogates where <code class="docutils literal notranslate"><span class="pre">train_y</span></code> is a <code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">1}</span></code>-valued binary comparison label.
 <code class="docutils literal notranslate"><span class="pre">predict_proba(test_x)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code> (values are win probabilities in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>) is the primary interface, with <code class="docutils literal notranslate"><span class="pre">predict()</span></code> delegating to <code class="docutils literal notranslate"><span class="pre">predict_proba()</span></code> by default.</p>
 </section>
 <section id="surrogateprediction">
@@ -617,8 +655,8 @@ The default is <code class="docutils literal notranslate"><span class="pre">Fals
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">channels</span></code></p></td>
-<td><p>Named <code class="docutils literal notranslate"><span class="pre">PredictionChannel</span></code> values; each channel holds <code class="docutils literal notranslate"><span class="pre">value</span></code> of shape <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_output)</span></code> and optional <code class="docutils literal notranslate"><span class="pre">std</span></code>; <code class="docutils literal notranslate"><span class="pre">kind</span></code> optionally states what the values are</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">quantities</span></code></p></td>
+<td><p>Named <code class="docutils literal notranslate"><span class="pre">PredictedQuantity</span></code> values; each quantity holds <code class="docutils literal notranslate"><span class="pre">value</span></code> of shape <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">n_output)</span></code> and optional <code class="docutils literal notranslate"><span class="pre">std</span></code>; <code class="docutils literal notranslate"><span class="pre">kind</span></code> optionally states what the values are</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">label</span></code></p></td>
 <td><p>Class labels, only present for classification models</p></td>
@@ -632,14 +670,14 @@ The default is <code class="docutils literal notranslate"><span class="pre">Fals
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">std</span></code> are convenience properties for the channel the prediction points at, <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> by default. <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code> builds a single-objective prediction. The <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">channels</span></code> an acquisition function declares</span></a> says which channels it reads.
+<p><code class="docutils literal notranslate"><span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">std</span></code> are convenience properties for the quantity the prediction points at, <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> by default. <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.objective(value,</span> <span class="pre">std=None)</span></code> builds a single-objective prediction. The <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">quantities</span></code> an acquisition function declares</span></a> says which quantities it reads.
 When a surrogate’s prediction represents a quantity that isn’t the objective value (such as a novelty score), this mechanism prevents contaminating things like pbest.
-Archive-based criteria such as <code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code> instead receive candidate and archive design points directly.</p>
+Archive-based criteria such as <code class="docutils literal notranslate"><span class="pre">sl.acquisition.Novelty</span></code> instead receive candidate and archive design points directly.</p>
 </section>
 <section id="built-in-surrogates">
 <h2>Built-in Surrogates<a class="headerlink" href="#built-in-surrogates" title="Link to this heading">#</a></h2>
-<p><strong><code class="docutils literal notranslate"><span class="pre">RBFSurrogate(kernel,</span> <span class="pre">polynomial_degree=&quot;auto&quot;,</span> <span class="pre">solver=&quot;lstsq&quot;,</span> <span class="pre">alpha=1e-8)</span></code></strong>: A surrogate using RBF interpolation <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id37" title="Hans-Martin Gutmann. A radial basis function method for global optimization. Journal of Global Optimization, 19(3):201–227, 2001. doi:10.1023/A:1011255519438.">16</a>, <a class="reference internal" href="../../references.html#id38" title="Rommel G. Regis and Christine A. Shoemaker. Constrained global optimization of expensive black box functions using radial basis functions. Journal of Global Optimization, 31(1):153–171, 2005. doi:10.1007/s10898-004-0570-0.">17</a>, <a class="reference internal" href="../../references.html#id40" title="Carl Edward Rasmussen and Christopher K. I. Williams. Gaussian Processes for Machine Learning. MIT Press, 2006.">18</a>]</span> (the origin of RBF interpolation itself is Hardy, 1971).
-<code class="docutils literal notranslate"><span class="pre">kernel</span></code> is a required <code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code> object with no default (built-in kernels are listed below); a custom kernel is a subclass implementing <code class="docutils literal notranslate"><span class="pre">evaluate(r)</span></code>.
+<p><strong><code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF(kernel,</span> <span class="pre">polynomial_degree=&quot;auto&quot;,</span> <span class="pre">solver=&quot;lstsq&quot;,</span> <span class="pre">alpha=1e-8)</span></code></strong>: A surrogate using RBF interpolation <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id37" title="Hans-Martin Gutmann. A radial basis function method for global optimization. Journal of Global Optimization, 19(3):201–227, 2001. doi:10.1023/A:1011255519438.">16</a>, <a class="reference internal" href="../../references.html#id38" title="Rommel G. Regis and Christine A. Shoemaker. Constrained global optimization of expensive black box functions using radial basis functions. Journal of Global Optimization, 31(1):153–171, 2005. doi:10.1007/s10898-004-0570-0.">17</a>, <a class="reference internal" href="../../references.html#id40" title="Carl Edward Rasmussen and Christopher K. I. Williams. Gaussian Processes for Machine Learning. MIT Press, 2006.">18</a>]</span> (the origin of RBF interpolation itself is Hardy, 1971).
+<code class="docutils literal notranslate"><span class="pre">kernel</span></code> is a required <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.RBFKernel</span></code> object with no default (built-in kernels are listed below); a custom kernel is a subclass implementing <code class="docutils literal notranslate"><span class="pre">evaluate(r)</span></code>.
 <code class="docutils literal notranslate"><span class="pre">predict()</span></code> explicitly returns <code class="docutils literal notranslate"><span class="pre">std=None</span></code> (RBF interpolation provides no uncertainty).</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -651,7 +689,7 @@ Archive-based criteria such as <code class="docutils literal notranslate"><span 
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> (default) / <code class="docutils literal notranslate"><span class="pre">None</span></code> / <code class="docutils literal notranslate"><span class="pre">0</span></code> / <code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
-<td><p>Augments the system with a polynomial term (from <code class="docutils literal notranslate"><span class="pre">kernel.auto_polynomial_degree</span></code> / none / constant / linear). A conditionally positive definite kernel such as <code class="docutils literal notranslate"><span class="pre">ThinPlateSplineKernel</span></code> requires one; a strictly positive definite kernel such as <code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code> does not, but resolves <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> to a constant term so that predictions stay unchanged when a constant is added to every objective value.</p></td>
+<td><p>Augments the system with a polynomial term (from <code class="docutils literal notranslate"><span class="pre">kernel.auto_polynomial_degree</span></code> / none / constant / linear). A conditionally positive definite kernel such as <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.ThinPlateSpline</span></code> requires one; a strictly positive definite kernel such as <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian</span></code> does not, but resolves <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> to a constant term so that predictions stay unchanged when a constant is added to every objective value.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">solver</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;lstsq&quot;</span></code> (default) / <code class="docutils literal notranslate"><span class="pre">&quot;solve&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;tikhonov&quot;</span></code></p></td>
@@ -664,7 +702,7 @@ Archive-based criteria such as <code class="docutils literal notranslate"><span 
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">kernel</span></code> and <code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code> are the values as configured; <code class="docutils literal notranslate"><span class="pre">resolved_kernel</span></code> and <code class="docutils literal notranslate"><span class="pre">resolved_polynomial_degree</span></code> expose what a <code class="docutils literal notranslate"><span class="pre">fit()</span></code> call actually resolves and uses, keeping the configured <code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code> instance itself immutable.
+<p><code class="docutils literal notranslate"><span class="pre">kernel</span></code> and <code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code> are the values as configured; <code class="docutils literal notranslate"><span class="pre">resolved_kernel</span></code> and <code class="docutils literal notranslate"><span class="pre">resolved_polynomial_degree</span></code> expose what a <code class="docutils literal notranslate"><span class="pre">fit()</span></code> call actually resolves and uses, keeping the configured <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.RBFKernel</span></code> instance itself immutable.
 Reassigning <code class="docutils literal notranslate"><span class="pre">kernel</span></code>/<code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code>/<code class="docutils literal notranslate"><span class="pre">solver</span></code>/<code class="docutils literal notranslate"><span class="pre">alpha</span></code> invalidates any fitted state; <code class="docutils literal notranslate"><span class="pre">predict()</span></code> then raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> until the next <code class="docutils literal notranslate"><span class="pre">fit()</span></code>.</p>
 <p>Kernels carrying a <code class="docutils literal notranslate"><span class="pre">length_scale</span></code> field (in the units of the <a class="reference internal" href="transforms.html"><span class="std std-doc">transformed variables</span></a>: by default 1 is the width of the bounds) resolve it automatically to the median pairwise training-point distance when left <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 <p>Each kernel declares two independent degrees. <code class="docutils literal notranslate"><span class="pre">min_polynomial_degree</span></code> is the lowest degree the kernel accepts — passing anything below it, <code class="docutils literal notranslate"><span class="pre">None</span></code> included, raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. <code class="docutils literal notranslate"><span class="pre">auto_polynomial_degree</span></code> is what <code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code> resolves to, which may be higher than the minimum.</p>
@@ -677,32 +715,32 @@ Reassigning <code class="docutils literal notranslate"><span class="pre">kernel<
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian</span></code></p></td>
 <td><p><span class="math notranslate nohighlight">\(\exp\left(-\dfrac{r^2}{2\,\ell^2}\right)\)</span></p></td>
 <td><p>none</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (constant)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ThinPlateSplineKernel</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.ThinPlateSpline</span></code></p></td>
 <td><p><span class="math notranslate nohighlight">\(r^2 \log r\)</span> (no <code class="docutils literal notranslate"><span class="pre">length_scale</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> (linear)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> (linear)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LinearKernel</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Linear</span></code></p></td>
 <td><p><span class="math notranslate nohighlight">\(r\)</span> (no <code class="docutils literal notranslate"><span class="pre">length_scale</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (constant)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (constant)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CubicKernel</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Cubic</span></code></p></td>
 <td><p><span class="math notranslate nohighlight">\(r^3\)</span> (no <code class="docutils literal notranslate"><span class="pre">length_scale</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> (linear)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> (linear)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MultiquadricKernel</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Multiquadric</span></code></p></td>
 <td><p><span class="math notranslate nohighlight">\(\sqrt{r^2 + \ell^2}\)</span></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (constant)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (constant)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MaternKernel</span></code> (<code class="docutils literal notranslate"><span class="pre">nu=0.5/1.5/2.5</span></code>)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Matern</span></code> (<code class="docutils literal notranslate"><span class="pre">nu=0.5/1.5/2.5</span></code>)</p></td>
 <td><p>Matérn covariance, <code class="docutils literal notranslate"><span class="pre">length_scale</span></code> = <span class="math notranslate nohighlight">\(\ell\)</span></p></td>
 <td><p>none</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (constant)</p></td>
@@ -710,8 +748,8 @@ Reassigning <code class="docutils literal notranslate"><span class="pre">kernel<
 </tbody>
 </table>
 </div>
-<p>All six kernels and all three <code class="docutils literal notranslate"><span class="pre">solver</span></code> values are supported: each is covered by tests and usable as shipped. Passing <code class="docutils literal notranslate"><span class="pre">polynomial_degree=None</span></code> to <code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code> or <code class="docutils literal notranslate"><span class="pre">MaternKernel</span></code> is likewise supported, and drops the constant term that <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> would have added.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate(surrogates)</span></code></strong>: A <code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code> subclass, a composite class that assigns a different surrogate per objective.
+<p>All six kernels and all three <code class="docutils literal notranslate"><span class="pre">solver</span></code> values are supported: each is covered by tests and usable as shipped. Passing <code class="docutils literal notranslate"><span class="pre">polynomial_degree=None</span></code> to <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Matern</span></code> is likewise supported, and drops the constant term that <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> would have added.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">sl.surrogate.PerObjective(surrogates)</span></code></strong>: A <code class="docutils literal notranslate"><span class="pre">sl.surrogate.RegressionSurrogate</span></code> subclass, a composite class that assigns a different surrogate per objective.
 Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> at <code class="docutils literal notranslate"><span class="pre">fit</span></code> time if <code class="docutils literal notranslate"><span class="pre">train_y</span></code>’s column count doesn’t match <code class="docutils literal notranslate"><span class="pre">len(surrogates)</span></code>.
 <code class="docutils literal notranslate"><span class="pre">check_fit(data)</span></code> checks that column count, then asks each child about its single corresponding column and <code class="docutils literal notranslate"><span class="pre">n_features</span></code>. It returns the first refusal, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when no child refuses and any child returns <code class="docutils literal notranslate"><span class="pre">None</span></code>.
 <code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code> is a composite judgment, returning <code class="docutils literal notranslate"><span class="pre">True</span></code> only if every constituent surrogate is <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
@@ -725,31 +763,31 @@ Raises <code class="docutils literal notranslate"><span class="pre">ValueError</
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code></p></td>
 <td><p>Gaussian Process <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id40" title="Carl Edward Rasmussen and Christopher K. I. Williams. Gaussian Processes for Machine Learning. MIT Press, 2006.">18</a>, <a class="reference internal" href="../../references.html#id39" title="Jerome Sacks, William J. Welch, Toby J. Mitchell, and Henry P. Wynn. Design and analysis of computer experiments. Statistical Science, 4(4):409–423, 1989. doi:10.1214/ss/1177012413.">19</a>]</span>. The sole implementation with <code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnRFRSurrogate</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnRFR</span></code></p></td>
 <td><p>Random Forest regression</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnSVMSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnSVM</span></code></p></td>
 <td><p>SVM</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnNNSurrogate</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnNN</span></code></p></td>
 <td><p>MLP</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnXGBSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnXGB</span></code></p></td>
 <td><p>XGBoost (the <code class="docutils literal notranslate"><span class="pre">xgboost</span></code> extra)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnLGBMSurrogate</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnLGBM</span></code></p></td>
 <td><p>LightGBM (the <code class="docutils literal notranslate"><span class="pre">lightgbm</span></code> extra)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TorchSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Torch</span></code></p></td>
 <td><p>PyTorch-based models (the <code class="docutils literal notranslate"><span class="pre">torch</span></code> extra)</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code> computes standard deviation from the GP kernel via <code class="docutils literal notranslate"><span class="pre">return_std=True</span></code>, and returns <code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code> computes standard deviation from the GP kernel via <code class="docutils literal notranslate"><span class="pre">return_std=True</span></code>, and returns <code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>.</p>
 <p>The following classes are classification surrogates aimed at feasibility prediction.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -758,58 +796,58 @@ Raises <code class="docutils literal notranslate"><span class="pre">ValueError</
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnClassificationSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnClassificationSurrogate</span></code></p></td>
 <td><p>Classification models compatible with scikit-learn in general</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnRFCClassificationSurrogate</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnRFCClassification</span></code></p></td>
 <td><p>Random Forest classification</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnSVCClassificationSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnSVCClassification</span></code></p></td>
 <td><p>SVM classification</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>See <a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>’s <code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code> for how training data is extracted for these classification surrogates.
-For pairwise comparison, use the dedicated <code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code>-family implementations rather than these classification surrogates, paired with <a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>’s <code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager</span></code> and <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>.</p>
+<p>See <a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>’s <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.FeasibilityClassification</span></code> for how training data is extracted for these classification surrogates.
+For pairwise comparison, use the dedicated <code class="docutils literal notranslate"><span class="pre">sl.surrogate.ComparisonSurrogate</span></code>-family implementations rather than these classification surrogates, paired with <a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>’s <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Pairwise</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.PairwiseComparison</span></code>.</p>
 <p>See <a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">Installation</span></a> for how to install each extra.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Adapters for BoTorch/SMT surrogates, beyond scikit-learn/XGBoost/LightGBM/PyTorch, are not currently implemented in <code class="docutils literal notranslate"><span class="pre">saealib</span></code>.
 <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> has no corresponding extra either.
-pymoo has adapters, but at the <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>/<a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>/<a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a> level, not as a <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> — pymoo doesn’t provide surrogate models.</p>
+pymoo has adapters, but at the <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>/<a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>/<a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a> level, not as a <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> — pymoo doesn’t provide surrogate models.</p>
 </div>
 </section>
 </section>
 <section id="extension-hooks">
 <h2>Extension hooks<a class="headerlink" href="#extension-hooks" title="Link to this heading">#</a></h2>
-<p>If you just want to add post-fit processing, you can add it to an existing <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> instance with <code class="docutils literal notranslate"><span class="pre">with_post_fit(fn)</span></code> instead of creating a new subclass.
+<p>If you just want to add post-fit processing, you can add it to an existing <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> instance with <code class="docutils literal notranslate"><span class="pre">with_post_fit(fn)</span></code> instead of creating a new subclass.
 <code class="docutils literal notranslate"><span class="pre">with_post_fit</span></code> doesn’t modify the original instance — it returns a copy with <code class="docutils literal notranslate"><span class="pre">fn</span></code> added.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">log_fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;fit on </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span><span class="si">}</span><span class="s2"> samples&quot;</span><span class="p">)</span>
 
 
-<span class="n">base</span> <span class="o">=</span> <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">())</span>
+<span class="n">base</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">())</span>
 <span class="n">logged</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">with_post_fit</span><span class="p">(</span><span class="n">log_fit</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">fn</span></code>’s signature is <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>; the manager passes its <code class="docutils literal notranslate"><span class="pre">self.progress</span></code> as the third argument.
-<code class="docutils literal notranslate"><span class="pre">PostFitSurrogate</span></code> wraps another surrogate and returns the wrapped model’s answer from <code class="docutils literal notranslate"><span class="pre">check_fit</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.PostFitSurrogate</span></code> wraps another surrogate and returns the wrapped model’s answer from <code class="docutils literal notranslate"><span class="pre">check_fit</span></code>.</p>
 </section>
 <section id="implementing-a-custom-surrogate">
 <h2>Implementing a custom Surrogate<a class="headerlink" href="#implementing-a-custom-surrogate" title="Link to this heading">#</a></h2>
-<p>If you need a custom predictive model, subclass <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> and implement <code class="docutils literal notranslate"><span class="pre">fit()</span></code>/<code class="docutils literal notranslate"><span class="pre">predict()</span></code>.
-Choose <code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code> for regression, or <code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code> (implementing <code class="docutils literal notranslate"><span class="pre">predict_proba()</span></code>) for comparison, as the class to subclass.</p>
+<p>If you need a custom predictive model, subclass <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> and implement <code class="docutils literal notranslate"><span class="pre">fit()</span></code>/<code class="docutils literal notranslate"><span class="pre">predict()</span></code>.
+Choose <code class="docutils literal notranslate"><span class="pre">sl.surrogate.RegressionSurrogate</span></code> for regression, or <code class="docutils literal notranslate"><span class="pre">sl.surrogate.ComparisonSurrogate</span></code> (implementing <code class="docutils literal notranslate"><span class="pre">predict_proba()</span></code>) for comparison, as the class to subclass.</p>
 <p>When a manager that uses <code class="docutils literal notranslate"><span class="pre">targets</span></code> saves fitted state (<code class="docutils literal notranslate"><span class="pre">fit_scope.one_fit=True</span></code>), represent that state with ordinary instance attributes. A model that keeps fitted state in a <code class="docutils literal notranslate"><span class="pre">__slots__</span></code> attribute is refused with its class name and attribute name; this also checks inherited slots and child models. Candidate-by-candidate learning does not save state.</p>
 <p>The following example is a simple regression surrogate that returns the nearest training point’s objective value directly as the prediction.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegressionSurrogate</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">NearestNeighborSurrogate</span><span class="p">(</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">NearestNeighborSurrogate</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;A simple surrogate that returns the nearest point&#39;s objective value directly as the prediction.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">):</span>
@@ -821,13 +859,13 @@ Choose <code class="docutils literal notranslate"><span class="pre">RegressionSu
         <span class="n">dists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_x</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">test_x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">nearest</span> <span class="o">=</span> <span class="n">dists</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_y</span><span class="p">[</span><span class="n">nearest</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="o">.</span><span class="n">objective</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">SurrogatePrediction</span><span class="o">.</span><span class="n">objective</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="uncertainty-support-table">
 <h2>Uncertainty support table<a class="headerlink" href="#uncertainty-support-table" title="Link to this heading">#</a></h2>
-<p>To use an uncertainty-based <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>, <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> needs to return <code class="docutils literal notranslate"><span class="pre">std</span></code>.</p>
+<p>To use an uncertainty-based <a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> needs to return <code class="docutils literal notranslate"><span class="pre">std</span></code>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Class</p></th>
@@ -835,26 +873,26 @@ Choose <code class="docutils literal notranslate"><span class="pre">RegressionSu
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code> / <code class="docutils literal notranslate"><span class="pre">SklearnRFRSurrogate</span></code> / <code class="docutils literal notranslate"><span class="pre">SklearnSVMSurrogate</span></code> / <code class="docutils literal notranslate"><span class="pre">SklearnNNSurrogate</span></code> / <code class="docutils literal notranslate"><span class="pre">SklearnXGBSurrogate</span></code> / <code class="docutils literal notranslate"><span class="pre">SklearnLGBMSurrogate</span></code> / <code class="docutils literal notranslate"><span class="pre">TorchSurrogate</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnRFR</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnSVM</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnNN</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnXGB</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnLGBM</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Torch</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.PerObjective</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> only if every constituent surrogate is <code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> checks uncertainty support per prediction channel. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> checks uncertainty support per <a class="reference internal" href="../../glossary.html#term-predicted-quantity"><span class="xref std std-term">prediction quantity</span></a>. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Coordinates <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>’s fit/predict</p></li>
-<li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>: How training data passed to <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> is extracted</p></li>
-<li><p><a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: Converts <code class="docutils literal notranslate"><span class="pre">predict()</span></code>’s result into a score</p></li>
+<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: Coordinates <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>’s fit/predict</p></li>
+<li><p><a class="reference internal" href="training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>: How training data passed to <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> is extracted</p></li>
+<li><p><a class="reference internal" href="acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>: Converts <code class="docutils literal notranslate"><span class="pre">predict()</span></code>’s result into a score</p></li>
 <li><p><a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>: Evaluating a surrogate’s generalization performance</p></li>
 <li><p><a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">Installation</span></a>: How to install each extra</p></li>
 </ul>
@@ -862,29 +900,29 @@ Choose <code class="docutils literal notranslate"><span class="pre">RegressionSu
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Surrogate.html#saealib.Surrogate" title="saealib.Surrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Surrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RegressionSurrogate.html#saealib.RegressionSurrogate" title="saealib.RegressionSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RegressionSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ComparisonSurrogate.html#saealib.ComparisonSurrogate" title="saealib.ComparisonSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ComparisonSurrogate</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.RegressionSurrogate</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.ComparisonSurrogate</span></code></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurrogatePrediction.html#saealib.SurrogatePrediction" title="saealib.SurrogatePrediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurrogatePrediction</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RBFSurrogate.html#saealib.RBFSurrogate" title="saealib.RBFSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RBFSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RBFKernel.html#saealib.RBFKernel" title="saealib.RBFKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RBFKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.GaussianKernel.html#saealib.GaussianKernel" title="saealib.GaussianKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.GaussianKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ThinPlateSplineKernel.html#saealib.ThinPlateSplineKernel" title="saealib.ThinPlateSplineKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ThinPlateSplineKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LinearKernel.html#saealib.LinearKernel" title="saealib.LinearKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LinearKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.CubicKernel.html#saealib.CubicKernel" title="saealib.CubicKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CubicKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MultiquadricKernel.html#saealib.MultiquadricKernel" title="saealib.MultiquadricKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MultiquadricKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MaternKernel.html#saealib.MaternKernel" title="saealib.MaternKernel"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MaternKernel</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PerObjectiveSurrogate.html#saealib.PerObjectiveSurrogate" title="saealib.PerObjectiveSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PerObjectiveSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnGPRSurrogate.html#saealib.SklearnGPRSurrogate" title="saealib.SklearnGPRSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnGPRSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnRFRSurrogate.html#saealib.SklearnRFRSurrogate" title="saealib.SklearnRFRSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnRFRSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnSVMSurrogate.html#saealib.SklearnSVMSurrogate" title="saealib.SklearnSVMSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnSVMSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnNNSurrogate.html#saealib.SklearnNNSurrogate" title="saealib.SklearnNNSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnNNSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnXGBSurrogate.html#saealib.SklearnXGBSurrogate" title="saealib.SklearnXGBSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnXGBSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnLGBMSurrogate.html#saealib.SklearnLGBMSurrogate" title="saealib.SklearnLGBMSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnLGBMSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TorchSurrogate.html#saealib.TorchSurrogate" title="saealib.TorchSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TorchSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnClassificationSurrogate.html#saealib.SklearnClassificationSurrogate" title="saealib.SklearnClassificationSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnClassificationSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnRFCClassificationSurrogate.html#saealib.SklearnRFCClassificationSurrogate" title="saealib.SklearnRFCClassificationSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnRFCClassificationSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SklearnSVCClassificationSurrogate.html#saealib.SklearnSVCClassificationSurrogate" title="saealib.SklearnSVCClassificationSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SklearnSVCClassificationSurrogate</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.RBF.html#saealib.surrogate.RBF" title="saealib.surrogate.RBF"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.RBF</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.RBFKernel</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.rbf_kernel.Gaussian.html#saealib.surrogate.rbf_kernel.Gaussian" title="saealib.surrogate.rbf_kernel.Gaussian"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.rbf_kernel.Gaussian</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.rbf_kernel.ThinPlateSpline.html#saealib.surrogate.rbf_kernel.ThinPlateSpline" title="saealib.surrogate.rbf_kernel.ThinPlateSpline"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.rbf_kernel.ThinPlateSpline</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.rbf_kernel.Linear.html#saealib.surrogate.rbf_kernel.Linear" title="saealib.surrogate.rbf_kernel.Linear"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.rbf_kernel.Linear</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.rbf_kernel.Cubic.html#saealib.surrogate.rbf_kernel.Cubic" title="saealib.surrogate.rbf_kernel.Cubic"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.rbf_kernel.Cubic</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.rbf_kernel.Multiquadric.html#saealib.surrogate.rbf_kernel.Multiquadric" title="saealib.surrogate.rbf_kernel.Multiquadric"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.rbf_kernel.Multiquadric</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.rbf_kernel.Matern.html#saealib.surrogate.rbf_kernel.Matern" title="saealib.surrogate.rbf_kernel.Matern"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.rbf_kernel.Matern</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.PerObjective.html#saealib.surrogate.PerObjective" title="saealib.surrogate.PerObjective"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.PerObjective</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnGPR.html#saealib.surrogate.SklearnGPR" title="saealib.surrogate.SklearnGPR"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnGPR</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnRFR.html#saealib.surrogate.SklearnRFR" title="saealib.surrogate.SklearnRFR"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnRFR</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnSVM.html#saealib.surrogate.SklearnSVM" title="saealib.surrogate.SklearnSVM"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnSVM</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnNN.html#saealib.surrogate.SklearnNN" title="saealib.surrogate.SklearnNN"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnNN</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnXGB.html#saealib.surrogate.SklearnXGB" title="saealib.surrogate.SklearnXGB"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnXGB</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnLGBM.html#saealib.surrogate.SklearnLGBM" title="saealib.surrogate.SklearnLGBM"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnLGBM</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.Torch.html#saealib.surrogate.Torch" title="saealib.surrogate.Torch"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.Torch</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.SklearnClassificationSurrogate</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnRFCClassification.html#saealib.surrogate.SklearnRFCClassification" title="saealib.surrogate.SklearnRFCClassification"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnRFCClassification</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SklearnSVCClassification.html#saealib.surrogate.SklearnSVCClassification" title="saealib.surrogate.SklearnSVCClassification"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SklearnSVCClassification</span></code></a></p></li>
 </ul>
 </section>
 </section>

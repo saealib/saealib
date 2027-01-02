@@ -1,0 +1,67 @@
+﻿saealib.surrogate.manager.Pairwise
+==================================
+
+.. currentmodule:: saealib.surrogate.manager
+
+.. autoclass:: Pairwise
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Pairwise.__init__
+   ~Pairwise.branch
+   ~Pairwise.check_problem
+   ~Pairwise.fit
+   ~Pairwise.on_generation_end
+   ~Pairwise.predict
+   ~Pairwise.set_params
+   ~Pairwise.solve
+   ~Pairwise.take
+   ~Pairwise.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.__init__
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.branch
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.check_problem
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.fit
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.on_generation_end
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.predict
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.set_params
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.solve
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.take
+
+
+.. automethod:: saealib.surrogate.manager.Pairwise.with_transform
+
+
+

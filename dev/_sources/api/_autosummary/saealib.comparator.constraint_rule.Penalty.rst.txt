@@ -1,0 +1,63 @@
+﻿saealib.comparator.constraint\_rule.Penalty
+===========================================
+
+.. currentmodule:: saealib.comparator.constraint_rule
+
+.. autoclass:: Penalty
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Penalty.__init__
+   ~Penalty.apply
+   ~Penalty.branch
+   ~Penalty.check_problem
+   ~Penalty.rank_objectives
+   ~Penalty.set_params
+   ~Penalty.solve
+   ~Penalty.take
+   ~Penalty.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.__init__
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.apply
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.branch
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.check_problem
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.rank_objectives
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.set_params
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.solve
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.take
+
+
+.. automethod:: saealib.comparator.constraint_rule.Penalty.with_transform
+
+
+

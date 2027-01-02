@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -593,9 +631,9 @@
 <h1>Problem<a class="headerlink" href="#problem" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 1: Use</span></div><p><code class="docutils literal notranslate"><span class="pre">Problem</span></code> brings the objective function, objective directions, constraints, and SearchSpace together.
 <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> and each component use this <code class="docutils literal notranslate"><span class="pre">Problem</span></code> to refer to the same optimization target.</p>
-<p>For a vector representation, <code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code> is created from <code class="docutils literal notranslate"><span class="pre">lb</span></code>, <code class="docutils literal notranslate"><span class="pre">ub</span></code>, or <code class="docutils literal notranslate"><span class="pre">variables</span></code>.
+<p>For a vector <a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">representation</span></a>, <code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code> is created from <code class="docutils literal notranslate"><span class="pre">lb</span></code>, <code class="docutils literal notranslate"><span class="pre">ub</span></code>, or <code class="docutils literal notranslate"><span class="pre">variables</span></code>.
 For a non-vector representation, pass a <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> to <code class="docutils literal notranslate"><span class="pre">space</span></code>.
-The design of <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> and Genomes is covered in <a class="reference internal" href="search_space.html"><span class="std std-doc">SearchSpace</span></a>.</p>
+The design of <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> and <a class="reference internal" href="../../glossary.html#term-genome"><span class="xref std std-term">Genomes</span></a> is covered in <a class="reference internal" href="search_space.html"><span class="std std-doc">SearchSpace</span></a>.</p>
 <section id="problem-s-role">
 <h2>Problem’s role<a class="headerlink" href="#problem-s-role" title="Link to this heading">#</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">Problem</span></code> constructor accepts the following arguments.</p>
@@ -617,13 +655,13 @@ Passing any other value raises an exception at construction time.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">lb</span></code></strong>/<strong><code class="docutils literal notranslate"><span class="pre">ub</span></code></strong>: The lower and upper bounds for a vector design space.
 They are required when neither <code class="docutils literal notranslate"><span class="pre">variables</span></code> nor <code class="docutils literal notranslate"><span class="pre">space</span></code> supplies the representation.
 When <code class="docutils literal notranslate"><span class="pre">variables</span></code> is provided, the bounds are derived from the variables’ ranges.
-The bundled vector initializers (<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>, <code class="docutils literal notranslate"><span class="pre">RandomInitializer</span></code>, <code class="docutils literal notranslate"><span class="pre">SobolInitializer</span></code>) sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> before the first evaluation. <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> needs finite bounds only when the space’s <code class="docutils literal notranslate"><span class="pre">sample()</span></code> draws between the bounds. Give finite bounds, or use an initializer of your own that does not sample between the bounds.</p>
+The bundled vector initializers (<code class="docutils literal notranslate"><span class="pre">sl.initializer.LHS</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.initializer.Random</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.initializer.Sobol</span></code>) sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> before the first evaluation. <code class="docutils literal notranslate"><span class="pre">sl.initializer.Genome</span></code> needs finite bounds only when the space’s <code class="docutils literal notranslate"><span class="pre">sample()</span></code> draws between the bounds. Give finite bounds, or use an initializer of your own that does not sample between the bounds.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">constraints</span></code></strong>: A list of constraints (<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code> and <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>).
 How to define them is covered in <a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>.
 <code class="docutils literal notranslate"><span class="pre">Problem</span></code> evaluates constraints and decides feasibility from their definitions. It does not aggregate violations or rank solutions.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">variables</span></code></strong>: Specifies each design variable’s type as a list of <code class="docutils literal notranslate"><span class="pre">Variable</span></code>.
 This can be omitted for problems with only continuous variables, in which case every dimension is treated as <code class="docutils literal notranslate"><span class="pre">ContinuousVariable</span></code>.
-If you want to mix integer and categorical variables, including <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code> here makes <a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a> automatically assign a different operator per variable type.</p>
+If you want to mix integer and categorical variables, including <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code> here makes <a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a> automatically assign a different operator per variable type.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">space</span></code></strong>: A <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> that provides Genome representation and services such as sampling, validation, comparison, and distance calculation.
 When <code class="docutils literal notranslate"><span class="pre">space</span></code> is passed and <code class="docutils literal notranslate"><span class="pre">variables</span></code>, <code class="docutils literal notranslate"><span class="pre">lb</span></code>, and <code class="docutils literal notranslate"><span class="pre">ub</span></code> are omitted, <code class="docutils literal notranslate"><span class="pre">dim</span></code> is obtained from the SearchSpace.
 A non-vector SearchSpace may not have <code class="docutils literal notranslate"><span class="pre">lb</span></code> and <code class="docutils literal notranslate"><span class="pre">ub</span></code>.</p>
@@ -647,13 +685,13 @@ Passing one raises <code class="docutils literal notranslate"><span class="pre">
 <td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>, or <code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">comparator=...)</span></code> / <code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">comparator=...)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">handler=</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">repair=...,</span> <span class="pre">violation_aggregator=...,</span> <span class="pre">comparator=...)</span></code>; register <code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code> with <code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code> for a moving relaxation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">repair=...,</span> <span class="pre">violation_aggregator=...,</span> <span class="pre">comparator=...)</span></code>; register <code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code> with <code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code> for a moving relaxation</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cv_aggregator=</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">violation_aggregator=...)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">eps_cv=</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code> on the comparator rule passed to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>, or register <code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code> with <code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)</span></code> on the comparator rule passed to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>, or register <code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code> with <code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">eps_obj=</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">eps_obj=...</span></code> on the comparator passed to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code></p></td>
@@ -682,22 +720,22 @@ Candidate repair parts and the runtime’s final clipping and rounding are confi
 <h2>What lives on Optimizer<a class="headerlink" href="#what-lives-on-optimizer" title="Link to this heading">#</a></h2>
 <p>The optimizer owns the three choices that used to sit on <code class="docutils literal notranslate"><span class="pre">Problem</span></code>:</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">comparator=</span></code></strong>: the <a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a> that ranks solutions; its <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code> child decides tiers and values.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code></strong>: the function or <a class="reference internal" href="constraints.html"><span class="std std-doc">ViolationAggregator</span></a> that turns per-constraint violations into <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">comparator=</span></code></strong>: the <a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a> that ranks solutions; its <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code> child decides tiers and values.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code></strong>: the function or <a class="reference internal" href="constraints.html"><span class="std std-doc">sl.problem.ViolationAggregator</span></a> that turns per-constraint violations into <code class="docutils literal notranslate"><span class="pre">cv</span></code>.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">repair=</span></code></strong>: one repair part or a sequence of parts applied to each candidate before bounds clipping and rounding.</p></li>
 </ul>
-<p>All three are accepted by <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">minimize</span></code>, and <code class="docutils literal notranslate"><span class="pre">maximize</span></code>, can be saved in presets, and have runtime positions (<code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>, <code class="docutils literal notranslate"><span class="pre">repair</span></code>, or <code class="docutils literal notranslate"><span class="pre">repair[0]</span></code>, <code class="docutils literal notranslate"><span class="pre">islands[0].repair</span></code>, and so on).</p>
+<p>All three are accepted by <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">minimize</span></code>, and <code class="docutils literal notranslate"><span class="pre">maximize</span></code>, can be saved in presets, and have runtime <a class="reference internal" href="../../glossary.html#term-position"><span class="xref std std-term">positions</span></a> (<code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>, <code class="docutils literal notranslate"><span class="pre">repair</span></code>, or <code class="docutils literal notranslate"><span class="pre">repair[0]</span></code>, <code class="docutils literal notranslate"><span class="pre">islands[0].repair</span></code>, and so on).</p>
 <p><code class="docutils literal notranslate"><span class="pre">direction</span></code> is a <code class="docutils literal notranslate"><span class="pre">±1</span></code> array, unified across all of saealib, representing sign only.
-No comparator or acquisition function stores a direction of its own; see <a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>.
-Weights are a separate concept: <code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>, <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>, and the acquisition functions that take <code class="docutils literal notranslate"><span class="pre">weights</span></code> read them as the non-negative importance of each objective.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>, <code class="docutils literal notranslate"><span class="pre">weights</span></code> represents the allocation used for aggregation.
+No comparator or acquisition function stores a direction of its own; see <a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>.
+Weights are a separate concept: <code class="docutils literal notranslate"><span class="pre">sl.comparator.WeightedSum</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>, and the acquisition functions that take <code class="docutils literal notranslate"><span class="pre">weights</span></code> read them as the non-negative importance of each objective.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>, <code class="docutils literal notranslate"><span class="pre">weights</span></code> represents the allocation used for aggregation.
 To adjust the scale of objective values for a comparator, scale them inside <code class="docutils literal notranslate"><span class="pre">func</span></code>. Surrogates and acquisition functions can <a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">scale them on their own</span></a>.</p>
 </section>
 <section id="read-only-problem-views">
 <h2>Read-only problem views<a class="headerlink" href="#read-only-problem-views" title="Link to this heading">#</a></h2>
-<p>Runs expose a <code class="docutils literal notranslate"><span class="pre">ProblemView</span></code> as a component’s <code class="docutils literal notranslate"><span class="pre">problem</span></code> and as an observation’s <code class="docutils literal notranslate"><span class="pre">problem</span></code>.
+<p>Runs expose a <code class="docutils literal notranslate"><span class="pre">ProblemView</span></code> as a component’s <code class="docutils literal notranslate"><span class="pre">problem</span></code> and as an <a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">observation</span></a>’s <code class="docutils literal notranslate"><span class="pre">problem</span></code>.
 It reads attributes and ordinary methods live from the wrapped <code class="docutils literal notranslate"><span class="pre">Problem</span></code>, freezes <code class="docutils literal notranslate"><span class="pre">direction</span></code> and <code class="docutils literal notranslate"><span class="pre">n_obj</span></code>, and makes arrays read-only.
-Direct objective entry points are refused: accessing <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>, or <code class="docutils literal notranslate"><span class="pre">func</span></code> raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> naming the counted route, <code class="docutils literal notranslate"><span class="pre">self.solve(template,</span> <span class="pre">key=...,</span> <span class="pre">problem=...)</span></code> from an active component role with the default evaluator. Passing <code class="docutils literal notranslate"><span class="pre">problem=self.problem</span></code> makes the child share this problem’s evaluation count, so give the child a condition such as <code class="docutils literal notranslate"><span class="pre">max_gen</span></code> rather than its own <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>; to give the child its own <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> budget, pass <code class="docutils literal notranslate"><span class="pre">problem=self.problem.derive()</span></code>.
+Direct objective entry points are refused: accessing <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>, or <code class="docutils literal notranslate"><span class="pre">func</span></code> raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> naming the counted route, <code class="docutils literal notranslate"><span class="pre">self.solve(template,</span> <span class="pre">key=...,</span> <span class="pre">problem=...)</span></code> from an active component <a class="reference internal" href="../../glossary.html#term-role"><span class="xref std std-term">role</span></a> with the default evaluator. Passing <code class="docutils literal notranslate"><span class="pre">problem=self.problem</span></code> makes the child share this problem’s evaluation count, so give the child a condition such as <code class="docutils literal notranslate"><span class="pre">max_gen</span></code> rather than its own <code class="docutils literal notranslate"><span class="pre">max_fe</span></code>; to give the child its own <code class="docutils literal notranslate"><span class="pre">max_fe</span></code> budget, pass <code class="docutils literal notranslate"><span class="pre">problem=self.problem.derive()</span></code>.
 <code class="docutils literal notranslate"><span class="pre">constraints</span></code> is a tuple of read-only references.
 Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for <code class="docutils literal notranslate"><span class="pre">isinstance</span></code> checks, including <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> discrimination in custom aggregators and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by <code class="docutils literal notranslate"><span class="pre">branch()</span></code>. Special methods such as <code class="docutils literal notranslate"><span class="pre">__call__</span></code>, equality between two reads, and pickling are not supported.
 <code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>, <code class="docutils literal notranslate"><span class="pre">space</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, and <code class="docutils literal notranslate"><span class="pre">derive</span></code> keep their usual behavior; <code class="docutils literal notranslate"><span class="pre">source</span></code> and derived problems are ordinary <code class="docutils literal notranslate"><span class="pre">Problem</span></code> values.</p>
@@ -716,11 +754,11 @@ Evaluations that must count toward a run should go through the run’s evaluator
 The built-in <code class="docutils literal notranslate"><span class="pre">ContinuousVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code> are all thin implementations that simply project a value onto their own domain; if you need a variable type beyond these (a periodic variable, a log-scale variable, etc.), subclass <code class="docutils literal notranslate"><span class="pre">Variable</span></code> directly.</p>
 <p>The following example is a variable that wraps around at the boundary instead of clamping the value.
 It can be used for a design variable, like an angle, where you want a value exceeding the upper bound to be treated as continuing from the lower bound.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">PeriodicVariable</span><span class="p">(</span><span class="n">Variable</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">PeriodicVariable</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">Variable</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lb</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ub</span><span class="p">)</span>
@@ -748,16 +786,16 @@ For a variable type that needs a correspondence between category values and an i
 <p><code class="docutils literal notranslate"><span class="pre">PymooProblem(pymoo_problem,</span> <span class="pre">*,</span> <span class="pre">eq_tolerance=1e-4,</span> <span class="pre">**problem_kwargs)</span></code> wraps an already-constructed <a class="reference external" href="https://pymoo.org/">pymoo</a> problem instance (a built-in benchmark, or existing research code) as a <code class="docutils literal notranslate"><span class="pre">Problem</span></code>, forwarding <code class="docutils literal notranslate"><span class="pre">problem_kwargs</span></code> such as <code class="docutils literal notranslate"><span class="pre">source</span></code> and <code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code> to <code class="docutils literal notranslate"><span class="pre">Problem.__init__</span></code>.
 Its <code class="docutils literal notranslate"><span class="pre">eq_tolerance</span></code> default is the equality tolerance <code class="docutils literal notranslate"><span class="pre">1e-4</span></code>.
 <code class="docutils literal notranslate"><span class="pre">direction</span></code> is always all <code class="docutils literal notranslate"><span class="pre">-1</span></code>, since pymoo problems are unconditionally minimization; pymoo’s inequality constraints (<code class="docutils literal notranslate"><span class="pre">G</span></code>) map to <code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code> and equality constraints (<code class="docutils literal notranslate"><span class="pre">H</span></code>) to <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>, both verbatim (no sign flip).</p>
-<p>pymoo problems batch-evaluate (<code class="docutils literal notranslate"><span class="pre">_evaluate(X,</span> <span class="pre">out)</span></code>), and <code class="docutils literal notranslate"><span class="pre">PymooProblem.evaluate_batch</span></code> exploits this directly by calling the wrapped problem’s own <code class="docutils literal notranslate"><span class="pre">evaluate(X,</span> <span class="pre">return_as_dictionary=True)</span></code> once for the whole batch; <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code> uses this automatically whenever it’s available.
-For callers that evaluate row-by-row instead (calling <code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code> directly rather than going through <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>), a one-slot cache keyed on <code class="docutils literal notranslate"><span class="pre">x</span></code> still keeps this to exactly one pymoo call per candidate — <code class="docutils literal notranslate"><span class="pre">evaluate_constraints()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> are called back-to-back for the same <code class="docutils literal notranslate"><span class="pre">x</span></code>, and would otherwise cost one pymoo call per constraint plus one for the objective.</p>
+<p>pymoo problems batch-evaluate (<code class="docutils literal notranslate"><span class="pre">_evaluate(X,</span> <span class="pre">out)</span></code>), and <code class="docutils literal notranslate"><span class="pre">PymooProblem.evaluate_batch</span></code> exploits this directly by calling the wrapped problem’s own <code class="docutils literal notranslate"><span class="pre">evaluate(X,</span> <span class="pre">return_as_dictionary=True)</span></code> once for the whole batch; <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Serial</span></code> uses this automatically whenever it’s available.
+For callers that evaluate row-by-row instead (calling <code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code> directly rather than going through <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Serial</span></code>), a one-slot cache keyed on <code class="docutils literal notranslate"><span class="pre">x</span></code> still keeps this to exactly one pymoo call per candidate — <code class="docutils literal notranslate"><span class="pre">evaluate_constraints()</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> are called back-to-back for the same <code class="docutils literal notranslate"><span class="pre">x</span></code>, and would otherwise cost one pymoo call per constraint plus one for the objective.</p>
 <p>See <a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">Installation</span></a> for the <code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extra.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: Swaps out how solutions are compared, via the <code class="docutils literal notranslate"><span class="pre">comparator</span></code> argument of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code></p></li>
-<li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">Constraints and violation aggregation</span></a>: Feasibility, <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>, <code class="docutils literal notranslate"><span class="pre">Repair</span></code>, and constraint rules</p></li>
-<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>: Operators applied per variable type as defined in <code class="docutils literal notranslate"><span class="pre">variables</span></code></p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: Swaps out how solutions are compared, via the <code class="docutils literal notranslate"><span class="pre">comparator</span></code> argument of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code></p></li>
+<li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">Constraints and violation aggregation</span></a>: Feasibility, <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code>, and constraint rules</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>: Operators applied per variable type as defined in <code class="docutils literal notranslate"><span class="pre">variables</span></code></p></li>
 <li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">Constrained Optimization</span></a>: Defining constraints and configuring repair or violation aggregation</p></li>
 </ul>
 </section>

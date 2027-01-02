@@ -1,0 +1,35 @@
+﻿saealib.core.CloneService
+=========================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: CloneService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~CloneService.__init__
+   ~CloneService.clone
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.CloneService.__init__
+
+
+.. automethod:: saealib.core.CloneService.clone
+
+
+

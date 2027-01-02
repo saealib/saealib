@@ -1,0 +1,59 @@
+﻿saealib.repair.BoundReinit
+==========================
+
+.. currentmodule:: saealib.repair
+
+.. autoclass:: BoundReinit
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~BoundReinit.__init__
+   ~BoundReinit.branch
+   ~BoundReinit.check_problem
+   ~BoundReinit.repair
+   ~BoundReinit.set_params
+   ~BoundReinit.solve
+   ~BoundReinit.take
+   ~BoundReinit.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.repair.BoundReinit.__init__
+
+
+.. automethod:: saealib.repair.BoundReinit.branch
+
+
+.. automethod:: saealib.repair.BoundReinit.check_problem
+
+
+.. automethod:: saealib.repair.BoundReinit.repair
+
+
+.. automethod:: saealib.repair.BoundReinit.set_params
+
+
+.. automethod:: saealib.repair.BoundReinit.solve
+
+
+.. automethod:: saealib.repair.BoundReinit.take
+
+
+.. automethod:: saealib.repair.BoundReinit.with_transform
+
+
+

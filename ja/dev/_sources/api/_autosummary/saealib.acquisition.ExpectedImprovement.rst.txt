@@ -1,0 +1,71 @@
+﻿saealib.acquisition.ExpectedImprovement
+=======================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: ExpectedImprovement
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ExpectedImprovement.__init__
+   ~ExpectedImprovement.branch
+   ~ExpectedImprovement.check_problem
+   ~ExpectedImprovement.compute_reference
+   ~ExpectedImprovement.evaluate
+   ~ExpectedImprovement.prepare
+   ~ExpectedImprovement.score
+   ~ExpectedImprovement.set_params
+   ~ExpectedImprovement.solve
+   ~ExpectedImprovement.take
+   ~ExpectedImprovement.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.__init__
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.branch
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.check_problem
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.compute_reference
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.evaluate
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.prepare
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.score
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.set_params
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.solve
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.take
+
+
+.. automethod:: saealib.acquisition.ExpectedImprovement.with_transform
+
+
+

@@ -1,0 +1,39 @@
+﻿saealib.core.EquivalenceService
+===============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: EquivalenceService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EquivalenceService.__init__
+   ~EquivalenceService.find_duplicates
+   ~EquivalenceService.find_matches
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.EquivalenceService.__init__
+
+
+.. automethod:: saealib.core.EquivalenceService.find_duplicates
+
+
+.. automethod:: saealib.core.EquivalenceService.find_matches
+
+
+

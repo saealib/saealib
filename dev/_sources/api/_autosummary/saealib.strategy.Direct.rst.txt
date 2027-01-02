@@ -1,0 +1,63 @@
+﻿saealib.strategy.Direct
+=======================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: Direct
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Direct.__init__
+   ~Direct.apply_results
+   ~Direct.branch
+   ~Direct.check_problem
+   ~Direct.propose
+   ~Direct.set_params
+   ~Direct.solve
+   ~Direct.take
+   ~Direct.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.Direct.__init__
+
+
+.. automethod:: saealib.strategy.Direct.apply_results
+
+
+.. automethod:: saealib.strategy.Direct.branch
+
+
+.. automethod:: saealib.strategy.Direct.check_problem
+
+
+.. automethod:: saealib.strategy.Direct.propose
+
+
+.. automethod:: saealib.strategy.Direct.set_params
+
+
+.. automethod:: saealib.strategy.Direct.solve
+
+
+.. automethod:: saealib.strategy.Direct.take
+
+
+.. automethod:: saealib.strategy.Direct.with_transform
+
+
+

@@ -1,0 +1,35 @@
+﻿saealib.transform.BoundsScaling
+===============================
+
+.. currentmodule:: saealib.transform
+
+.. autoclass:: BoundsScaling
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~BoundsScaling.__init__
+   ~BoundsScaling.fit
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.transform.BoundsScaling.__init__
+
+
+.. automethod:: saealib.transform.BoundsScaling.fit
+
+
+

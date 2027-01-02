@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>MaxUnc (Uncertainty Sampling) &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>MaxUnc (Uncertainty Sampling) &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -630,18 +630,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -807,6 +831,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -1003,7 +1041,7 @@ Because it does not use the predictive mean, it can be understood intuitively as
 <p>As background for this construction, Büche, Schraudolph &amp; Koumoutsakos (2005), in a survey paper on GP-based surrogate models, proposed a merit function <span class="math notranslate nohighlight">\(f_{\mathrm{M}}(x) = \hat{t}(x) - \alpha \sigma_t(x)\)</span> — a linear combination of the predictive mean and predictive standard deviation — and stated that larger <span class="math notranslate nohighlight">\(\alpha\)</span> leans more toward exploration <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id21" title="Dirk Büche, Nicol N. Schraudolph, and Petros Koumoutsakos. Accelerating evolutionary algorithms with gaussian process fitness function models. IEEE Transactions on Systems, Man, and Cybernetics—Part C, 35(2):183–194, 2005. doi:10.1109/TSMCC.2004.841917.">37</a>]</span>.
 The criterion MaxUnc computes, <span class="math notranslate nohighlight">\(\sigma(x)\)</span> alone, corresponds to the limit of this merit function as <span class="math notranslate nohighlight">\(\alpha \to \infty\)</span> — that is, the case where the predictive-mean contribution is eliminated entirely.</p>
 <p>MaxUnc is not a criterion that directly targets improving the objective function.
-As an exploration-only component that pairs with exploitation-leaning criteria like EI or UCB, it is suited to uses such as raising the surrogate model’s accuracy uniformly across the whole domain, or being combined with other criteria (see also the comparison with <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code> in the acquisition function list).
+As an exploration-only component that pairs with exploitation-leaning criteria like EI or UCB, it is suited to uses such as raising the surrogate model’s accuracy uniformly across the whole domain, or being combined with other criteria (see also the comparison with <code class="docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code> in the acquisition function list).
 While the evaluation budget is small, it prioritizes filling in the model’s unknown regions over converging on the best solution, so used alone, its final objective value may improve less than with EI or LCB.</p>
 </section>
 <section id="pseudocode">
@@ -1027,7 +1065,7 @@ While the evaluation budget is small, it prioritizes filling in the model’s un
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;Initializer&lt;br/&gt;Sample initial population&lt;br/&gt;via LHS etc. → true evaluation&lt;br/&gt;(L1)&quot;] --&gt; ASK
-    subgraph GEN[&quot;One generation (IndividualBasedStrategy.step)&quot;]
+    subgraph GEN[&quot;One generation (sl.strategy.IndividualBased.step)&quot;]
         direction TB
         ASK[&quot;GA.ask()&lt;br/&gt;Generate candidates&quot;] --&gt; SCORE[&quot;SurrogateManager&lt;br/&gt;Fit GP (L2)&lt;br/&gt;→ Score with σ (L3)&quot;]
         SCORE --&gt; SORT[&quot;Select top&lt;br/&gt;evaluation_ratio fraction by σ&lt;br/&gt;(approximates argmax σ)&quot;]
@@ -1049,66 +1087,54 @@ While the evaluation budget is small, it prioritizes filling in the model’s un
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Search algorithm</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code> (the specific combination of crossover, mutation, and selection is not part of MaxUnc’s definition)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> (the specific combination of crossover, mutation, and selection is not part of MaxUnc’s definition)</p></td>
 <td><p>L3</p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code> (GP regression; requires the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code> (GP regression; requires the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra)</p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-even"><td><p>Acquisition function</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code> (scores using only the predictive standard deviation; does not reference the predictive mean)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code> (scores using only the predictive standard deviation; does not reference the predictive mean)</p></td>
 <td><p>L3</p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate management</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code> (fits the GP over the entire archive)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code> (fits the GP over the entire archive)</p></td>
 <td><p>L2-3</p></td>
 </tr>
 <tr class="row-even"><td><p>Evaluation strategy</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> (truly evaluates only the individuals with the top σ scores)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code> (truly evaluates only the individuals with the top σ scores)</p></td>
 <td><p>L3-4</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
-    <span class="n">MaxUncertainty</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">())</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">())</span>
+<span class="n">strategy</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
     <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
-    <span class="n">acquisition</span><span class="o">=</span><span class="n">MaxUncertainty</span><span class="p">(),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MaxUncertainty</span><span class="p">(),</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1120,29 +1146,29 @@ This is a natural consequence of MaxUnc being a criterion aimed at reducing mode
 </section>
 <section id="differences-from-the-source">
 <h2>Differences from the source<a class="headerlink" href="#differences-from-the-source" title="Link to this heading">#</a></h2>
-<p>Because MaxUnc selects its candidate from the pool generated by <code class="docutils literal notranslate"><span class="pre">GA</span></code>, saealib approximates <code class="docutils literal notranslate"><span class="pre">argmax</span> <span class="pre">σ</span></code>.
-<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy.evaluation_ratio</span></code> also allows the top candidates to receive true evaluations together.
+<p>Because MaxUnc selects its candidate from the pool generated by <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>, saealib approximates <code class="docutils literal notranslate"><span class="pre">argmax</span> <span class="pre">σ</span></code>.
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased.evaluation_ratio</span></code> also allows the top candidates to receive true evaluations together.
 The crossover, mutation, parent-selection, and environmental-selection combination in the example is an saealib configuration choice, not part of the MaxUnc definition.</p>
 </section>
 <section id="parameters-and-variants">
 <h2>Parameters and variants<a class="headerlink" href="#parameters-and-variants" title="Link to this heading">#</a></h2>
-<p><strong>weights (aggregating uncertainty across multiple objectives)</strong>: Adjusted via <code class="docutils literal notranslate"><span class="pre">MaxUncertainty(weights=...)</span></code>.
+<p><strong>weights (aggregating uncertainty across multiple objectives)</strong>: Adjusted via <code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty(weights=...)</span></code>.
 In multi-objective problems, a predictive standard deviation <span class="math notranslate nohighlight">\(\sigma_1(x), \ldots, \sigma_m(x)\)</span> is obtained for each objective, and these need to be aggregated into a single score.
 The default <code class="docutils literal notranslate"><span class="pre">weights=None</span></code> uses the simple average across objectives (<code class="docutils literal notranslate"><span class="pre">std.mean(axis=1)</span></code>); passing one non-negative weight per objective uses a weighted sum with those weights.</p>
-<p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code> has no parameter analogous to EI’s <span class="math notranslate nohighlight">\(\xi\)</span> or LCB’s <span class="math notranslate nohighlight">\(\kappa\)</span> for adjusting the exploration–exploitation trade-off.
+<p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code> has no parameter analogous to EI’s <span class="math notranslate nohighlight">\(\xi\)</span> or LCB’s <span class="math notranslate nohighlight">\(\kappa\)</span> for adjusting the exploration–exploitation trade-off.
 By design, since it uses <span class="math notranslate nohighlight">\(\sigma(x)\)</span> alone as its criterion, it has no weight on the exploitation side.
-To continuously adjust the exploration–exploitation weight, use <a class="reference internal" href="gp_ucb.html"><span class="std std-doc">GP-UCB</span></a>’s <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound(kappa=...)</span></code> and move toward larger <code class="docutils literal notranslate"><span class="pre">kappa</span></code>.</p>
+To continuously adjust the exploration–exploitation weight, use <a class="reference internal" href="gp_ucb.html"><span class="std std-doc">GP-UCB</span></a>’s <code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound(kappa=...)</span></code> and move toward larger <code class="docutils literal notranslate"><span class="pre">kappa</span></code>.</p>
 </section>
 <section id="related">
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">References</span></a>: Full bibliographic details for the source</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: List of acquisition functions including <code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>: List of surrogate models including <code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code>, and an explanation of the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra</p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: List of strategies including <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>’s <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code></p></li>
-<li><p><a class="reference internal" href="ego.html"><span class="std std-doc">EGO</span></a>: A method using the same GP surrogate model + <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> configuration, replacing the acquisition function with the exploitation-leaning Expected Improvement (EI)</p></li>
-<li><p><a class="reference internal" href="gp_ucb.html"><span class="std std-doc">GP-UCB</span></a>: A method using the <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code> acquisition function, which has the same <span class="math notranslate nohighlight">\(\mu - \kappa\sigma\)</span> structure as Büche et al.’s merit function</p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>: List of acquisition functions including <code class="docutils literal notranslate"><span class="pre">sl.acquisition.MaxUncertainty</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>: List of surrogate models including <code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>, and an explanation of the <code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extra</p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>: List of strategies including <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>’s <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code></p></li>
+<li><p><a class="reference internal" href="ego.html"><span class="std std-doc">EGO</span></a>: A method using the same GP surrogate model + <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code> configuration, replacing the acquisition function with the exploitation-leaning Expected Improvement (EI)</p></li>
+<li><p><a class="reference internal" href="gp_ucb.html"><span class="std std-doc">GP-UCB</span></a>: A method using the <code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code> acquisition function, which has the same <span class="math notranslate nohighlight">\(\mu - \kappa\sigma\)</span> structure as Büche et al.’s merit function</p></li>
 </ul>
 </section>
 </section>

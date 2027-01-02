@@ -1,0 +1,219 @@
+﻿saealib.Severity
+================
+
+.. currentmodule:: saealib
+
+.. autoclass:: Severity
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Severity.encode
+   ~Severity.replace
+   ~Severity.split
+   ~Severity.rsplit
+   ~Severity.join
+   ~Severity.capitalize
+   ~Severity.casefold
+   ~Severity.title
+   ~Severity.center
+   ~Severity.count
+   ~Severity.expandtabs
+   ~Severity.find
+   ~Severity.partition
+   ~Severity.index
+   ~Severity.ljust
+   ~Severity.lower
+   ~Severity.lstrip
+   ~Severity.rfind
+   ~Severity.rindex
+   ~Severity.rjust
+   ~Severity.rstrip
+   ~Severity.rpartition
+   ~Severity.splitlines
+   ~Severity.strip
+   ~Severity.swapcase
+   ~Severity.translate
+   ~Severity.upper
+   ~Severity.startswith
+   ~Severity.endswith
+   ~Severity.removeprefix
+   ~Severity.removesuffix
+   ~Severity.isascii
+   ~Severity.islower
+   ~Severity.isupper
+   ~Severity.istitle
+   ~Severity.isspace
+   ~Severity.isdecimal
+   ~Severity.isdigit
+   ~Severity.isnumeric
+   ~Severity.isalpha
+   ~Severity.isalnum
+   ~Severity.isidentifier
+   ~Severity.isprintable
+   ~Severity.zfill
+   ~Severity.format
+   ~Severity.format_map
+   ~Severity.maketrans
+   ~Severity.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.Severity.encode
+
+
+.. automethod:: saealib.Severity.replace
+
+
+.. automethod:: saealib.Severity.split
+
+
+.. automethod:: saealib.Severity.rsplit
+
+
+.. automethod:: saealib.Severity.join
+
+
+.. automethod:: saealib.Severity.capitalize
+
+
+.. automethod:: saealib.Severity.casefold
+
+
+.. automethod:: saealib.Severity.title
+
+
+.. automethod:: saealib.Severity.center
+
+
+.. automethod:: saealib.Severity.count
+
+
+.. automethod:: saealib.Severity.expandtabs
+
+
+.. automethod:: saealib.Severity.find
+
+
+.. automethod:: saealib.Severity.partition
+
+
+.. automethod:: saealib.Severity.index
+
+
+.. automethod:: saealib.Severity.ljust
+
+
+.. automethod:: saealib.Severity.lower
+
+
+.. automethod:: saealib.Severity.lstrip
+
+
+.. automethod:: saealib.Severity.rfind
+
+
+.. automethod:: saealib.Severity.rindex
+
+
+.. automethod:: saealib.Severity.rjust
+
+
+.. automethod:: saealib.Severity.rstrip
+
+
+.. automethod:: saealib.Severity.rpartition
+
+
+.. automethod:: saealib.Severity.splitlines
+
+
+.. automethod:: saealib.Severity.strip
+
+
+.. automethod:: saealib.Severity.swapcase
+
+
+.. automethod:: saealib.Severity.translate
+
+
+.. automethod:: saealib.Severity.upper
+
+
+.. automethod:: saealib.Severity.startswith
+
+
+.. automethod:: saealib.Severity.endswith
+
+
+.. automethod:: saealib.Severity.removeprefix
+
+
+.. automethod:: saealib.Severity.removesuffix
+
+
+.. automethod:: saealib.Severity.isascii
+
+
+.. automethod:: saealib.Severity.islower
+
+
+.. automethod:: saealib.Severity.isupper
+
+
+.. automethod:: saealib.Severity.istitle
+
+
+.. automethod:: saealib.Severity.isspace
+
+
+.. automethod:: saealib.Severity.isdecimal
+
+
+.. automethod:: saealib.Severity.isdigit
+
+
+.. automethod:: saealib.Severity.isnumeric
+
+
+.. automethod:: saealib.Severity.isalpha
+
+
+.. automethod:: saealib.Severity.isalnum
+
+
+.. automethod:: saealib.Severity.isidentifier
+
+
+.. automethod:: saealib.Severity.isprintable
+
+
+.. automethod:: saealib.Severity.zfill
+
+
+.. automethod:: saealib.Severity.format
+
+
+.. automethod:: saealib.Severity.format_map
+
+
+.. automethod:: saealib.Severity.maketrans
+
+
+.. automethod:: saealib.Severity.__init__
+
+
+

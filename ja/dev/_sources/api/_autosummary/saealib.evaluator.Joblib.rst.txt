@@ -1,0 +1,75 @@
+﻿saealib.evaluator.Joblib
+========================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: Joblib
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Joblib.__init__
+   ~Joblib.acknowledge
+   ~Joblib.can_reattach
+   ~Joblib.cancel
+   ~Joblib.collect
+   ~Joblib.detach
+   ~Joblib.evaluate_batch
+   ~Joblib.evaluate_request
+   ~Joblib.has_partial_lifecycle_override
+   ~Joblib.reattach
+   ~Joblib.submit
+   ~Joblib.supports_batch_rollback
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.Joblib.__init__
+
+
+.. automethod:: saealib.evaluator.Joblib.acknowledge
+
+
+.. automethod:: saealib.evaluator.Joblib.can_reattach
+
+
+.. automethod:: saealib.evaluator.Joblib.cancel
+
+
+.. automethod:: saealib.evaluator.Joblib.collect
+
+
+.. automethod:: saealib.evaluator.Joblib.detach
+
+
+.. automethod:: saealib.evaluator.Joblib.evaluate_batch
+
+
+.. automethod:: saealib.evaluator.Joblib.evaluate_request
+
+
+.. automethod:: saealib.evaluator.Joblib.has_partial_lifecycle_override
+
+
+.. automethod:: saealib.evaluator.Joblib.reattach
+
+
+.. automethod:: saealib.evaluator.Joblib.submit
+
+
+.. automethod:: saealib.evaluator.Joblib.supports_batch_rollback
+
+
+

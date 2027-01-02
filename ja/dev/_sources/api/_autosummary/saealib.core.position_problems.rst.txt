@@ -1,0 +1,6 @@
+﻿saealib.core.position\_problems
+===============================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: position_problems

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Choose and swap built-in components &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Choose and swap built-in components &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -570,7 +608,7 @@
 <section id="choose-by-responsibility">
 <h2>Choose by responsibility<a class="headerlink" href="#choose-by-responsibility" title="Link to this heading">#</a></h2>
 <p>Components are swap points for choosing another implementation of the same operation.
-<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code> and <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> are independent swap points; neither contains the other.</p>
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code> and <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code> are independent swap points; neither contains the other.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>What to change</p></th>
@@ -580,7 +618,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Search method that generates candidates</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/search_algorithms/algorithm.html"><span class="std std-doc">Algorithm concept</span></a>, <a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithm reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Crossover, mutation, and selection</p></td>
@@ -588,31 +626,31 @@
 <td><p><a class="reference internal" href="../concepts/search_algorithms/crossover.html"><span class="std std-doc">Crossover concept</span></a>, <a class="reference internal" href="../concepts/search_algorithms/mutation.html"><span class="std std-doc">Mutation concept</span></a>, <a class="reference internal" href="../api/operators.html"><span class="std std-doc">Operator reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Prediction model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate concept</span></a>, <a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Surrogate reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Training data and prediction process</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager concept</span></a>, <a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Rule that converts predictions into candidate scores</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction concept</span></a>, <a class="reference internal" href="../api/acquisition.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Fraction or order of surrogate candidates sent for true evaluation</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">Strategy concept</span></a>, <a class="reference internal" href="../api/strategies.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Initial candidates of step 0</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer concept</span></a>, <a class="reference internal" href="../api/initialization.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Solution ranking</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/problem_and_ranking/comparators.html"><span class="std std-doc">Comparator concept</span></a>, <a class="reference internal" href="../api/comparators.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Evaluation backend</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator</span></code></p></td>
 <td><p><a class="reference internal" href="../concepts/execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator concept</span></a>, <a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 </tbody>
@@ -623,15 +661,15 @@
 <h2>Swap through the high-level API<a class="headerlink" href="#swap-through-the-high-level-api" title="Link to this heading">#</a></h2>
 <p>The high-level API accepts strings or instances for <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>, <code class="docutils literal notranslate"><span class="pre">surrogate</span></code>, and <code class="docutils literal notranslate"><span class="pre">strategy</span></code>.
 The available strings are <code class="docutils literal notranslate"><span class="pre">&quot;GA&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;PSO&quot;</span></code> for algorithms, <code class="docutils literal notranslate"><span class="pre">&quot;rbf&quot;</span></code> for Surrogate, and <code class="docutils literal notranslate"><span class="pre">&quot;ib&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;gb&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&quot;ps&quot;</span></code> for Strategy.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
@@ -650,17 +688,16 @@ Use <code class="docutils literal notranslate"><span class="pre">Optimizer</span
 <section id="configure-independent-swap-points-with-optimizer">
 <h2>Configure independent swap points with Optimizer<a class="headerlink" href="#configure-independent-swap-points-with-optimizer" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> takes components as constructor arguments.
-For example, <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code> and <code class="docutils literal notranslate"><span class="pre">acquisition=</span></code> are separate arguments; <code class="docutils literal notranslate"><span class="pre">surrogate</span></code> accepts a <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> or a <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>.</p>
+For example, <code class="docutils literal notranslate"><span class="pre">surrogate=</span></code> and <code class="docutils literal notranslate"><span class="pre">acquisition=</span></code> are separate arguments; <code class="docutils literal notranslate"><span class="pre">surrogate</span></code> accepts a <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code> or a <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">GlobalSurrogateManager</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -668,13 +705,13 @@ For example, <code class="docutils literal notranslate"><span class="pre">surrog
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
+<span class="n">manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()))</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">surrogate</span><span class="o">=</span><span class="n">manager</span><span class="p">,</span>
-    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
 <span class="p">)</span>
 </pre></div>
 </div>

@@ -1,0 +1,31 @@
+﻿saealib.strategy.Progress
+=========================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: Progress
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Progress.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.Progress.__init__
+
+
+

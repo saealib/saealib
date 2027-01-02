@@ -1,0 +1,63 @@
+﻿saealib.strategy.OptimizationStrategy
+=====================================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: OptimizationStrategy
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~OptimizationStrategy.__init__
+   ~OptimizationStrategy.apply_results
+   ~OptimizationStrategy.branch
+   ~OptimizationStrategy.check_problem
+   ~OptimizationStrategy.propose
+   ~OptimizationStrategy.set_params
+   ~OptimizationStrategy.solve
+   ~OptimizationStrategy.take
+   ~OptimizationStrategy.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.__init__
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.apply_results
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.branch
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.check_problem
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.propose
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.set_params
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.solve
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.take
+
+
+.. automethod:: saealib.strategy.OptimizationStrategy.with_transform
+
+
+

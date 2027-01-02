@@ -1,0 +1,71 @@
+﻿saealib.acquisition.CORSDistance
+================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: CORSDistance
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~CORSDistance.__init__
+   ~CORSDistance.branch
+   ~CORSDistance.check_problem
+   ~CORSDistance.compute_reference
+   ~CORSDistance.evaluate
+   ~CORSDistance.prepare
+   ~CORSDistance.score
+   ~CORSDistance.set_params
+   ~CORSDistance.solve
+   ~CORSDistance.take
+   ~CORSDistance.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.CORSDistance.__init__
+
+
+.. automethod:: saealib.acquisition.CORSDistance.branch
+
+
+.. automethod:: saealib.acquisition.CORSDistance.check_problem
+
+
+.. automethod:: saealib.acquisition.CORSDistance.compute_reference
+
+
+.. automethod:: saealib.acquisition.CORSDistance.evaluate
+
+
+.. automethod:: saealib.acquisition.CORSDistance.prepare
+
+
+.. automethod:: saealib.acquisition.CORSDistance.score
+
+
+.. automethod:: saealib.acquisition.CORSDistance.set_params
+
+
+.. automethod:: saealib.acquisition.CORSDistance.solve
+
+
+.. automethod:: saealib.acquisition.CORSDistance.take
+
+
+.. automethod:: saealib.acquisition.CORSDistance.with_transform
+
+
+

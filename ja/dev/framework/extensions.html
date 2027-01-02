@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フレームワークを拡張する &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>フレームワークを拡張する &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -549,7 +587,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>フレームワークを拡張する<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>実行は、ランタイムを変更するのではなく、コンポーネントのロール、コントローラー、遷移を実装することで拡張します。
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>実行は、ランタイムを変更するのではなく、コンポーネントの<a class="reference internal" href="../glossary.html#term-role"><span class="xref std std-term">ロール</span></a>、コントローラー、遷移を実装することで拡張します。
 このページでは拡張対象と、それぞれに必要な確認をまとめます。</p>
 <section id="id2">
 <h2>拡張対象<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -563,42 +601,42 @@
 <tbody>
 <tr class="row-even"><td><p>探索アルゴリズム</p></td>
 <td><p>候補を生成し、作業中のPopulationを更新する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>最適化戦略</p></td>
-<td><p>候補、評価計画、フィードバック処理を提案する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
+<td><p>候補、評価計画、<a class="reference internal" href="../glossary.html#term-feedback"><span class="xref std std-term">フィードバック</span></a>処理を<a class="reference internal" href="../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>する</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>初期化器</p></td>
 <td><p>ステップ0の候補行を作る</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Initializer.initial_candidates()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer.initial_candidates()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>サロゲート / マネージャー / 獲得関数</p></td>
 <td><p>予測とスコア計算を行う</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>演算子</p></td>
 <td><p>交叉、変異、選択、修復、重複除去</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Crossover</span></code>、<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>、<code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>評価器</p></td>
 <td><p>候補バッチを評価する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator.evaluate_batch()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>比較器</p></td>
 <td><p>Populationを順位付けし、2点を比較する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>コントローラー</p></td>
 <td><p>コミットステップごとにパラメータやコンポーネントの変更を決める</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller.decide()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>遷移</p></td>
-<td><p>置換のコミットポイントで処理を実行し、列を準備する</p></td>
+<td><p>置換の<a class="reference internal" href="../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>で処理を実行し、列を準備する</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Transition.apply()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>SearchSpace</p></td>
-<td><p>genome表現とサービスを提供する</p></td>
+<td><p>genome<a class="reference internal" href="../glossary.html#term-representation"><span class="xref std std-term">表現</span></a>とサービスを提供する</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code></p></td>
 </tr>
 </tbody>
@@ -612,15 +650,15 @@
 <p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承し、設定を通常の属性に保持します。
 <code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>は結び付けられた実行が供給し、代入や宣言はできません。
 実行中に変更できる設定は<code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters(...)</span></code>で宣言します。複数の値をまとめて更新するメソッドは<code class="docutils literal notranslate"><span class="pre">&#64;updates(...)</span></code>で宣言します。
-<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>は新しい<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.apply_results()</span></code>または<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>は渡された集団と配列を変更せずに次の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返します。
-公開済みコレクションへの参照をステップをまたいで保持せず、ロールメソッドに渡された作業用コレクションを使います。</p>
+<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code>は新しい<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.apply_results()</span></code>または<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code>は渡された集団と配列を変更せずに次の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返します。
+<a class="reference internal" href="../glossary.html#term-publication"><span class="xref std std-term">公開</span></a>済み<a class="reference internal" href="../glossary.html#term-collection"><span class="xref std std-term">コレクション</span></a>への参照をステップをまたいで保持せず、ロールメソッドに渡された作業用コレクションを使います。</p>
 </section>
 <section id="id4">
 <h2>コントローラーと遷移<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code>はコミット済みステップごとに1回実行され、<code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code>や<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition)</span></code>のようなコマンドを返します。
-位置には<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>が示す<code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>のようなパスを使います。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Transition.apply(tctx)</span></code>は<code class="docutils literal notranslate"><span class="pre">tctx.population</span></code>、<code class="docutils literal notranslate"><span class="pre">tctx.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">tctx.pareto_archive</span></code>に対して<code class="docutils literal notranslate"><span class="pre">add_columns()</span></code> / <code class="docutils literal notranslate"><span class="pre">drop_columns()</span></code>で列の追加や削除を準備でき、<code class="docutils literal notranslate"><span class="pre">EvaluateRequest(candidate_ids)</span></code>をyieldしてコミットポイントでPopulationの行を真に評価させられます。
-ランタイムはジェネレーターに<code class="docutils literal notranslate"><span class="pre">EvaluationOutcome</span></code>を返します。
+<p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide(state)</span></code>はコミット済みステップごとに1回実行され、<code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code>や<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition)</span></code>のようなコマンドを返します。
+<a class="reference internal" href="../glossary.html#term-position"><span class="xref std std-term">位置</span></a>には<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>が示す<code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>のようなパスを使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">Transition.apply(tctx)</span></code>は<code class="docutils literal notranslate"><span class="pre">tctx.population</span></code>、<code class="docutils literal notranslate"><span class="pre">tctx.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">tctx.pareto_archive</span></code>に対して<code class="docutils literal notranslate"><span class="pre">add_columns()</span></code> / <code class="docutils literal notranslate"><span class="pre">drop_columns()</span></code>で列の追加や削除を準備でき、<code class="docutils literal notranslate"><span class="pre">EvaluateRows(candidate_ids)</span></code>をyieldしてコミットポイントでPopulationの行を真に評価させられます。
+ランタイムはジェネレーターに<code class="docutils literal notranslate"><span class="pre">EvaluatedRows</span></code>を返します。
 単純な関数には<code class="docutils literal notranslate"><span class="pre">Transition.from_function(fn)</span></code>、複数の遷移の合成には<code class="docutils literal notranslate"><span class="pre">Chain(*parts)</span></code>または<code class="docutils literal notranslate"><span class="pre">chain(*parts)</span></code>を使います。</p>
 </section>
 <section id="id5">

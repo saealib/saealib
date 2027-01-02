@@ -1,0 +1,47 @@
+﻿saealib.core.FingerprintService
+===============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: FingerprintService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FingerprintService.__init__
+   ~FingerprintService.add_to_index
+   ~FingerprintService.create_index
+   ~FingerprintService.find_matches
+   ~FingerprintService.fingerprint
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.FingerprintService.__init__
+
+
+.. automethod:: saealib.core.FingerprintService.add_to_index
+
+
+.. automethod:: saealib.core.FingerprintService.create_index
+
+
+.. automethod:: saealib.core.FingerprintService.find_matches
+
+
+.. automethod:: saealib.core.FingerprintService.fingerprint
+
+
+

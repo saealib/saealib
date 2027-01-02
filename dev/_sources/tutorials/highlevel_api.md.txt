@@ -22,15 +22,15 @@ The high-level API accepts `dim`, `lb`, and `ub` together with the objective fun
 The objective function receives an array of design variables and returns a scalar or an array with one value per objective.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-result = minimize(
+result = sl.minimize(
     objective,
     dim=3,
     lb=[-5.0, -5.0, -5.0],
@@ -68,13 +68,13 @@ To choose built-in Algorithm, Surrogate, and Strategy components, pass strings o
 The [Swap built-in components](component_swap.md) page covers the selection and swapping procedure.
 
 `minimize` and `maximize` also accept `comparator=`, `repair=`, and `violation_aggregator=` and pass them to the optimizer.
-`comparator` chooses the ranking component (whose constraint rule decides search-side `eps_cv`), `repair` takes one `Repair` or a sequence applied before bounds clipping and rounding, and `violation_aggregator` takes a function `f(violations, x, g)` or a `ViolationAggregator` that derives one `cv` per row.
+`comparator` chooses the ranking component (whose constraint rule decides search-side `eps_cv`), `repair` takes one `sl.repair.Repair` or a sequence applied before bounds clipping and rounding, and `violation_aggregator` takes a function `f(violations, x, g)` or a `sl.problem.ViolationAggregator` that derives one `cv` per row.
 All three can also be stored in a preset; passing one explicitly together with a preset that supplies the same part is an error.
 See [Constrained Optimization](constraints.md) for the aggregation and repair contracts.
 
 The `strategy` argument has two valid modes.
-When you explicitly provide a strategy, whether as the string shorthand `"ib"`, `"gb"`, or `"ps"`, or as a strategy instance, the bundled preset's `evaluation_planner` and `feedback_builder` are not applied; the strategy's own default policies are used.
-When you omit `strategy`, the bundled preset supplies the standard configuration, including `RatioEvaluation` and `ComparatorWorstFallback(MixedFeedback)`.
+When you explicitly provide a strategy, whether as the string shorthand `"ib"`, `"gb"`, or `"ps"`, or as a strategy instance, the bundled preset's `evaluation_planner` and `feedback` are not applied; the strategy's own default policies are used.
+When you omit `strategy`, the bundled preset supplies the standard configuration, including `sl.evaluation_planner.Ratio` and `sl.feedback.ComparatorWorstFallback(sl.feedback.Mixed)`.
 Both behaviors are correct, and the choice is yours based on the configuration you want to use.
 
 ## Read Result
@@ -94,16 +94,16 @@ print(archive.get_array("x"))
 ```
 
 `result.best()` returns one solution and `result.front()` returns the non-dominated set.
-Both accept a `Comparator` as `criterion` and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at `0.0` and an equality at its `tolerance`), then Pareto dominance among the feasible solutions.
+Both accept a `sl.comparator.Comparator` as `criterion` and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at `0.0` and an equality at its `tolerance`), then Pareto dominance among the feasible solutions.
 When no solution is feasible, the default criterion uses the first row with the minimum `cv` for a single-objective problem and the non-dominated solutions among the minimum-`cv` rows for a multi-objective problem; a supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.
 Either criterion works in the direction of the result's problem.
 
 ```python
-from saealib.comparators import ParetoComparator
+import saealib as sl
 
 best_x, best_f = result.best()
 front_x, front_f = result.front()
-custom_x, custom_f = result.best(ParetoComparator())
+custom_x, custom_f = result.best(sl.comparator.Pareto())
 ```
 
 `result.ctx` is the complete `OptimizationState`.

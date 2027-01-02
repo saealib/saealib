@@ -1,0 +1,59 @@
+﻿saealib.feedback.ComparatorWorstFallback
+========================================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: ComparatorWorstFallback
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ComparatorWorstFallback.__init__
+   ~ComparatorWorstFallback.branch
+   ~ComparatorWorstFallback.build
+   ~ComparatorWorstFallback.check_problem
+   ~ComparatorWorstFallback.set_params
+   ~ComparatorWorstFallback.solve
+   ~ComparatorWorstFallback.take
+   ~ComparatorWorstFallback.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.__init__
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.branch
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.build
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.check_problem
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.set_params
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.solve
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.take
+
+
+.. automethod:: saealib.feedback.ComparatorWorstFallback.with_transform
+
+
+

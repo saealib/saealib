@@ -1,0 +1,35 @@
+﻿saealib.core.DenseNumericView
+=============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: DenseNumericView
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DenseNumericView.__init__
+   ~DenseNumericView.get_view
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.DenseNumericView.__init__
+
+
+.. automethod:: saealib.core.DenseNumericView.get_view
+
+
+

@@ -13,7 +13,7 @@ Deep implementation-module paths are not documented as canonical imports.
 
 Use the following public layers when choosing an import path.
 
-- **Root convenience API**: everyday entry points and component classes.
+- **Root convenience API**: everyday entry points and shared data types.
 
   ```python
   import saealib as sl
@@ -24,17 +24,30 @@ Use the following public layers when choosing an import path.
 - **Public namespaces**: domain packages grouped by responsibility.
 
   ```python
-  from saealib.surrogate import RBFSurrogate
-  from saealib.mutation import MutationPolynomial
-  from saealib.controllers import ThresholdController
+  import saealib as sl
+
+  surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+  mutation = sl.mutation.Polynomial(eta=20)
+  strategy = sl.strategy.IndividualBased(0.1)
   ```
 
 - **Framework extension API**: components, roles, configuration, and runtime
   controls used to extend a run.
 
   ```python
-  from saealib.component import Component, Role, runtime_parameters, standalone
-  from saealib.execution import ReplaceComponent, Runtime, SetParameter
+  import saealib as sl
+
+  extension = (
+      sl.component.Component,
+      sl.component.Role,
+      sl.component.runtime_parameters,
+      sl.component.standalone,
+  )
+  runtime = (
+      sl.execution.ReplaceComponent,
+      sl.execution.Runtime,
+      sl.execution.SetParameter,
+  )
   ```
 
 - Implementation modules below these facades are not substitutes for the
@@ -49,10 +62,13 @@ Add a new root export only when it is broadly useful, expected to remain
 stable, and clearly improves common imports.
 Place other names in the corresponding public namespace.
 
+See the [Migration guide](../migration.md) for earlier names and settings.
+
 ```{toctree}
 :maxdepth: 2
 
 imports
+core
 execution
 space
 feedback
@@ -76,5 +92,9 @@ evaluation
 termination
 callbacks
 utils
+component
+controller
+diagnostics
+experiment
 ../references
 ```

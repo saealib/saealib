@@ -1,0 +1,63 @@
+﻿saealib.strategy.SteadyState
+============================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: SteadyState
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SteadyState.__init__
+   ~SteadyState.apply_results
+   ~SteadyState.branch
+   ~SteadyState.check_problem
+   ~SteadyState.propose
+   ~SteadyState.set_params
+   ~SteadyState.solve
+   ~SteadyState.take
+   ~SteadyState.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.SteadyState.__init__
+
+
+.. automethod:: saealib.strategy.SteadyState.apply_results
+
+
+.. automethod:: saealib.strategy.SteadyState.branch
+
+
+.. automethod:: saealib.strategy.SteadyState.check_problem
+
+
+.. automethod:: saealib.strategy.SteadyState.propose
+
+
+.. automethod:: saealib.strategy.SteadyState.set_params
+
+
+.. automethod:: saealib.strategy.SteadyState.solve
+
+
+.. automethod:: saealib.strategy.SteadyState.take
+
+
+.. automethod:: saealib.strategy.SteadyState.with_transform
+
+
+

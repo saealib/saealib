@@ -1,0 +1,39 @@
+﻿saealib.population.DenseVectorBatch
+===================================
+
+.. currentmodule:: saealib.population
+
+.. autoclass:: DenseVectorBatch
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DenseVectorBatch.__init__
+   ~DenseVectorBatch.concat
+   ~DenseVectorBatch.take
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.population.DenseVectorBatch.__init__
+
+
+.. automethod:: saealib.population.DenseVectorBatch.concat
+
+
+.. automethod:: saealib.population.DenseVectorBatch.take
+
+
+

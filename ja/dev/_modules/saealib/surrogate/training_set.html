@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -626,18 +626,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../references.html">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -801,6 +825,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -972,19 +1010,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Literature patterns covered by this module:</span>
 
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
-<span class="sd">| P1 | CA-LLSO (Wei et al., 2021)             | ``LevelBasedSet``                |</span>
+<span class="sd">| P1 | CA-LLSO (Wei et al., 2021)             | ``LevelBased``                |</span>
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
-<span class="sd">| P2 | CPS-MOEA (Zhang et al., 2018)          | ``TopKBipartitionSet``           |</span>
+<span class="sd">| P2 | CPS-MOEA (Zhang et al., 2018)          | ``TopKBipartition``           |</span>
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
-<span class="sd">| P3 | Relation-model SAEA (Hao et al., 2024) | ``PairwiseComparisonSet``        |</span>
+<span class="sd">| P3 | Relation-model SAEA (Hao et al., 2024) | ``PairwiseComparison``        |</span>
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
-<span class="sd">| P4 | SAPSO pbest (Tian et al., 2019)        | ``ReferencePointComparisonSet``  |</span>
+<span class="sd">| P4 | SAPSO pbest (Tian et al., 2019)        | ``ReferencePointComparison``  |</span>
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
-<span class="sd">| P5 | CSEA / pre-selection (general)         | ``KNNObjectiveSet``,             |</span>
-<span class="sd">|    |                                        | ``ArchiveObjectiveSet``          |</span>
+<span class="sd">| P5 | CSEA / pre-selection (general)         | ``KNNObjective``,             |</span>
+<span class="sd">|    |                                        | ``ArchiveObjective``          |</span>
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
-<span class="sd">| P6 | Constraint BO (Regis &amp; Shoemaker 2005) | ``ConstraintObjectiveSet``,      |</span>
-<span class="sd">|    | Letham et al. (2019)                   | ``KNNConstraintObjectiveSet``    |</span>
+<span class="sd">| P6 | Constraint BO (Regis &amp; Shoemaker 2005) | ``ConstraintObjective``,      |</span>
+<span class="sd">|    | Letham et al. (2019)                   | ``KNNConstraintObjective``    |</span>
 <span class="sd">+----+----------------------------------------+----------------------------------+</span>
 <span class="sd">&quot;&quot;&quot;</span>
 
@@ -1001,6 +1039,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_positive_int</span><span class="p">,</span>
     <span class="n">_probability</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._declared</span><span class="w"> </span><span class="kn">import</span> <span class="n">Declared</span><span class="p">,</span> <span class="n">_stating_class</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._transformed_calls</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_running_source</span><span class="p">,</span>
@@ -1016,15 +1055,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">register_role</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._archive</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span><span class="p">,</span> <span class="n">_rows_with_value</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._replaced</span><span class="w"> </span><span class="kn">import</span> <span class="n">_nearest_rows</span><span class="p">,</span> <span class="n">_ReplacedColumns</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.archive</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span><span class="p">,</span> <span class="n">_rows_with_value</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">_feasible_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">_encode_features</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space.vector</span><span class="w"> </span><span class="kn">import</span> <span class="n">VectorSpace</span><span class="p">,</span> <span class="n">_VectorFeatureEncoder</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space._space</span><span class="w"> </span><span class="kn">import</span> <span class="n">_encode_features</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space._vector</span><span class="w"> </span><span class="kn">import</span> <span class="n">VectorSpace</span><span class="p">,</span> <span class="n">_VectorFeatureEncoder</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._learning</span><span class="w"> </span><span class="kn">import</span> <span class="n">_role</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_CONSTRAINT_TARGET</span><span class="p">,</span>
     <span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span>
     <span class="n">_SCORE_TARGET</span><span class="p">,</span>
@@ -1032,6 +1072,123 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">Population</span>
+
+
+<span class="n">_MISSING_DATA</span> <span class="o">=</span> <span class="s2">&quot;data has no </span><span class="si">{name!r}</span><span class="s2">; available: </span><span class="si">{available}</span><span class="s2">&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_readonly</span><span class="p">(</span><span class="n">array</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a read-only view that cannot become writable again.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">array</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span><span class="o">.</span><span class="n">toreadonly</span><span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="n">copied</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">copied</span><span class="o">.</span><span class="n">setflags</span><span class="p">(</span><span class="n">write</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">copied</span>
+
+
+<div class="viewcode-block" id="Data">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.Data.html#saealib.Data">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Data</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read-only attribute container for the prediction roles.</span>
+
+<span class="sd">    Missing attributes report the available names; arrays are read-only.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="Data.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.Data.html#saealib.Data.__init__">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">values</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">_readonly</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="k">else</span> <span class="n">value</span>
+            <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">&quot;data is read-only&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__delattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">&quot;data is read-only&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">available</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">))</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="n">_MISSING_DATA</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">available</span><span class="o">=</span><span class="n">available</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="PredictionTarget">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.PredictionTarget.html#saealib.PredictionTarget">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">PredictionTarget</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A quantity predicted for every row of the selected collection.&quot;&quot;&quot;</span>
+
+    <span class="n">direction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">levels</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">accuracy_target</span> <span class="o">=</span> <span class="kc">False</span>
+
+<div class="viewcode-block" id="PredictionTarget.values">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.PredictionTarget.html#saealib.PredictionTarget.values">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one value for every row of ``data.rows``.&quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
+</div>
+
+
+
+<span class="n">_role</span><span class="p">(</span><span class="n">PredictionTarget</span><span class="p">,</span> <span class="s2">&quot;prediction_target&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;values&quot;</span><span class="p">,</span> <span class="s2">&quot;one value per row&quot;</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="F">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.F.html#saealib.F">[ドキュメント]</a>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.training_set.F&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="p">(</span><span class="n">PredictionTarget</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The ``i``-th objective column of the selected rows.&quot;&quot;&quot;</span>
+
+    <span class="n">accuracy_target</span> <span class="o">=</span> <span class="kc">True</span>
+
+<div class="viewcode-block" id="F.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.F.html#saealib.F.__init__">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">i</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">i</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;i&quot;</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">direction</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the direction of objective ``i``.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i</span><span class="p">])</span>
+
+<div class="viewcode-block" id="F.values">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.F.html#saealib.F.values">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return objective column ``i``, one value per selected row.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">i</span><span class="p">]</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="G">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.G.html#saealib.G">[ドキュメント]</a>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.training_set.G&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">G</span><span class="p">(</span><span class="n">PredictionTarget</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The ``i``-th constraint column of the selected rows.&quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="G.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.G.html#saealib.G.__init__">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">i</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">i</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;i&quot;</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="G.values">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.G.html#saealib.G.values">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return constraint column ``i``, one value per selected row.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">i</span><span class="p">]</span></div>
+</div>
+
 
 
 <div class="viewcode-block" id="TrainingData">
@@ -1044,7 +1201,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    train_x : np.ndarray</span>
 <span class="sd">        Design variable matrix. shape: ``(n_train, dim)``.</span>
-<span class="sd">        For ``PairwiseComparisonSet`` the shape is ``(n_train, 2 * dim)``.</span>
+<span class="sd">        For ``PairwiseComparison`` the shape is ``(n_train, 2 * dim)``.</span>
 <span class="sd">    train_y : np.ndarray</span>
 <span class="sd">        Target values. shape: ``(n_train, n_obj)`` for regression,</span>
 <span class="sd">        ``(n_train,)`` for classification or ranking.</span>
@@ -1073,7 +1230,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether the kind is the one a bundled set of objective values states.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="s2">&quot;target_kind&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">training_set</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_stating_class</span><span class="p">(</span>
         <span class="nb">type</span><span class="p">(</span><span class="n">training_set</span><span class="p">),</span> <span class="s2">&quot;target_kind&quot;</span><span class="p">,</span> <span class="p">()</span>
-    <span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ArchiveObjectiveSet</span><span class="p">,</span> <span class="n">KNNObjectiveSet</span><span class="p">)</span>
+    <span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ArchiveObjective</span><span class="p">,</span> <span class="n">KNNObjective</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_canonical_dense_archive_data</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1203,7 +1360,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_warn_excluded_target_rows</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn once per run that constraint target rows were left out per column.&quot;&quot;&quot;</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
 
     <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
     <span class="n">run</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -1223,7 +1380,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_warn_excluded_training_rows</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn once per run that infinite targets were left out of learning.&quot;&quot;&quot;</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
 
     <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
     <span class="n">run</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -1303,7 +1460,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">exclude_nonfinite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingData</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return k nearest-neighbour rows in raw or encoded feature space.&quot;&quot;&quot;</span>
-    <span class="n">owner</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+    <span class="n">owner</span> <span class="o">=</span> <span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
     <span class="n">space</span> <span class="o">=</span> <span class="n">component</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span>
     <span class="k">if</span> <span class="n">candidate_x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> requires candidate_x.&quot;</span><span class="p">)</span>
@@ -1358,9 +1515,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> has nothing to train on: the archive holds no evaluated row. &quot;</span>
-            <span class="s2">&quot;The rows a branch() or solve() copy starts from with population= do not &quot;</span>
-            <span class="s2">&quot;enter its archive; hand rows to the copy&#39;s receive() instead, or let the &quot;</span>
-            <span class="s2">&quot;template&#39;s initializer evaluate them.&quot;</span>
+            <span class="s2">&quot;The rows a nested optimization copy made by branch() or solve() &quot;</span>
+            <span class="s2">&quot;starts from with population= do not enter its archive; hand rows to &quot;</span>
+            <span class="s2">&quot;the copy&#39;s receive() instead, or let the template&#39;s initializer &quot;</span>
+            <span class="s2">&quot;evaluate them.&quot;</span>
         <span class="p">)</span>
 
 
@@ -1547,7 +1705,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">ref_source</span> <span class="o">==</span> <span class="s2">&quot;population_best&quot;</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">population</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;ReferencePointComparisonSet: ref_source=&#39;population_best&#39; &quot;</span>
+                <span class="s2">&quot;surrogate.training_set.ReferencePointComparison: &quot;</span>
+                <span class="s2">&quot;ref_source=&#39;population_best&#39; &quot;</span>
                 <span class="s2">&quot;requires population.&quot;</span>
             <span class="p">)</span>
         <span class="n">valued</span> <span class="o">=</span> <span class="n">_valued_rows</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
@@ -1556,13 +1715,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ref_src</span> <span class="o">=</span> <span class="n">archive</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ref_src</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;ReferencePointComparisonSet: the reference collection has no rows.&quot;</span>
+            <span class="s2">&quot;surrogate.training_set.ReferencePointComparison: &quot;</span>
+            <span class="s2">&quot;the reference collection has no rows.&quot;</span>
         <span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
     <span class="n">inside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">ref_src</span><span class="p">))</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;ReferencePointComparisonSet: the reference collection has no row &quot;</span>
+            <span class="s2">&quot;surrogate.training_set.ReferencePointComparison: &quot;</span>
+            <span class="s2">&quot;the reference collection has no row &quot;</span>
             <span class="s2">&quot;inside the bounds.&quot;</span>
         <span class="p">)</span>
     <span class="n">ranked</span> <span class="o">=</span> <span class="n">ref_src</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">ref_src</span><span class="p">)</span> <span class="k">else</span> <span class="n">ref_src</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span>
@@ -1599,9 +1760,9 @@ window.runMermaid = runMermaid;</script>
 
 
 <div class="viewcode-block" id="TrainingSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.TrainingSet.html#saealib.TrainingSet">[ドキュメント]</a>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.TrainingSet.html#saealib.TrainingSet">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrainingSet</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build training data for a driven surrogate manager.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build training data for a surrogate manager.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1626,7 +1787,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">learns_constraints</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
 <div class="viewcode-block" id="TrainingSet.build">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.TrainingSet.html#saealib.TrainingSet.build">[ドキュメント]</a>
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.TrainingSet.html#saealib.TrainingSet.build">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
@@ -1674,9 +1835,9 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
-<div class="viewcode-block" id="ArchiveObjectiveSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.ArchiveObjectiveSet.html#saealib.ArchiveObjectiveSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">ArchiveObjectiveSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="ArchiveObjective">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.ArchiveObjective.html#saealib.ArchiveObjective">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ArchiveObjective</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Use all archive rows with raw objective values.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_OBJECTIVE_TARGET</span>
@@ -1694,16 +1855,16 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="KNNObjectiveSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.KNNObjectiveSet.html#saealib.KNNObjectiveSet">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">KNNObjectiveSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="KNNObjective">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.KNNObjective.html#saealib.KNNObjective">[ドキュメント]</a>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.training_set.KNNObjective&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">KNNObjective</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Retrieve the nearest archive rows around one candidate in feature space.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_OBJECTIVE_TARGET</span>
 
-<div class="viewcode-block" id="KNNObjectiveSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.KNNObjectiveSet.html#saealib.KNNObjectiveSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="KNNObjective.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.KNNObjective.html#saealib.KNNObjective.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_neighbors</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_neighbors&quot;</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">)</span></div>
 
@@ -1722,17 +1883,19 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="ConstraintObjectiveSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.ConstraintObjectiveSet.html#saealib.ConstraintObjectiveSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">ConstraintObjectiveSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="ConstraintObjective">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.ConstraintObjective.html#saealib.ConstraintObjective">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ConstraintObjective</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Use all archive rows with raw constraint values.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_CONSTRAINT_TARGET</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
-        <span class="n">g_full</span> <span class="o">=</span> <span class="n">_constraint_values</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span><span class="p">)</span>
+        <span class="n">g_full</span> <span class="o">=</span> <span class="n">_constraint_values</span><span class="p">(</span>
+            <span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;surrogate.training_set.ConstraintObjective&quot;</span>
+        <span class="p">)</span>
         <span class="n">columns</span> <span class="o">=</span> <span class="n">_learned_constraint_columns</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">g_full</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">g_full</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;surrogate.training_set.ConstraintObjective&quot;</span>
         <span class="p">)</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">g_full</span><span class="p">[:,</span> <span class="n">columns</span><span class="p">]</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="p">(</span>
@@ -1746,15 +1909,15 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="KNNConstraintObjectiveSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.KNNConstraintObjectiveSet.html#saealib.KNNConstraintObjectiveSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">KNNConstraintObjectiveSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="KNNConstraintObjective">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.KNNConstraintObjective.html#saealib.KNNConstraintObjective">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">KNNConstraintObjective</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Retrieve nearest archive rows with raw constraint values.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_CONSTRAINT_TARGET</span>
 
-<div class="viewcode-block" id="KNNConstraintObjectiveSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.KNNConstraintObjectiveSet.html#saealib.KNNConstraintObjectiveSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="KNNConstraintObjective.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.KNNConstraintObjective.html#saealib.KNNConstraintObjective.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">50</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_neighbors</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_neighbors&quot;</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">)</span></div>
 
@@ -1773,17 +1936,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="FeasibilityClassificationSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.FeasibilityClassificationSet.html#saealib.FeasibilityClassificationSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">FeasibilityClassificationSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="FeasibilityClassification">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.FeasibilityClassification.html#saealib.FeasibilityClassification">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">FeasibilityClassification</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Label feasible and infeasible rows of the selected collection.&quot;&quot;&quot;</span>
 
-    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;FeasibilityClassificationSet&quot;</span>
+    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;surrogate.training_set.FeasibilityClassification&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
     <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
-<div class="viewcode-block" id="FeasibilityClassificationSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.FeasibilityClassificationSet.html#saealib.FeasibilityClassificationSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="FeasibilityClassification.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.FeasibilityClassification.html#saealib.FeasibilityClassification.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;archive&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span></div>
 
@@ -1794,17 +1957,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="TopKBipartitionSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.TopKBipartitionSet.html#saealib.TopKBipartitionSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">TopKBipartitionSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="TopKBipartition">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.TopKBipartition.html#saealib.TopKBipartition">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">TopKBipartition</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Label the top fraction of comparator-sorted rows.&quot;&quot;&quot;</span>
 
-    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;TopKBipartitionSet&quot;</span>
+    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;surrogate.training_set.TopKBipartition&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
     <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
-<div class="viewcode-block" id="TopKBipartitionSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.TopKBipartitionSet.html#saealib.TopKBipartitionSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="TopKBipartition.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.TopKBipartition.html#saealib.TopKBipartition.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="n">top_ratio</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">top_ratio</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;top_ratio&quot;</span><span class="p">,</span> <span class="n">top_ratio</span><span class="p">)</span></div>
@@ -1817,17 +1980,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="LevelBasedSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LevelBasedSet.html#saealib.LevelBasedSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">LevelBasedSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="LevelBased">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.LevelBased.html#saealib.LevelBased">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">LevelBased</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Label comparator-sorted rows in equal quality levels.&quot;&quot;&quot;</span>
 
-    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;LevelBasedSet&quot;</span>
+    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;surrogate.training_set.LevelBased&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
     <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
-<div class="viewcode-block" id="LevelBasedSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.LevelBasedSet.html#saealib.LevelBasedSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="LevelBased.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.LevelBased.html#saealib.LevelBased.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="n">n_levels</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_levels</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;n_levels&quot;</span><span class="p">,</span> <span class="n">n_levels</span><span class="p">)</span></div>
@@ -1840,17 +2003,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="PairwiseComparisonSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseComparisonSet.html#saealib.PairwiseComparisonSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">PairwiseComparisonSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="PairwiseComparison">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.PairwiseComparison.html#saealib.PairwiseComparison">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">PairwiseComparison</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Pairwise comparison labels over encoded feature pairs.&quot;&quot;&quot;</span>
 
-    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;PairwiseComparisonSet&quot;</span>
+    <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;surrogate.training_set.PairwiseComparison&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
     <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
-<div class="viewcode-block" id="PairwiseComparisonSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseComparisonSet.html#saealib.PairwiseComparisonSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="PairwiseComparison.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.PairwiseComparison.html#saealib.PairwiseComparison.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="n">n_pairs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_pairs</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">n_pairs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;n_pairs&quot;</span><span class="p">,</span> <span class="n">n_pairs</span><span class="p">)</span></div>
@@ -1863,28 +2026,59 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="ReferencePointComparisonSet">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.ReferencePointComparisonSet.html#saealib.ReferencePointComparisonSet">[ドキュメント]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">ReferencePointComparisonSet</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
+<div class="viewcode-block" id="ReferencePointComparison">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.ReferencePointComparison.html#saealib.ReferencePointComparison">[ドキュメント]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ReferencePointComparison</span><span class="p">(</span><span class="n">TrainingSet</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Label archive rows against the best point of the reference collection.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
     <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
-<div class="viewcode-block" id="ReferencePointComparisonSet.__init__">
-<a class="viewcode-back" href="../../../api/_autosummary/saealib.ReferencePointComparisonSet.html#saealib.ReferencePointComparisonSet.__init__">[ドキュメント]</a>
+<div class="viewcode-block" id="ReferencePointComparison.__init__">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.training_set.ReferencePointComparison.html#saealib.ReferencePointComparison.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;population_best&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ref_source</span> <span class="o">=</span> <span class="n">ref_source</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
-        <span class="n">comparator</span> <span class="o">=</span> <span class="n">_require_comparator</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="s2">&quot;ReferencePointComparisonSet&quot;</span><span class="p">)</span>
-        <span class="n">_require_archive_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;ReferencePointComparisonSet&quot;</span><span class="p">)</span>
+        <span class="n">comparator</span> <span class="o">=</span> <span class="n">_require_comparator</span><span class="p">(</span>
+            <span class="n">comparator</span><span class="p">,</span> <span class="s2">&quot;surrogate.training_set.ReferencePointComparison&quot;</span>
+        <span class="p">)</span>
+        <span class="n">_require_archive_rows</span><span class="p">(</span>
+            <span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;surrogate.training_set.ReferencePointComparison&quot;</span>
+        <span class="p">)</span>
         <span class="n">train_x</span> <span class="o">=</span> <span class="n">_usable_features</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_reference_point_data</span><span class="p">(</span>
             <span class="n">archive</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref_source</span><span class="p">,</span> <span class="n">comparator</span>
         <span class="p">)</span></div>
 
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;ArchiveObjective&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ConstraintObjective&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Data&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;F&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;FeasibilityClassification&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;G&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;KNNConstraintObjective&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;KNNObjective&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;LevelBased&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;PairwiseComparison&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;PredictionTarget&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ReferencePointComparison&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TopKBipartition&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TrainingData&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TrainingSet&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
+
+    <span class="k">raise</span> <span class="n">_missing_attribute</span><span class="p">(</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 </pre></div>
 
                 </article>

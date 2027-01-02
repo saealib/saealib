@@ -1,0 +1,75 @@
+﻿saealib.crossover.OnePoint
+==========================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: OnePoint
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~OnePoint.__init__
+   ~OnePoint.branch
+   ~OnePoint.check_problem
+   ~OnePoint.crossover
+   ~OnePoint.crossover_batch
+   ~OnePoint.post_crossover
+   ~OnePoint.post_crossover_batch
+   ~OnePoint.set_params
+   ~OnePoint.solve
+   ~OnePoint.take
+   ~OnePoint.with_post
+   ~OnePoint.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.OnePoint.__init__
+
+
+.. automethod:: saealib.crossover.OnePoint.branch
+
+
+.. automethod:: saealib.crossover.OnePoint.check_problem
+
+
+.. automethod:: saealib.crossover.OnePoint.crossover
+
+
+.. automethod:: saealib.crossover.OnePoint.crossover_batch
+
+
+.. automethod:: saealib.crossover.OnePoint.post_crossover
+
+
+.. automethod:: saealib.crossover.OnePoint.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.OnePoint.set_params
+
+
+.. automethod:: saealib.crossover.OnePoint.solve
+
+
+.. automethod:: saealib.crossover.OnePoint.take
+
+
+.. automethod:: saealib.crossover.OnePoint.with_post
+
+
+.. automethod:: saealib.crossover.OnePoint.with_transform
+
+
+

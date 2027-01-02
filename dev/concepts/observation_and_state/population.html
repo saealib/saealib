@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Population &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -593,8 +631,8 @@
 <h1>Population<a class="headerlink" href="#population" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p><code class="docutils literal notranslate"><span class="pre">Population</span></code> is a domain data structure for individuals and evaluation results.
 On the legacy vector path, it is a structured array with <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, and <code class="docutils literal notranslate"><span class="pre">cv</span></code> columns.
-On the current graph-native path, <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> and <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> define individual representations, and <code class="docutils literal notranslate"><span class="pre">Population.x</span></code> is a compatibility view available only when possible.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code> generates Genomes from the Problem’s SearchSpace and registers them with their candidate IDs in state and the Archive.
+On the current graph-native path, <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> and <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> define individual <a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">representations</span></a>, and <code class="docutils literal notranslate"><span class="pre">Population.x</span></code> is a compatibility view available only when possible.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer</span></code> generates <a class="reference internal" href="../../glossary.html#term-genome"><span class="xref std std-term">Genomes</span></a> from the Problem’s SearchSpace and registers them with their candidate IDs in state and the Archive.
 Therefore, not every Problem can be converted into a floating-point <code class="docutils literal notranslate"><span class="pre">x</span></code> array.</p>
 <section id="population-s-role">
 <h2>Population’s role<a class="headerlink" href="#population-s-role" title="Link to this heading">#</a></h2>
@@ -607,7 +645,7 @@ Pass the numeric view service to the <code class="docutils literal notranslate">
 Subsequent Population operations such as <code class="docutils literal notranslate"><span class="pre">update_array</span></code> may update that storage in place, so the contents observed through an existing <code class="docutils literal notranslate"><span class="pre">genomes</span></code> view can change.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">Population</span></code> as an instance in ordinary cases, and subclass it only when custom individual management is needed.</p>
 <p>Define the attribute schema as a list of <code class="docutils literal notranslate"><span class="pre">PopulationAttribute(name,</span> <span class="pre">dtype,</span> <span class="pre">shape,</span> <span class="pre">default)</span></code> values.
-On the legacy vector path, add <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and the auxiliary attributes returned by <code class="docutils literal notranslate"><span class="pre">Algorithm.get_required_attrs(problem)</span></code> to this schema.
+On the legacy vector path, add <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">g</span></code>, <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and the auxiliary attributes returned by <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.get_required_attrs(problem)</span></code> to this schema.
 <code class="docutils literal notranslate"><span class="pre">get_required_attrs</span></code> returns <code class="docutils literal notranslate"><span class="pre">[]</span></code> by default — an algorithm declares attributes only when it stores algorithm-specific state in the population.
 On the Genome-native path, the GenomeBatch and SearchSpace contracts own the representation structure; individuals are not represented by a column schema alone.</p>
 </section>
@@ -668,21 +706,21 @@ On the Genome-native path, the GenomeBatch and SearchSpace contracts own the rep
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">objective_source</span></code> is a <code class="docutils literal notranslate"><span class="pre">uint8</span></code> column on populations and archives. Its values say where a row’s objective values came from: <code class="docutils literal notranslate"><span class="pre">0</span></code> a true evaluation, <code class="docutils literal notranslate"><span class="pre">1</span></code> a surrogate prediction, <code class="docutils literal notranslate"><span class="pre">2</span></code> an imputed value used when no usable observation was available (also used for feedback sources without their own code), and <code class="docutils literal notranslate"><span class="pre">255</span></code> an unknown or unrecorded source. <code class="docutils literal notranslate"><span class="pre">Result.population</span></code> exposes the published read-only population, so <code class="docutils literal notranslate"><span class="pre">result.population.get_array(&quot;objective_source&quot;)</span></code> reads these codes for its rows.</p>
-<p>Populations and archives also have a boolean <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> column. It marks every row against the search bounds of the receiving optimization and is recomputed when a row arrives, when a point migrates, and when the bounds change. A migrated row enters the receiver population with its source candidate ID; when the receiver already holds the same point, the receiver row is kept and the source ID is recorded as an alias. <code class="docutils literal notranslate"><span class="pre">resolve(ids)</span></code> returns the retained row ID for each candidate ID, following such aliases and the aliases recorded for repeated evaluations. Only true evaluations enter the main and Pareto archives; predicted rows stay in the population. Named archives add <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluations</span></code>, and method-owned archives: <code class="docutils literal notranslate"><span class="pre">evaluations</span></code> keeps every evaluation attempt including failed rows, and method archives own copied rows that may carry any <code class="docutils literal notranslate"><span class="pre">objective_source</span></code>, including predictions. Each optimization, island, and separate copy owns its own method archives. Candidate IDs are allocated from one run-wide counter, and rows arriving from outside a run receive fresh IDs; rows owned by another run are refused by <code class="docutils literal notranslate"><span class="pre">ReplaceInPopulation</span></code>. Copies made with <code class="docutils literal notranslate"><span class="pre">extract()</span></code> or <code class="docutils literal notranslate"><span class="pre">empty_like()</span></code> and archives merged for an enclosing result keep the aliases of their source collections; a merged answer stores one row per point and maps duplicate row IDs to the retained row. Migrated rows recompute <code class="docutils literal notranslate"><span class="pre">cv</span></code> from <code class="docutils literal notranslate"><span class="pre">g</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span></code> with the receiver’s constraints and violation aggregator.</p>
+<p><code class="docutils literal notranslate"><span class="pre">objective_source</span></code> is a <code class="docutils literal notranslate"><span class="pre">uint8</span></code> column on populations and archives. Its values say where a row’s objective values came from: <code class="docutils literal notranslate"><span class="pre">0</span></code> a true evaluation, <code class="docutils literal notranslate"><span class="pre">1</span></code> a surrogate prediction, <code class="docutils literal notranslate"><span class="pre">2</span></code> an imputed value used when no usable <a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">observation</span></a> was available (also used for <a class="reference internal" href="../../glossary.html#term-feedback"><span class="xref std std-term">feedback</span></a> sources without their own code), and <code class="docutils literal notranslate"><span class="pre">255</span></code> an unknown or unrecorded source. <code class="docutils literal notranslate"><span class="pre">Result.population</span></code> exposes the published read-only population, so <code class="docutils literal notranslate"><span class="pre">result.population.get_array(&quot;objective_source&quot;)</span></code> reads these codes for its rows.</p>
+<p>Populations and archives also have a boolean <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> column. It marks every row against the search bounds of the receiving optimization and is recomputed when a row arrives, when a point migrates, and when the bounds change. A migrated row enters the receiver population with its source candidate ID; when the receiver already holds the same point, the receiver row is kept and the source ID is recorded as an alias. <code class="docutils literal notranslate"><span class="pre">resolve(ids)</span></code> returns the retained row ID for each candidate ID, following such aliases and the aliases recorded for repeated evaluations. Only true evaluations enter the main and Pareto archives; predicted rows stay in the population. Named archives add <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluations</span></code>, and method-owned archives: <code class="docutils literal notranslate"><span class="pre">evaluations</span></code> keeps every evaluation attempt including failed rows, and method archives own copied rows that may carry any <code class="docutils literal notranslate"><span class="pre">objective_source</span></code>, including predictions. Each optimization, island, and separate copy owns its own method archives. Candidate IDs are allocated from one run-wide counter, and rows arriving from outside a run receive fresh IDs; rows owned by another run are refused by <code class="docutils literal notranslate"><span class="pre">ReplaceInPopulation</span></code>. Copies made with <code class="docutils literal notranslate"><span class="pre">extract()</span></code> or <code class="docutils literal notranslate"><span class="pre">empty_like()</span></code> and archives merged for an enclosing result keep the aliases of their source <a class="reference internal" href="../../glossary.html#term-collection"><span class="xref std std-term">collections</span></a>; a merged answer stores one row per point and maps duplicate row IDs to the retained row. Migrated rows recompute <code class="docutils literal notranslate"><span class="pre">cv</span></code> from <code class="docutils literal notranslate"><span class="pre">g</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span></code> with the receiver’s constraints and violation aggregator.</p>
 <p>The cache from <code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code> is automatically invalidated whenever an operation that changes the population — <code class="docutils literal notranslate"><span class="pre">append</span></code>/<code class="docutils literal notranslate"><span class="pre">delete</span></code>/<code class="docutils literal notranslate"><span class="pre">update_array</span></code>/<code class="docutils literal notranslate"><span class="pre">add_columns</span></code>/<code class="docutils literal notranslate"><span class="pre">drop_columns</span></code>, etc. — is called.
 <code class="docutils literal notranslate"><span class="pre">drop_columns</span></code> keeps the design-variable, objective, constraint, constraint-value, candidate-identity, objective-source, and <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> columns, and an archive also keeps its <code class="docutils literal notranslate"><span class="pre">key_attr</span></code> column and the observation columns of an <code class="docutils literal notranslate"><span class="pre">append</span></code> archive; asking to drop any of them raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. Dropping a column that a component in use requires makes the next <code class="docutils literal notranslate"><span class="pre">ask</span></code> or <code class="docutils literal notranslate"><span class="pre">tell</span></code> that reads it fail with <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>. Like <code class="docutils literal notranslate"><span class="pre">append</span></code> and <code class="docutils literal notranslate"><span class="pre">truncate</span></code>, both operations invalidate live <code class="docutils literal notranslate"><span class="pre">Individual</span></code> views, and concurrent mutation of the same population is not supported.
 When <code class="docutils literal notranslate"><span class="pre">extend()</span></code> receives a column mapping with <code class="docutils literal notranslate"><span class="pre">genome</span></code> or <code class="docutils literal notranslate"><span class="pre">genomes</span></code>, the row count comes from those genomes, and a column of another length raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
-<p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">NSGA2Comparator</span></a> uses this mechanism when reusing its front-splitting and crowding-distance computation results within a generation.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span><span class="p">,</span> <span class="n">PopulationAttribute</span>
+<p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.NSGA2</span></a> uses this mechanism when reusing its front-splitting and crowding-distance computation results within a generation.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="n">attrs</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,)),</span>
-    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span>
-    <span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">()),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,)),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">()),</span>
 <span class="p">]</span>
-<span class="n">pop</span> <span class="o">=</span> <span class="n">Population</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="n">pop</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Population</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
 <span class="n">pop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 <span class="n">pop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">2.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 
@@ -708,10 +746,10 @@ Using a stale <code class="docutils literal notranslate"><span class="pre">Indiv
 <p><code class="docutils literal notranslate"><span class="pre">Archive</span></code> is a concrete class mixing <code class="docutils literal notranslate"><span class="pre">ArchiveMixin</span></code> into <code class="docutils literal notranslate"><span class="pre">Population</span></code>, used to accumulate evaluated solutions without duplicates.</p>
 <p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code> takes almost the same arguments as <code class="docutils literal notranslate"><span class="pre">append</span></code>, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of the exact same point the archive already holds and its <code class="docutils literal notranslate"><span class="pre">f</span></code> or <code class="docutils literal notranslate"><span class="pre">g</span></code> differs from the stored values, the run emits one <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>; a distinct point that only matches an archived row within the archive tolerance does not warn. The archive and <code class="docutils literal notranslate"><span class="pre">result()</span></code> keep the first value.
 The attribute used for duplicate detection is specified via the <code class="docutils literal notranslate"><span class="pre">key_attr</span></code> argument (default <code class="docutils literal notranslate"><span class="pre">&quot;x&quot;</span></code>), with <code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code> adjusting the tolerance.
-<code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code> provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. <a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>’s default <code class="docutils literal notranslate"><span class="pre">training_set</span></code> uses it when the variables are <a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">not transformed</span></a>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
+<code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code> provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. <a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.Local</span></a>’s default <code class="docutils literal notranslate"><span class="pre">training_set</span></code> uses it when the variables are <a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">not transformed</span></a>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">arc</span> <span class="o">=</span> <span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+<span class="n">arc</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
 <span class="n">arc</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 <span class="n">arc</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
     <span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span>
@@ -727,7 +765,7 @@ The attribute used for duplicate detection is specified via the <code class="doc
 <p>Every time a new solution is added, existing solutions it dominates are removed, and if the new solution is itself dominated by an existing one, the new solution is discarded.
 A row with a NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> is never stored: <code class="docutils literal notranslate"><span class="pre">add</span></code> returns <code class="docutils literal notranslate"><span class="pre">-1</span></code> for it. Infinite objective values are values and are stored and ranked as such.
 Dominance is judged using a feasibility-first scheme.
-A feasible solution always dominates an infeasible one; <a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominator</span></a>’s <code class="docutils literal notranslate"><span class="pre">dominates</span></code> is used only when both are feasible.
+A feasible solution always dominates an infeasible one; <a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>’s <code class="docutils literal notranslate"><span class="pre">dominates</span></code> is used only when both are feasible.
 Feasibility comes from the problem’s constraint definitions when the archive holds them in its <code class="docutils literal notranslate"><span class="pre">constraints</span></code> argument and the rows carry a <code class="docutils literal notranslate"><span class="pre">g</span></code> column: a row is feasible when every per-constraint violation is zero after its own tolerance, the same decision <code class="docutils literal notranslate"><span class="pre">Result</span></code> and the history use.
 <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> creates the archive through the algorithm with the problem’s constraints, and a checkpoint restore passes them again.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">dominator</span></code> argument lets you swap out the definition of the dominance relation.
@@ -742,12 +780,12 @@ If you need custom population-management logic, you can define a new class combi
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>: Constructs <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> at the start of a run</p></li>
+<li><p><a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">sl.initializer.Initializer</span></a>: Constructs <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> at the start of a run</p></li>
 <li><p><a class="reference internal" href="optimization_state.html"><span class="std std-doc">OptimizationState</span></a>: The state object holding the constructed <code class="docutils literal notranslate"><span class="pre">Population</span></code>/<code class="docutils literal notranslate"><span class="pre">Archive</span></code>/<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code></p></li>
-<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>: Consumes the working population and <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>: Reuses sort results via <code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code></p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominance</span></a>: The <code class="docutils literal notranslate"><span class="pre">Dominator</span></code> <code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> uses to judge non-dominated solutions</p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Gathers local training data from the archive</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>: Consumes the working population and <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code></p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: Reuses sort results via <code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code></p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominance</span></a>: The <code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Dominator</span></code> <code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code> uses to judge non-dominated solutions</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: Gathers local training data from the archive</p></li>
 </ul>
 </section>
 <section id="references">
@@ -757,9 +795,9 @@ If you need custom population-management logic, you can define a new class combi
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Individual.html#saealib.Individual" title="saealib.Individual"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Individual</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PopulationAttribute.html#saealib.PopulationAttribute" title="saealib.PopulationAttribute"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PopulationAttribute</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Archive.html#saealib.Archive" title="saealib.Archive"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Archive</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ArchiveMixin.html#saealib.ArchiveMixin" title="saealib.ArchiveMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ArchiveMixin</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.ArchiveMixin.html#saealib.core.ArchiveMixin" title="saealib.core.ArchiveMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.ArchiveMixin</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.ParetoArchive.html#saealib.ParetoArchive" title="saealib.ParetoArchive"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ParetoArchive</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.ParetoMixin.html#saealib.ParetoMixin" title="saealib.ParetoMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ParetoMixin</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.core.ParetoMixin.html#saealib.core.ParetoMixin" title="saealib.core.ParetoMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.core.ParetoMixin</span></code></a></p></li>
 </ul>
 </section>
 </section>

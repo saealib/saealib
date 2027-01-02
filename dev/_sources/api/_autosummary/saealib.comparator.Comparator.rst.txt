@@ -1,0 +1,83 @@
+﻿saealib.comparator.Comparator
+=============================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: Comparator
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Comparator.__init__
+   ~Comparator.branch
+   ~Comparator.check_problem
+   ~Comparator.compare
+   ~Comparator.compare_population
+   ~Comparator.get_required_attrs
+   ~Comparator.order
+   ~Comparator.prepare_population
+   ~Comparator.rank_population
+   ~Comparator.set_params
+   ~Comparator.solve
+   ~Comparator.sort_population
+   ~Comparator.take
+   ~Comparator.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.Comparator.__init__
+
+
+.. automethod:: saealib.comparator.Comparator.branch
+
+
+.. automethod:: saealib.comparator.Comparator.check_problem
+
+
+.. automethod:: saealib.comparator.Comparator.compare
+
+
+.. automethod:: saealib.comparator.Comparator.compare_population
+
+
+.. automethod:: saealib.comparator.Comparator.get_required_attrs
+
+
+.. automethod:: saealib.comparator.Comparator.order
+
+
+.. automethod:: saealib.comparator.Comparator.prepare_population
+
+
+.. automethod:: saealib.comparator.Comparator.rank_population
+
+
+.. automethod:: saealib.comparator.Comparator.set_params
+
+
+.. automethod:: saealib.comparator.Comparator.solve
+
+
+.. automethod:: saealib.comparator.Comparator.sort_population
+
+
+.. automethod:: saealib.comparator.Comparator.take
+
+
+.. automethod:: saealib.comparator.Comparator.with_transform
+
+
+

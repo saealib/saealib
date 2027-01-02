@@ -1,0 +1,31 @@
+﻿saealib.PredictedQuantity
+=========================
+
+.. currentmodule:: saealib
+
+.. autoclass:: PredictedQuantity
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PredictedQuantity.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.PredictedQuantity.__init__
+
+
+

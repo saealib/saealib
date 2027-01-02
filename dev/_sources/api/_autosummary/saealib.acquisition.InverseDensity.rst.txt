@@ -1,0 +1,63 @@
+﻿saealib.acquisition.InverseDensity
+==================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: InverseDensity
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~InverseDensity.__init__
+   ~InverseDensity.branch
+   ~InverseDensity.check_problem
+   ~InverseDensity.evaluate
+   ~InverseDensity.prepare
+   ~InverseDensity.set_params
+   ~InverseDensity.solve
+   ~InverseDensity.take
+   ~InverseDensity.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.InverseDensity.__init__
+
+
+.. automethod:: saealib.acquisition.InverseDensity.branch
+
+
+.. automethod:: saealib.acquisition.InverseDensity.check_problem
+
+
+.. automethod:: saealib.acquisition.InverseDensity.evaluate
+
+
+.. automethod:: saealib.acquisition.InverseDensity.prepare
+
+
+.. automethod:: saealib.acquisition.InverseDensity.set_params
+
+
+.. automethod:: saealib.acquisition.InverseDensity.solve
+
+
+.. automethod:: saealib.acquisition.InverseDensity.take
+
+
+.. automethod:: saealib.acquisition.InverseDensity.with_transform
+
+
+

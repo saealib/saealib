@@ -1,0 +1,75 @@
+﻿saealib.mutation.Post
+=====================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Post
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Post.__init__
+   ~Post.branch
+   ~Post.check_problem
+   ~Post.mutate
+   ~Post.mutate_batch
+   ~Post.post_mutation
+   ~Post.post_mutation_batch
+   ~Post.set_params
+   ~Post.solve
+   ~Post.take
+   ~Post.with_post
+   ~Post.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Post.__init__
+
+
+.. automethod:: saealib.mutation.Post.branch
+
+
+.. automethod:: saealib.mutation.Post.check_problem
+
+
+.. automethod:: saealib.mutation.Post.mutate
+
+
+.. automethod:: saealib.mutation.Post.mutate_batch
+
+
+.. automethod:: saealib.mutation.Post.post_mutation
+
+
+.. automethod:: saealib.mutation.Post.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Post.set_params
+
+
+.. automethod:: saealib.mutation.Post.solve
+
+
+.. automethod:: saealib.mutation.Post.take
+
+
+.. automethod:: saealib.mutation.Post.with_post
+
+
+.. automethod:: saealib.mutation.Post.with_transform
+
+
+

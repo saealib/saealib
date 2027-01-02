@@ -1,0 +1,71 @@
+﻿saealib.algorithm.Pymoo
+=======================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: Pymoo
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Pymoo.__init__
+   ~Pymoo.ask
+   ~Pymoo.branch
+   ~Pymoo.check_problem
+   ~Pymoo.get_required_attrs
+   ~Pymoo.repair_candidate
+   ~Pymoo.set_params
+   ~Pymoo.solve
+   ~Pymoo.take
+   ~Pymoo.tell
+   ~Pymoo.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.Pymoo.__init__
+
+
+.. automethod:: saealib.algorithm.Pymoo.ask
+
+
+.. automethod:: saealib.algorithm.Pymoo.branch
+
+
+.. automethod:: saealib.algorithm.Pymoo.check_problem
+
+
+.. automethod:: saealib.algorithm.Pymoo.get_required_attrs
+
+
+.. automethod:: saealib.algorithm.Pymoo.repair_candidate
+
+
+.. automethod:: saealib.algorithm.Pymoo.set_params
+
+
+.. automethod:: saealib.algorithm.Pymoo.solve
+
+
+.. automethod:: saealib.algorithm.Pymoo.take
+
+
+.. automethod:: saealib.algorithm.Pymoo.tell
+
+
+.. automethod:: saealib.algorithm.Pymoo.with_transform
+
+
+

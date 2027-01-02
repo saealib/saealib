@@ -1,0 +1,63 @@
+﻿saealib.comparator.constraint\_rule.ConstraintRule
+==================================================
+
+.. currentmodule:: saealib.comparator.constraint_rule
+
+.. autoclass:: ConstraintRule
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ConstraintRule.__init__
+   ~ConstraintRule.apply
+   ~ConstraintRule.branch
+   ~ConstraintRule.check_problem
+   ~ConstraintRule.rank_objectives
+   ~ConstraintRule.set_params
+   ~ConstraintRule.solve
+   ~ConstraintRule.take
+   ~ConstraintRule.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.__init__
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.apply
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.branch
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.check_problem
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.rank_objectives
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.set_params
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.solve
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.take
+
+
+.. automethod:: saealib.comparator.constraint_rule.ConstraintRule.with_transform
+
+
+

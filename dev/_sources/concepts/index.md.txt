@@ -40,7 +40,7 @@ Initialization, candidate evaluation, generation processing, and termination.
 :::{grid-item-card} {fa}`eye;sd-mr-1` Observation and state
 :link: observation_and_state
 :link-type: doc
-Event observation, runtime commands, execution state, and population data.
+Event {term}`observation <observation>`, runtime commands, execution state, and population data.
 :::
 
 :::{grid-item-card} {fa}`wand-magic-sparkles;sd-mr-1` Extension guidelines

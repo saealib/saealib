@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Problem &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -593,7 +631,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="problem">
 <h1>Problem<a class="headerlink" href="#problem" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Layer 1: Use</span></div><p><code class="docutils literal notranslate"><span class="pre">Problem</span></code>は、目的関数、目的方向、制約、SearchSpaceを一つにまとめます。<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>と各コンポーネントは、この<code class="docutils literal notranslate"><span class="pre">Problem</span></code>を使って同じ最適化対象を参照します。</p>
-<p>ベクトル表現では、<code class="docutils literal notranslate"><span class="pre">lb</span></code>、<code class="docutils literal notranslate"><span class="pre">ub</span></code>、または<code class="docutils literal notranslate"><span class="pre">variables</span></code>から<code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code>が作られます。非ベクトル表現では、<code class="docutils literal notranslate"><span class="pre">space</span></code>に<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>を渡します。<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>とGenomeの設計は<a class="reference internal" href="search_space.html"><span class="std std-doc">SearchSpace</span></a>で説明します。</p>
+<p>ベクトル<a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">表現</span></a>では、<code class="docutils literal notranslate"><span class="pre">lb</span></code>、<code class="docutils literal notranslate"><span class="pre">ub</span></code>、または<code class="docutils literal notranslate"><span class="pre">variables</span></code>から<code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code>が作られます。非ベクトル表現では、<code class="docutils literal notranslate"><span class="pre">space</span></code>に<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>を渡します。<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>と<a class="reference internal" href="../../glossary.html#term-genome"><span class="xref std std-term">Genome</span></a>の設計は<a class="reference internal" href="search_space.html"><span class="std std-doc">SearchSpace</span></a>で説明します。</p>
 <section id="id1">
 <h2>Problemの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Problem</span></code> のコンストラクタは次の引数を受け取ります。</p>
@@ -606,9 +644,9 @@
 </div>
 <p><strong><code class="docutils literal notranslate"><span class="pre">func</span></code></strong>：評価器が使う目的関数です。ベクトル問題では通常、設計変数の配列を受け取り、非ベクトル問題では評価アダプターが生成したペイロードを受け取ることがあります。整数変数だけの問題では<code class="docutils literal notranslate"><span class="pre">func</span></code>と制約関数に整数配列を渡し、連続・連続と整数・カテゴリを含む問題では浮動小数点配列を渡します（連続と整数の混在で整数が必要な値には<code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code>を使ってください）。整数変数だけの問題では、<code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints</span></code>に直接渡す設計値、<code class="docutils literal notranslate"><span class="pre">f</span></code>を持つ初期行、保存済みの行が整数値か確認して丸めずに変換します（小数は拒否します）。<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が返した候補と<code class="docutils literal notranslate"><span class="pre">f</span></code>を持たない初期行は、評価の前に整数へ丸めます。<code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>の出力は変換も丸めもせずそのまま<code class="docutils literal notranslate"><span class="pre">func</span></code>と制約関数へ渡します。<strong><code class="docutils literal notranslate"><span class="pre">dim</span></code></strong>：設計変数の次元数です。<code class="docutils literal notranslate"><span class="pre">space</span></code>が<code class="docutils literal notranslate"><span class="pre">dim</span></code>を提供する場合は省略できます。<strong><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></strong>：目的関数の数です。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">direction</span></code></strong>：目的ごとの最適化方向を示す<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>形状の配列です。各要素は<code class="docutils literal notranslate"><span class="pre">+1</span></code>（最大化）または<code class="docutils literal notranslate"><span class="pre">-1</span></code>（最小化）でなければなりません。それ以外の値を渡すと構築時に例外が発生します。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">lb</span></code></strong>/<strong><code class="docutils literal notranslate"><span class="pre">ub</span></code></strong>：ベクトル設計空間の下限と上限です。<code class="docutils literal notranslate"><span class="pre">variables</span></code>も<code class="docutils literal notranslate"><span class="pre">space</span></code>も表現を提供しない場合に必要です。<code class="docutils literal notranslate"><span class="pre">variables</span></code>が指定されると、境界は各変数の範囲から導出されます。組み込みのベクトル用Initializer（<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>、<code class="docutils literal notranslate"><span class="pre">RandomInitializer</span></code>、<code class="docutils literal notranslate"><span class="pre">SobolInitializer</span></code>）は境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると最初の評価前に<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code>が有限の境界を必要とするのは、空間の<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自のInitializerを使ってください。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">lb</span></code></strong>/<strong><code class="docutils literal notranslate"><span class="pre">ub</span></code></strong>：ベクトル設計空間の下限と上限です。<code class="docutils literal notranslate"><span class="pre">variables</span></code>も<code class="docutils literal notranslate"><span class="pre">space</span></code>も表現を提供しない場合に必要です。<code class="docutils literal notranslate"><span class="pre">variables</span></code>が指定されると、境界は各変数の範囲から導出されます。組み込みのベクトル用Initializer（<code class="docutils literal notranslate"><span class="pre">sl.initializer.LHS</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.initializer.Random</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.initializer.Sobol</span></code>）は境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると最初の評価前に<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">sl.initializer.Genome</span></code>が有限の境界を必要とするのは、空間の<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自のInitializerを使ってください。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">constraints</span></code></strong>：制約（<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>と<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>）のリストです。定義方法は<a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">制約付き最適化</span></a>で説明します。<code class="docutils literal notranslate"><span class="pre">Problem</span></code>は制約を評価し、制約定義から実行可能性を決めます。違反の集約や順位付けは行いません。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">variables</span></code></strong>：各設計変数の型を<code class="docutils literal notranslate"><span class="pre">Variable</span></code>のリストで指定します。連続変数だけの問題では省略でき、その場合は各次元が<code class="docutils literal notranslate"><span class="pre">ContinuousVariable</span></code>として扱われます。整数変数とカテゴリ変数を混在させる場合、ここに<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code>を含めると、<a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>が変数型ごとに異なる演算子を自動的に割り当てます。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">variables</span></code></strong>：各設計変数の型を<code class="docutils literal notranslate"><span class="pre">Variable</span></code>のリストで指定します。連続変数だけの問題では省略でき、その場合は各次元が<code class="docutils literal notranslate"><span class="pre">ContinuousVariable</span></code>として扱われます。整数変数とカテゴリ変数を混在させる場合、ここに<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code>を含めると、<a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>/<a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>が変数型ごとに異なる演算子を自動的に割り当てます。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">space</span></code></strong>：Genomeの表現と、サンプリング、検証、比較、距離計算などのサービスを提供する <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> です。 <code class="docutils literal notranslate"><span class="pre">space</span></code> を渡し、<code class="docutils literal notranslate"><span class="pre">variables</span></code>、<code class="docutils literal notranslate"><span class="pre">lb</span></code>、<code class="docutils literal notranslate"><span class="pre">ub</span></code> を省略した場合は、<code class="docutils literal notranslate"><span class="pre">dim</span></code> をSearchSpaceから取得します。 非ベクトルのSearchSpaceでは、<code class="docutils literal notranslate"><span class="pre">lb</span></code> と <code class="docutils literal notranslate"><span class="pre">ub</span></code> が存在しない場合があります。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">evaluation_adapter</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>を目的関数が受け取れる入力へ変換する<code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>です。表現と目的関数の入力形式が一致しない場合は、<code class="docutils literal notranslate"><span class="pre">Problem</span></code>に明示的に設定します。</p>
 <div class="admonition note">
@@ -627,13 +665,13 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">minimize(...,</span> <span class="pre">comparator=...)</span></code> / <code class="docutils literal notranslate"><span class="pre">maximize(...,</span> <span class="pre">comparator=...)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">handler=</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">repair=...,</span> <span class="pre">violation_aggregator=...,</span> <span class="pre">comparator=...)</span></code>。移動する緩和には<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>を<code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code>で登録する</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">repair=...,</span> <span class="pre">violation_aggregator=...,</span> <span class="pre">comparator=...)</span></code>。移動する緩和には<code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code>を<code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code>で登録する</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cv_aggregator=</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">violation_aggregator=...)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">eps_cv=</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>に渡す比較器の規則の<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>を<code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code>で登録する</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>に渡す比較器の規則の<code class="docutils literal notranslate"><span class="pre">sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)</span></code>、または<code class="docutils literal notranslate"><span class="pre">sl.controller.EpsilonSchedule</span></code>を<code class="docutils literal notranslate"><span class="pre">Runtime.add_controller()</span></code>で登録する</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">eps_obj=</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>に渡す比較器の<code class="docutils literal notranslate"><span class="pre">eps_obj=...</span></code></p></td>
@@ -659,23 +697,23 @@
 <h2>Optimizerが持つもの<a class="headerlink" href="#optimizer" title="Link to this heading">#</a></h2>
 <p>以前<code class="docutils literal notranslate"><span class="pre">Problem</span></code>にあった3つの設定は<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>が持ちます。</p>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">comparator=</span></code></strong>：解を順位付ける<a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>。子の<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>が段と比較値を決めます。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code></strong>：制約ごとの違反量から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を作る関数または<a class="reference internal" href="constraints.html"><span class="std std-doc">ViolationAggregator</span></a>。</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">comparator=</span></code></strong>：解を順位付ける<a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>。子の<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>が段と比較値を決めます。</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">violation_aggregator=</span></code></strong>：制約ごとの違反量から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を作る関数または<a class="reference internal" href="constraints.html"><span class="std std-doc">sl.problem.ViolationAggregator</span></a>。</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">repair=</span></code></strong>：各候補に適用する修復部品1つ、または部品の並び。すべての部品の後に境界への切り詰めと丸めが入ります。</p></li>
 </ul>
-<p>3つとも<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize</span></code>が受け取り、presetに保存でき、実行時の位置（<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">repair</span></code>、または<code class="docutils literal notranslate"><span class="pre">repair[0]</span></code>、<code class="docutils literal notranslate"><span class="pre">islands[0].repair</span></code>など）から<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で変更できます。</p>
+<p>3つとも<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize</span></code>が受け取り、presetに保存でき、実行時の<a class="reference internal" href="../../glossary.html#term-position"><span class="xref std std-term">位置</span></a>（<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">repair</span></code>、または<code class="docutils literal notranslate"><span class="pre">repair[0]</span></code>、<code class="docutils literal notranslate"><span class="pre">islands[0].repair</span></code>など）から<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>と<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で変更できます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">direction</span></code>は、符号だけを表すsaealib全体で統一された<code class="docutils literal notranslate"><span class="pre">±1</span></code>配列です。
-<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">weights</span></code>は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
-<code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>と、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を取る獲得関数も同様に、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（<a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>を参照）。</p>
-<p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>では<code class="docutils literal notranslate"><span class="pre">weights</span></code>が集約時の配分を表します。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">weights</span></code>は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
+<code class="docutils literal notranslate"><span class="pre">sl.comparator.WeightedSum</span></code>と、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を取る獲得関数も同様に、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（<a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>を参照）。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>では<code class="docutils literal notranslate"><span class="pre">weights</span></code>が集約時の配分を表します。
 比較器が使う目的関数値のスケールを調整したい場合は、<code class="docutils literal notranslate"><span class="pre">func</span></code>の内部でスケーリングします。サロゲートと獲得関数では、<a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">部品ごとに変換</span></a>できます。
-<code class="docutils literal notranslate"><span class="pre">direction</span></code>は符号を、<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>の<code class="docutils literal notranslate"><span class="pre">weights</span></code>は集約配分を表します。</p>
+<code class="docutils literal notranslate"><span class="pre">direction</span></code>は符号を、<code class="docutils literal notranslate"><span class="pre">sl.comparator.Decomposition</span></code>の<code class="docutils literal notranslate"><span class="pre">weights</span></code>は集約配分を表します。</p>
 </section>
 <section id="id3">
 <h2>読み取り専用のProblemビュー<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p>実行は、コンポーネントの<code class="docutils literal notranslate"><span class="pre">problem</span></code>および観測の<code class="docutils literal notranslate"><span class="pre">problem</span></code>として<code class="docutils literal notranslate"><span class="pre">ProblemView</span></code>を公開します。
+<p>実行は、コンポーネントの<code class="docutils literal notranslate"><span class="pre">problem</span></code>および<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>の<code class="docutils literal notranslate"><span class="pre">problem</span></code>として<code class="docutils literal notranslate"><span class="pre">ProblemView</span></code>を公開します。
 ラップした<code class="docutils literal notranslate"><span class="pre">Problem</span></code>の属性と通常のメソッドをライブに読み取り、<code class="docutils literal notranslate"><span class="pre">direction</span></code>と<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>を固定し、配列を読み取り専用にします。
-目的評価の直接入口は拒否されます。<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>、<code class="docutils literal notranslate"><span class="pre">func</span></code>へのアクセスは<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>を送出し、アクティブなコンポーネントのロールから既定の評価器で呼ぶ計上の経路<code class="docutils literal notranslate"><span class="pre">self.solve(template,</span> <span class="pre">key=...,</span> <span class="pre">problem=...)</span></code>を案内します。<code class="docutils literal notranslate"><span class="pre">problem=self.problem</span></code>を渡すと子はこの問題の評価件数を共有するため、子には独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>などの条件を与えてください。子に独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>予算を与えるには<code class="docutils literal notranslate"><span class="pre">problem=self.problem.derive()</span></code>を渡します。
+目的評価の直接入口は拒否されます。<code class="docutils literal notranslate"><span class="pre">evaluate</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluate_batch</span></code>、<code class="docutils literal notranslate"><span class="pre">func</span></code>へのアクセスは<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>を送出し、アクティブなコンポーネントの<a class="reference internal" href="../../glossary.html#term-role"><span class="xref std std-term">ロール</span></a>から既定の評価器で呼ぶ計上の経路<code class="docutils literal notranslate"><span class="pre">self.solve(template,</span> <span class="pre">key=...,</span> <span class="pre">problem=...)</span></code>を案内します。<code class="docutils literal notranslate"><span class="pre">problem=self.problem</span></code>を渡すと子はこの問題の評価件数を共有するため、子には独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>ではなく<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>などの条件を与えてください。子に独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>予算を与えるには<code class="docutils literal notranslate"><span class="pre">problem=self.problem.derive()</span></code>を渡します。
 <code class="docutils literal notranslate"><span class="pre">constraints</span></code>は読み取り専用参照のタプルです。
 各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および<code class="docutils literal notranslate"><span class="pre">isinstance</span></code>判定用のラップした制約クラスを公開します。これには独自の違反集約とpymooアダプターでの<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも<code class="docutils literal notranslate"><span class="pre">branch()</span></code>でコピーできます。<code class="docutils literal notranslate"><span class="pre">__call__</span></code>のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
 <code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>、<code class="docutils literal notranslate"><span class="pre">space</span></code>、<code class="docutils literal notranslate"><span class="pre">source</span></code>、<code class="docutils literal notranslate"><span class="pre">derive</span></code>は従来どおり動作し、<code class="docutils literal notranslate"><span class="pre">source</span></code>と派生問題は通常の<code class="docutils literal notranslate"><span class="pre">Problem</span></code>値です。</p>
@@ -692,11 +730,11 @@
 <h3>独自Variableの実装方法<a class="headerlink" href="#variable" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">Variable</span></code>(ABC)は、<code class="docutils literal notranslate"><span class="pre">lb</span></code>/<code class="docutils literal notranslate"><span class="pre">ub</span></code>という2つのプロパティと<code class="docutils literal notranslate"><span class="pre">repair(x)</span></code>というメソッドだけを要求します。 組み込みの<code class="docutils literal notranslate"><span class="pre">ContinuousVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>/<code class="docutils literal notranslate"><span class="pre">CategoricalVariable</span></code>は、いずれも自分の定義域へ値を射影するだけの薄い実装であり、これ以外の変数型（周期変数、対数スケール変数など）が必要な場合は<code class="docutils literal notranslate"><span class="pre">Variable</span></code>を直接継承すればよいです。</p>
 <p>次の例は、値を切り詰めるのではなく境界で折り返す変数です。 角度のように、上限を超えた値が下限側から連続しているとみなしたい設計変数に使えます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">PeriodicVariable</span><span class="p">(</span><span class="n">Variable</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">PeriodicVariable</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">Variable</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lb</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ub</span><span class="p">)</span>
@@ -721,15 +759,15 @@
 <h2>外部ライブラリアダプタ<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">PymooProblem(pymoo_problem,</span> <span class="pre">*,</span> <span class="pre">eq_tolerance=1e-4,</span> <span class="pre">**problem_kwargs)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>問題インスタンス（組み込みベンチマークや既存の研究コード）を<code class="docutils literal notranslate"><span class="pre">Problem</span></code>としてラップし、<code class="docutils literal notranslate"><span class="pre">source</span></code>や<code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>のような<code class="docutils literal notranslate"><span class="pre">problem_kwargs</span></code>を<code class="docutils literal notranslate"><span class="pre">Problem.__init__</span></code>へそのまま渡します。<code class="docutils literal notranslate"><span class="pre">eq_tolerance</span></code>の既定は等式の許容幅<code class="docutils literal notranslate"><span class="pre">1e-4</span></code>です。
 pymooの問題は常に最小化なので<code class="docutils literal notranslate"><span class="pre">direction</span></code>は常に全て<code class="docutils literal notranslate"><span class="pre">-1</span></code>になり、pymooの不等式制約（<code class="docutils literal notranslate"><span class="pre">G</span></code>）は<code class="docutils literal notranslate"><span class="pre">InequalityConstraint</span></code>へ、等式制約（<code class="docutils literal notranslate"><span class="pre">H</span></code>）は<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>へ、いずれも符号を変えずにそのままマッピングされます。</p>
-<p>pymooの問題はバッチ評価（<code class="docutils literal notranslate"><span class="pre">_evaluate(X,</span> <span class="pre">out)</span></code>）を前提としており、<code class="docutils literal notranslate"><span class="pre">PymooProblem.evaluate_batch</span></code>はラップした問題自身の<code class="docutils literal notranslate"><span class="pre">evaluate(X,</span> <span class="pre">return_as_dictionary=True)</span></code>をバッチ全体に対して1回だけ呼び出すことで、これを直接活用します。 <code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>は利用可能な場合これを自動的に使用します。 一方、<code class="docutils literal notranslate"><span class="pre">SerialEvaluator</span></code>を介さず<code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>を直接呼んで個体単位で評価する呼び出し元に対しては、<code class="docutils literal notranslate"><span class="pre">x</span></code>をキーとする1スロットのキャッシュにより、候補ごとにpymoo呼び出しは正確に1回で済みます。<code class="docutils literal notranslate"><span class="pre">evaluate_constraints()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は同じ<code class="docutils literal notranslate"><span class="pre">x</span></code>に対して連続して呼ばれるため、キャッシュがなければ制約の数だけpymoo呼び出しが発生し、さらに目的関数の分も加わってしまいます。</p>
+<p>pymooの問題はバッチ評価（<code class="docutils literal notranslate"><span class="pre">_evaluate(X,</span> <span class="pre">out)</span></code>）を前提としており、<code class="docutils literal notranslate"><span class="pre">PymooProblem.evaluate_batch</span></code>はラップした問題自身の<code class="docutils literal notranslate"><span class="pre">evaluate(X,</span> <span class="pre">return_as_dictionary=True)</span></code>をバッチ全体に対して1回だけ呼び出すことで、これを直接活用します。 <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Serial</span></code>は利用可能な場合これを自動的に使用します。 一方、<code class="docutils literal notranslate"><span class="pre">sl.evaluator.Serial</span></code>を介さず<code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">evaluate_constraints</span></code>を直接呼んで個体単位で評価する呼び出し元に対しては、<code class="docutils literal notranslate"><span class="pre">x</span></code>をキーとする1スロットのキャッシュにより、候補ごとにpymoo呼び出しは正確に1回で済みます。<code class="docutils literal notranslate"><span class="pre">evaluate_constraints()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は同じ<code class="docutils literal notranslate"><span class="pre">x</span></code>に対して連続して呼ばれるため、キャッシュがなければ制約の数だけpymoo呼び出しが発生し、さらに目的関数の分も加わってしまいます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extraのインストールについては<a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
 </section>
 <section id="id7">
 <h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数で解の比較方法を差し替える</p></li>
-<li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">制約と違反の集約</span></a>：実行可能性、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">Repair</span></code>、制約規則</p></li>
-<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>：<code class="docutils literal notranslate"><span class="pre">variables</span></code>で定義した変数型ごとに適用される演算子</p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の<code class="docutils literal notranslate"><span class="pre">comparator</span></code>引数で解の比較方法を差し替える</p></li>
+<li><p><a class="reference internal" href="constraints.html"><span class="std std-doc">制約と違反の集約</span></a>：実行可能性、<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.repair.Repair</span></code>、制約規則</p></li>
+<li><p><a class="reference internal" href="../search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a> / <a class="reference internal" href="../search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>：<code class="docutils literal notranslate"><span class="pre">variables</span></code>で定義した変数型ごとに適用される演算子</p></li>
 <li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">制約付き最適化</span></a>：制約の定義方法と修復・違反集約の設定</p></li>
 </ul>
 </section>

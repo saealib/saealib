@@ -12,7 +12,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Algorithm
+   saealib.algorithm.Algorithm
 ```
 
 ## 遺伝的アルゴリズム（GA）
@@ -22,7 +22,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.GA
+   saealib.algorithm.GA
 ```
 
 ## Genome-native遺伝的アルゴリズム
@@ -32,7 +32,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.GenomeGA
+   saealib.algorithm.GenomeGA
 ```
 
 ## 粒子群最適化（PSO）
@@ -42,7 +42,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.PSO
+   saealib.algorithm.PSO
 ```
 
 ## pymoo / 外部ライブラリアダプター
@@ -52,5 +52,6 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.PymooAlgorithm
+   saealib.algorithm.Pymoo
+   saealib.algorithm.DeapGenerateUpdate
 ```

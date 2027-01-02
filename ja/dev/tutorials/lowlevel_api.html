@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>低レベルAPIでOptimizerを組み立てる &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -629,18 +629,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -806,6 +830,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -1010,15 +1048,15 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>は、問題とコンポーネントをコンストラクタ引数として受け取ります。
 コンポーネントはすべて省略できます。
 <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>を作った時点では何も実行されません。<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>がそれをコピーし、足りないものを補い、設定を検証して、runtimeを進めると実行が始まります。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">max_fe</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">objective</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -1027,7 +1065,7 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
 </pre></div>
 </div>
 <p>コンストラクタは<code class="docutils literal notranslate"><span class="pre">strategy</span></code>、<code class="docutils literal notranslate"><span class="pre">initializer</span></code>、<code class="docutils literal notranslate"><span class="pre">termination</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>を受け取ります。
@@ -1038,33 +1076,16 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 <h2>サロゲートを使う完全な構成を組み立てる<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">minimize</span></code>は各コンポーネントを既定の組み合わせで配線しますが、個々のパラメータは調整できません。
 コンポーネントを個別にインスタンス化して<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>に渡せば、この制約は外れます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>は<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>または<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を受け取ります。
-素の<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>は、問題に合わせた既定のmanagerで包まれます。学習データの作り方を選ぶには<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>または<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>を渡してください。
+<p><code class="docutils literal notranslate"><span class="pre">surrogate</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>または<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>を受け取ります。
+素の<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>は、問題に合わせた既定のmanagerで包まれます。学習データの作り方を選ぶには<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code>または<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>を渡してください。
 獲得関数は別の引数です。両者を同じコンストラクタ引数として扱わないでください。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
-    <span class="n">LHSInitializer</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GaussianKernel</span><span class="p">,</span>
-    <span class="n">KNNObjectiveSet</span><span class="p">,</span>
-    <span class="n">LocalSurrogateManager</span><span class="p">,</span>
-    <span class="n">RBFSurrogate</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">10</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="n">objective</span><span class="p">,</span>
     <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -1073,26 +1094,26 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">crossover</span><span class="o">=</span><span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">mutation</span><span class="o">=</span><span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">parent_selection</span><span class="o">=</span><span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">survivor_selection</span><span class="o">=</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">crossover</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
+    <span class="n">mutation</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">parent_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+    <span class="n">survivor_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
 
-<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">LocalSurrogateManager</span><span class="p">(</span>
-    <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()),</span>
-    <span class="n">training_set</span><span class="o">=</span><span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
+<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Local</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()),</span>
+    <span class="n">training_set</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">KNNObjective</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
 <span class="p">)</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">LHS</span><span class="p">(</span><span class="n">n_init_archive</span><span class="o">=</span><span class="mi">5</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">n_init_population</span><span class="o">=</span><span class="mi">4</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">),</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
     <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
-    <span class="n">acquisition</span><span class="o">=</span><span class="n">MeanPrediction</span><span class="p">(),</span>
-    <span class="n">strategy</span><span class="o">=</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">MeanPrediction</span><span class="p">(),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
 <span class="p">)</span>
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
@@ -1106,20 +1127,21 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 </pre></div>
 </div>
 <p>乱数シードはoptimizerではなく実行に属します。<code class="docutils literal notranslate"><span class="pre">create_runtime(seed=...)</span></code>に渡してください。
-<code class="docutils literal notranslate"><span class="pre">LHSInitializer</span></code>にも省略可能な<code class="docutils literal notranslate"><span class="pre">seed</span></code>があります。コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら、この<code class="docutils literal notranslate"><span class="pre">seed</span></code>と、<code class="docutils literal notranslate"><span class="pre">branch()</span></code>/<code class="docutils literal notranslate"><span class="pre">solve()</span></code>の引数<code class="docutils literal notranslate"><span class="pre">common</span></code>をどちらも省略し、異なるキーを使ってください。</p>
+<code class="docutils literal notranslate"><span class="pre">sl.initializer.LHS</span></code>にも省略可能な<code class="docutils literal notranslate"><span class="pre">seed</span></code>があります。コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。branchごとに独立したストリームが必要なら、この<code class="docutils literal notranslate"><span class="pre">seed</span></code>と、<code class="docutils literal notranslate"><span class="pre">branch()</span></code>/<code class="docutils literal notranslate"><span class="pre">solve()</span></code>の引数<code class="docutils literal notranslate"><span class="pre">common</span></code>をどちらも省略し、異なるキーを使ってください。</p>
 </section>
 <section id="id2">
 <h2>終了条件を組み合わせる<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Termination</span></code>は複数の条件を受け取れます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.termination.Termination</span></code>は複数の条件を受け取れます。</p>
 <p>列挙した条件のうち1つでも満たされた時点で実行が終わります（論理和）。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span><span class="p">,</span> <span class="n">max_gen</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span> <span class="n">max_gen</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
+<span class="n">termination</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">Termination</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span> <span class="n">sl</span><span class="o">.</span><span class="n">max_gen</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 </pre></div>
 </div>
 <p>lambdaで独自の条件を追加することもできます。
 条件は、実行が公開した観測値を受け取ります。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">termination</span> <span class="o">=</span> <span class="n">Termination</span><span class="p">(</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="n">termination</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">Termination</span><span class="p">(</span>
     <span class="n">max_fe</span><span class="p">(</span><span class="mi">500</span><span class="p">),</span>
     <span class="k">lambda</span> <span class="n">state</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-4</span><span class="p">,</span>
 <span class="p">)</span>
@@ -1176,7 +1198,7 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 <p>実行中にコンポーネントやパラメータを変えるときは、直接書き込まないでください。
 <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>を使って<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>で依頼するか、<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(...)</span></code>でコントローラを登録します。実行は次のコミット点で変更を適用します。
 ルートのoptimizerでは、<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>が同じコミット点まで変更を保持します。
-コマンドは<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>、実行中の戦略の差し替えは<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>を参照してください。
+コマンドは<a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>、実行中の戦略の差し替えは<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>を参照してください。
 実行の保存と再開は<a class="reference internal" href="checkpoint.html"><span class="std std-doc">チェックポイント</span></a>で扱います。</p>
 </section>
 <section id="id3">
@@ -1186,12 +1208,12 @@ import方針は<a class="reference internal" href="../api/imports.html"><span cl
 <li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></li>
 <li><p><a class="reference internal" href="../api/optimizer.html"><span class="std std-doc">Optimizerリファレンス</span></a></p></li>
 <li><p><a class="reference internal" href="../api/termination.html"><span class="std std-doc">Terminationリファレンス</span></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager" title="saealib.LocalSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LocalSurrogateManager</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.RBFSurrogate.html#saealib.RBFSurrogate" title="saealib.RBFSurrogate"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RBFSurrogate</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.MeanPrediction.html#saealib.MeanPrediction" title="saealib.MeanPrediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MeanPrediction</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.LHSInitializer.html#saealib.LHSInitializer" title="saealib.LHSInitializer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LHSInitializer</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.IndividualBasedStrategy.html#saealib.IndividualBasedStrategy" title="saealib.IndividualBasedStrategy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.IndividualBasedStrategy</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.Termination.html#saealib.Termination" title="saealib.Termination"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Termination</span></code></a> / <a class="reference internal" href="../api/termination.html#saealib.max_fe" title="saealib.max_fe"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.max_fe()</span></code></a> / <a class="reference internal" href="../api/termination.html#saealib.max_gen" title="saealib.max_gen"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.max_gen()</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.surrogate.manager.Local.html#saealib.surrogate.manager.Local" title="saealib.surrogate.manager.Local"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.manager.Local</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.surrogate.RBF.html#saealib.surrogate.RBF" title="saealib.surrogate.RBF"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.RBF</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.acquisition.MeanPrediction</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.initializer.LHS.html#saealib.initializer.LHS" title="saealib.initializer.LHS"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.initializer.LHS</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.strategy.IndividualBased.html#saealib.strategy.IndividualBased" title="saealib.strategy.IndividualBased"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.strategy.IndividualBased</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.termination.Termination</span></code> / <a class="reference internal" href="../api/termination.html#saealib.max_fe" title="saealib.max_fe"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.max_fe()</span></code></a> / <a class="reference internal" href="../api/termination.html#saealib.max_gen" title="saealib.max_gen"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.max_gen()</span></code></a></p></li>
 </ul>
 </section>
 </section>

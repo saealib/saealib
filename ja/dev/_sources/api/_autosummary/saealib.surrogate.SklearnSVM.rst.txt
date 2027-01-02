@@ -1,0 +1,75 @@
+﻿saealib.surrogate.SklearnSVM
+============================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: SklearnSVM
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SklearnSVM.__init__
+   ~SklearnSVM.branch
+   ~SklearnSVM.check_fit
+   ~SklearnSVM.check_problem
+   ~SklearnSVM.fit
+   ~SklearnSVM.post_fit
+   ~SklearnSVM.predict
+   ~SklearnSVM.set_params
+   ~SklearnSVM.solve
+   ~SklearnSVM.take
+   ~SklearnSVM.with_post_fit
+   ~SklearnSVM.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.__init__
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.branch
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.check_fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.check_problem
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.predict
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.set_params
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.solve
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.take
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.with_post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVM.with_transform
+
+
+

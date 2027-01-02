@@ -1,0 +1,67 @@
+﻿saealib.surrogate.manager.Composite
+===================================
+
+.. currentmodule:: saealib.surrogate.manager
+
+.. autoclass:: Composite
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Composite.__init__
+   ~Composite.branch
+   ~Composite.check_problem
+   ~Composite.fit
+   ~Composite.on_generation_end
+   ~Composite.predict
+   ~Composite.set_params
+   ~Composite.solve
+   ~Composite.take
+   ~Composite.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.manager.Composite.__init__
+
+
+.. automethod:: saealib.surrogate.manager.Composite.branch
+
+
+.. automethod:: saealib.surrogate.manager.Composite.check_problem
+
+
+.. automethod:: saealib.surrogate.manager.Composite.fit
+
+
+.. automethod:: saealib.surrogate.manager.Composite.on_generation_end
+
+
+.. automethod:: saealib.surrogate.manager.Composite.predict
+
+
+.. automethod:: saealib.surrogate.manager.Composite.set_params
+
+
+.. automethod:: saealib.surrogate.manager.Composite.solve
+
+
+.. automethod:: saealib.surrogate.manager.Composite.take
+
+
+.. automethod:: saealib.surrogate.manager.Composite.with_transform
+
+
+

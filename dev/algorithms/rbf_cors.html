@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CORS-RBF (Constrained Optimization using Response Surfaces) &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>CORS-RBF (Constrained Optimization using Response Surfaces) &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -630,18 +630,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -807,6 +831,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -1025,7 +1063,7 @@ It has been proven that, as long as the search pattern contains at least one non
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;Initializer&lt;br/&gt;Sample initial population&lt;br/&gt;→ true evaluation&lt;br/&gt;(L1)&quot;] --&gt; ASK
-    subgraph GEN[&quot;One generation (PreSelectionStrategy.step)&quot;]
+    subgraph GEN[&quot;One generation (sl.strategy.PreSelection.step)&quot;]
         direction TB
         ASK[&quot;GA.ask()&lt;br/&gt;Generate candidate points&quot;] --&gt; SCORE[&quot;SurrogateManager&lt;br/&gt;Fit RBF (L2)&lt;br/&gt;→ Score with CORSDistance&lt;br/&gt;Apply βᵢΔᵢ distance constraint&lt;br/&gt;(L3)&quot;]
         SCORE --&gt; SORT[&quot;Select top-1 candidate&lt;br/&gt;by CORSDistance score&quot;]
@@ -1047,43 +1085,30 @@ It has been proven that, as long as the search pattern contains at least one non
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Search algorithm</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code> (the specific combination of crossover, mutation, and selection is not part of CORS’s definition)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> (the specific combination of crossover, mutation, and selection is not part of CORS’s definition)</p></td>
 <td><p>L3</p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code> (RBF interpolation; this example uses <code class="docutils literal notranslate"><span class="pre">GaussianKernel()</span></code>, whose default <code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code> adds a constant term, but <code class="docutils literal notranslate"><span class="pre">kernel</span></code> is a required argument and any <code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code>/<code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code> can be injected — see Differences from the source)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code> (RBF interpolation; this example uses <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian()</span></code>, whose default <code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code> adds a constant term, but <code class="docutils literal notranslate"><span class="pre">kernel</span></code> is a required argument and any <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.RBFKernel</span></code>/<code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code> can be injected — see Differences from the source)</p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-even"><td><p>Acquisition function</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code> (applies a <span class="math notranslate nohighlight">\(\beta_i\Delta_i\)</span> distance constraint to the predictive mean)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code> (applies a <span class="math notranslate nohighlight">\(\beta_i\Delta_i\)</span> distance constraint to the predictive mean)</p></td>
 <td><p>L3</p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate management</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code> (fits the RBF over the entire archive)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code> (fits the RBF over the entire archive)</p></td>
 <td><p>L2-3</p></td>
 </tr>
 <tr class="row-even"><td><p>Evaluation strategy</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(n_select=1)</span></code> (source-faithful: one true evaluation per CORS decision)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection(n_select=1)</span></code> (source-faithful: one true evaluation per CORS decision)</p></td>
 <td><p>L3-4</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">GaussianKernel</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">PreSelectionStrategy</span><span class="p">,</span>
-    <span class="n">RBFSurrogate</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="n">CORSDistance</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1092,27 +1117,27 @@ It has been proven that, as long as the search pattern contains at least one non
 
 <span class="n">lb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">)</span>
 <span class="n">ub</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">)</span>
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">ub</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">ub</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">()))</span>
+<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()))</span>
 <span class="c1"># delta=None uses the candidate-pool maximin approximation</span>
-<span class="n">acquisition</span> <span class="o">=</span> <span class="n">CORSDistance</span><span class="p">(</span><span class="n">delta</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="n">acquisition</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">CORSDistance</span><span class="p">(</span><span class="n">delta</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 <span class="c1"># n_select=1: source-faithful one-candidate-per-decision cadence</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">PreSelectionStrategy</span><span class="p">(</span><span class="n">n_candidates</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_select</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">strategy</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">PreSelection</span><span class="p">(</span><span class="n">n_candidates</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_select</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
     <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
     <span class="n">acquisition</span><span class="o">=</span><span class="n">acquisition</span><span class="p">,</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1122,25 +1147,25 @@ It has been proven that, as long as the search pattern contains at least one non
 </section>
 <section id="differences-from-the-source">
 <h2>Differences from the source<a class="headerlink" href="#differences-from-the-source" title="Link to this heading">#</a></h2>
-<p>The original CORS procedure selects candidate points sequentially by minimizing a constrained prediction, whereas saealib approximates this minimization by selecting the highest-<code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code> candidates from the pool generated by <code class="docutils literal notranslate"><span class="pre">GA</span></code>.
-The example above uses <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(n_select=1)</span></code> to maintain the source-faithful one-candidate-per-decision cadence.
+<p>The original CORS procedure selects candidate points sequentially by minimizing a constrained prediction, whereas saealib approximates this minimization by selecting the highest-<code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code> candidates from the pool generated by <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>.
+The example above uses <code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection(n_select=1)</span></code> to maintain the source-faithful one-candidate-per-decision cadence.
 The crossover, mutation, parent-selection, and environmental-selection combination in the example is an saealib configuration choice, not part of the CORS definition.
 The paper’s numerical experiments use a thin-plate-spline kernel (<span class="math notranslate nohighlight">\(\phi(r) = r^2 \log r\)</span>) with a first-order polynomial term <span class="math notranslate nohighlight">\(p(x)\)</span>.
-With the <code class="docutils literal notranslate"><span class="pre">kernel=GaussianKernel()</span></code> used above, <code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>’s default <code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code> resolves to a constant term (<code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code>’s <code class="docutils literal notranslate"><span class="pre">auto_polynomial_degree</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>), so swapping only the kernel does not reproduce the paper’s first-order term.
-Passing <code class="docutils literal notranslate"><span class="pre">kernel=ThinPlateSplineKernel()</span></code> together with <code class="docutils literal notranslate"><span class="pre">polynomial_degree=1</span></code> reproduces it, since a linear polynomial term is what makes the interpolation system well-posed for a conditionally positive definite kernel such as thin-plate-spline.</p>
+With the <code class="docutils literal notranslate"><span class="pre">kernel=sl.surrogate.rbf_kernel.Gaussian()</span></code> used above, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>’s default <code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code> resolves to a constant term (<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian</span></code>’s <code class="docutils literal notranslate"><span class="pre">auto_polynomial_degree</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>), so swapping only the kernel does not reproduce the paper’s first-order term.
+Passing <code class="docutils literal notranslate"><span class="pre">kernel=sl.surrogate.rbf_kernel.ThinPlateSpline()</span></code> together with <code class="docutils literal notranslate"><span class="pre">polynomial_degree=1</span></code> reproduces it, since a linear polynomial term is what makes the interpolation system well-posed for a conditionally positive definite kernel such as thin-plate-spline.</p>
 </section>
 <section id="parameters-and-variants">
 <h2>Parameters and variants<a class="headerlink" href="#parameters-and-variants" title="Link to this heading">#</a></h2>
-<p><strong>kernel (choice of RBF kernel)</strong>: <code class="docutils literal notranslate"><span class="pre">RBFSurrogate(kernel=...)</span></code> requires an <code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code> instance; there is no default.
-The example above passes <code class="docutils literal notranslate"><span class="pre">GaussianKernel()</span></code>.</p>
-<p><strong>delta</strong>: With the default <code class="docutils literal notranslate"><span class="pre">delta=None</span></code>, <code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code> approximates the
+<p><strong>kernel (choice of RBF kernel)</strong>: <code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF(kernel=...)</span></code> requires an <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.RBFKernel</span></code> instance; there is no default.
+The example above passes <code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian()</span></code>.</p>
+<p><strong>delta</strong>: With the default <code class="docutils literal notranslate"><span class="pre">delta=None</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code> approximates the
 paper’s iteration-specific <span class="math notranslate nohighlight">\(\Delta_i\)</span> with the candidate-pool maximin distance
 <code class="docutils literal notranslate"><span class="pre">max_candidate</span> <span class="pre">min_evaluated</span> <span class="pre">distance</span></code>. A finite positive numeric <code class="docutils literal notranslate"><span class="pre">delta</span></code>
 selects a fixed distance scale instead.</p>
 </section>
 <section id="beta-cadence">
 <h2>Beta cadence<a class="headerlink" href="#beta-cadence" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">CORSDistance.prepare(archive,</span> <span class="pre">rng=None)</span></code> selects
+<p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance.prepare(archive,</span> <span class="pre">rng=None)</span></code> selects
 <code class="docutils literal notranslate"><span class="pre">search_pattern[self.progress.decision_count</span> <span class="pre">%</span> <span class="pre">len(search_pattern)]</span></code>.
 <code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code> counts the evaluation plans the runtime has confirmed, so the first decision
 uses <code class="docutils literal notranslate"><span class="pre">search_pattern[0]</span></code> and the pattern repeats cyclically, one entry per
@@ -1153,10 +1178,10 @@ do not advance the pattern.</p>
 <h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">References</span></a>: Full bibliographic details for the source</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>: List of surrogate models including <code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>/<code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: List of acquisition functions including distance-constrained <code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code> for CORS</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code></p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: List of strategies including <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>: List of surrogate models including <code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rbf_kernel.Gaussian</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>: List of acquisition functions including distance-constrained <code class="docutils literal notranslate"><span class="pre">sl.acquisition.CORSDistance</span></code> for CORS</p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: Detailed usage of <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code></p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>: List of strategies including <code class="docutils literal notranslate"><span class="pre">sl.strategy.PreSelection</span></code></p></li>
 </ul>
 </section>
 </section>

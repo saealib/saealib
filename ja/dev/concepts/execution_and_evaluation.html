@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>実行と評価 &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>実行と評価 &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -629,18 +629,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -806,6 +830,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -1025,7 +1063,7 @@ window.runMermaid = runMermaid;</script>
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>実行と評価<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>Initializerがステップ0の候補を提案し、OptimizationStrategyが各ステップの流れを記述します。
+<div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>Initializerがステップ0の候補を<a class="reference internal" href="../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>し、OptimizationStrategyが各ステップの流れを記述します。
 Algorithmが候補を生成し、サロゲートを使う場合はSurrogateManagerとAcquisitionFunctionが予測とスコア計算を行い、Evaluatorが高コストな真の評価を実行します。
 結果は作業中のPopulationとArchiveを更新し、Terminationが停止を求めるまで実行を繰り返します。</p>
 <section id="runtime">
@@ -1048,8 +1086,8 @@ Surrogateを使わない構成では、予測とスコア計算の部分を省�
     TERM -- &quot;Yes&quot; --&gt; RESULT([Result])
     EVAL -- &quot;Evaluated points&quot; --&gt; ARC[(&quot;Archive&quot;)]
     ARC -. &quot;Training data&quot; .-&gt; PREDICT
-    </pre><p>各コンポーネントのロール呼び出しとライフサイクルイベントは、ランタイムの<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>で観測できます。
-<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>、コントローラー、<code class="docutils literal notranslate"><span class="pre">pending</span></code>による構成変更は、次のコミットポイントで適用されます。</p>
+    </pre><p>各コンポーネントの<a class="reference internal" href="../glossary.html#term-role"><span class="xref std std-term">ロール</span></a>呼び出しとライフサイクルイベントは、ランタイムの<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>で観測できます。
+<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>、コントローラー、<code class="docutils literal notranslate"><span class="pre">pending</span></code>による構成変更は、次の<a class="reference internal" href="../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>で適用されます。</p>
 </section>
 <section id="id2">
 <h2>コンポーネントの役割<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -1063,31 +1101,31 @@ Surrogateを使わない構成では、予測とスコア計算の部分を省�
 <tr class="row-even"><td><p><a class="reference internal" href="problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a></p></td>
 <td><p>目的関数、設計変数、探索範囲、制約、最適化方向を定義します。</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/initialization.html"><span class="std std-doc">sl.initializer.Initializer</span></a></p></td>
 <td><p>ステップ0の候補を提案します。</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>で候補を生成し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>で評価結果を集団へ反映します。</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a></p></td>
 <td><p>各ステップの提案を作り、評価結果を適用します。</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a></p></td>
 <td><p>Surrogateの学習と予測を調整します。</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a></p></td>
 <td><p>学習データから予測します。スコア計算の方法は持ちません。</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a></p></td>
 <td><p>予測結果を候補選択用のスコアへ変換します。</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluator</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/evaluation.html"><span class="std std-doc">sl.evaluator.Evaluator</span></a></p></td>
 <td><p>目的関数を逐次または並列に評価します。</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="observation_and_state/population.html"><span class="std std-doc">Population</span></a></p></td>
 <td><p>評価済みの個体と集団のデータを保持します。</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/termination.html"><span class="std std-doc">Termination</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="execution_and_evaluation/termination.html"><span class="std std-doc">sl.termination.Termination</span></a></p></td>
 <td><p>世代処理を終了する条件を判定します。</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a></p></td>

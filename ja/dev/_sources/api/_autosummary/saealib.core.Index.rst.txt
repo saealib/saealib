@@ -1,0 +1,31 @@
+﻿saealib.core.Index
+==================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: Index
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Index.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.Index.__init__
+
+
+

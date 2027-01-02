@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>GP-UCB (Gaussian Process Upper Confidence Bound) &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>GP-UCB (Gaussian Process Upper Confidence Bound) &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -631,18 +631,42 @@ window.runMermaid = runMermaid;</script>
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -808,6 +832,20 @@ window.runMermaid = runMermaid;</script>
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -1023,7 +1061,7 @@ window.runMermaid = runMermaid;</script>
 <pre  class="mermaid">
         flowchart TD
     INIT[&quot;Initializer&lt;br/&gt;Sample initial population&lt;br/&gt;via LHS etc. → true evaluation&quot;] --&gt; ASK
-    subgraph GEN[&quot;One generation (IndividualBasedStrategy.step)&quot;]
+    subgraph GEN[&quot;One generation (sl.strategy.IndividualBased.step)&quot;]
         direction TB
         ASK[&quot;GA.ask()&lt;br/&gt;Generate candidates&quot;] --&gt; SCORE[&quot;SurrogateManager&lt;br/&gt;Fit GP (L4)&lt;br/&gt;→ Score with LCB (L2)&quot;]
         SCORE --&gt; SORT[&quot;Select top&lt;br/&gt;evaluation_ratio fraction by LCB&lt;br/&gt;(approximates argmax UCB)&quot;]
@@ -1036,9 +1074,9 @@ window.runMermaid = runMermaid;</script>
     </pre></section>
 <section id="saealib">
 <h2>saealibでの構成<a class="headerlink" href="#saealib" title="Link to this heading">#</a></h2>
-<p>引用文献のGP-UCBは報酬の<strong>最大化</strong>として定式化されているのに対し、<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>は最小化を前提とし、<span class="math notranslate nohighlight">\(\mathrm{LCB}(x) = \mu(x) - \kappa\sigma(x)\)</span>を計算します。スコアの比較を他の獲得関数と揃えるため、符号を反転して返します（saealib全体の「スコアは高いほど良い」という規約に合わせるためです）。</p>
+<p>引用文献のGP-UCBは報酬の<strong>最大化</strong>として定式化されているのに対し、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code>は最小化を前提とし、<span class="math notranslate nohighlight">\(\mathrm{LCB}(x) = \mu(x) - \kappa\sigma(x)\)</span>を計算します。スコアの比較を他の獲得関数と揃えるため、符号を反転して返します（saealib全体の「スコアは高いほど良い」という規約に合わせるためです）。</p>
 <p><span class="math notranslate nohighlight">\(\mu(x)\)</span> を最小化空間に変換したうえで符号反転すると <span class="math notranslate nohighlight">\(-(\mu(x) - \kappa\sigma(x)) = -\mu(x) + \kappa\sigma(x)\)</span> となり、これは最大化空間での信頼上限 <span class="math notranslate nohighlight">\(\mu(x) + \kappa\sigma(x)\)</span> と符号の向きが揃います。
-したがって<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>の<code class="docutils literal notranslate"><span class="pre">kappa</span></code>は、論文の <span class="math notranslate nohighlight">\(\sqrt{\beta_t}\)</span> に対応します。</p>
+したがって<code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code>の<code class="docutils literal notranslate"><span class="pre">kappa</span></code>は、論文の <span class="math notranslate nohighlight">\(\sqrt{\beta_t}\)</span> に対応します。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>役割</p></th>
@@ -1048,66 +1086,54 @@ window.runMermaid = runMermaid;</script>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>探索アルゴリズム本体</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>（交叉、突然変異、選択の組み合わせ自体はGP-UCBの定義に含まれない）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>（交叉、突然変異、選択の組み合わせ自体はGP-UCBの定義に含まれない）</p></td>
 <td><p>手順 L2</p></td>
 </tr>
 <tr class="row-odd"><td><p>サロゲートモデル</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code>（GP回帰。<code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extraが必要）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>（GP回帰。<code class="docutils literal notranslate"><span class="pre">sklearn</span></code> extraが必要）</p></td>
 <td><p>手順 L4</p></td>
 </tr>
 <tr class="row-even"><td><p>獲得関数</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>（<code class="docutils literal notranslate"><span class="pre">kappa</span></code>が論文の <span class="math notranslate nohighlight">\(\sqrt{\beta_t}\)</span> に対応、詳細は次節）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code>（<code class="docutils literal notranslate"><span class="pre">kappa</span></code>が論文の <span class="math notranslate nohighlight">\(\sqrt{\beta_t}\)</span> に対応、詳細は次節）</p></td>
 <td><p>L2</p></td>
 </tr>
 <tr class="row-odd"><td><p>サロゲート管理</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>（アーカイブ全体でGPをフィットする）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>（アーカイブ全体でGPをフィットする）</p></td>
 <td><p>「L2, L4」</p></td>
 </tr>
 <tr class="row-even"><td><p>評価戦略</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>（UCB上位の個体だけを真に評価する）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>（UCB上位の個体だけを真に評価する）</p></td>
 <td><p>「L2-3」</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GA</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">Problem</span><span class="p">,</span>
-    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
-    <span class="n">LowerConfidenceBound</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.crossover</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossoverBLXAlpha</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequentialSelection</span><span class="p">,</span> <span class="n">TruncationSelection</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSurrogateManager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">max_fe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">sphere</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">sphere</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 
-<span class="n">algorithm</span> <span class="o">=</span> <span class="n">GA</span><span class="p">(</span>
-    <span class="n">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
-    <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
-    <span class="n">SequentialSelection</span><span class="p">(),</span>
-    <span class="n">TruncationSelection</span><span class="p">(),</span>
+<span class="n">algorithm</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">BLXAlpha</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
 <span class="p">)</span>
-<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">())</span>
-<span class="n">strategy</span> <span class="o">=</span> <span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="n">surrogate_manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">())</span>
+<span class="n">strategy</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">IndividualBased</span><span class="p">(</span><span class="n">evaluation_ratio</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
 
-<span class="n">opt</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">opt</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">algorithm</span><span class="p">,</span>
     <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate_manager</span><span class="p">,</span>
-    <span class="n">acquisition</span><span class="o">=</span><span class="n">LowerConfidenceBound</span><span class="p">(</span><span class="n">kappa</span><span class="o">=</span><span class="mf">2.0</span><span class="p">),</span>
+    <span class="n">acquisition</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">LowerConfidenceBound</span><span class="p">(</span><span class="n">kappa</span><span class="o">=</span><span class="mf">2.0</span><span class="p">),</span>
     <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">termination</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">opt</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -1117,7 +1143,7 @@ window.runMermaid = runMermaid;</script>
 </section>
 <section id="id5">
 <h2>文献との差分<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>GP-UCBの原法は反復ごとにUCB最大点を求めます。saealibは<code class="docutils literal notranslate"><span class="pre">GA</span></code>が生成した候補プールからUCB上位候補を選ぶことで、この<code class="docutils literal notranslate"><span class="pre">argmax</span> <span class="pre">UCB</span></code>を近似します。<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy.evaluation_ratio</span></code>は、選ばれた候補の複数個をまとめて真の評価に回します。</p>
+<p>GP-UCBの原法は反復ごとにUCB最大点を求めます。saealibは<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が生成した候補プールからUCB上位候補を選ぶことで、この<code class="docutils literal notranslate"><span class="pre">argmax</span> <span class="pre">UCB</span></code>を近似します。<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased.evaluation_ratio</span></code>は、選ばれた候補の複数個をまとめて真の評価に回します。</p>
 <p>有限集合<span class="math notranslate nohighlight">\(D\)</span>の場合、原法は累積リグレットの理論的上限を得るために、反復回数<span class="math notranslate nohighlight">\(t\)</span>に対して対数的に増加する次の<span class="math notranslate nohighlight">\(\beta_t\)</span>を選びます。</p>
 <div class="math notranslate nohighlight">
 \[\beta_t = 2 \log\left(\frac{|D|\, t^2 \pi^2}{6\delta}\right)\]</div>
@@ -1126,13 +1152,13 @@ saealibの既定値（<code class="docutils literal notranslate"><span class="pr
 </section>
 <section id="id6">
 <h2>パラメータと変種<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p><strong>κ（探索と活用のトレードオフ）</strong>：<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound(kappa=...)</span></code>で調整します。既定値は<code class="docutils literal notranslate"><span class="pre">2.0</span></code>。</p>
+<p><strong>κ（探索と活用のトレードオフ）</strong>：<code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound(kappa=...)</span></code>で調整します。既定値は<code class="docutils literal notranslate"><span class="pre">2.0</span></code>。</p>
 <p><strong>β_tスケジュール</strong>：固定<code class="docutils literal notranslate"><span class="pre">kappa</span></code>の代わりに<code class="docutils literal notranslate"><span class="pre">beta_schedule=gp_ucb_beta_schedule(domain_size,</span> <span class="pre">delta)</span></code>を渡すと、「文献との差分」節の<span class="math notranslate nohighlight">\(β_t\)</span>の式を再現します。<code class="docutils literal notranslate"><span class="pre">domain_size</span></code>は有限の意思決定集合の要素数<span class="math notranslate nohighlight">\(|D|\)</span>であり、saealibの連続探索空間に対する離散化点数の代理値ではありません（以下を参照）。
 <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">=</span> <span class="pre">decision_count</span> <span class="pre">+</span> <span class="pre">1</span></code>は、ランタイムがこれまでに（同期または非同期で）確定した新規の評価計画の数に、これから下す決定の分の1を加えた値です。
-確定した評価計画1件は、それが評価する候補数によらず1決定として数えます。そのため、このページの例にある<code class="docutils literal notranslate"><span class="pre">GA</span></code>＋<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>構成では、<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>が世代ごとに複数候補を選ぶ場合、<code class="docutils literal notranslate"><span class="pre">t</span></code>は論文の観測ごとの反復回数とは一致しません。
+確定した評価計画1件は、それが評価する候補数によらず1決定として数えます。そのため、このページの例にある<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>＋<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>構成では、<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>が世代ごとに複数候補を選ぶ場合、<code class="docutils literal notranslate"><span class="pre">t</span></code>は論文の観測ごとの反復回数とは一致しません。
 <code class="docutils literal notranslate"><span class="pre">t</span></code>が論文の反復回数と一致するのは、確定した評価計画がすべて1候補だけを評価する場合（同期実行、1決定につき1回の真の評価）に限られますが、<code class="docutils literal notranslate"><span class="pre">t</span></code>が一致するだけでは引用文献のリグレット上限は再現されません。
-定理1は、実際の有限集合<span class="math notranslate nohighlight">\(D\)</span>上で<span class="math notranslate nohighlight">\(\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)\)</span>を網羅的に最適化することを仮定しています。saealibの<code class="docutils literal notranslate"><span class="pre">GA</span></code>が生成する候補プールは、各世代で再サンプリングされた部分集合上でこのargmaxを近似するだけです。また、<code class="docutils literal notranslate"><span class="pre">gp_ucb_beta_schedule(domain_size=...)</span></code>に整数を渡しても連続探索空間がその有限集合<span class="math notranslate nohighlight">\(D\)</span>になるわけではなく、式に数値を代入するだけです。
-定理の保証を再現するには、文字どおりの有限集合<span class="math notranslate nohighlight">\(D\)</span>上で網羅的に最適化するコンポーネント（saealib組み込みの<code class="docutils literal notranslate"><span class="pre">GA</span></code>/<code class="docutils literal notranslate"><span class="pre">PSO</span></code>アルゴリズムには含まれません）と、論文のノイズおよびカーネルの仮定に一致するGPモデルが必要です。saealibはそのようなコンポーネントを提供していません。
+定理1は、実際の有限集合<span class="math notranslate nohighlight">\(D\)</span>上で<span class="math notranslate nohighlight">\(\mu_{t-1}(x) + \sqrt{\beta_t}\,\sigma_{t-1}(x)\)</span>を網羅的に最適化することを仮定しています。saealibの<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が生成する候補プールは、各世代で再サンプリングされた部分集合上でこのargmaxを近似するだけです。また、<code class="docutils literal notranslate"><span class="pre">gp_ucb_beta_schedule(domain_size=...)</span></code>に整数を渡しても連続探索空間がその有限集合<span class="math notranslate nohighlight">\(D\)</span>になるわけではなく、式に数値を代入するだけです。
+定理の保証を再現するには、文字どおりの有限集合<span class="math notranslate nohighlight">\(D\)</span>上で網羅的に最適化するコンポーネント（saealib組み込みの<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code>アルゴリズムには含まれません）と、論文のノイズおよびカーネルの仮定に一致するGPモデルが必要です。saealibはそのようなコンポーネントを提供していません。
 したがって、以下の表は各設定における<code class="docutils literal notranslate"><span class="pre">t</span></code>と<code class="docutils literal notranslate"><span class="pre">kappa</span></code>の挙動だけを示すものであり、引用文献のリグレット上限が成り立つかどうかは示しません。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -1162,11 +1188,11 @@ saealibの既定値（<code class="docutils literal notranslate"><span class="pr
 <h2>関連<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../references.html"><span class="std std-doc">文献リファレンス</span></a>：出典の完全な書誌情報とLCB以外の獲得関数の出典一覧</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>の詳しい使い方</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>: <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>を含む獲得関数の一覧</p></li>
-<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate</span></code>を含むサロゲートモデルの一覧と、<code class="docutils literal notranslate"><span class="pre">sklearn</span></code>追加機能の説明</p></li>
-<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>: <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>の<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>を含む戦略の一覧</p></li>
-<li><p><a class="reference internal" href="ego.html"><span class="std std-doc">EGO</span></a>：同じGPサロゲートモデル＋<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>の構成を、期待改善量(EI)獲得関数で置き換えた手法</p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>の詳しい使い方</p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.acquisition.LowerConfidenceBound</span></code>を含む獲得関数の一覧</p></li>
+<li><p><a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>を含むサロゲートモデルの一覧と、<code class="docutils literal notranslate"><span class="pre">sklearn</span></code>追加機能の説明</p></li>
+<li><p><a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">sl.strategy.OptimizationStrategy</span></a>: <code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>の<code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>を含む戦略の一覧</p></li>
+<li><p><a class="reference internal" href="ego.html"><span class="std std-doc">EGO</span></a>：同じGPサロゲートモデル＋<code class="docutils literal notranslate"><span class="pre">sl.strategy.IndividualBased</span></code>の構成を、期待改善量(EI)獲得関数で置き換えた手法</p></li>
 </ul>
 </section>
 </section>

@@ -7,8 +7,8 @@ page_type: entry
 # Observation and state
 
 CallbackManager emits events at execution boundaries so external code can observe progress and results.
-`OptimizationState` is the read-only observation published after each step, while `Population` manages population data such as individuals, objectives, and constraints.
-Runtime commands, controllers, and `pending` views change a run at commit points instead of mutating published collections.
+`OptimizationState` is the read-only {term}`observation <observation>` published after each step, while `Population` manages population data such as individuals, objectives, and constraints.
+Runtime commands, controllers, and `pending` views change a run at {term}`commit points <commit point>` instead of mutating published {term}`collections <collection>`.
 
 ::::{grid} 1 2 2 3
 :gutter: 3

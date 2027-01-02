@@ -1,54 +1,57 @@
 ---
-primary_layer: layer4
-related_layers: [layer3]
+primary_layer: cross
+related_layers: [layer3, layer4]
 page_type: reference
 ---
 
-# コアAPI
+# 共有型
 
-コアAPIは、コンポーネント契約、グラフ、状態、コンパイル済み計画の公開ファサードです。 通常の拡張では `saealib.core` から名前を取得し、実装モジュールのパスを直接参照しません。
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.core.Component
-   saealib.core.ComponentContract
-   saealib.core.PartSpec
-   saealib.core.AssumptionSet
-   saealib.core.DataSpec
-   saealib.core.PortContract
-   saealib.core.PortSpec
-   saealib.core.StateContract
-   saealib.core.LifecycleContract
-   saealib.core.ExecutionContract
-   saealib.core.ComponentGraph
-   saealib.core.StructuredGraph
-   saealib.core.StructuredRegion
-   saealib.core.CompilationRule
-   saealib.core.StateStore
-   saealib.core.StateView
-   saealib.core.StatePatch
-   saealib.core.ExecutablePlan
-   saealib.core.ExecutionRuntime
-```
-
-`Compiler` の公開 import 方針は現在整理中です。 そのため、このページでは `saealib.core` と `saealib.core.compiler` のどちらかを標準のimport pathとして断定しません。 コンパイラを使うコードでは、対象リリースの公開APIとリリースノートを確認してください。
-
-グラフの構成値は`saealib.core.compiler`から参照できます。
+`sl.core`は高度な拡張向けの共有フレームワーク型と補助関数をまとめます。
+公開経路はここだけで、ルートパッケージからは再公開されません。
+`sl.core.CandidateIds`は候補ID配列のための`numpy.ndarray`の別名です。
 
 ```{eval-rst}
 .. autosummary::
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.core.compiler.ComponentNode
-   saealib.core.compiler.NodeRef
-   saealib.core.compiler.DataEdge
-   saealib.core.compiler.ControlEdge
-   saealib.core.compiler.StateBinding
-   saealib.core.compiler.Diagnostic
-   saealib.core.compiler.ContractPath
+   saealib.core.ArchiveMixin
+   saealib.core.Attribute
+   saealib.core.BoundsService
+   saealib.core.CloneService
+   saealib.core.ComparisonService
+   saealib.core.ComponentReference
+   saealib.core.ComponentTree
+   saealib.core.Configuration
+   saealib.core.ConfigurationEntry
+   saealib.core.DenseNumericView
+   saealib.core.DerivedSamplingService
+   saealib.core.DerivedValidationService
+   saealib.core.DistanceService
+   saealib.core.EquivalenceService
+   saealib.core.FingerprintService
+   saealib.core.GenomeCodec
+   saealib.core.IDAllocator
+   saealib.core.Index
+   saealib.core.Key
+   saealib.core.OptimizationState
+   saealib.core.ParetoMixin
+   saealib.core.Position
+   saealib.core.PositionSegment
+   saealib.core.ProblemView
+   saealib.core.RoleCallEvent
+   saealib.core.SamplingService
+   saealib.core.ServiceRegistry
+   saealib.core.UnrecordedValue
+   saealib.core.UnverifiedValue
+   saealib.core.ValidationResult
+   saealib.core.ValidationService
+   saealib.core.build_from_spec
+   saealib.core.build_tree
+   saealib.core.capture_configuration
+   saealib.core.diagnostic_for
+   saealib.core.position_problems
+   saealib.core.refuses_injected_rows
+   saealib.core.same_evaluated_problem
+   saealib.core.settable_parameters
 ```
-

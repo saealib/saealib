@@ -1,0 +1,43 @@
+﻿saealib.experiment.RichProgress
+===============================
+
+.. currentmodule:: saealib.experiment
+
+.. autoclass:: RichProgress
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RichProgress.__init__
+   ~RichProgress.advance
+   ~RichProgress.finish
+   ~RichProgress.start
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.experiment.RichProgress.__init__
+
+
+.. automethod:: saealib.experiment.RichProgress.advance
+
+
+.. automethod:: saealib.experiment.RichProgress.finish
+
+
+.. automethod:: saealib.experiment.RichProgress.start
+
+
+

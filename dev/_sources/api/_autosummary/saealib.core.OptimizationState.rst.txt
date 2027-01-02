@@ -1,0 +1,31 @@
+﻿saealib.core.OptimizationState
+==============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: OptimizationState
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~OptimizationState.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.OptimizationState.__init__
+
+
+

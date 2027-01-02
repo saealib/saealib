@@ -1,0 +1,6 @@
+﻿saealib.core.same\_evaluated\_problem
+=====================================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: same_evaluated_problem

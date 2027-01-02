@@ -7,21 +7,21 @@ page_type: concept
 # Runtime
 
 `Optimizer.create_runtime()`は実行を準備し、`Runtime`を返します。
-ランタイムは最適化を1ステップずつ進め、公開された観測、コールバック、結果を提供します。
+ランタイムは最適化を1ステップずつ進め、{term}`公開 <publication>`された{term}`観測 <observation>`、コールバック、結果を提供します。
 
 ## Runtimeの役割
 
-`Runtime`は、オプティマイザーの実行用コピー、評価台帳、公開中の`OptimizationState`、コールバックマネージャーを所有します。
-コンポーネントツリーを駆動します。ルートのOptimizerは戦略、初期化器、終了条件、比較器、子コンポーネントを持ち、ランタイムはロールメソッドを呼び出し、選択されたEvaluatorで提案を評価し、境界ごとに観測を公開します。
+`Runtime`は、オプティマイザーの実行用コピー、{term}`評価記録 <evaluation record>`、公開中の`OptimizationState`、コールバックマネージャーを所有します。
+コンポーネントツリーを進めます。ルートのOptimizerは戦略、初期化器、終了条件、比較器、子コンポーネントを持ち、ランタイムは{term}`ロール <role>`メソッドを呼び出し、選択されたEvaluatorで{term}`提案 <propose>`を評価し、境界ごとに観測を公開します。
 
 `Runtime`は、`step()`、`iterate()`、`run()`が前進を求めるまで何も評価しません。
 リソースと結び付けを閉じるためにコンテキストマネージャーとして使います。
 
 ```python
 import numpy as np
-from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
+import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -29,14 +29,14 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
-    initializer=LHSInitializer(8, 4),
-    termination=max_fe(20),
+    initializer=sl.initializer.LHS(8, 4),
+    termination=sl.max_fe(20),
 )
 seen = []
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append(event.ctx.gen))
+    runtime.callbacks.register(sl.GenerationEndEvent, lambda event: seen.append(event.ctx.gen))
     runtime.run()
     result = runtime.result()
 print(result.fe, len(seen) > 0)
@@ -50,7 +50,7 @@ print(result.fe, len(seen) > 0)
 | `runtime.iterate()` | 前進する各公開の`OptimizationState`観測を、実行終了まで返します。 |
 | `runtime.run()` | 実行を終了まで進め、最後の観測を返します。 |
 | `runtime.result()` | 最も外側の最適化、または引数で渡した長時間存続する最適化の現在の`Result`を返します。 |
-| `runtime.close()` | 実行のリソースと結び付けを解放します。コンテキストマネージャーが呼びます。`create_runtime(evaluator=...)`に渡したEvaluatorは閉じません。`AsyncEvaluator`は、使う実行がなくなったら自身の`close()`で閉じてください。 |
+| `runtime.close()` | 実行のリソースと結び付けを解放します。コンテキストマネージャーが呼びます。`create_runtime(evaluator=...)`に渡したEvaluatorは閉じません。`sl.evaluator.Async`は、使う実行がなくなったら自身の`close()`で閉じてください。 |
 
 `on_failure="raise"`での評価失敗は`step()`または`run()`から送出されます。もう一度`step()`または`run()`を呼ぶと、最後に公開された観測から続行します。すでに計算済みの行は候補IDと値を保ち、失敗した行と未評価の行だけが再試行されて再課金されます。後の呼び出しが成功するまで、`runtime.result()`と観測は最後の公開状態を表します。
 
@@ -58,10 +58,10 @@ print(result.fe, len(seen) > 0)
 
 ## 構築時と利用時
 
-`Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)`はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、`rng`と`problem`を結び付け、構成を検証します。
+`Optimizer.create_runtime(seed=..., evaluator=..., record=..., on_rejection=...)`はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、`rng`と`problem`を結び付け、構成を検証します。
 元のオプティマイザーは実行によって変更されません。
 
-`validate()`がERRORを報告する構成（必要なコンポーネントの不足、位置に合わないロールのコンポーネントなど）では、`create_runtime()`は評価を始める前に`ConfigurationError`を送出します。各部の問題は`diagnostics`にまとめて入ります。コンポーネント自身の`check_problem()`フックが報告する問題は、各部の問題がなくなってから報告されます。WARNINGでは実行を断りません。`solve()`と`branch()`で始める最適化にも同じ検査が掛かります。
+`validate()`がERRORを報告する構成（必要なコンポーネントの不足、{term}`位置 <position>`に合わないロールのコンポーネントなど）では、`create_runtime()`は評価を始める前に`ConfigurationError`を送出します。各部の問題は`diagnostics`にまとめて入ります。コンポーネント自身の`check_problem()`フックが報告する問題は、各部の問題がなくなってから報告されます。WARNINGでは実行を断りません。`solve()`と`branch()`で始める最適化にも同じ検査が掛かります。
 
 実行を再現するには、同じ環境と同じコンポーネント構成で、同じ`seed`を`create_runtime`（または`minimize`/`maximize`）に渡します。コンポーネントには、実行が渡す生成器だけから乱数を引き、それ以外は決定的に動作するものを使います。目的関数は決定的なもの、評価は直列、終了条件は時間に依存しないものにしてください。
 非同期評価では、直列評価の代わりに、同じ評価結果が同じ順序と同じまとまりで反映されることが条件になります。これはシードでは決まらず、ランタイムは記録も再生もしません。
@@ -74,23 +74,23 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 
 ## 実行中の構成変更
 
-実行中の変更は、現在のステップが完了して次の提案が始まるまでのコミットポイントで適用されます。
+実行中の変更は、現在のステップが完了して次の提案が始まるまでの{term}`コミットポイント <commit point>`で適用されます。
 
 - `runtime.request(SetParameter(position, name, value))`はパラメータ書き込みを予約します。
-- `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRequest`でPopulationの行の真の評価を要求できます。
-- `runtime.add_controller(controller)`は`Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`FixedSchedule`、`ThresholdController`、`SmoothedController`、`StagnationController`、`EpsilonSchedule`、`ParameterSchedule`があります。
+- `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRows`でPopulationの行の真の評価を要求できます。
+- `runtime.add_controller(controller)`は`sl.controller.Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`sl.controller.FixedSchedule`、`sl.controller.Threshold`、`sl.controller.Smoothed`、`sl.controller.Stagnation`、`sl.controller.EpsilonSchedule`、`sl.controller.ParameterSchedule`があります。
 - `component.pending.name = value`と`del component.pending.name`は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは`runtime.optimizer.pending.name`を使います。子では、対象パスを明示する位置付きコマンドを使います。
 
 変更には`create_runtime()`と同じ検査が掛かります。同じコミットポイントでパラメータ値も書き込むときは、`check_problem()`のように値に依存しうる検査を、新しい値で1回だけ行います。置換でパラメータを宣言していたコンポーネントがなくなった場合、置換はそのまま適用し、その宣言を失ったパラメータへの書き込みだけを`RuntimeWarning`付きで飛ばします。それ以外の無効な書き込みは引き続き拒否されます。
 
-`Optimizer`、付属の戦略、`GA`、`GenomeGA`、サロゲートマネージャーには、コンポーネントを1つ受け取るスロットがあります。そこではコンポーネントのリストや辞書は断られます。`CompositeSurrogateManager.managers`では辞書以外が断られます。どのクラスもロールを宣言していない属性は、いま入っているコンポーネントのロールを保ちます。`None`、空のコンテナ、別のロールのコンポーネントは断られます。自分で書く戦略は、1つのスロットに複数のコンポーネントを持てます。たとえば`algorithm`にアルゴリズムのリストを置けます。それぞれの要素にはスロットのロールが必要です。
-`Component`を直接継承したクラスにはロールがなく、ロールのある位置では断られます。突然変異の演算子なら`Mutation`のように、ロールの基底クラスを継承してください。
+`Optimizer`、付属の戦略、`sl.algorithm.GA`、`sl.algorithm.GenomeGA`、サロゲートマネージャーには、コンポーネントを1つ受け取るスロットがあります。そこではコンポーネントのリストや辞書は断られます。`sl.surrogate.manager.Composite.managers`では辞書以外が断られます。どのクラスもロールを宣言していない属性は、いま入っているコンポーネントのロールを保ちます。`None`、空のコンテナ、別のロールのコンポーネントは断られます。自分で書く戦略は、1つのスロットに複数のコンポーネントを持てます。たとえば`algorithm`にアルゴリズムのリストを置けます。それぞれの要素にはスロットのロールが必要です。
+`Component`を直接継承したクラスにはロールがなく、ロールのある位置では断られます。突然変異の演算子なら`sl.mutation.Mutation`のように、ロールの基底クラスを継承してください。
 
 実行が終わった後の`request()`と`pending`への書き込みは、コード`runtime_finished`の`ConfigurationError`を送出します。`RunEndEvent`のハンドラーの中でも同じです。Initializerが候補を出すのはステップ0だけなので、Initializerの置換と`n_init_archive`などのパラメータの変更は、ステップ0の後では断られます。
 
 ### コントローラーの乱数
 
-`Controller`を継承したコントローラーは、`decide()`の中と、返したコマンドを読み終えるまでの間、`self.rng`を読めます。
+`sl.controller.Controller`を継承したコントローラーは、`decide()`の中と、返したコマンドを読み終えるまでの間、`self.rng`を読めます。
 実行はコントローラーごとの生成器を実行シードと登録順の位置から導き、実行の間保持します。生成器はコントローラーに保存されません。
 コントローラーのストリームはコンポーネントのストリームと別なので、コントローラーを追加してもコンポーネントの乱数と評価点は変わりません。
 ストリームはコントローラーのオブジェクトではなく、実行による`decide()`の呼び出しに属するので、別のコントローラーの`decide()`を呼ぶコントローラーはその呼び出しとストリームを共有します。
@@ -98,25 +98,17 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 実行による`decide()`の呼び出しと返したコマンドの消費の外で`self.rng`を読むと、コード`component_unbound`の`ConfigurationError`になります。
 `decide()`の中で起動したスレッドは`self.rng`を持ちません。
 `self.rng`への代入と、コントローラーのクラスまたはそのMixinでの`rng`の定義は、コード`reserved_attribute`の`ConfigurationError`になります。
-`Controller`を継承しないコントローラーもそのまま登録でき、`self.rng`を持ちません。
+`sl.controller.Controller`を継承しないコントローラーもそのまま登録でき、`self.rng`を持ちません。
 
 ```python
 import numpy as np
-from saealib import (
-    Controller,
-    DirectStrategy,
-    LHSInitializer,
-    Optimizer,
-    Problem,
-    SetParameter,
-    max_gen,
-)
+import saealib as sl
 
 
-class RandomRelaxation(Controller):
+class RandomRelaxation(sl.controller.Controller):
     def decide(self, state):
         return (
-            SetParameter(
+            sl.SetParameter(
                 "comparator.constraint_rule",
                 "eps_cv",
                 float(self.rng.uniform(0.0, 0.1)),
@@ -124,7 +116,7 @@ class RandomRelaxation(Controller):
         )
 
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -132,11 +124,11 @@ problem = Problem(
     lb=[-1.0, -1.0],
     ub=[1.0, 1.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
-    strategy=DirectStrategy(),
-    initializer=LHSInitializer(4, 2),
-    termination=max_gen(2),
+    strategy=sl.strategy.Direct(),
+    initializer=sl.initializer.LHS(4, 2),
+    termination=sl.max_gen(2),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.add_controller(RandomRelaxation())
@@ -163,43 +155,34 @@ print(float(runtime.optimizer.comparator.constraint_rule.eps_cv))
 
 `on_rejection`は、コミットポイントで変更が断られたときの動作を選びます。どちらの設定でも、公開済みの構成が有効なまま残り、そのコミットポイントの変更はすべて予約から外れます。進行中の評価を待っている変更は予約に残ります。
 
-- `"continue"`は理由を付けて警告し、次の試行を実行します。
+- `"continue"`は理由を付けて警告し、次の{term}`試行 <trial>`を実行します。
 - `"stop"`は`ReplacementRejectedError`を送出します。次の`step()`は公開済みの構成で続きます。
 
 例外の`diagnostics`には、断られた構成を実際に使わずに分かる理由がすべて入ります。構造に誤りがあると、構造に依存する誤りは報告されません。パラメータ値の適用は最初の失敗で止まります。`commands`には、そのコミットポイントの`SetParameter`と`ReplaceComponent`が、渡したオブジェクトのまま入ります。`pending`への書き込みは、同じ意味のコマンドとして入ります。誤ったコマンドを直し、すべてを同じ順で要求し直してください。
 
 ```python
-from saealib import (
-    DirectStrategy,
-    ReplaceComponent,
-    RandomInitializer,
-    SequentialSelection,
-    SetParameter,
-    TruncationSelection,
-    max_gen,
-)
-from saealib.exceptions import ReplacementRejectedError
+import saealib as sl
 
 optimizer = Optimizer(
     problem,
-    strategy=DirectStrategy(4),
-    initializer=RandomInitializer(8, 8),
-    termination=max_gen(3),
+    strategy=sl.strategy.Direct(4),
+    initializer=sl.initializer.Random(8, 8),
+    termination=sl.max_gen(3),
 )
 with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
     runtime.step()
-    runtime.request(SetParameter("strategy", "n_offspring", 6))
+    runtime.request(sl.SetParameter("strategy", "n_offspring", 6))
     runtime.request(
-        ReplaceComponent("strategy.algorithm.parent_selection", TruncationSelection())
+        sl.ReplaceComponent("strategy.algorithm.parent_selection", sl.survivor_selection.Truncation())
     )
     try:
         runtime.step()
-    except ReplacementRejectedError as error:
+    except sl.exceptions.ReplacementRejectedError as error:
         for diagnostic in error.diagnostics:
             print(diagnostic.path, diagnostic.message)
         for command in error.commands:
-            if isinstance(command, ReplaceComponent):
-                command = ReplaceComponent(command.position, SequentialSelection())
+            if isinstance(command, sl.ReplaceComponent):
+                command = sl.ReplaceComponent(command.position, sl.parent_selection.Sequential())
             runtime.request(command)
     runtime.run()
     print(runtime.optimizer.strategy.n_offspring)
@@ -215,7 +198,7 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
 
 ### 変更の効果
 
-どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
+どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、{term}`バインディング <binding>`バージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、`Population.add_columns()`で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。`pending`またはコマンドを使ってください。
 
@@ -224,11 +207,11 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
 `runtime.callbacks.register(EventType, handler)`は、`RunStartEvent`、`RunEndEvent`、`GenerationStartEvent`、`GenerationEndEvent`、`PostEvaluationEvent`、`PostEvaluationRequestEvent`、`ConfigurationCommittedEvent`などのライフサイクルイベントを受け取ります。
 ハンドラーは`event.ctx`を持つイベントを受け取ります。`event.ctx`は`archive`、`comparator`、`n_obj`、`gen`、`fe`、`problem`、`population`を公開する読み取り専用の観測プロトコルです。
 `state.population`、`state.archive`、`state.pareto_archive`のような観測フィールドは読み取り専用ビューです。配列は`get_array()`で読みます。
-公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は到着順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
+公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は{term}`配信 <delivery>`後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は配信順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
 
 ## 関連ページ
 
-観測フィールドは[OptimizationState](../concepts/observation_and_state/optimization_state.md)、戦略の提案は[OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)、拡張手順は[フレームワーク拡張](extensions.md)を参照してください。
+観測フィールドは[OptimizationState](../concepts/observation_and_state/optimization_state.md)、戦略の提案は[sl.strategy.OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)、拡張手順は[フレームワーク拡張](extensions.md)を参照してください。
 公開型のimport経路は[APIリファレンス](../api/index.md)で確認します。
 
 ## 参照
@@ -237,5 +220,5 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
 - {py:class}`saealib.Optimizer`
 - {py:class}`saealib.SetParameter`
 - {py:class}`saealib.ReplaceComponent`
-- {py:class}`saealib.Controller`
-- {py:class}`saealib.Transition`
+- {py:class}`sl.controller.Controller`
+- {py:class}`saealib.transition.Transition`

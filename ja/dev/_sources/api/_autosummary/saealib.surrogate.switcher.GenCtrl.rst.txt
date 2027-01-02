@@ -1,0 +1,35 @@
+﻿saealib.surrogate.switcher.GenCtrl
+==================================
+
+.. currentmodule:: saealib.surrogate.switcher
+
+.. autoclass:: GenCtrl
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~GenCtrl.__init__
+   ~GenCtrl.switch
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.switcher.GenCtrl.__init__
+
+
+.. automethod:: saealib.surrogate.switcher.GenCtrl.switch
+
+
+

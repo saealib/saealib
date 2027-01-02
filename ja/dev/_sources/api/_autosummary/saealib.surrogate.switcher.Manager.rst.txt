@@ -1,0 +1,35 @@
+﻿saealib.surrogate.switcher.Manager
+==================================
+
+.. currentmodule:: saealib.surrogate.switcher
+
+.. autoclass:: Manager
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Manager.__init__
+   ~Manager.switch
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.switcher.Manager.__init__
+
+
+.. automethod:: saealib.surrogate.switcher.Manager.switch
+
+
+

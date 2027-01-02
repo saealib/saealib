@@ -1,0 +1,63 @@
+﻿saealib.strategy.PreSelection
+=============================
+
+.. currentmodule:: saealib.strategy
+
+.. autoclass:: PreSelection
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PreSelection.__init__
+   ~PreSelection.apply_results
+   ~PreSelection.branch
+   ~PreSelection.check_problem
+   ~PreSelection.propose
+   ~PreSelection.set_params
+   ~PreSelection.solve
+   ~PreSelection.take
+   ~PreSelection.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.strategy.PreSelection.__init__
+
+
+.. automethod:: saealib.strategy.PreSelection.apply_results
+
+
+.. automethod:: saealib.strategy.PreSelection.branch
+
+
+.. automethod:: saealib.strategy.PreSelection.check_problem
+
+
+.. automethod:: saealib.strategy.PreSelection.propose
+
+
+.. automethod:: saealib.strategy.PreSelection.set_params
+
+
+.. automethod:: saealib.strategy.PreSelection.solve
+
+
+.. automethod:: saealib.strategy.PreSelection.take
+
+
+.. automethod:: saealib.strategy.PreSelection.with_transform
+
+
+

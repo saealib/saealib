@@ -1,0 +1,59 @@
+﻿saealib.repair.Repair
+=====================
+
+.. currentmodule:: saealib.repair
+
+.. autoclass:: Repair
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Repair.__init__
+   ~Repair.branch
+   ~Repair.check_problem
+   ~Repair.repair
+   ~Repair.set_params
+   ~Repair.solve
+   ~Repair.take
+   ~Repair.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.repair.Repair.__init__
+
+
+.. automethod:: saealib.repair.Repair.branch
+
+
+.. automethod:: saealib.repair.Repair.check_problem
+
+
+.. automethod:: saealib.repair.Repair.repair
+
+
+.. automethod:: saealib.repair.Repair.set_params
+
+
+.. automethod:: saealib.repair.Repair.solve
+
+
+.. automethod:: saealib.repair.Repair.take
+
+
+.. automethod:: saealib.repair.Repair.with_transform
+
+
+

@@ -1,0 +1,75 @@
+﻿saealib.crossover.Post
+======================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: Post
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Post.__init__
+   ~Post.branch
+   ~Post.check_problem
+   ~Post.crossover
+   ~Post.crossover_batch
+   ~Post.post_crossover
+   ~Post.post_crossover_batch
+   ~Post.set_params
+   ~Post.solve
+   ~Post.take
+   ~Post.with_post
+   ~Post.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.Post.__init__
+
+
+.. automethod:: saealib.crossover.Post.branch
+
+
+.. automethod:: saealib.crossover.Post.check_problem
+
+
+.. automethod:: saealib.crossover.Post.crossover
+
+
+.. automethod:: saealib.crossover.Post.crossover_batch
+
+
+.. automethod:: saealib.crossover.Post.post_crossover
+
+
+.. automethod:: saealib.crossover.Post.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.Post.set_params
+
+
+.. automethod:: saealib.crossover.Post.solve
+
+
+.. automethod:: saealib.crossover.Post.take
+
+
+.. automethod:: saealib.crossover.Post.with_post
+
+
+.. automethod:: saealib.crossover.Post.with_transform
+
+
+

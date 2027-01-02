@@ -1,0 +1,31 @@
+﻿saealib.evaluator.EvaluationHandle
+==================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationHandle
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationHandle.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationHandle.__init__
+
+
+

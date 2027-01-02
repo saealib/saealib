@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>進捗のログ記録 &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>進捗のログ記録 &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -573,8 +611,8 @@
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime()</span></code>は、実行の<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>に<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>向けの<code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>を登録します。
 <code class="docutils literal notranslate"><span class="pre">minimize</span></code>/<code class="docutils literal notranslate"><span class="pre">maximize</span></code>は<code class="docutils literal notranslate"><span class="pre">verbose=True</span></code>（既定値）のときにそれを残し、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>のときに登録を外します。</p>
 <p>ただし、このハンドラーは<code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__).info(...)</span></code>を呼ぶだけなので、Pythonの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールでINFOレベルの出力を有効にしない限り何も表示されません。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">expensive_func</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
@@ -584,7 +622,7 @@
 <span class="n">DIM</span> <span class="o">=</span> <span class="mi">5</span>
 
 <span class="c1"># nothing is printed here since logging.basicConfig has not been called yet</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
     <span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span>
 <span class="p">)</span>
 </pre></div>
@@ -637,25 +675,18 @@
 <section id="id4">
 <h2>多目的問題のハイパーボリュームを記録する<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>多目的問題では、<code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。フロントと参照点は問題の方向に合わせて変換されるため、<code class="docutils literal notranslate"><span class="pre">reference_point</span></code>は目的空間でフロントより悪い側の値として渡します。形状は<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>でなければならず（1目的ではスカラーまたは0次元配列も受理します）、INFOログが有効なときに別の形状なら両方の形状を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。ログが無効なときは何もしません。範囲内の行が無い場合も何も記録しません。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">GenerationStartEvent</span><span class="p">,</span>
-    <span class="n">Optimizer</span><span class="p">,</span>
-    <span class="n">logging_generation</span><span class="p">,</span>
-    <span class="n">logging_generation_hv</span><span class="p">,</span>
-    <span class="n">max_fe</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">benchmarks</span><span class="o">.</span><span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="c1"># remove the default logging_generation and swap in the HV-based one</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">logging_generation</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-        <span class="n">GenerationStartEvent</span><span class="p">,</span>
-        <span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">GenerationStartEvent</span><span class="p">,</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">logging_generation_hv</span><span class="p">(</span><span class="n">reference_point</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.1</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">])),</span>
     <span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="c1"># Generation 0. fe: 25. HV: 0.612345</span>
@@ -667,16 +698,16 @@
 <section id="id5">
 <h2>警告レベルのログを扱う<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p>一部のコンポーネントは数値的な問題を<code class="docutils literal notranslate"><span class="pre">logger.warning(...)</span></code>で記録します。</p>
-<p>たとえば<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>は、カーネル行列の条件数が悪化すると警告を出します。</p>
+<p>たとえば<code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>は、カーネル行列の条件数が悪化すると警告を出します。</p>
 <p>saealibは出力ハンドラーを自分で設定せず、<code class="docutils literal notranslate"><span class="pre">NullHandler</span></code>だけを登録するため、既定では何も出力されません。</p>
-<p>警告やその他の<code class="docutils literal notranslate"><span class="pre">saealib</span></code>ログを表示するには、Pythonの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールを自分で設定します。たとえばWARNINGレベルを有効にすると、<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>の条件数警告が表示されます。</p>
+<p>警告やその他の<code class="docutils literal notranslate"><span class="pre">saealib</span></code>ログを表示するには、Pythonの<code class="docutils literal notranslate"><span class="pre">logging</span></code>モジュールを自分で設定します。たとえばWARNINGレベルを有効にすると、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>の条件数警告が表示されます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">)</span>
 
-<span class="n">surrogate</span> <span class="o">=</span> <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">GaussianKernel</span><span class="p">(</span><span class="n">length_scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">),</span> <span class="n">solver</span><span class="o">=</span><span class="s2">&quot;solve&quot;</span><span class="p">)</span>
+<span class="n">surrogate</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">(</span><span class="n">length_scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">),</span> <span class="n">solver</span><span class="o">=</span><span class="s2">&quot;solve&quot;</span><span class="p">)</span>
 <span class="n">surrogate</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]]),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">]))</span>
 </pre></div>
 </div>

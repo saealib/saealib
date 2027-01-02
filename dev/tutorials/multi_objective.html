@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Multi-Objective Optimization &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Multi-Objective Optimization &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -575,9 +613,9 @@ This page runs a multi-objective <code class="docutils literal notranslate"><spa
 <p>When multiple objective functions are in a trade-off relationship, there exist solutions where improving one worsens another.</p>
 <p>Under this relationship, the set of solutions not dominated by any other solution in every objective is called the <strong>Pareto front</strong>.</p>
 <p>Here, as an example, we minimize the ZDT1 function built into <code class="docutils literal notranslate"><span class="pre">saealib</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.benchmarks</span><span class="w"> </span><span class="kn">import</span> <span class="n">zdt1</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">benchmarks</span><span class="o">.</span><span class="n">zdt1</span><span class="p">(</span><span class="n">n_var</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">zdt1</span></code> is a <code class="docutils literal notranslate"><span class="pre">Problem</span></code> instance returning a two-objective benchmark problem with a convex Pareto front.</p>
@@ -585,9 +623,9 @@ This page runs a multi-objective <code class="docutils literal notranslate"><spa
 <section id="run-minimize">
 <h2>Run minimize<a class="headerlink" href="#run-minimize" title="Link to this heading">#</a></h2>
 <p>Passing a <code class="docutils literal notranslate"><span class="pre">Problem</span></code> instance directly carries over the number of objectives from it.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">max_fe</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># (n_pareto, dim)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>  <span class="c1"># (n_pareto, n_obj)</span>
@@ -596,16 +634,16 @@ This page runs a multi-objective <code class="docutils literal notranslate"><spa
 <p>Where <code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code> were a single point in the single-objective case, in the multi-objective case they become multiple solutions forming the Pareto front.
 <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">f</span></code> hold the non-dominated solutions under the default criterion, recomputed from the truly evaluated rows of the main archive.
 <code class="docutils literal notranslate"><span class="pre">result.best()</span></code> returns one solution and <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> returns the non-dominated set.
-Both accept a <code class="docutils literal notranslate"><span class="pre">Comparator</span></code> as <code class="docutils literal notranslate"><span class="pre">criterion</span></code> and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> and an equality at its <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>), then Pareto dominance.
+Both accept a <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code> as <code class="docutils literal notranslate"><span class="pre">criterion</span></code> and use the default criterion when it is omitted: feasibility first, decided by the per-constraint violations (an inequality is satisfied at <code class="docutils literal notranslate"><span class="pre">0.0</span></code> and an equality at its <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>), then Pareto dominance.
 When no solution is feasible, the non-dominated solutions among the minimum-<code class="docutils literal notranslate"><span class="pre">cv</span></code> rows are used.</p>
 </section>
 <section id="configure-an-optimizer">
 <h2>Configure an Optimizer<a class="headerlink" href="#configure-an-optimizer" title="Link to this heading">#</a></h2>
 <p>With <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">...)</span></code>, you configure each component through constructor arguments.
 Omitted components resolve to their defaults when <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> prepares the copy.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">max_fe</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
@@ -618,8 +656,8 @@ Set multi-objective ranking by choosing one of the following Comparators.</p>
 </section>
 <section id="choose-a-comparator">
 <h2>Choose a comparator<a class="headerlink" href="#choose-a-comparator" title="Link to this heading">#</a></h2>
-<p>In multi-objective optimization, <code class="docutils literal notranslate"><span class="pre">Comparator</span></code> decides the relative superiority between candidate solutions.</p>
-<p>If no comparator is set, one is auto-selected based on the number of objectives (<code class="docutils literal notranslate"><span class="pre">SingleObjectiveComparator</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>).</p>
+<p>In multi-objective optimization, <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code> decides the relative superiority between candidate solutions.</p>
+<p>If no comparator is set, one is auto-selected based on the number of objectives (<code class="docutils literal notranslate"><span class="pre">sl.comparator.SingleObjective</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">==</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code> when <code class="docutils literal notranslate"><span class="pre">n_obj</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>).</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Class</p></th>
@@ -627,22 +665,22 @@ Set multi-objective ranking by choosing one of the following Comparators.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code></p></td>
 <td><p>Diversity maintenance via non-dominated sorting and crowding distance (default)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code></p></td>
 <td><p>Fitness based on strength of dominance and neighborhood density</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code></p></td>
 <td><p>Superiority judged by hypervolume contribution</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.EpsilonDominance</span></code></p></td>
 <td><p>Superiority judged by epsilon-dominance</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code></p></td>
 <td><p>Diversity maintenance via reference points. Requires <code class="docutils literal notranslate"><span class="pre">reference_points</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.RNSGA2</span></code></p></td>
 <td><p>Concentrates solutions near specified reference points. Requires <code class="docutils literal notranslate"><span class="pre">reference_points</span></code></p></td>
 </tr>
 </tbody>
@@ -650,13 +688,12 @@ Set multi-objective ranking by choosing one of the following Comparators.</p>
 </div>
 <p>Pass the comparator to <code class="docutils literal notranslate"><span class="pre">Optimizer(problem,</span> <span class="pre">comparator=...)</span></code>.
 An explicitly passed comparator takes precedence over the default, and the comparator is available on the run state as <code class="docutils literal notranslate"><span class="pre">state.comparator</span></code>.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">max_fe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">HypervolumeComparator</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
-    <span class="n">comparator</span><span class="o">=</span><span class="n">HypervolumeComparator</span><span class="p">(),</span>
-    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
+    <span class="n">comparator</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Hypervolume</span><span class="p">(),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -674,21 +711,21 @@ An explicitly passed comparator takes precedence over the default, and the compa
 </pre></div>
 </div>
 <p>The search-side <code class="docutils literal notranslate"><span class="pre">result.ctx.pareto_archive</span></code> is a separate archive, pruned as rows are added with its configured dominator.
-<code class="docutils literal notranslate"><span class="pre">result.front()</span></code> recomputes the non-dominated set from the main archive with the selected criterion, so the sets can differ when the Pareto archive uses a different dominance rule, such as an <code class="docutils literal notranslate"><span class="pre">EpsilonDominator</span></code>.
+<code class="docutils literal notranslate"><span class="pre">result.front()</span></code> recomputes the non-dominated set from the main archive with the selected criterion, so the sets can differ when the Pareto archive uses a different dominance rule, such as an <code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Epsilon</span></code>.
 Use <code class="docutils literal notranslate"><span class="pre">result.x</span></code>/<code class="docutils literal notranslate"><span class="pre">result.f</span></code> or <code class="docutils literal notranslate"><span class="pre">result.front()</span></code> for final results rather than reading the Pareto archive directly.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeasibilityFirst</span><span class="p">,</span> <span class="n">ParetoComparator</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">front_x</span><span class="p">,</span> <span class="n">front_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">()</span>
 <span class="n">relaxed_x</span><span class="p">,</span> <span class="n">relaxed_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">front</span><span class="p">(</span>
-    <span class="n">ParetoComparator</span><span class="p">(</span><span class="n">constraint_rule</span><span class="o">=</span><span class="n">FeasibilityFirst</span><span class="p">(</span><span class="n">eps_cv</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">))</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Pareto</span><span class="p">(</span><span class="n">constraint_rule</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">FeasibilityFirst</span><span class="p">(</span><span class="n">eps_cv</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">))</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 <p>To compute the Pareto front from an arbitrary array of objective values, you can use <code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code> directly.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">archive_f</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-<span class="n">ranks</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">archive_f</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
+<span class="n">ranks</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">archive_f</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
 <span class="n">front0_f</span> <span class="o">=</span> <span class="n">archive_f</span><span class="p">[</span><span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>  <span class="c1"># first non-dominated front</span>
 </pre></div>
 </div>
@@ -698,7 +735,7 @@ Use <code class="docutils literal notranslate"><span class="pre">result.x</span>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/highlevel.html#saealib.minimize" title="saealib.minimize"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.minimize()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Problem.html#saealib.Problem" title="saealib.Problem"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Problem</span></code></a></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.NSGA2Comparator.html#saealib.NSGA2Comparator" title="saealib.NSGA2Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NSGA2Comparator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.SPEA2Comparator.html#saealib.SPEA2Comparator" title="saealib.SPEA2Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SPEA2Comparator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.HypervolumeComparator.html#saealib.HypervolumeComparator" title="saealib.HypervolumeComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.HypervolumeComparator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.EpsilonDominanceComparator.html#saealib.EpsilonDominanceComparator" title="saealib.EpsilonDominanceComparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.EpsilonDominanceComparator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.NSGA3Comparator.html#saealib.NSGA3Comparator" title="saealib.NSGA3Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NSGA3Comparator</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.RNSGA2Comparator.html#saealib.RNSGA2Comparator" title="saealib.RNSGA2Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RNSGA2Comparator</span></code></a></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.comparator.NSGA2.html#saealib.comparator.NSGA2" title="saealib.comparator.NSGA2"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.NSGA2</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.comparator.SPEA2.html#saealib.comparator.SPEA2" title="saealib.comparator.SPEA2"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.SPEA2</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.comparator.Hypervolume.html#saealib.comparator.Hypervolume" title="saealib.comparator.Hypervolume"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.Hypervolume</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.comparator.EpsilonDominance.html#saealib.comparator.EpsilonDominance" title="saealib.comparator.EpsilonDominance"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.EpsilonDominance</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.comparator.NSGA3.html#saealib.comparator.NSGA3" title="saealib.comparator.NSGA3"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.NSGA3</span></code></a> / <a class="reference internal" href="../api/_autosummary/saealib.comparator.RNSGA2.html#saealib.comparator.RNSGA2" title="saealib.comparator.RNSGA2"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.comparator.RNSGA2</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/comparators.html#saealib.non_dominated_sort" title="saealib.non_dominated_sort"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.non_dominated_sort()</span></code></a></p></li>
 </ul>
 </section>

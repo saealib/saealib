@@ -1,0 +1,75 @@
+﻿saealib.mutation.Uniform
+========================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Uniform
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Uniform.__init__
+   ~Uniform.branch
+   ~Uniform.check_problem
+   ~Uniform.mutate
+   ~Uniform.mutate_batch
+   ~Uniform.post_mutation
+   ~Uniform.post_mutation_batch
+   ~Uniform.set_params
+   ~Uniform.solve
+   ~Uniform.take
+   ~Uniform.with_post
+   ~Uniform.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Uniform.__init__
+
+
+.. automethod:: saealib.mutation.Uniform.branch
+
+
+.. automethod:: saealib.mutation.Uniform.check_problem
+
+
+.. automethod:: saealib.mutation.Uniform.mutate
+
+
+.. automethod:: saealib.mutation.Uniform.mutate_batch
+
+
+.. automethod:: saealib.mutation.Uniform.post_mutation
+
+
+.. automethod:: saealib.mutation.Uniform.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Uniform.set_params
+
+
+.. automethod:: saealib.mutation.Uniform.solve
+
+
+.. automethod:: saealib.mutation.Uniform.take
+
+
+.. automethod:: saealib.mutation.Uniform.with_post
+
+
+.. automethod:: saealib.mutation.Uniform.with_transform
+
+
+

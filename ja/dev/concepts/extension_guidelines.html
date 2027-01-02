@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -590,7 +628,7 @@
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>拡張ガイドライン<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
 <div class="layer-badges"><span class="layer-badge">Cross-layer</span></div><p>このページは、既存コンポーネントの軽量な差し替え、独自コンポーネント、実行時コントローラー、コールバックを扱います。
-拡張は、既存コンポーネントの差し替え、コンポーネントロールの実装、フレームワークの拡張に分かれます。</p>
+拡張は、既存コンポーネントの差し替え、コンポーネント<a class="reference internal" href="../glossary.html#term-role"><span class="xref std std-term">ロール</span></a>の実装、フレームワークの拡張に分かれます。</p>
 <ul class="simple">
 <li><p>既存ロールのコンポーネントを追加する場合は<a class="reference internal" href="../tutorials/custom_components.html"><span class="std std-doc">既存の契約に独自コンポーネントを追加する</span></a>を参照してください。</p></li>
 <li><p>コントローラーや置換時の遷移を追加する場合は<a class="reference internal" href="../framework/extensions.html"><span class="std std-doc">フレームワークを拡張する</span></a>を参照してください。</p></li>
@@ -610,22 +648,22 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>候補生成や個体更新を変える</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code></p></td>
-<td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code></p></td>
+<td><p><a class="reference internal" href="search_algorithms/algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a></p></td>
 <td><p><a class="reference internal" href="../api/algorithms.html"><span class="std std-doc">Algorithms</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>交叉、変異、選択を変える</p></td>
 <td><p>演算子</p></td>
-<td><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>、<a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a></p></td>
+<td><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>、<a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a></p></td>
 <td><p><a class="reference internal" href="../api/operators.html"><span class="std std-doc">Operators</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>予測モデルや学習データを変える</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></p></td>
-<td><p><a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code></p></td>
+<td><p><a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a></p></td>
 <td><p><a class="reference internal" href="../api/surrogate.html"><span class="std std-doc">Surrogate models</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>候補選択や評価順序を変える</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner</span></code></p></td>
 <td><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">Strategy</span></a></p></td>
 <td><p><a class="reference internal" href="../api/strategies.html"><span class="std std-doc">Strategies</span></a></p></td>
 </tr>
@@ -634,13 +672,13 @@
 <td><p><a class="reference internal" href="execution_and_evaluation/evaluation.html"><span class="std std-doc">Evaluation</span></a></p></td>
 <td><p><a class="reference internal" href="../api/evaluation.html"><span class="std std-doc">Evaluation</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>候補表現や変数制約を追加する</p></td>
+<tr class="row-odd"><td><p>候補<a class="reference internal" href="../glossary.html#term-representation"><span class="xref std std-term">表現</span></a>や変数制約を追加する</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code></p></td>
 <td><p><a class="reference internal" href="problem_and_ranking/search_space.html"><span class="std std-doc">SearchSpace</span></a></p></td>
 <td><p><a class="reference internal" href="../api/space.html"><span class="std std-doc">Space</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>実行時の判断規則を追加する</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></td>
 <td><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a></p></td>
 <td><p><a class="reference internal" href="../api/execution.html"><span class="std std-doc">Execution reference</span></a></p></td>
 </tr>
@@ -653,18 +691,18 @@
 </table>
 </div>
 <p>コンポーネント基底クラスとロール定義は<code class="docutils literal notranslate"><span class="pre">saealib.component</span></code>、ランタイムコマンドとハンドルは<code class="docutils literal notranslate"><span class="pre">saealib.execution</span></code>にあります。非公開の実装モジュールを拡張APIとして使いません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>はそれぞれ差し替え可能なロールです。
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>はそれぞれ差し替え可能なロールです。
 独自の探索や予測を実装する場合は対応するドメインコンポーネントを継承し、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタに渡すか、実行時に<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>で置き換えます。
 既存コンポーネントの一部だけを変える場合は、次の軽量な拡張機構を使います。</p>
 </section>
 <section id="id3">
 <h2>選択フック<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p>両方の選択は、比較のために借用する末尾のキーワード専用の必須引数<code class="docutils literal notranslate"><span class="pre">comparator</span></code>と、実行が選択に結び付けた生成器を既定とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。
-<code class="docutils literal notranslate"><span class="pre">ParentSelection.select</span></code>と<code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code>はこの規則に従い、独自の上書きも同じシグネチャで宣言します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">ParentSelection</span>
+<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection.select</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection.select</span></code>はこの規則に従い、独自の上書きも同じシグネチャで宣言します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MySelection</span><span class="p">(</span><span class="n">ParentSelection</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MySelection</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">ParentSelection</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">population</span><span class="p">,</span>
@@ -672,44 +710,43 @@
         <span class="n">n_parents</span><span class="p">,</span>
         <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="o">...</span>
 </pre></div>
 </div>
-<p>単独呼び出しでは独自の<code class="docutils literal notranslate"><span class="pre">rng</span></code>を渡します。<code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code>は比較を行わず乱数も引かず、両引数を受け取って無視します。</p>
+<p>単独呼び出しでは独自の<code class="docutils literal notranslate"><span class="pre">rng</span></code>を渡します。<code class="docutils literal notranslate"><span class="pre">sl.parent_selection.Sequential</span></code>は比較を行わず乱数も引かず、両引数を受け取って無視します。</p>
 </section>
 <section id="id4">
 <h2>文脈依存フック<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>一部のフックは文脈のキーワード引数を受け取ります。
-<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>は<code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>は<code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>は<code class="docutils literal notranslate"><span class="pre">rng</span></code>と文書化されたキーワード専用引数を受け取ります。
-<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>と<code class="docutils literal notranslate"><span class="pre">predict</span></code>は<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>をキーワード引数として受け取ります。
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build</span></code>は<code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.evaluation_planner.EvaluationPlanner.plan</span></code>は<code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>は<code class="docutils literal notranslate"><span class="pre">rng</span></code>と文書化されたキーワード専用引数を受け取ります。
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.fit</span></code>と<code class="docutils literal notranslate"><span class="pre">predict</span></code>は<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>をキーワード引数として受け取ります。
 コンポーネントは所属する最適化のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。
 独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。ロールメソッドの上書きに既定値の有無にかかわらず<code class="docutils literal notranslate"><span class="pre">progress</span></code>引数があると、クラス定義時に拒否されます。
-<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照してください。
-<code class="docutils literal notranslate"><span class="pre">SurrogateManager.predict</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">predicts</span></code>と<code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>を参照してください。
-<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate</span></code>か<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition.score</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">accepts</span></code>と<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>も宣言し、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>以外のチャンネルを読むときは<code class="docutils literal notranslate"><span class="pre">channels</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>を参照してください。</p>
-<p>純粋な計算であるフック — <code class="docutils literal notranslate"><span class="pre">Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>、交叉・変異の本体、<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>、<code class="docutils literal notranslate"><span class="pre">Variable</span></code> — は文脈引数を受け取りません。</p>
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.training_set.TrainingSet.build</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">sl.surrogate.training_set.TrainingSet</span></a>を参照してください。
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager.predict</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">predicts</span></code>と<code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>を参照してください。
+<code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction.evaluate</span></code>か<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition.score</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">accepts</span></code>と<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>も宣言し、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>以外の<a class="reference internal" href="../glossary.html#term-predicted-quantity"><span class="xref std std-term">予測量</span></a>を読むときは<code class="docutils literal notranslate"><span class="pre">quantities</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">sl.acquisition.AcquisitionFunction</span></a>を参照してください。</p>
+<p>純粋な計算であるフック — <code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>、交叉・変異の本体、<code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.decomposition.Decomposition</span></code>、<code class="docutils literal notranslate"><span class="pre">Variable</span></code> — は文脈引数を受け取りません。</p>
 </section>
 <section id="with-post-with-post-fit">
 <h2>with_post / with_post_fit<a class="headerlink" href="#with-post-with-post-fit" title="Link to this heading">#</a></h2>
-<p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a>/<a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a>の<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>と<a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>の<code class="docutils literal notranslate"><span class="pre">with_post_fit(fn)</span></code>は、継承せずに既存インスタンスへ後処理を追加します。
+<p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>/<a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a>の<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>と<a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>の<code class="docutils literal notranslate"><span class="pre">with_post_fit(fn)</span></code>は、継承せずに既存インスタンスへ後処理を追加します。
 元のインスタンスは変更せず、フックを追加したコピーを返します。</p>
-<p>典型的な用途は、<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>への修復関数の追加や、<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>のfit後の処理です。
+<p>典型的な用途は、<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>への修復関数の追加や、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>のfit後の処理です。
 各コンポーネントページの「拡張フック」節に具体例があります。</p>
 </section>
 <section id="id5">
 <h2>コントローラーとランタイムコマンド<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
-<p>公開された観測からパラメータ書き込みやコンポーネント置換を決めるステップには、<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を使います。
-<code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code>はコミット済みステップごとに1回実行され、<code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code>コマンドを返します。<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>で登録します。
-位置は<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>が示し、例えば<code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>です。</p>
-<p>一度だけの変更には<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>や<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、保留値には<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>を使います。
-置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、<code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>で真の評価を要求できます。
-置き換えるアルゴリズムが<code class="docutils literal notranslate"><span class="pre">PSO</span></code>のとき、値のない粒子は遷移の後にpbestの位置と値で渡されます。遷移が評価した行は、新しい値のまま渡されます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">PSO</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">,</span> <span class="n">max_fe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepStatus</span>
+<p><a class="reference internal" href="../glossary.html#term-publication"><span class="xref std std-term">公開</span></a>された<a class="reference internal" href="../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>からパラメータ書き込みやコンポーネント置換を決めるステップには、<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>を使います。
+<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide(state)</span></code>はコミット済みステップごとに1回実行され、<code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code>コマンドを返します。<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>で登録します。
+<a class="reference internal" href="../glossary.html#term-position"><span class="xref std std-term">位置</span></a>は<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>が示し、例えば<code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>です。</p>
+<p>一度だけの変更には<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>や<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、<a class="reference internal" href="../glossary.html#term-pending"><span class="xref std std-term">保留値</span></a>には<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>を使います。
+置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、<code class="docutils literal notranslate"><span class="pre">EvaluateRows</span></code>で真の評価を要求できます。
+置き換えるアルゴリズムが<code class="docutils literal notranslate"><span class="pre">sl.algorithm.PSO</span></code>のとき、値のない粒子は遷移の後にpbestの位置と値で渡されます。遷移が評価した行は、新しい値のまま渡されます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span> <span class="o">*</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">x</span><span class="p">)),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -717,11 +754,11 @@
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">PSO</span><span class="p">()))</span>
-    <span class="k">while</span> <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">StepStatus</span><span class="o">.</span><span class="n">FINISHED</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">()))</span>
+    <span class="k">while</span> <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">sl</span><span class="o">.</span><span class="n">execution</span><span class="o">.</span><span class="n">step_status</span><span class="o">.</span><span class="n">StepStatus</span><span class="o">.</span><span class="n">FINISHED</span><span class="p">:</span>
         <span class="k">pass</span>
 </pre></div>
 </div>
@@ -730,7 +767,7 @@
 <h2>CallbackManager<a class="headerlink" href="#callbackmanager" title="Link to this heading">#</a></h2>
 <p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>は、イベント発火時にハンドラーを呼び出す観測機構です。
 <code class="docutils literal notranslate"><span class="pre">candidates</span></code>のようなイベントフィールドは観測用であり、再代入しても実行の入力は変わりません。
-データフローの後処理には<code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>、構成変更には<code class="docutils literal notranslate"><span class="pre">Controller</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code>、置換時の列や評価の処理には<code class="docutils literal notranslate"><span class="pre">Transition</span></code>を選びます。</p>
+<a class="reference internal" href="../glossary.html#term-flow"><span class="xref std std-term">データフロー</span></a>の後処理には<code class="docutils literal notranslate"><span class="pre">with_post()</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>、構成変更には<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.request()</span></code>、置換時の列や評価の処理には<code class="docutils literal notranslate"><span class="pre">Transition</span></code>を選びます。</p>
 <p>コールバックは観測専用であり、ハンドラーからランタイムコマンドを返すことはできません。
 コールバックは<code class="docutils literal notranslate"><span class="pre">runtime.callbacks</span></code>に実行前または実行中に登録します。
 例外を送出したコールバックは呼び出し元へ伝播し、<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>のような観測通知はすでに完了した公開を拒否できません。
@@ -740,37 +777,39 @@
 <section id="registry">
 <h2>Registry<a class="headerlink" href="#registry" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">saealib.registry</span></code>は、名前（文字列）やspec（<code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;Name&quot;,</span> <span class="pre">&quot;params&quot;:</span> <span class="pre">{...}}</span></code>）から実インスタンスを構築する仕組みです。
-<code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">Controller</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>が実行中の振る舞いを変える機構であるのに対し、Registryはコンポーネントを文字列や設定ファイルから組み立てるための機構であり、目的が異なります。
-クラスを直接importせず、プリセットYAMLや<code class="docutils literal notranslate"><span class="pre">minimize</span></code>に渡すプリセットで設定駆動構築を行う場面で使います。</p>
+組み込みコンポーネントは<code class="docutils literal notranslate"><span class="pre">crossover.Uniform</span></code>や<code class="docutils literal notranslate"><span class="pre">surrogate.manager.Local</span></code>のような公開モジュール修飾名を使い、初回参照時に名前のモジュールをimportします。エラー、警告、診断、その他のメッセージでも組み込みコンポーネントは同じ経路で示し、独自コンポーネントはクラス名を示します。<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>で登録した独自コンポーネントはクラス名、または<code class="docutils literal notranslate"><span class="pre">register(name=...)</span></code>に渡した名前を使います。
+<code class="docutils literal notranslate"><span class="pre">with_post</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>/<code class="docutils literal notranslate"><span class="pre">CallbackManager</span></code>が実行中の振る舞いを変える機構であるのに対し、Registryはコンポーネントを文字列や設定ファイルから組み立てるための機構であり、目的が異なります。
+クラスを直接importせず、プリセットYAMLや<code class="docutils literal notranslate"><span class="pre">minimize</span></code>に渡すプリセットで設定に基づく構築を行う場面で使います。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">register(name=None)</span></code></strong>（デコレーター）：クラスや関数をレジストリに登録します。
-独自の<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>サブクラスに<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>を付けると、組み込みコンポーネントと同じように短い名前で参照できます。
+独自の<code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>サブクラスに<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>を付けると、クラス名で参照できます。
 別のクラスが使っている名前を登録すると<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>が発生します。ノートブックのセルの再実行のように同じクラスを定義し直した場合は、登録が置き換わります。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">Surrogate</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">MyCustomSurrogate</span><span class="p">(</span><span class="n">Surrogate</span><span class="p">):</span>
+<span class="nd">@sl</span><span class="o">.</span><span class="n">register</span><span class="p">()</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyCustomSurrogate</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">Surrogate</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
 
     <span class="o">...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">get</span></code>/<code class="docutils literal notranslate"><span class="pre">build</span></code>/<code class="docutils literal notranslate"><span class="pre">to_spec</span></code>はトップレベルには公開されていないため、<code class="docutils literal notranslate"><span class="pre">saealib.registry</span></code>から直接importします。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">get(name)</span></code></strong>：登録済みの名前、または未登録なら<code class="docutils literal notranslate"><span class="pre">&quot;module.submodule.ClassName&quot;</span></code>形式のドット付きパスを解決します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">get</span></code>、<code class="docutils literal notranslate"><span class="pre">build</span></code>、<code class="docutils literal notranslate"><span class="pre">to_spec</span></code>はトップレベルには公開されていないため、<code class="docutils literal notranslate"><span class="pre">sl.registry.get</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.registry.build</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.registry.to_spec</span></code>を使います。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">get(name)</span></code></strong>：登録済みの名前、組み込みの公開モジュール修飾名、または未登録なら<code class="docutils literal notranslate"><span class="pre">&quot;module.submodule.ClassName&quot;</span></code>形式のドット付きパスを解決します。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">build(spec)</span></code></strong>：specを再帰的に実際のインスタンスへ構築します。
 spec内の値が入れ子のspecなら再帰的に構築します。
 <code class="docutils literal notranslate"><span class="pre">{&quot;callable&quot;:</span> <span class="pre">&quot;dotted.path&quot;}</span></code>の形は関数や組み込み関数自体を（呼ばずに）解決します。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">to_spec(obj)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">build()</span></code>の逆で、コンストラクタのシグネチャと同名属性を読み、再帰的にspecへシリアライズします。
-<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>のように<code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code>属性を持つクラスは、汎用のリフレクションではなくその属性を返します。
+<code class="docutils literal notranslate"><span class="pre">sl.termination.TerminationCondition</span></code>のように<code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code>属性を持つクラスは、汎用のリフレクションではなくその属性を返します。
 これは<code class="docutils literal notranslate"><span class="pre">save_preset()</span></code>が使う経路です。
-<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>では<code class="docutils literal notranslate"><span class="pre">to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">save_preset()</span></code>が共有値の初期値（実行中の値ではない）を書き、tupleと配列のdtype・shapeをYAMLを通して保ちます。<code class="docutils literal notranslate"><span class="pre">longdouble</span></code>または<code class="docutils literal notranslate"><span class="pre">clongdouble</span></code>の配列は、<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>で拒否されます。自前のコンストラクタと共有値を持つ派生クラスでは保存時にそれを書く引数でもう1回実行し、同じ共有値を戻さなければ<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>で拒否します。<code class="docutils literal notranslate"><span class="pre">shared</span></code>が空の場合や書けなかった引数が引数にある場合は検査を省くため（<code class="docutils literal notranslate"><span class="pre">fill</span></code>にはマーカーの位置をキーとして元の値を渡します）、構築後に変更された引数は読み込み後の共有値を変えることがあります。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">to_spec</span>
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>では<code class="docutils literal notranslate"><span class="pre">to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">save_preset()</span></code>が共有値の初期値（実行中の値ではない）を書き、tupleと配列のdtype・shapeをYAMLを通して保ちます。<code class="docutils literal notranslate"><span class="pre">longdouble</span></code>または<code class="docutils literal notranslate"><span class="pre">clongdouble</span></code>の配列は、<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>で拒否されます。自前のコンストラクタと共有値を持つ派生クラスでは保存時にそれを書く引数でもう1回実行し、同じ共有値を戻さなければ<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>で拒否します。<code class="docutils literal notranslate"><span class="pre">shared</span></code>が空の場合や書けなかった引数が引数にある場合は検査を省くため（<code class="docutils literal notranslate"><span class="pre">fill</span></code>にはマーカーの位置をキーとして元の値を渡します）、構築後に変更された引数は読み込み後の共有値を変えることがあります。
+保存するプリセットYAMLは<code class="docutils literal notranslate"><span class="pre">schema_version:</span> <span class="pre">4</span></code>を使い、スキーマバージョン4の文書は書かれたまま使います。<code class="docutils literal notranslate"><span class="pre">load_preset()</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize()</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize()</span></code>、<code class="docutils literal notranslate"><span class="pre">Optimizer.from_problem_file(...,</span> <span class="pre">preset=...)</span></code>は、保存されたスキーマバージョン1〜3（省略時は1）を読み込み、検証の前に読み込み境界で一度だけ移行表の以前のコンポーネント名を現在の名前に置き換えます。<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>キーは、その引数を改名した戦略のコンストラクタだけで<code class="docutils literal notranslate"><span class="pre">feedback</span></code>に改名し、登録した独自コンポーネントは自分の名前と引数を保ちます。修飾のない名前は基準で登録されていた62個の短い名前だけを変換し、それらの名前は組み込みコンポーネント用に予約されたままです。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。乱数ストリームはコンポーネントの位置から作られるため、乱数を使う独自のフィードバックは、<code class="docutils literal notranslate"><span class="pre">strategy.feedback_builder</span></code>から<code class="docutils literal notranslate"><span class="pre">strategy.feedback</span></code>に移った後は同じシードでも異なる値を返すことがあります。プリセットの保存は常にスキーマバージョン4を書きます。</p>
+<p>実験設定YAMLとHDF5試行のメタデータは、読み込み時に以前の<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>キーを<code class="docutils literal notranslate"><span class="pre">record</span></code>に変換し、両方のキーを含む文書を拒否します。試行の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>には<code class="docutils literal notranslate"><span class="pre">record</span></code>を書きますが、ライブラリは読まず変換もしません。<code class="docutils literal notranslate"><span class="pre">Configuration.to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">registry.to_spec()</span></code>はスキーマバージョンを持たない単独の出力を作ります。<code class="docutils literal notranslate"><span class="pre">build_from_spec()</span></code>、<code class="docutils literal notranslate"><span class="pre">registry.build()</span></code>、<code class="docutils literal notranslate"><span class="pre">registry.get()</span></code>は以前の名前を変換せず、既知の以前の名前では移行の案内を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
-<span class="n">get</span><span class="p">(</span><span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
-<span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
+<span class="n">obj</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
+<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
+<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
 </pre></div>
 </div>
 </section>
@@ -787,7 +826,7 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 <td><p><code class="docutils literal notranslate"><span class="pre">with_post</span></code> / <code class="docutils literal notranslate"><span class="pre">with_post_fit</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>公開された観測からパラメータやコンポーネントを変える</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>、<code class="docutils literal notranslate"><span class="pre">pending</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>、<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>、<code class="docutils literal notranslate"><span class="pre">pending</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>置換時に列書き込みや評価を追加する</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>の<code class="docutils literal notranslate"><span class="pre">Transition</span></code></p></td>
@@ -805,18 +844,18 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 <section id="id7">
 <h2>関連コンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">Crossover</span></a> / <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">Mutation</span></a> / <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">with_post</span></code>風のフックを持つコンポーネント</p></li>
+<li><p><a class="reference internal" href="search_algorithms/crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a> / <a class="reference internal" href="search_algorithms/mutation.html"><span class="std std-doc">sl.mutation.Mutation</span></a> / <a class="reference internal" href="surrogate_modeling/surrogate.html"><span class="std std-doc">sl.surrogate.Surrogate</span></a>：<code class="docutils literal notranslate"><span class="pre">with_post</span></code>風のフックを持つコンポーネント</p></li>
 <li><p><a class="reference internal" href="observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>：イベント一覧と観測機構</p></li>
-<li><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：提案と結果適用のロール</p></li>
-<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>：コミットポイント、コントローラー、遷移</p></li>
+<li><p><a class="reference internal" href="execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：<a class="reference internal" href="../glossary.html#term-propose"><span class="xref std std-term">提案</span></a>と結果適用のロール</p></li>
+<li><p><a class="reference internal" href="../framework/runtime.html"><span class="std std-doc">Runtime</span></a>：<a class="reference internal" href="../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>、コントローラー、遷移</p></li>
 </ul>
 </section>
 <section id="id8">
 <h2>参照<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.register.html#saealib.register" title="saealib.register"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.register()</span></code></a></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Controller</span></code></p></li>
-<li><p><a class="reference internal" href="../api/_autosummary/saealib.Transition.html#saealib.Transition" title="saealib.Transition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Transition</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></li>
+<li><p><a class="reference internal" href="../api/_autosummary/saealib.transition.Transition.html#saealib.transition.Transition" title="saealib.transition.Transition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.transition.Transition</span></code></a></p></li>
 </ul>
 </section>
 </section>

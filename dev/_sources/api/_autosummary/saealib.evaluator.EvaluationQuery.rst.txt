@@ -1,0 +1,31 @@
+﻿saealib.evaluator.EvaluationQuery
+=================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationQuery
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationQuery.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationQuery.__init__
+
+
+

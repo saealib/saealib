@@ -6,23 +6,23 @@ page_type: guide
 
 # フレームワークを拡張する
 
-実行は、ランタイムを変更するのではなく、コンポーネントのロール、コントローラー、遷移を実装することで拡張します。
+実行は、ランタイムを変更するのではなく、コンポーネントの{term}`ロール <role>`、コントローラー、遷移を実装することで拡張します。
 このページでは拡張対象と、それぞれに必要な確認をまとめます。
 
 ## 拡張対象
 
 | 対象 | 役割 | 公開API |
 |---|---|---|
-| 探索アルゴリズム | 候補を生成し、作業中のPopulationを更新する | `Algorithm.ask()` / `Algorithm.tell()` |
-| 最適化戦略 | 候補、評価計画、フィードバック処理を提案する | `OptimizationStrategy.propose()` / `apply_results()` |
-| 初期化器 | ステップ0の候補行を作る | `Initializer.initial_candidates()` |
-| サロゲート / マネージャー / 獲得関数 | 予測とスコア計算を行う | `Surrogate`、`SurrogateManager`、`AcquisitionFunction` |
-| 演算子 | 交叉、変異、選択、修復、重複除去 | `Crossover`、`Mutation`、`ParentSelection`、`SurvivorSelection` |
-| 評価器 | 候補バッチを評価する | `Evaluator.evaluate_batch()` |
-| 比較器 | Populationを順位付けし、2点を比較する | `Comparator` |
-| コントローラー | コミットステップごとにパラメータやコンポーネントの変更を決める | `Controller.decide()` |
-| 遷移 | 置換のコミットポイントで処理を実行し、列を準備する | `Transition.apply()` |
-| SearchSpace | genome表現とサービスを提供する | `SearchSpace` |
+| 探索アルゴリズム | 候補を生成し、作業中のPopulationを更新する | `sl.algorithm.Algorithm.ask()` / `sl.algorithm.Algorithm.tell()` |
+| 最適化戦略 | 候補、評価計画、{term}`フィードバック <feedback>`処理を{term}`提案 <propose>`する | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
+| 初期化器 | ステップ0の候補行を作る | `sl.initializer.Initializer.initial_candidates()` |
+| サロゲート / マネージャー / 獲得関数 | 予測とスコア計算を行う | `sl.surrogate.Surrogate`、`sl.surrogate.manager.SurrogateManager`、`sl.acquisition.AcquisitionFunction` |
+| 演算子 | 交叉、変異、選択、修復、重複除去 | `sl.crossover.Crossover`、`sl.mutation.Mutation`、`sl.parent_selection.ParentSelection`、`sl.survivor_selection.SurvivorSelection` |
+| 評価器 | 候補バッチを評価する | `sl.evaluator.Evaluator.evaluate_batch()` |
+| 比較器 | Populationを順位付けし、2点を比較する | `sl.comparator.Comparator` |
+| コントローラー | コミットステップごとにパラメータやコンポーネントの変更を決める | `sl.controller.Controller.decide()` |
+| 遷移 | 置換の{term}`コミットポイント <commit point>`で処理を実行し、列を準備する | `Transition.apply()` |
+| SearchSpace | genome{term}`表現 <representation>`とサービスを提供する | `SearchSpace` |
 
 各対象については、対応する概念ページと[APIリファレンス](../api/index.md)の該当ページから始めてください。
 具体的なコンポーネント例は[既存の契約に独自コンポーネントを追加する](../tutorials/custom_components.md)を参照してください。
@@ -32,16 +32,16 @@ page_type: guide
 コンポーネントは`Component`を継承し、設定を通常の属性に保持します。
 `rng`と`problem`は結び付けられた実行が供給し、代入や宣言はできません。
 実行中に変更できる設定は`@runtime_parameters(...)`で宣言します。複数の値をまとめて更新するメソッドは`@updates(...)`で宣言します。
-`OptimizationStrategy.propose()`は新しい`Proposal`を返し、`OptimizationStrategy.apply_results()`または`Algorithm.tell()`は渡された集団と配列を変更せずに次の`Population`を返します。
-公開済みコレクションへの参照をステップをまたいで保持せず、ロールメソッドに渡された作業用コレクションを使います。
+`sl.strategy.OptimizationStrategy.propose()`は新しい`Proposal`を返し、`sl.strategy.OptimizationStrategy.apply_results()`または`sl.algorithm.Algorithm.tell()`は渡された集団と配列を変更せずに次の`Population`を返します。
+{term}`公開 <publication>`済み{term}`コレクション <collection>`への参照をステップをまたいで保持せず、ロールメソッドに渡された作業用コレクションを使います。
 
 ## コントローラーと遷移
 
-`Controller.decide(state)`はコミット済みステップごとに1回実行され、`SetParameter(position, name, value)`や`ReplaceComponent(position, component, transition)`のようなコマンドを返します。
-位置には`Optimizer.describe()`が示す`"strategy.algorithm.crossover"`のようなパスを使います。
+`sl.controller.Controller.decide(state)`はコミット済みステップごとに1回実行され、`SetParameter(position, name, value)`や`ReplaceComponent(position, component, transition)`のようなコマンドを返します。
+{term}`位置 <position>`には`Optimizer.describe()`が示す`"strategy.algorithm.crossover"`のようなパスを使います。
 
-`Transition.apply(tctx)`は`tctx.population`、`tctx.archive`、`tctx.pareto_archive`に対して`add_columns()` / `drop_columns()`で列の追加や削除を準備でき、`EvaluateRequest(candidate_ids)`をyieldしてコミットポイントでPopulationの行を真に評価させられます。
-ランタイムはジェネレーターに`EvaluationOutcome`を返します。
+`Transition.apply(tctx)`は`tctx.population`、`tctx.archive`、`tctx.pareto_archive`に対して`add_columns()` / `drop_columns()`で列の追加や削除を準備でき、`EvaluateRows(candidate_ids)`をyieldしてコミットポイントでPopulationの行を真に評価させられます。
+ランタイムはジェネレーターに`EvaluatedRows`を返します。
 単純な関数には`Transition.from_function(fn)`、複数の遷移の合成には`Chain(*parts)`または`chain(*parts)`を使います。
 
 ## 確認チェックリスト

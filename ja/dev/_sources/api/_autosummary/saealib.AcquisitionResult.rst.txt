@@ -1,0 +1,31 @@
+﻿saealib.AcquisitionResult
+=========================
+
+.. currentmodule:: saealib
+
+.. autoclass:: AcquisitionResult
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~AcquisitionResult.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.AcquisitionResult.__init__
+
+
+

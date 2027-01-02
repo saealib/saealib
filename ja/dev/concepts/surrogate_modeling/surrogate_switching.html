@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,17 +630,17 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="id1">
 <h1>サロゲート精度に基づく動的切り替え<a class="headerlink" href="#id1" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>サロゲートの精度に応じて<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code>、戦略パラメータを動的に切り替える仕組みは、3つの独立した関心事を組み合わせます。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p>サロゲートの精度に応じて<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy</span></code>、戦略パラメータを動的に切り替える仕組みは、3つの独立した関心事を組み合わせます。</p>
 <ul class="simple">
-<li><p><strong>精度指標</strong>（<code class="docutils literal notranslate"><span class="pre">SurrogateAccuracyMetric</span></code>）：1回のfit/predictペアからスカラー値を計算する</p></li>
-<li><p><strong>精度評価方法</strong>（<code class="docutils literal notranslate"><span class="pre">AccuracyEvaluator</span></code>）：精度指標を使ってサロゲートの汎化性能をどう測るか（交差検証、held-outなど）を決める</p></li>
-<li><p><strong>切り替え判断</strong>：<code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>や<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>のような<code class="docutils literal notranslate"><span class="pre">Controller</span></code>、または報告された精度を読む独自の<code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></li>
+<li><p><strong>精度指標</strong>（<code class="docutils literal notranslate"><span class="pre">sl.surrogate.metric.SurrogateAccuracyMetric</span></code>）：1回のfit/predictペアからスカラー値を計算する</p></li>
+<li><p><strong>精度評価方法</strong>（<code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.AccuracyEvaluator</span></code>）：精度指標を使ってサロゲートの汎化性能をどう測るか（交差検証、held-outなど）を決める</p></li>
+<li><p><strong>切り替え判断</strong>：<code class="docutils literal notranslate"><span class="pre">sl.controller.Threshold</span></code>や<code class="docutils literal notranslate"><span class="pre">sl.controller.Smoothed</span></code>のような<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>、または報告された精度を読む独自の<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></li>
 </ul>
-<p>精度評価方法は<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>などのマネージャーの<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数として注入されます。その結果は観測の<code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code>マップとマネージャーの<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>から参照できます。
-コントローラーが登録されている実行では、世代末に<code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code>が公開されるため、コントローラーは判断前に直近のfit結果を読めます。</p>
+<p>精度評価方法は<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>などのマネージャーの<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数として注入されます。その結果は<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>の<code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code>マップとマネージャーの<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code>から参照できます。
+コントローラーが登録されている実行では、世代末に<code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code>が<a class="reference internal" href="../../glossary.html#term-publication"><span class="xref std std-term">公開</span></a>されるため、コントローラーは判断前に直近のfit結果を読めます。</p>
 <section id="surrogateaccuracymetric">
 <h2>精度指標：SurrogateAccuracyMetric<a class="headerlink" href="#surrogateaccuracymetric" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurrogateAccuracyMetric</span></code>が実装を要求するのは<code class="docutils literal notranslate"><span class="pre">name</span></code>（プロパティ）と<code class="docutils literal notranslate"><span class="pre">compute(y_true,</span> <span class="pre">y_pred)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>の2つです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.metric.SurrogateAccuracyMetric</span></code>が実装を要求するのは<code class="docutils literal notranslate"><span class="pre">name</span></code>（プロパティ）と<code class="docutils literal notranslate"><span class="pre">compute(y_true,</span> <span class="pre">y_pred)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>の2つです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>クラス</p></th>
@@ -611,26 +649,26 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SpearmanCorrelation</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.metric.SpearmanCorrelation</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[-1,</span> <span class="pre">1]</span></code>、高いほど良い</p></td>
 <td><p>目的ごとのSpearman順位相関の平均。真値または予測値がすべて等しい目的は除く。EAではランクの保存性が重要という観点<span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id54" title="Haibo Yu, Ying Tan, Chaoli Sun, and Jianchao Zeng. A comparison of quality measures for model selection in surrogate-assisted evolutionary algorithm. Soft Computing, 23(23):12417–12436, 2019. doi:10.1007/s00500-019-03783-0.">33</a>]</span>に基づく</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RMSE</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.metric.RMSE</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">∞)</span></code>、低いほど良い</p></td>
 <td><p>二乗平均平方根誤差</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">R2Score</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.metric.R2Score</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(-∞,</span> <span class="pre">1]</span></code>、高いほど良い</p></td>
 <td><p>決定係数。真値がすべて等しい場合は<code class="docutils literal notranslate"><span class="pre">nan</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">AccuracyEvaluator</span></code>のコンストラクタで<code class="docutils literal notranslate"><span class="pre">metrics</span></code>を省略すると、この3指標全てが既定として使われます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.AccuracyEvaluator</span></code>のコンストラクタで<code class="docutils literal notranslate"><span class="pre">metrics</span></code>を省略すると、この3指標全てが既定として使われます。</p>
 </section>
 <section id="accuracyevaluator">
 <h2>精度評価方法：AccuracyEvaluator<a class="headerlink" href="#accuracyevaluator" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">AccuracyEvaluator</span></code>が実装を要求するのは<code class="docutils literal notranslate"><span class="pre">evaluate(surrogate,</span> <span class="pre">train_x,</span> <span class="pre">train_y)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogateAccuracy</span></code>の1つだけです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.AccuracyEvaluator</span></code>が実装を要求するのは<code class="docutils literal notranslate"><span class="pre">evaluate(surrogate,</span> <span class="pre">train_x,</span> <span class="pre">train_y)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogateAccuracy</span></code>の1つだけです。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>クラス</p></th>
@@ -639,34 +677,34 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.KFold</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">metrics=None,</span> <span class="pre">n_splits=5</span></code></p></td>
 <td><p>行を混ぜ、行数の差が1以内のfoldに分割し、サロゲートをfoldごとに複製して再学習するk分割交差検証。指標はfoldごとに計算して平均する</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.LOO</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">metrics=None</span></code></p></td>
 <td><p>1件抜き交差検証。1行では順位が決まらないため、全行の予測をまとめて指標を1回計算する</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HeldOutAccuracyEvaluator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.HeldOut</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">held_x,</span> <span class="pre">held_y,</span> <span class="pre">metrics=None</span></code></p></td>
 <td><p>既にfit済みのサロゲートを再学習せず、指定したheld-outデータで評価する</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>は、サロゲートの乱数ストリームを進めずに行の順序を決めます。そのため、評価器を加えても実行中のほかの乱数は変わりません。
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.KFold</span></code>は、サロゲートの乱数ストリームを進めずに行の順序を決めます。そのため、評価器を加えても実行中のほかの乱数は変わりません。
 foldまたは抜いた行ごとの写しでは<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>、<code class="docutils literal notranslate"><span class="pre">self.problem</span></code>、<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>、<code class="docutils literal notranslate"><span class="pre">self.shared</span></code>が元の部品と同じように読め、共有値は現在の値から始まって書き込みはその写しの中だけに残ります。
 抜いた行のための学習や予測で起きた例外は、そのまま送出されます。</p>
 <div class="admonition warning">
 <p class="admonition-title">警告</p>
 <p>予測値が学習データの平均の近くにとどまるモデルでは、1件抜きの順位相関は実際より低く出ます。大きい値を抜くと学習データの平均が下がり、順位が逆に見えるためです。
 常に平均を返すモデルでは<code class="docutils literal notranslate"><span class="pre">-1</span></code>になります。
-5次元のsphere関数で学習データが30行のとき、<code class="docutils literal notranslate"><span class="pre">SklearnGPRSurrogate(normalize_y=True)</span></code>の新しい点での順位相関は約0.5でした。<code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code>は約-0.9、5分割の<code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>は約0.4を報告しました。
-ガウスカーネルの<code class="docutils literal notranslate"><span class="pre">RBFSurrogate</span></code>では、2〜10次元のsphere関数とRastrigin関数でこのような差は見られませんでした。
-しきい値で切り替えを決めるときは、<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>で<code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>を使います。
-<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>は常に1行ずつ抜いて計算し、評価器からは指標だけを読みます。</p>
+5次元のsphere関数で学習データが30行のとき、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR(normalize_y=True)</span></code>の新しい点での順位相関は約0.5でした。<code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.LOO</span></code>は約-0.9、5分割の<code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.KFold</span></code>は約0.4を報告しました。
+ガウスカーネルの<code class="docutils literal notranslate"><span class="pre">sl.surrogate.RBF</span></code>では、2〜10次元のsphere関数とRastrigin関数でこのような差は見られませんでした。
+しきい値で切り替えを決めるときは、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Global</span></code>で<code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.KFold</span></code>を使います。
+<code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.Local</span></code>は常に1行ずつ抜いて計算し、評価器からは指標だけを読みます。</p>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">HeldOutAccuracyEvaluator</span></code>は、直近の真の評価点との比較用途<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id55" title="Yuki Hanawa, Tomohiro Harada, and Yukiya Miura. Impact of surrogate model accuracy on performance and model management strategy in surrogate-assisted evolutionary algorithms. Array, 27:100461, 2025. doi:10.1016/j.array.2025.100461.">34</a>]</span>で使います。<code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>は2以上の整数の<code class="docutils literal notranslate"><span class="pre">n_splits</span></code>を要求します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.HeldOut</span></code>は、直近の真の評価点との比較用途<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id55" title="Yuki Hanawa, Tomohiro Harada, and Yukiya Miura. Impact of surrogate model accuracy on performance and model management strategy in surrogate-assisted evolutionary algorithms. Array, 27:100461, 2025. doi:10.1016/j.array.2025.100461.">34</a>]</span>で使います。<code class="docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.KFold</span></code>は2以上の整数の<code class="docutils literal notranslate"><span class="pre">n_splits</span></code>を要求します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">SurrogateAccuracy</span></code>（<code class="docutils literal notranslate"><span class="pre">metrics:</span> <span class="pre">dict[str,</span> <span class="pre">float]</span></code>, <code class="docutils literal notranslate"><span class="pre">n_samples:</span> <span class="pre">int</span></code>）は、評価結果を保持する単純なコンテナで、<code class="docutils literal notranslate"><span class="pre">get(name,</span> <span class="pre">default=nan)</span></code>で指標名から値を取り出します。
 計算できない指標は<code class="docutils literal notranslate"><span class="pre">nan</span></code>です。k分割では、指標を計算できるfoldだけで平均します。1行だけのfoldや、真値または予測値がすべて等しいfoldでは、順位相関を計算できません。2行のfoldの順位相関は<code class="docutils literal notranslate"><span class="pre">1</span></code>か<code class="docutils literal notranslate"><span class="pre">-1</span></code>にしかならないため、各foldに数行以上残るように<code class="docutils literal notranslate"><span class="pre">n_splits</span></code>を選びます。
 このとき<code class="docutils literal notranslate"><span class="pre">n_samples</span></code>は、すべての指標を計算できたfoldの行だけを数えます。学習データの行数より少なければ、除かれたfoldがあります。
@@ -674,21 +712,15 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
 </section>
 <section id="id4">
 <h2>コントローラーによる切り替え<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ThresholdController(position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;)</span></code>は、指標が昇順の<code class="docutils literal notranslate"><span class="pre">(lower_bound,</span> <span class="pre">component)</span></code>レベルを超えたときに<code class="docutils literal notranslate"><span class="pre">position</span></code>のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
-<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>は指標を平滑化し、<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>のような整数パラメータへ書き込みます。指標がないか<code class="docutils literal notranslate"><span class="pre">nan</span></code>の間は、平滑化した値を保ちます。<code class="docutils literal notranslate"><span class="pre">gm_max</span></code>/<code class="docutils literal notranslate"><span class="pre">gm_min</span></code>は<code class="docutils literal notranslate"><span class="pre">gm_min</span> <span class="pre">&lt;=</span> <span class="pre">gm_max</span></code>の非負整数、<code class="docutils literal notranslate"><span class="pre">update_rate</span></code>は<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code>の有限値、<code class="docutils literal notranslate"><span class="pre">initial_error</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の有限値で、NaNを含む無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。
+<p><code class="docutils literal notranslate"><span class="pre">sl.controller.Threshold(position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;)</span></code>は、指標が昇順の<code class="docutils literal notranslate"><span class="pre">(lower_bound,</span> <span class="pre">component)</span></code>レベルを超えたときに<code class="docutils literal notranslate"><span class="pre">position</span></code>のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
+<code class="docutils literal notranslate"><span class="pre">sl.controller.Smoothed</span></code>は指標を平滑化し、<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>のような整数パラメータへ書き込みます。指標がないか<code class="docutils literal notranslate"><span class="pre">nan</span></code>の間は、平滑化した値を保ちます。<code class="docutils literal notranslate"><span class="pre">gm_max</span></code>/<code class="docutils literal notranslate"><span class="pre">gm_min</span></code>は<code class="docutils literal notranslate"><span class="pre">gm_min</span> <span class="pre">&lt;=</span> <span class="pre">gm_max</span></code>の非負整数、<code class="docutils literal notranslate"><span class="pre">update_rate</span></code>は<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code>の有限値、<code class="docutils literal notranslate"><span class="pre">initial_error</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の有限値で、NaNを含む無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。
 <code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code>の間も、マネージャーに<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>があれば戦略はサロゲートの学習を続けるため、コントローラーは値を再び上げられます。報告に含まれない指標名を指定すると、使える名前を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>が発生します。
 コントローラーは<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>で登録し、コミット済みステップごとに1回判断して<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>コマンドを返します。</p>
-<p>次の例は<code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>でサロゲートマネージャーを置き換えます。</p>
+<p>次の例は<code class="docutils literal notranslate"><span class="pre">sl.controller.Threshold</span></code>でサロゲートマネージャーを置き換えます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ThresholdController</span><span class="p">,</span> <span class="n">max_fe</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ArchiveObjectiveSet</span><span class="p">,</span>
-    <span class="n">GlobalSurrogateManager</span><span class="p">,</span>
-    <span class="n">KFoldAccuracyEvaluator</span><span class="p">,</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
     <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
     <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -696,15 +728,15 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
     <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">5.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">5.0</span><span class="p">],</span>
     <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">],</span>
 <span class="p">)</span>
-<span class="n">evaluator</span> <span class="o">=</span> <span class="n">KFoldAccuracyEvaluator</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
-<span class="n">primary</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span>
-    <span class="n">SklearnGPRSurrogate</span><span class="p">(),</span> <span class="n">ArchiveObjectiveSet</span><span class="p">(),</span> <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">evaluator</span>
+<span class="n">evaluator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">KFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">primary</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">(),</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">ArchiveObjective</span><span class="p">(),</span> <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">evaluator</span>
 <span class="p">)</span>
-<span class="n">fallback</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span><span class="n">SklearnGPRSurrogate</span><span class="p">(),</span> <span class="n">ArchiveObjectiveSet</span><span class="p">())</span>
-<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">surrogate</span><span class="o">=</span><span class="n">primary</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">30</span><span class="p">))</span>
+<span class="n">fallback</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SklearnGPR</span><span class="p">(),</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">ArchiveObjective</span><span class="p">())</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">surrogate</span><span class="o">=</span><span class="n">primary</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">30</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
-        <span class="n">ThresholdController</span><span class="p">(</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">Threshold</span><span class="p">(</span>
             <span class="n">position</span><span class="o">=</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">,</span>
             <span class="n">levels</span><span class="o">=</span><span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">fallback</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">primary</span><span class="p">)],</span>
         <span class="p">)</span>
@@ -722,40 +754,40 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Threshold</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;</span></code></p></td>
 <td><p>指標がレベルを超えたときに<code class="docutils literal notranslate"><span class="pre">position</span></code>のコンポーネントを置き換える</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Smoothed</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">position=&quot;strategy&quot;,</span> <span class="pre">name=&quot;gen_ctrl&quot;,</span> <span class="pre">gm_max=5,</span> <span class="pre">gm_min=0,</span> <span class="pre">update_rate=0.5,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">initial_error=0.5,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;</span></code></p></td>
 <td><p>指標を平滑化した整数パラメータ</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">StagnationController</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Stagnation</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">patience,</span> <span class="pre">commands,</span> <span class="pre">measure</span></code></p></td>
 <td><p>改善のないステップ後に任意のコマンド</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">FixedSchedule</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.FixedSchedule</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">schedule,</span> <span class="pre">key=&quot;step&quot;</span></code></p></td>
 <td><p>指定したステップまたは世代の固定コマンド</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ParameterSchedule</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.ParameterSchedule</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">position,</span> <span class="pre">name,</span> <span class="pre">schedule,</span> <span class="pre">max_fe=None</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>があれば<code class="docutils literal notranslate"><span class="pre">schedule(ratio)</span></code>、なければ<code class="docutils literal notranslate"><span class="pre">schedule(state)</span></code>の値を1つの実行中パラメータへ書き込む</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>はレベル2つで二値切り替え、3つ以上で多分岐になります。戦略の切り替えでは<code class="docutils literal notranslate"><span class="pre">position=&quot;strategy&quot;</span></code>と、フォールバックとプライマリの戦略インスタンスをレベルとして渡します。
-<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>は指数平滑化で<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>を連続的に調整します<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id56" title="Jiří Repický, Lukas Bajer, Zbyněk Pitra, and Martin Holeňa. Adaptive generation-based evolution control for gaussian process surrogate models. In Proceedings of the 17th Conference on Information Technologies – Applications and Theory (ITAT 2017), volume 1885 of CEUR Workshop Proceedings, 136–143. 2017.">35</a>]</span>。平滑化済みの誤差をコントローラーインスタンスに保持するため、1回の実行につき1つのインスタンスを使います。</p>
-<p>Switcherクラス<code class="docutils literal notranslate"><span class="pre">ManagerSwitcher</span></code>、<code class="docutils literal notranslate"><span class="pre">StrategySwitcher</span></code>、<code class="docutils literal notranslate"><span class="pre">GenCtrlSwitcher</span></code>は互換性のために公開されていますが<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>を出すため、新しい実行では対応するコントローラーを使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.controller.Threshold</span></code>はレベル2つで二値切り替え、3つ以上で多分岐になります。戦略の切り替えでは<code class="docutils literal notranslate"><span class="pre">position=&quot;strategy&quot;</span></code>と、フォールバックとプライマリの戦略インスタンスをレベルとして渡します。
+<code class="docutils literal notranslate"><span class="pre">sl.controller.Smoothed</span></code>は指数平滑化で<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>を連続的に調整します<span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id56" title="Jiří Repický, Lukas Bajer, Zbyněk Pitra, and Martin Holeňa. Adaptive generation-based evolution control for gaussian process surrogate models. In Proceedings of the 17th Conference on Information Technologies – Applications and Theory (ITAT 2017), volume 1885 of CEUR Workshop Proceedings, 136–143. 2017.">35</a>]</span>。平滑化済みの誤差をコントローラーインスタンスに保持するため、1回の実行につき1つのインスタンスを使います。</p>
+<p>Switcherクラス<code class="docutils literal notranslate"><span class="pre">sl.surrogate.switcher.Manager</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.switcher.Strategy</span></code>、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.switcher.GenCtrl</span></code>は互換性のために公開されていますが<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>を出すため、新しい実行では対応するコントローラーを使います。</p>
 </section>
 <section id="controller">
 <h2>独自Controllerの実装方法<a class="headerlink" href="#controller" title="Link to this heading">#</a></h2>
-<p>独自の切り替えロジックが必要な場合は<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code>が<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返すように実装します。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Controller</span><span class="p">,</span> <span class="n">ReplaceComponent</span>
+<p>独自の切り替えロジックが必要な場合は<code class="docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code>が<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返すように実装します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">SpearmanIntController</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SpearmanIntController</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">Controller</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace a component when Spearman correlation crosses a threshold.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">fallback</span><span class="p">,</span> <span class="n">primary</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.7</span><span class="p">):</span>
@@ -768,15 +800,15 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
         <span class="n">accuracy</span> <span class="o">=</span> <span class="n">observation</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span> <span class="k">if</span> <span class="n">accuracy</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
         <span class="n">chosen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">primary</span> <span class="k">if</span> <span class="n">value</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span>
-        <span class="k">return</span> <span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">chosen</span><span class="p">),)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">chosen</span><span class="p">),)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">AccuracyBasedSurrogateSwitcher</span></code>は再利用可能な<code class="docutils literal notranslate"><span class="pre">switch(accuracy)</span></code>方針の基底として引き続き利用できます。結果をコミットポイントで適用する境界はコントローラーです。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher</span></code>は再利用可能な<code class="docutils literal notranslate"><span class="pre">switch(accuracy)</span></code>方針の基底として引き続き利用できます。結果を<a class="reference internal" href="../../glossary.html#term-commit-point"><span class="xref std std-term">コミットポイント</span></a>で適用する境界はコントローラーです。</p>
 </section>
 <section id="id6">
 <h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数と<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code></p></li>
+<li><p><a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数と<code class="docutils literal notranslate"><span class="pre">last_accuracy</span></code></p></li>
 <li><p><a class="reference internal" href="../../framework/runtime.html"><span class="std std-doc">Runtime</span></a>：コントローラー登録とコミットポイント</p></li>
 <li><p><a class="reference internal" href="../execution_and_evaluation/strategies.html"><span class="std std-doc">strategies</span></a>：<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>のような戦略パラメータ</p></li>
 </ul>
@@ -784,18 +816,18 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
 <section id="id7">
 <h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ThresholdController</span></code></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SmoothedController</span></code></p></li>
-<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Controller</span></code></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.AccuracyBasedSurrogateSwitcher.html#saealib.AccuracyBasedSurrogateSwitcher" title="saealib.AccuracyBasedSurrogateSwitcher"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AccuracyBasedSurrogateSwitcher</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurrogateAccuracyMetric.html#saealib.SurrogateAccuracyMetric" title="saealib.SurrogateAccuracyMetric"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurrogateAccuracyMetric</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SpearmanCorrelation.html#saealib.SpearmanCorrelation" title="saealib.SpearmanCorrelation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SpearmanCorrelation</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.RMSE.html#saealib.RMSE" title="saealib.RMSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.RMSE</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.R2Score.html#saealib.R2Score" title="saealib.R2Score"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.R2Score</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.AccuracyEvaluator.html#saealib.AccuracyEvaluator" title="saealib.AccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.AccuracyEvaluator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.KFoldAccuracyEvaluator.html#saealib.KFoldAccuracyEvaluator" title="saealib.KFoldAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.KFoldAccuracyEvaluator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.LOOAccuracyEvaluator.html#saealib.LOOAccuracyEvaluator" title="saealib.LOOAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LOOAccuracyEvaluator</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.HeldOutAccuracyEvaluator.html#saealib.HeldOutAccuracyEvaluator" title="saealib.HeldOutAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.HeldOutAccuracyEvaluator</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.controller.Threshold.html#saealib.controller.Threshold" title="saealib.controller.Threshold"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.controller.Threshold</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.controller.Smoothed.html#saealib.controller.Smoothed" title="saealib.controller.Smoothed"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.controller.Smoothed</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.controller.Controller</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.metric.SurrogateAccuracyMetric</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.metric.SpearmanCorrelation</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.metric.RMSE</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.metric.R2Score</span></code></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.surrogate.accuracy_evaluator.AccuracyEvaluator</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.accuracy_evaluator.KFold.html#saealib.surrogate.accuracy_evaluator.KFold" title="saealib.surrogate.accuracy_evaluator.KFold"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.accuracy_evaluator.KFold</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.accuracy_evaluator.LOO.html#saealib.surrogate.accuracy_evaluator.LOO" title="saealib.surrogate.accuracy_evaluator.LOO"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.accuracy_evaluator.LOO</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.accuracy_evaluator.HeldOut.html#saealib.surrogate.accuracy_evaluator.HeldOut" title="saealib.surrogate.accuracy_evaluator.HeldOut"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.accuracy_evaluator.HeldOut</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurrogateAccuracy.html#saealib.SurrogateAccuracy" title="saealib.SurrogateAccuracy"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurrogateAccuracy</span></code></a></p></li>
 </ul>
 </section>

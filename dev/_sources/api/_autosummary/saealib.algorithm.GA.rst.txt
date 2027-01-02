@@ -1,0 +1,67 @@
+﻿saealib.algorithm.GA
+====================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: GA
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~GA.__init__
+   ~GA.ask
+   ~GA.branch
+   ~GA.check_problem
+   ~GA.repair_candidate
+   ~GA.set_params
+   ~GA.solve
+   ~GA.take
+   ~GA.tell
+   ~GA.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.GA.__init__
+
+
+.. automethod:: saealib.algorithm.GA.ask
+
+
+.. automethod:: saealib.algorithm.GA.branch
+
+
+.. automethod:: saealib.algorithm.GA.check_problem
+
+
+.. automethod:: saealib.algorithm.GA.repair_candidate
+
+
+.. automethod:: saealib.algorithm.GA.set_params
+
+
+.. automethod:: saealib.algorithm.GA.solve
+
+
+.. automethod:: saealib.algorithm.GA.take
+
+
+.. automethod:: saealib.algorithm.GA.tell
+
+
+.. automethod:: saealib.algorithm.GA.with_transform
+
+
+

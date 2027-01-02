@@ -1,0 +1,31 @@
+﻿saealib.core.ComponentReference
+===============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ComponentReference
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ComponentReference.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ComponentReference.__init__
+
+
+

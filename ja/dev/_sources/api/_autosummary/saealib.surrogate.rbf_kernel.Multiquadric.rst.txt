@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.Multiquadric
+==========================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: Multiquadric
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Multiquadric.__init__
+   ~Multiquadric.evaluate
+   ~Multiquadric.pairwise
+   ~Multiquadric.resolve
+   ~Multiquadric.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Multiquadric.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Multiquadric.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Multiquadric.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Multiquadric.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.Multiquadric.validate
+
+
+

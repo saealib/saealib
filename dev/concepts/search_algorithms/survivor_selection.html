@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurvivorSelection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>SurvivorSelection &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -194,18 +194,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -371,6 +395,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -593,16 +631,16 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="survivorselection">
 <h1>SurvivorSelection<a class="headerlink" href="#survivorselection" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code> (<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>) delegates choosing which individuals survive into the next generation from a selection pool to <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>, a swappable operator.
-To change the generational-replacement scheme, you only need to swap out this <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>, not <code class="docutils literal notranslate"><span class="pre">GA</span></code> itself.</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> (<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>) delegates choosing which individuals survive into the next generation from a selection pool to <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>, a swappable operator.
+To change the generational-replacement scheme, you only need to swap out this <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>, not <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> itself.</p>
 <section id="survivorselection-s-role">
 <h2>SurvivorSelection’s role<a class="headerlink" href="#survivorselection-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
-As with <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code> is a trailing, keyword-only, required argument the selection borrows, and <code class="docutils literal notranslate"><span class="pre">rng</span></code> defaults to the generator the run bound to the selection.
-<code class="docutils literal notranslate"><span class="pre">pool</span></code> is a combined <code class="docutils literal notranslate"><span class="pre">Population</span></code> built by <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> — for example, the parent and offspring populations together — and it returns the indices of the <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code> individuals that survive from it.
-<code class="docutils literal notranslate"><span class="pre">first_child</span></code> is the row index in <code class="docutils literal notranslate"><span class="pre">pool</span></code> where the offspring begin, so a selection can tell offspring from parents without inferring the boundary. <code class="docutils literal notranslate"><span class="pre">GA</span></code> places parents first and passes the number of parent rows; the parameter has a default of <code class="docutils literal notranslate"><span class="pre">None</span></code> so a selection written without it keeps working and receives no value.</p>
-<p>Whether it’s a <span class="math notranslate nohighlight">\((\mu+\lambda)\)</span> scheme (selecting from a pool of parents and offspring combined) or a <span class="math notranslate nohighlight">\((\mu,\lambda)\)</span> scheme (selecting from a pool of offspring only) is determined by how <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> builds <code class="docutils literal notranslate"><span class="pre">pool</span></code> — that is, what it includes.
-<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>’s interface itself doesn’t distinguish between the two schemes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
+As with <a class="reference internal" href="parent_selection.html"><span class="std std-doc">sl.parent_selection.ParentSelection</span></a>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code> is a trailing, keyword-only, required argument the selection borrows, and <code class="docutils literal notranslate"><span class="pre">rng</span></code> defaults to the generator the run bound to the selection.
+<code class="docutils literal notranslate"><span class="pre">pool</span></code> is a combined <code class="docutils literal notranslate"><span class="pre">Population</span></code> built by <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code> — for example, the parent and offspring populations together — and it returns the indices of the <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code> individuals that survive from it.
+<code class="docutils literal notranslate"><span class="pre">first_child</span></code> is the row index in <code class="docutils literal notranslate"><span class="pre">pool</span></code> where the offspring begin, so a selection can tell offspring from parents without inferring the boundary. <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> places parents first and passes the number of parent rows; the parameter has a default of <code class="docutils literal notranslate"><span class="pre">None</span></code> so a selection written without it keeps working and receives no value.</p>
+<p>Whether it’s a <span class="math notranslate nohighlight">\((\mu+\lambda)\)</span> scheme (selecting from a pool of parents and offspring combined) or a <span class="math notranslate nohighlight">\((\mu,\lambda)\)</span> scheme (selecting from a pool of offspring only) is determined by how <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code> builds <code class="docutils literal notranslate"><span class="pre">pool</span></code> — that is, what it includes.
+<code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code>’s interface itself doesn’t distinguish between the two schemes.</p>
 </section>
 <section id="built-in-survivorselections">
 <h2>Built-in SurvivorSelections<a class="headerlink" href="#built-in-survivorselections" title="Link to this heading">#</a></h2>
@@ -614,7 +652,7 @@ As with <a class="reference internal" href="parent_selection.html"><span class="
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">randomize_ties=False</span></code></p></td>
 <td><p>Truncation selection: ranks via <code class="docutils literal notranslate"><span class="pre">comparator.rank_population(pool)</span></code> and takes the top <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code></p></td>
 </tr>
@@ -624,17 +662,17 @@ As with <a class="reference internal" href="parent_selection.html"><span class="
 <p>Setting <code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code> shuffles individuals tied at the truncation boundary (where <code class="docutils literal notranslate"><span class="pre">compare_population</span></code> returns <code class="docutils literal notranslate"><span class="pre">0</span></code>) before truncating.
 With the default <code class="docutils literal notranslate"><span class="pre">False</span></code>, it’s a deterministic truncation that uses the order returned by <code class="docutils literal notranslate"><span class="pre">rank_population</span></code> as-is.
 Because this tie-breaking consumes <code class="docutils literal notranslate"><span class="pre">rng</span></code>, note that using <code class="docutils literal notranslate"><span class="pre">randomize_ties=True</span></code> also affects the random state at checkpoint resumption.</p>
-<p><code class="docutils literal notranslate"><span class="pre">TruncationSelection</span></code> is <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>ed.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.Truncation</span></code> is <code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>ed, under the registry name <code class="docutils literal notranslate"><span class="pre">survivor_selection.Truncation</span></code>.</p>
 </section>
 <section id="implementing-a-custom-survivorselection">
 <h2>Implementing a custom SurvivorSelection<a class="headerlink" href="#implementing-a-custom-survivorselection" title="Link to this heading">#</a></h2>
-<p>If you need a custom generational-replacement scheme, subclass <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">select()</span></code>.
+<p>If you need a custom generational-replacement scheme, subclass <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code> and implement only <code class="docutils literal notranslate"><span class="pre">select()</span></code>.
 The following example is a survivor selection that always keeps the single best individual, choosing the rest at random.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span><span class="p">,</span> <span class="n">SurvivorSelection</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ElitistSurvivorSelection</span><span class="p">(</span><span class="n">SurvivorSelection</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ElitistSurvivorSelection</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">SurvivorSelection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Always keeps the single best individual, choosing the rest at random.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
@@ -644,7 +682,7 @@ The following example is a survivor selection that always keeps the single best 
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
+        <span class="n">comparator</span><span class="p">:</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">del</span> <span class="n">first_child</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
@@ -655,21 +693,21 @@ The following example is a survivor selection that always keeps the single best 
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">best</span><span class="p">,</span> <span class="n">rest</span><span class="p">])</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">pool</span></code> is freshly assembled by <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> on every call, so a custom <code class="docutils literal notranslate"><span class="pre">select()</span></code> should rank it via <code class="docutils literal notranslate"><span class="pre">rank_population</span></code>, not <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> directly — see <a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a> for why.
+<p><code class="docutils literal notranslate"><span class="pre">pool</span></code> is freshly assembled by <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm</span></code> on every call, so a custom <code class="docutils literal notranslate"><span class="pre">select()</span></code> should rank it via <code class="docutils literal notranslate"><span class="pre">rank_population</span></code>, not <code class="docutils literal notranslate"><span class="pre">sort_population</span></code> directly — see <a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a> for why.
 Schemes that don’t assume a ranking at all, such as tournament-style survivor selection or age-based replacement, can also be implemented within the same <code class="docutils literal notranslate"><span class="pre">select()</span></code> signature.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>: How <code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code> builds <code class="docutils literal notranslate"><span class="pre">pool</span></code> and calls <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code></p></li>
-<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>: Ranking individuals via <code class="docutils literal notranslate"><span class="pre">rank_population</span></code>/<code class="docutils literal notranslate"><span class="pre">compare_population</span></code></p></li>
+<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>: How <code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA.tell()</span></code> builds <code class="docutils literal notranslate"><span class="pre">pool</span></code> and calls <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code></p></li>
+<li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: Ranking individuals via <code class="docutils literal notranslate"><span class="pre">rank_population</span></code>/<code class="docutils literal notranslate"><span class="pre">compare_population</span></code></p></li>
 </ul>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.SurvivorSelection.html#saealib.SurvivorSelection" title="saealib.SurvivorSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.SurvivorSelection</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.TruncationSelection.html#saealib.TruncationSelection" title="saealib.TruncationSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TruncationSelection</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.survivor_selection.Truncation.html#saealib.survivor_selection.Truncation" title="saealib.survivor_selection.Truncation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.survivor_selection.Truncation</span></code></a></p></li>
 </ul>
 </section>
 </section>

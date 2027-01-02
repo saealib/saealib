@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SearchSpace &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>SearchSpace &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,17 +630,17 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="searchspace">
 <h1>SearchSpace<a class="headerlink" href="#searchspace" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> は候補の表現と、その表現を扱うためのサービスを定義します。 アルゴリズムや代理モデルは空間の内部表現を直接変更せず、空間が提供する <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> とサービスを利用します。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> は候補の<a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">表現</span></a>と、その表現を扱うためのサービスを定義します。 アルゴリズムや代理モデルは空間の内部表現を直接変更せず、空間が提供する <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> とサービスを利用します。</p>
 <section id="id1">
 <h2>SearchSpaceの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> は <code class="docutils literal notranslate"><span class="pre">representation</span></code>、<code class="docutils literal notranslate"><span class="pre">services</span></code>、<code class="docutils literal notranslate"><span class="pre">sample()</span></code>、<code class="docutils literal notranslate"><span class="pre">validate()</span></code> を提供します。 <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> は候補を行方向にまとめた値であり、候補IDや目的値を直接所有するデータ構造ではありません。 <code class="docutils literal notranslate"><span class="pre">validate()</span></code> は各行の妥当性とバッチ全体のエラーを <code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code> で返します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">ServiceRegistry</span></code> は空間が提供するサービスを名前で登録します。
-サンプリング、検証、複製、同値性、距離、ゲノムのシリアライズなどはSearchSpace servicesとして、必要な空間が公開します。
+サンプリング、検証、複製、同値性、距離、<a class="reference internal" href="../../glossary.html#term-genome"><span class="xref std std-term">ゲノム</span></a>のシリアライズなどはSearchSpace servicesとして、必要な空間が公開します。
 <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> は評価境界で<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>を評価要求のデータへ変換するAdapterです。
-<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> は <code class="docutils literal notranslate"><span class="pre">saealib.space.services</span></code> で定義する <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> で、<code class="docutils literal notranslate"><span class="pre">saealib.space.FeatureEncoder</span></code> として公開されます。
+<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> は <code class="docutils literal notranslate"><span class="pre">saealib.space.FeatureEncoder</span></code> として公開される <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> です。
 <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> は <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code> にサービスとして登録・解決され、代理モデルが学習できる特徴を決めます。
 <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> はAdapterインスタンスではありません。
-公開importは <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">saealib.space</span> <span class="pre">import</span> <span class="pre">FeatureEncoder</span></code> です。</p>
+<code class="docutils literal notranslate"><span class="pre">sl.space.FeatureEncoder</span></code>を使います。</p>
 </section>
 <section id="id2">
 <h2>SearchSpaceが保持するもの<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -618,19 +656,19 @@
 <section id="id3">
 <h2>不変条件<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code> はパラメータの種類、形状、表現種別を記述します。 表現の記述は、候補をどのように保存するかを示すものであり、サンプリングや特徴量化の実装そのものではありません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>を使う戦略では、実行準備時に明示設定の有無を確認してエンコーダを選びます。
+<p><code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>を使う戦略では、<a class="reference internal" href="../../glossary.html#term-preparation"><span class="xref std std-term">実行準備</span></a>時に明示設定の有無を確認してエンコーダを選びます。
 <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>に明示登録されたエンコーダは常に既定値より優先されます。
 <code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code>は恒等エンコーディングを既定にし、選択元と理由をINFOで報告します。
 <code class="docutils literal notranslate"><span class="pre">PermutationSpace</span></code>と<code class="docutils literal notranslate"><span class="pre">SequenceSpace</span></code>は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。
 このWARNINGは実行を妨げません。
 <code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code>と独自の空間にはエンコーダを推測して割り当てないため、選択した戦略が必要とする場合は空間が提供します。
-<code class="docutils literal notranslate"><span class="pre">encode_features()</span></code>を直接呼ぶ場合も、組み込み空間では同じ既定値を使い、その選択をPythonの<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>で知らせます。対応する既定値がない独自空間では、引き続き明示エンコーダが必要です。
+対応する既定値がない独自空間では、引き続き明示エンコーダが必要です。
 構造化診断は<code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code>で確認できます。<code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code>はERRORだけを返すため、INFOとWARNINGは診断ストリームで確認します。</p>
 </section>
 <section id="id4">
 <h2>SearchSpaceの拡張<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>は候補の表現、候補生成サービス、表現の妥当性を管理します。
-候補の目的関数値、観測の由来、コンポーネント状態、実行順序は管理しません。
+候補の目的関数値、<a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">観測</span></a>の由来、コンポーネント状態、実行順序は管理しません。
 空間は<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>値の表現規則とサービスを管理し、<code class="docutils literal notranslate"><span class="pre">Population</span></code>は実行中のゲノム格納領域を管理します。
 <code class="docutils literal notranslate"><span class="pre">Population.genomes</span></code>はその格納領域を読み取り専用ビューとして公開しますが、不変スナップショットではありません。後続のPopulation更新で内容が変わることがあります。
 候補IDやFeedback結果を暗黙に追加することもありません。</p>
@@ -647,7 +685,7 @@
 <ul class="simple">
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>：目的関数、制約、最適化方向とSearchSpaceを組み合わせます。</p></li>
 <li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>：<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>と個体の評価結果を扱います。</p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>サービスを要求します。</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>サービスを要求します。</p></li>
 </ul>
 </section>
 <section id="id7">

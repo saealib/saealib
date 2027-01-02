@@ -47,7 +47,7 @@ page_type: entry
 :link: dynamic_optimization
 :link-type: doc
 
-コントローラーでサロゲートの予測精度に応じて評価戦略や`SurrogateManager`を実行中に切り替えます。
+コントローラーでサロゲートの予測精度に応じて評価戦略や`sl.surrogate.manager.SurrogateManager`を実行中に切り替えます。
 :::
 
 :::{grid-item-card} {fa}`floppy-disk;sd-mr-1` 再現性とチェックポイント

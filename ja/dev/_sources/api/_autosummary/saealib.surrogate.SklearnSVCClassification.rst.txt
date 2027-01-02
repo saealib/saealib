@@ -1,0 +1,79 @@
+﻿saealib.surrogate.SklearnSVCClassification
+==========================================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: SklearnSVCClassification
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SklearnSVCClassification.__init__
+   ~SklearnSVCClassification.branch
+   ~SklearnSVCClassification.check_fit
+   ~SklearnSVCClassification.check_problem
+   ~SklearnSVCClassification.fit
+   ~SklearnSVCClassification.post_fit
+   ~SklearnSVCClassification.predict
+   ~SklearnSVCClassification.predict_proba
+   ~SklearnSVCClassification.set_params
+   ~SklearnSVCClassification.solve
+   ~SklearnSVCClassification.take
+   ~SklearnSVCClassification.with_post_fit
+   ~SklearnSVCClassification.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.__init__
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.branch
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.check_fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.check_problem
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.predict
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.predict_proba
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.set_params
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.solve
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.take
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.with_post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnSVCClassification.with_transform
+
+
+

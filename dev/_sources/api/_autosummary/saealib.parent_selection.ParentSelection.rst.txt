@@ -1,0 +1,59 @@
+﻿saealib.parent\_selection.ParentSelection
+=========================================
+
+.. currentmodule:: saealib.parent_selection
+
+.. autoclass:: ParentSelection
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ParentSelection.__init__
+   ~ParentSelection.branch
+   ~ParentSelection.check_problem
+   ~ParentSelection.select
+   ~ParentSelection.set_params
+   ~ParentSelection.solve
+   ~ParentSelection.take
+   ~ParentSelection.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.__init__
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.branch
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.check_problem
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.select
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.set_params
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.solve
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.take
+
+
+.. automethod:: saealib.parent_selection.ParentSelection.with_transform
+
+
+

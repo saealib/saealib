@@ -1,0 +1,47 @@
+﻿saealib.surrogate.rbf\_kernel.RBFKernel
+=======================================
+
+.. currentmodule:: saealib.surrogate.rbf_kernel
+
+.. autoclass:: RBFKernel
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RBFKernel.__init__
+   ~RBFKernel.evaluate
+   ~RBFKernel.pairwise
+   ~RBFKernel.resolve
+   ~RBFKernel.validate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.RBFKernel.__init__
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.RBFKernel.evaluate
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.RBFKernel.pairwise
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.RBFKernel.resolve
+
+
+.. automethod:: saealib.surrogate.rbf_kernel.RBFKernel.validate
+
+
+

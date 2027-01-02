@@ -1,0 +1,43 @@
+﻿saealib.experiment.ProgressReporter
+===================================
+
+.. currentmodule:: saealib.experiment
+
+.. autoclass:: ProgressReporter
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ProgressReporter.__init__
+   ~ProgressReporter.advance
+   ~ProgressReporter.finish
+   ~ProgressReporter.start
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.experiment.ProgressReporter.__init__
+
+
+.. automethod:: saealib.experiment.ProgressReporter.advance
+
+
+.. automethod:: saealib.experiment.ProgressReporter.finish
+
+
+.. automethod:: saealib.experiment.ProgressReporter.start
+
+
+

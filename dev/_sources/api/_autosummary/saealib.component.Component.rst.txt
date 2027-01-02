@@ -1,0 +1,55 @@
+﻿saealib.component.Component
+===========================
+
+.. currentmodule:: saealib.component
+
+.. autoclass:: Component
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Component.__init__
+   ~Component.branch
+   ~Component.check_problem
+   ~Component.set_params
+   ~Component.solve
+   ~Component.take
+   ~Component.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.component.Component.__init__
+
+
+.. automethod:: saealib.component.Component.branch
+
+
+.. automethod:: saealib.component.Component.check_problem
+
+
+.. automethod:: saealib.component.Component.set_params
+
+
+.. automethod:: saealib.component.Component.solve
+
+
+.. automethod:: saealib.component.Component.take
+
+
+.. automethod:: saealib.component.Component.with_transform
+
+
+

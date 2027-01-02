@@ -1,0 +1,219 @@
+﻿saealib.evaluator.EvaluationStatus
+==================================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: EvaluationStatus
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~EvaluationStatus.encode
+   ~EvaluationStatus.replace
+   ~EvaluationStatus.split
+   ~EvaluationStatus.rsplit
+   ~EvaluationStatus.join
+   ~EvaluationStatus.capitalize
+   ~EvaluationStatus.casefold
+   ~EvaluationStatus.title
+   ~EvaluationStatus.center
+   ~EvaluationStatus.count
+   ~EvaluationStatus.expandtabs
+   ~EvaluationStatus.find
+   ~EvaluationStatus.partition
+   ~EvaluationStatus.index
+   ~EvaluationStatus.ljust
+   ~EvaluationStatus.lower
+   ~EvaluationStatus.lstrip
+   ~EvaluationStatus.rfind
+   ~EvaluationStatus.rindex
+   ~EvaluationStatus.rjust
+   ~EvaluationStatus.rstrip
+   ~EvaluationStatus.rpartition
+   ~EvaluationStatus.splitlines
+   ~EvaluationStatus.strip
+   ~EvaluationStatus.swapcase
+   ~EvaluationStatus.translate
+   ~EvaluationStatus.upper
+   ~EvaluationStatus.startswith
+   ~EvaluationStatus.endswith
+   ~EvaluationStatus.removeprefix
+   ~EvaluationStatus.removesuffix
+   ~EvaluationStatus.isascii
+   ~EvaluationStatus.islower
+   ~EvaluationStatus.isupper
+   ~EvaluationStatus.istitle
+   ~EvaluationStatus.isspace
+   ~EvaluationStatus.isdecimal
+   ~EvaluationStatus.isdigit
+   ~EvaluationStatus.isnumeric
+   ~EvaluationStatus.isalpha
+   ~EvaluationStatus.isalnum
+   ~EvaluationStatus.isidentifier
+   ~EvaluationStatus.isprintable
+   ~EvaluationStatus.zfill
+   ~EvaluationStatus.format
+   ~EvaluationStatus.format_map
+   ~EvaluationStatus.maketrans
+   ~EvaluationStatus.__init__
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.encode
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.replace
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.split
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.rsplit
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.join
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.capitalize
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.casefold
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.title
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.center
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.count
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.expandtabs
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.find
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.partition
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.index
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.ljust
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.lower
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.lstrip
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.rfind
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.rindex
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.rjust
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.rstrip
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.rpartition
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.splitlines
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.strip
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.swapcase
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.translate
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.upper
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.startswith
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.endswith
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.removeprefix
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.removesuffix
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isascii
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.islower
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isupper
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.istitle
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isspace
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isdecimal
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isdigit
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isnumeric
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isalpha
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isalnum
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isidentifier
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.isprintable
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.zfill
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.format
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.format_map
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.maketrans
+
+
+.. automethod:: saealib.evaluator.EvaluationStatus.__init__
+
+
+

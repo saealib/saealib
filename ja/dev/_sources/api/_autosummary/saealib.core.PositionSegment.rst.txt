@@ -1,0 +1,6 @@
+﻿saealib.core.PositionSegment
+============================
+
+.. currentmodule:: saealib.core
+
+.. autodata:: PositionSegment

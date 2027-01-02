@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>NonDominatedSorter &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -194,18 +194,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -371,6 +395,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -593,8 +631,8 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="nondominatedsorter">
 <h1>NonDominatedSorter<a class="headerlink" href="#nondominatedsorter" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>Comparators in the <a class="reference internal" href="comparators.html"><span class="std std-doc">ParetoComparator</span></a> family (<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">HypervolumeComparator</span></code>/<code class="docutils literal notranslate"><span class="pre">NSGA3Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">RNSGA2Comparator</span></code>/<code class="docutils literal notranslate"><span class="pre">EpsilonDominanceComparator</span></code>) delegate sorting the population into fronts to <code class="docutils literal notranslate"><span class="pre">sorter</span></code>, a swappable argument.
-Where <a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a> handles “the definition of the dominance relation between two points,” <code class="docutils literal notranslate"><span class="pre">sorter</span></code> is a second, independent swap axis: “how to use that dominance relation to assign individuals to fronts.”</p>
+<div class="layer-badges"><span class="layer-badge">Layer 2: Compose</span></div><p>Comparators in the <a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Pareto</span></a> family (<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.Hypervolume</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA3</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.RNSGA2</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.comparator.EpsilonDominance</span></code>) delegate sorting the population into fronts to <code class="docutils literal notranslate"><span class="pre">sorter</span></code>, a swappable argument.
+Where <a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a> handles “the definition of the dominance relation between two points,” <code class="docutils literal notranslate"><span class="pre">sorter</span></code> is a second, independent swap axis: “how to use that dominance relation to assign individuals to fronts.”</p>
 <section id="nondominatedsorter-s-role">
 <h2>NonDominatedSorter’s role<a class="headerlink" href="#nondominatedsorter-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">NonDominatedSorter</span></code> is defined not as an abstract base class but as a <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> (structural subtyping).
@@ -627,15 +665,15 @@ Rows containing NaN are excluded from normal front splitting.
 In <code class="docutils literal notranslate"><span class="pre">fronts</span></code>, each NaN row is appended as its own one-row sentinel front after the final real front, but in <code class="docutils literal notranslate"><span class="pre">ranks</span></code> all NaN rows share one number: the rank of that sentinel front, <code class="docutils literal notranslate"><span class="pre">len(real</span> <span class="pre">fronts)</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">sorter</span></code> and <code class="docutils literal notranslate"><span class="pre">dominator</span></code> are independent swap axes.
 Both <code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>/<code class="docutils literal notranslate"><span class="pre">dda_non_dominated_sort</span></code> merely call <code class="docutils literal notranslate"><span class="pre">dominator.dominance_matrix()</span></code> internally, and take no part in defining the dominance relation itself.
-If <code class="docutils literal notranslate"><span class="pre">dominator</span></code> is omitted, <code class="docutils literal notranslate"><span class="pre">ParetoDominator</span></code> is used as the default.</p>
+If <code class="docutils literal notranslate"><span class="pre">dominator</span></code> is omitted, <code class="docutils literal notranslate"><span class="pre">sl.comparator.dominator.Pareto</span></code> is used as the default.</p>
 </section>
 <section id="auxiliary-functions">
 <h2>Auxiliary functions<a class="headerlink" href="#auxiliary-functions" title="Link to this heading">#</a></h2>
 <p>Auxiliary functions used inside the internal implementation of Pareto-family Comparators are also available standalone as public API.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">crowding_distance(f_front)</span></code></strong>: Computes crowding distance within a single front. Used by <code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>.
+<p><strong><code class="docutils literal notranslate"><span class="pre">crowding_distance(f_front)</span></code></strong>: Computes crowding distance within a single front. Used by <code class="docutils literal notranslate"><span class="pre">sl.comparator.NSGA2</span></code>.
 Boundary solutions (those achieving the minimum or maximum of each objective) are assigned <code class="docutils literal notranslate"><span class="pre">inf</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">crowding_distance_all_fronts(f,</span> <span class="pre">fronts)</span></code></strong>: Applies <code class="docutils literal notranslate"><span class="pre">crowding_distance</span></code> to every front returned by <code class="docutils literal notranslate"><span class="pre">non_dominated_sort</span></code>.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">spea2_fitness(f,</span> <span class="pre">direction=None,</span> <span class="pre">dominator=None)</span></code></strong>: The fitness computation <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id23" title="Eckart Zitzler, Marco Laumanns, and Lothar Thiele. Spea2: improving the strength pareto evolutionary algorithm. Technical Report 103, Computer Engineering and Networks Laboratory (TIK), ETH Zurich, 2001.">4</a>]</span> used by <code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>.
+<p><strong><code class="docutils literal notranslate"><span class="pre">spea2_fitness(f,</span> <span class="pre">direction=None,</span> <span class="pre">dominator=None)</span></code></strong>: The fitness computation <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id23" title="Eckart Zitzler, Marco Laumanns, and Lothar Thiele. Spea2: improving the strength pareto evolutionary algorithm. Technical Report 103, Computer Engineering and Networks Laboratory (TIK), ETH Zurich, 2001.">4</a>]</span> used by <code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code>.
 Computed from three components: strength (the number of individuals dominated), raw fitness (the sum of the strengths of the individuals that dominate it), and density (the reciprocal of the <span class="math notranslate nohighlight">\(k\)</span>-nearest-neighbor distance).</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
@@ -647,23 +685,23 @@ Be careful not to pass it directly to another Comparator.</p>
 <h2>Extending NonDominatedSorter<a class="headerlink" href="#extending-nondominatedsorter" title="Link to this heading">#</a></h2>
 <p>Because <code class="docutils literal notranslate"><span class="pre">NonDominatedSorter</span></code> is a Protocol, writing a single function that satisfies the <code class="docutils literal notranslate"><span class="pre">(ranks,</span> <span class="pre">fronts)</span></code> contract is enough to use as a custom implementation.
 There’s no need to inherit from a base class.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">logged_non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;The minimal function satisfying the Protocol, simply adding pre-processing to the existing implementation.&quot;&quot;&quot;</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;sorting </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="si">}</span><span class="s2"> individuals&quot;</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">direction</span><span class="p">,</span> <span class="n">dominator</span><span class="o">=</span><span class="n">dominator</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Passing it as <code class="docutils literal notranslate"><span class="pre">ParetoComparator(sorter=logged_non_dominated_sort,</span> <span class="pre">...)</span></code> lets you swap the sorting scheme without changing an existing <code class="docutils literal notranslate"><span class="pre">Comparator</span></code> implementation.</p>
+<p>Passing it as <code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto(sorter=logged_non_dominated_sort,</span> <span class="pre">...)</span></code> lets you swap the sorting scheme without changing an existing <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code> implementation.</p>
 </section>
 <section id="related-components">
 <h2>Related components<a class="headerlink" href="#related-components" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="dominance.html"><span class="std std-doc">Dominator</span></a>: The definition of the dominance relation between two points, paired with <code class="docutils literal notranslate"><span class="pre">sorter</span></code></p></li>
-<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>: The <code class="docutils literal notranslate"><span class="pre">ParetoComparator</span></code> family of Comparators, which have a <code class="docutils literal notranslate"><span class="pre">sorter</span></code> argument</p></li>
+<li><p><a class="reference internal" href="dominance.html"><span class="std std-doc">sl.comparator.dominator.Dominator</span></a>: The definition of the dominance relation between two points, paired with <code class="docutils literal notranslate"><span class="pre">sorter</span></code></p></li>
+<li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">sl.comparator.Comparator</span></a>: The <code class="docutils literal notranslate"><span class="pre">sl.comparator.Pareto</span></code> family of Comparators, which have a <code class="docutils literal notranslate"><span class="pre">sorter</span></code> argument</p></li>
 </ul>
 </section>
 <section id="references">

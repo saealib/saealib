@@ -1,0 +1,71 @@
+﻿saealib.algorithm.PSO
+=====================
+
+.. currentmodule:: saealib.algorithm
+
+.. autoclass:: PSO
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PSO.__init__
+   ~PSO.ask
+   ~PSO.branch
+   ~PSO.check_problem
+   ~PSO.get_required_attrs
+   ~PSO.repair_candidate
+   ~PSO.set_params
+   ~PSO.solve
+   ~PSO.take
+   ~PSO.tell
+   ~PSO.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.algorithm.PSO.__init__
+
+
+.. automethod:: saealib.algorithm.PSO.ask
+
+
+.. automethod:: saealib.algorithm.PSO.branch
+
+
+.. automethod:: saealib.algorithm.PSO.check_problem
+
+
+.. automethod:: saealib.algorithm.PSO.get_required_attrs
+
+
+.. automethod:: saealib.algorithm.PSO.repair_candidate
+
+
+.. automethod:: saealib.algorithm.PSO.set_params
+
+
+.. automethod:: saealib.algorithm.PSO.solve
+
+
+.. automethod:: saealib.algorithm.PSO.take
+
+
+.. automethod:: saealib.algorithm.PSO.tell
+
+
+.. automethod:: saealib.algorithm.PSO.with_transform
+
+
+

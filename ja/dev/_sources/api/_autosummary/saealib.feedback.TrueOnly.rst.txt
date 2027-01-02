@@ -1,0 +1,59 @@
+﻿saealib.feedback.TrueOnly
+=========================
+
+.. currentmodule:: saealib.feedback
+
+.. autoclass:: TrueOnly
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~TrueOnly.__init__
+   ~TrueOnly.branch
+   ~TrueOnly.build
+   ~TrueOnly.check_problem
+   ~TrueOnly.set_params
+   ~TrueOnly.solve
+   ~TrueOnly.take
+   ~TrueOnly.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.feedback.TrueOnly.__init__
+
+
+.. automethod:: saealib.feedback.TrueOnly.branch
+
+
+.. automethod:: saealib.feedback.TrueOnly.build
+
+
+.. automethod:: saealib.feedback.TrueOnly.check_problem
+
+
+.. automethod:: saealib.feedback.TrueOnly.set_params
+
+
+.. automethod:: saealib.feedback.TrueOnly.solve
+
+
+.. automethod:: saealib.feedback.TrueOnly.take
+
+
+.. automethod:: saealib.feedback.TrueOnly.with_transform
+
+
+

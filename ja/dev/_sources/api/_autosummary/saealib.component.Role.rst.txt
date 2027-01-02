@@ -1,0 +1,35 @@
+﻿saealib.component.Role
+======================
+
+.. currentmodule:: saealib.component
+
+.. autoclass:: Role
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Role.__init__
+   ~Role.method
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.component.Role.__init__
+
+
+.. automethod:: saealib.component.Role.method
+
+
+

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extend the framework &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>Extend the framework &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../_static/documentation_options.js?v=125f4597"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../references.html">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -548,7 +586,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="extend-the-framework">
 <h1>Extend the framework<a class="headerlink" href="#extend-the-framework" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Extend a run by implementing a component role, a controller, or a transition rather than by changing the runtime.
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p>Extend a run by implementing a component <a class="reference internal" href="../glossary.html#term-role"><span class="xref std std-term">role</span></a>, a controller, or a transition rather than by changing the runtime.
 This page lists the extension targets and the checks each needs.</p>
 <section id="extension-targets">
 <h2>Extension targets<a class="headerlink" href="#extension-targets" title="Link to this heading">#</a></h2>
@@ -562,42 +600,42 @@ This page lists the extension targets and the checks each needs.</p>
 <tbody>
 <tr class="row-even"><td><p>Search algorithm</p></td>
 <td><p>Generate candidates and update the working population</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.ask()</span></code> / <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Optimization strategy</p></td>
-<td><p>Propose candidates, evaluation plans, and feedback handling</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
+<td><p><a class="reference internal" href="../glossary.html#term-propose"><span class="xref std std-term">Propose</span></a> candidates, evaluation plans, and <a class="reference internal" href="../glossary.html#term-feedback"><span class="xref std std-term">feedback</span></a> handling</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code> / <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Initializer</p></td>
 <td><p>Produce step-0 candidate rows</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Initializer.initial_candidates()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.initializer.Initializer.initial_candidates()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Surrogate / manager / acquisition</p></td>
 <td><p>Predict and score candidates</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>, <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.Surrogate</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.surrogate.manager.SurrogateManager</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.acquisition.AcquisitionFunction</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Operator</p></td>
 <td><p>Crossover, mutation, selection, repair, or duplicate elimination</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Crossover</span></code>, <code class="docutils literal notranslate"><span class="pre">Mutation</span></code>, <code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>, <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.parent_selection.ParentSelection</span></code>, <code class="docutils literal notranslate"><span class="pre">sl.survivor_selection.SurvivorSelection</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Evaluator</p></td>
 <td><p>Evaluate a batch of candidates</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Evaluator.evaluate_batch()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.evaluator.Evaluator.evaluate_batch()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Comparator</p></td>
 <td><p>Rank a population or compare two points</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Controller</p></td>
 <td><p>Decide committed-step parameter or component changes</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Controller.decide()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide()</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Transition</p></td>
-<td><p>Run work and stage columns at a replacement commit point</p></td>
+<td><p>Run work and stage columns at a replacement <a class="reference internal" href="../glossary.html#term-commit-point"><span class="xref std std-term">commit point</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Transition.apply()</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>SearchSpace</p></td>
-<td><p>Provide genome representation and services</p></td>
+<td><p>Provide <a class="reference internal" href="../glossary.html#term-genome"><span class="xref std std-term">genome</span></a> <a class="reference internal" href="../glossary.html#term-representation"><span class="xref std std-term">representation</span></a> and services</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code></p></td>
 </tr>
 </tbody>
@@ -611,15 +649,15 @@ For concrete component examples, see <a class="reference internal" href="../tuto
 <p>A component subclasses <code class="docutils literal notranslate"><span class="pre">Component</span></code> and keeps configuration in ordinary attributes.
 <code class="docutils literal notranslate"><span class="pre">rng</span></code> and <code class="docutils literal notranslate"><span class="pre">problem</span></code> are supplied by the bound run and cannot be assigned or declared.
 A setting that may change during a run must be declared with <code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters(...)</span></code>; a multi-value update uses <code class="docutils literal notranslate"><span class="pre">&#64;updates(...)</span></code>.
-Return a new <code class="docutils literal notranslate"><span class="pre">Proposal</span></code> from <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code> and return the next <code class="docutils literal notranslate"><span class="pre">Population</span></code> from <code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.apply_results()</span></code> or <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>, leaving the given populations and arrays unchanged.
-Do not keep a reference to a published collection across steps: use the working collection passed to the role method.</p>
+Return a new <code class="docutils literal notranslate"><span class="pre">Proposal</span></code> from <code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.propose()</span></code> and return the next <code class="docutils literal notranslate"><span class="pre">Population</span></code> from <code class="docutils literal notranslate"><span class="pre">sl.strategy.OptimizationStrategy.apply_results()</span></code> or <code class="docutils literal notranslate"><span class="pre">sl.algorithm.Algorithm.tell()</span></code>, leaving the given populations and arrays unchanged.
+Do not keep a reference to a published <a class="reference internal" href="../glossary.html#term-collection"><span class="xref std std-term">collection</span></a> across steps: use the working collection passed to the role method.</p>
 </section>
 <section id="controllers-and-transitions">
 <h2>Controllers and transitions<a class="headerlink" href="#controllers-and-transitions" title="Link to this heading">#</a></h2>
-<p>A <code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code> runs once per committed step and returns commands such as <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition)</span></code>.
-Use positions shown by <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>, such as <code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>.</p>
-<p>A <code class="docutils literal notranslate"><span class="pre">Transition.apply(tctx)</span></code> can stage column additions or drops on <code class="docutils literal notranslate"><span class="pre">tctx.population</span></code>, <code class="docutils literal notranslate"><span class="pre">tctx.archive</span></code>, and <code class="docutils literal notranslate"><span class="pre">tctx.pareto_archive</span></code> with <code class="docutils literal notranslate"><span class="pre">add_columns()</span></code> / <code class="docutils literal notranslate"><span class="pre">drop_columns()</span></code>, and can yield <code class="docutils literal notranslate"><span class="pre">EvaluateRequest(candidate_ids)</span></code> to evaluate population rows at the commit point.
-The runtime returns an <code class="docutils literal notranslate"><span class="pre">EvaluationOutcome</span></code> into the generator.
+<p>A <code class="docutils literal notranslate"><span class="pre">sl.controller.Controller.decide(state)</span></code> runs once per committed step and returns commands such as <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition)</span></code>.
+Use <a class="reference internal" href="../glossary.html#term-position"><span class="xref std std-term">positions</span></a> shown by <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>, such as <code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">Transition.apply(tctx)</span></code> can stage column additions or drops on <code class="docutils literal notranslate"><span class="pre">tctx.population</span></code>, <code class="docutils literal notranslate"><span class="pre">tctx.archive</span></code>, and <code class="docutils literal notranslate"><span class="pre">tctx.pareto_archive</span></code> with <code class="docutils literal notranslate"><span class="pre">add_columns()</span></code> / <code class="docutils literal notranslate"><span class="pre">drop_columns()</span></code>, and can yield <code class="docutils literal notranslate"><span class="pre">EvaluateRows(candidate_ids)</span></code> to evaluate population rows at the commit point.
+The runtime returns an <code class="docutils literal notranslate"><span class="pre">EvaluatedRows</span></code> into the generator.
 Use <code class="docutils literal notranslate"><span class="pre">Transition.from_function(fn)</span></code> for a plain function and <code class="docutils literal notranslate"><span class="pre">Chain(*parts)</span></code> or <code class="docutils literal notranslate"><span class="pre">chain(*parts)</span></code> to combine transitions.</p>
 </section>
 <section id="verification-checklist">

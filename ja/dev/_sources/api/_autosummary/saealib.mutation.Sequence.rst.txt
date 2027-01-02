@@ -1,0 +1,79 @@
+﻿saealib.mutation.Sequence
+=========================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Sequence
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Sequence.__init__
+   ~Sequence.apply
+   ~Sequence.branch
+   ~Sequence.check_problem
+   ~Sequence.mutate
+   ~Sequence.mutate_batch
+   ~Sequence.post_mutation
+   ~Sequence.post_mutation_batch
+   ~Sequence.set_params
+   ~Sequence.solve
+   ~Sequence.take
+   ~Sequence.with_post
+   ~Sequence.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Sequence.__init__
+
+
+.. automethod:: saealib.mutation.Sequence.apply
+
+
+.. automethod:: saealib.mutation.Sequence.branch
+
+
+.. automethod:: saealib.mutation.Sequence.check_problem
+
+
+.. automethod:: saealib.mutation.Sequence.mutate
+
+
+.. automethod:: saealib.mutation.Sequence.mutate_batch
+
+
+.. automethod:: saealib.mutation.Sequence.post_mutation
+
+
+.. automethod:: saealib.mutation.Sequence.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Sequence.set_params
+
+
+.. automethod:: saealib.mutation.Sequence.solve
+
+
+.. automethod:: saealib.mutation.Sequence.take
+
+
+.. automethod:: saealib.mutation.Sequence.with_post
+
+
+.. automethod:: saealib.mutation.Sequence.with_transform
+
+
+

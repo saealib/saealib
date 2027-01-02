@@ -1,0 +1,35 @@
+﻿saealib.core.SamplingService
+============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: SamplingService
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SamplingService.__init__
+   ~SamplingService.sample
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.SamplingService.__init__
+
+
+.. automethod:: saealib.core.SamplingService.sample
+
+
+

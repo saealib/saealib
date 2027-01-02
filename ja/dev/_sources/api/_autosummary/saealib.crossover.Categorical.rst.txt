@@ -1,0 +1,75 @@
+﻿saealib.crossover.Categorical
+=============================
+
+.. currentmodule:: saealib.crossover
+
+.. autoclass:: Categorical
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Categorical.__init__
+   ~Categorical.branch
+   ~Categorical.check_problem
+   ~Categorical.crossover
+   ~Categorical.crossover_batch
+   ~Categorical.post_crossover
+   ~Categorical.post_crossover_batch
+   ~Categorical.set_params
+   ~Categorical.solve
+   ~Categorical.take
+   ~Categorical.with_post
+   ~Categorical.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.crossover.Categorical.__init__
+
+
+.. automethod:: saealib.crossover.Categorical.branch
+
+
+.. automethod:: saealib.crossover.Categorical.check_problem
+
+
+.. automethod:: saealib.crossover.Categorical.crossover
+
+
+.. automethod:: saealib.crossover.Categorical.crossover_batch
+
+
+.. automethod:: saealib.crossover.Categorical.post_crossover
+
+
+.. automethod:: saealib.crossover.Categorical.post_crossover_batch
+
+
+.. automethod:: saealib.crossover.Categorical.set_params
+
+
+.. automethod:: saealib.crossover.Categorical.solve
+
+
+.. automethod:: saealib.crossover.Categorical.take
+
+
+.. automethod:: saealib.crossover.Categorical.with_post
+
+
+.. automethod:: saealib.crossover.Categorical.with_transform
+
+
+

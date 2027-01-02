@@ -1,0 +1,35 @@
+﻿saealib.decomposition.Decomposition
+===================================
+
+.. currentmodule:: saealib.decomposition
+
+.. autoclass:: Decomposition
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Decomposition.__init__
+   ~Decomposition.aggregate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.decomposition.Decomposition.__init__
+
+
+.. automethod:: saealib.decomposition.Decomposition.aggregate
+
+
+

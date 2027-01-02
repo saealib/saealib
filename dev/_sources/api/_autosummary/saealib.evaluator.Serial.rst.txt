@@ -1,0 +1,75 @@
+﻿saealib.evaluator.Serial
+========================
+
+.. currentmodule:: saealib.evaluator
+
+.. autoclass:: Serial
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Serial.__init__
+   ~Serial.acknowledge
+   ~Serial.can_reattach
+   ~Serial.cancel
+   ~Serial.collect
+   ~Serial.detach
+   ~Serial.evaluate_batch
+   ~Serial.evaluate_request
+   ~Serial.has_partial_lifecycle_override
+   ~Serial.reattach
+   ~Serial.submit
+   ~Serial.supports_batch_rollback
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluator.Serial.__init__
+
+
+.. automethod:: saealib.evaluator.Serial.acknowledge
+
+
+.. automethod:: saealib.evaluator.Serial.can_reattach
+
+
+.. automethod:: saealib.evaluator.Serial.cancel
+
+
+.. automethod:: saealib.evaluator.Serial.collect
+
+
+.. automethod:: saealib.evaluator.Serial.detach
+
+
+.. automethod:: saealib.evaluator.Serial.evaluate_batch
+
+
+.. automethod:: saealib.evaluator.Serial.evaluate_request
+
+
+.. automethod:: saealib.evaluator.Serial.has_partial_lifecycle_override
+
+
+.. automethod:: saealib.evaluator.Serial.reattach
+
+
+.. automethod:: saealib.evaluator.Serial.submit
+
+
+.. automethod:: saealib.evaluator.Serial.supports_batch_rollback
+
+
+

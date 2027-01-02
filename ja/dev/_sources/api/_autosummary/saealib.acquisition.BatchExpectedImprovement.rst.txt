@@ -1,0 +1,63 @@
+﻿saealib.acquisition.BatchExpectedImprovement
+============================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: BatchExpectedImprovement
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~BatchExpectedImprovement.__init__
+   ~BatchExpectedImprovement.branch
+   ~BatchExpectedImprovement.check_problem
+   ~BatchExpectedImprovement.evaluate
+   ~BatchExpectedImprovement.prepare
+   ~BatchExpectedImprovement.set_params
+   ~BatchExpectedImprovement.solve
+   ~BatchExpectedImprovement.take
+   ~BatchExpectedImprovement.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.__init__
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.branch
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.check_problem
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.evaluate
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.prepare
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.set_params
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.solve
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.take
+
+
+.. automethod:: saealib.acquisition.BatchExpectedImprovement.with_transform
+
+
+

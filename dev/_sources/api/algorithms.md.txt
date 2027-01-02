@@ -12,7 +12,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.Algorithm
+   saealib.algorithm.Algorithm
 ```
 
 ## Genetic Algorithm (GA)
@@ -22,7 +22,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.GA
+   saealib.algorithm.GA
 ```
 
 ## Genome-native Genetic Algorithm
@@ -32,7 +32,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.GenomeGA
+   saealib.algorithm.GenomeGA
 ```
 
 ## Particle Swarm Optimization (PSO)
@@ -42,7 +42,7 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.PSO
+   saealib.algorithm.PSO
 ```
 
 ## pymoo / External Library Adapters
@@ -52,5 +52,6 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.PymooAlgorithm
+   saealib.algorithm.Pymoo
+   saealib.algorithm.DeapGenerateUpdate
 ```

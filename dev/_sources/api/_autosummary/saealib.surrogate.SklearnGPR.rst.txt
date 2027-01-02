@@ -1,0 +1,75 @@
+﻿saealib.surrogate.SklearnGPR
+============================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: SklearnGPR
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SklearnGPR.__init__
+   ~SklearnGPR.branch
+   ~SklearnGPR.check_fit
+   ~SklearnGPR.check_problem
+   ~SklearnGPR.fit
+   ~SklearnGPR.post_fit
+   ~SklearnGPR.predict
+   ~SklearnGPR.set_params
+   ~SklearnGPR.solve
+   ~SklearnGPR.take
+   ~SklearnGPR.with_post_fit
+   ~SklearnGPR.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.__init__
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.branch
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.check_fit
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.check_problem
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.fit
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.predict
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.set_params
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.solve
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.take
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.with_post_fit
+
+
+.. automethod:: saealib.surrogate.SklearnGPR.with_transform
+
+
+

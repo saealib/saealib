@@ -1,0 +1,39 @@
+﻿saealib.diagnostics.DiagnosticBag
+=================================
+
+.. currentmodule:: saealib.diagnostics
+
+.. autoclass:: DiagnosticBag
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~DiagnosticBag.__init__
+   ~DiagnosticBag.append
+   ~DiagnosticBag.extend
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.diagnostics.DiagnosticBag.__init__
+
+
+.. automethod:: saealib.diagnostics.DiagnosticBag.append
+
+
+.. automethod:: saealib.diagnostics.DiagnosticBag.extend
+
+
+

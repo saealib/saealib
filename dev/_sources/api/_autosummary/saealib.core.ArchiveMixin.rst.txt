@@ -1,0 +1,67 @@
+﻿saealib.core.ArchiveMixin
+=========================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ArchiveMixin
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ArchiveMixin.__init__
+   ~ArchiveMixin.add
+   ~ArchiveMixin.clear
+   ~ArchiveMixin.delete
+   ~ArchiveMixin.empty_like
+   ~ArchiveMixin.extend
+   ~ArchiveMixin.get_knn
+   ~ArchiveMixin.mod_value
+   ~ArchiveMixin.reorder
+   ~ArchiveMixin.truncate
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ArchiveMixin.__init__
+
+
+.. automethod:: saealib.core.ArchiveMixin.add
+
+
+.. automethod:: saealib.core.ArchiveMixin.clear
+
+
+.. automethod:: saealib.core.ArchiveMixin.delete
+
+
+.. automethod:: saealib.core.ArchiveMixin.empty_like
+
+
+.. automethod:: saealib.core.ArchiveMixin.extend
+
+
+.. automethod:: saealib.core.ArchiveMixin.get_knn
+
+
+.. automethod:: saealib.core.ArchiveMixin.mod_value
+
+
+.. automethod:: saealib.core.ArchiveMixin.reorder
+
+
+.. automethod:: saealib.core.ArchiveMixin.truncate
+
+
+

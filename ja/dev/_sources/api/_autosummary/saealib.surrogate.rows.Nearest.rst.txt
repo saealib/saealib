@@ -1,0 +1,63 @@
+﻿saealib.surrogate.rows.Nearest
+==============================
+
+.. currentmodule:: saealib.surrogate.rows
+
+.. autoclass:: Nearest
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Nearest.__init__
+   ~Nearest.branch
+   ~Nearest.check_problem
+   ~Nearest.select
+   ~Nearest.set_params
+   ~Nearest.solve
+   ~Nearest.source
+   ~Nearest.take
+   ~Nearest.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.__init__
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.branch
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.check_problem
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.select
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.set_params
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.solve
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.source
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.take
+
+
+.. automethod:: saealib.surrogate.rows.Nearest.with_transform
+
+
+

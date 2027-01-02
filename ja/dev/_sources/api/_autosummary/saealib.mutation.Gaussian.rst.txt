@@ -1,0 +1,75 @@
+﻿saealib.mutation.Gaussian
+=========================
+
+.. currentmodule:: saealib.mutation
+
+.. autoclass:: Gaussian
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Gaussian.__init__
+   ~Gaussian.branch
+   ~Gaussian.check_problem
+   ~Gaussian.mutate
+   ~Gaussian.mutate_batch
+   ~Gaussian.post_mutation
+   ~Gaussian.post_mutation_batch
+   ~Gaussian.set_params
+   ~Gaussian.solve
+   ~Gaussian.take
+   ~Gaussian.with_post
+   ~Gaussian.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.mutation.Gaussian.__init__
+
+
+.. automethod:: saealib.mutation.Gaussian.branch
+
+
+.. automethod:: saealib.mutation.Gaussian.check_problem
+
+
+.. automethod:: saealib.mutation.Gaussian.mutate
+
+
+.. automethod:: saealib.mutation.Gaussian.mutate_batch
+
+
+.. automethod:: saealib.mutation.Gaussian.post_mutation
+
+
+.. automethod:: saealib.mutation.Gaussian.post_mutation_batch
+
+
+.. automethod:: saealib.mutation.Gaussian.set_params
+
+
+.. automethod:: saealib.mutation.Gaussian.solve
+
+
+.. automethod:: saealib.mutation.Gaussian.take
+
+
+.. automethod:: saealib.mutation.Gaussian.with_post
+
+
+.. automethod:: saealib.mutation.Gaussian.with_transform
+
+
+

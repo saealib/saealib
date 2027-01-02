@@ -1,0 +1,71 @@
+﻿saealib.acquisition.LowerConfidenceBound
+========================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: LowerConfidenceBound
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~LowerConfidenceBound.__init__
+   ~LowerConfidenceBound.branch
+   ~LowerConfidenceBound.check_problem
+   ~LowerConfidenceBound.compute_reference
+   ~LowerConfidenceBound.evaluate
+   ~LowerConfidenceBound.prepare
+   ~LowerConfidenceBound.score
+   ~LowerConfidenceBound.set_params
+   ~LowerConfidenceBound.solve
+   ~LowerConfidenceBound.take
+   ~LowerConfidenceBound.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.__init__
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.branch
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.check_problem
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.compute_reference
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.evaluate
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.prepare
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.score
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.set_params
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.solve
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.take
+
+
+.. automethod:: saealib.acquisition.LowerConfidenceBound.with_transform
+
+
+

@@ -1,0 +1,83 @@
+﻿saealib.comparator.WeightedSum
+==============================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: WeightedSum
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~WeightedSum.__init__
+   ~WeightedSum.branch
+   ~WeightedSum.check_problem
+   ~WeightedSum.compare
+   ~WeightedSum.compare_population
+   ~WeightedSum.get_required_attrs
+   ~WeightedSum.order
+   ~WeightedSum.prepare_population
+   ~WeightedSum.rank_population
+   ~WeightedSum.set_params
+   ~WeightedSum.solve
+   ~WeightedSum.sort_population
+   ~WeightedSum.take
+   ~WeightedSum.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.WeightedSum.__init__
+
+
+.. automethod:: saealib.comparator.WeightedSum.branch
+
+
+.. automethod:: saealib.comparator.WeightedSum.check_problem
+
+
+.. automethod:: saealib.comparator.WeightedSum.compare
+
+
+.. automethod:: saealib.comparator.WeightedSum.compare_population
+
+
+.. automethod:: saealib.comparator.WeightedSum.get_required_attrs
+
+
+.. automethod:: saealib.comparator.WeightedSum.order
+
+
+.. automethod:: saealib.comparator.WeightedSum.prepare_population
+
+
+.. automethod:: saealib.comparator.WeightedSum.rank_population
+
+
+.. automethod:: saealib.comparator.WeightedSum.set_params
+
+
+.. automethod:: saealib.comparator.WeightedSum.solve
+
+
+.. automethod:: saealib.comparator.WeightedSum.sort_population
+
+
+.. automethod:: saealib.comparator.WeightedSum.take
+
+
+.. automethod:: saealib.comparator.WeightedSum.with_transform
+
+
+

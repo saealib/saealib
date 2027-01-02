@@ -1,0 +1,6 @@
+﻿saealib.core.build\_from\_spec
+==============================
+
+.. currentmodule:: saealib.core
+
+.. autofunction:: build_from_spec

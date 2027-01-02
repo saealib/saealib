@@ -1,0 +1,59 @@
+﻿saealib.evaluation\_planner.Ratio
+=================================
+
+.. currentmodule:: saealib.evaluation_planner
+
+.. autoclass:: Ratio
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Ratio.__init__
+   ~Ratio.branch
+   ~Ratio.check_problem
+   ~Ratio.plan
+   ~Ratio.set_params
+   ~Ratio.solve
+   ~Ratio.take
+   ~Ratio.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.__init__
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.branch
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.check_problem
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.plan
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.set_params
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.solve
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.take
+
+
+.. automethod:: saealib.evaluation_planner.Ratio.with_transform
+
+
+

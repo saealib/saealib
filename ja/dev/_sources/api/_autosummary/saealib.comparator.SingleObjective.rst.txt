@@ -1,0 +1,83 @@
+﻿saealib.comparator.SingleObjective
+==================================
+
+.. currentmodule:: saealib.comparator
+
+.. autoclass:: SingleObjective
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SingleObjective.__init__
+   ~SingleObjective.branch
+   ~SingleObjective.check_problem
+   ~SingleObjective.compare
+   ~SingleObjective.compare_population
+   ~SingleObjective.get_required_attrs
+   ~SingleObjective.order
+   ~SingleObjective.prepare_population
+   ~SingleObjective.rank_population
+   ~SingleObjective.set_params
+   ~SingleObjective.solve
+   ~SingleObjective.sort_population
+   ~SingleObjective.take
+   ~SingleObjective.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.comparator.SingleObjective.__init__
+
+
+.. automethod:: saealib.comparator.SingleObjective.branch
+
+
+.. automethod:: saealib.comparator.SingleObjective.check_problem
+
+
+.. automethod:: saealib.comparator.SingleObjective.compare
+
+
+.. automethod:: saealib.comparator.SingleObjective.compare_population
+
+
+.. automethod:: saealib.comparator.SingleObjective.get_required_attrs
+
+
+.. automethod:: saealib.comparator.SingleObjective.order
+
+
+.. automethod:: saealib.comparator.SingleObjective.prepare_population
+
+
+.. automethod:: saealib.comparator.SingleObjective.rank_population
+
+
+.. automethod:: saealib.comparator.SingleObjective.set_params
+
+
+.. automethod:: saealib.comparator.SingleObjective.solve
+
+
+.. automethod:: saealib.comparator.SingleObjective.sort_population
+
+
+.. automethod:: saealib.comparator.SingleObjective.take
+
+
+.. automethod:: saealib.comparator.SingleObjective.with_transform
+
+
+

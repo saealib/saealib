@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev279+g02775fb00 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
+    <script src="../../_static/documentation_options.js?v=8b45fe39"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -193,18 +193,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    用語集
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     参照
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     APIリファレンス
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -370,6 +394,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     アルゴリズム
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    移行ガイド
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    用語集
   </a>
 </li>
 
@@ -592,13 +630,13 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="mutation">
 <h1>Mutation<a class="headerlink" href="#mutation" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>(<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>)は、交叉で生成した子個体に摂動を加える処理を、<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>という差し替え可能な演算子に委ねています。 突然変異の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>だけを差し替えればよいです。</p>
+<div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>(<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>)は、交叉で生成した子個体に摂動を加える処理を、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>という差し替え可能な演算子に委ねています。 突然変異の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>だけを差し替えればよいです。</p>
 <section id="id1">
 <h2>Mutationの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">Mutation</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">mutate_batch(candidates_batch,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code>の1つだけです。形状<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">dim)</span></code>の候補個体を受け取り、同じ形状の変異後個体を返します。<code class="docutils literal notranslate"><span class="pre">mutate_range</span></code>には設計変数の下限と上限が<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>タプルとして渡されます。基底クラスは<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>を1行で呼び出すことで、便利メソッド<code class="docutils literal notranslate"><span class="pre">mutate(p,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code>を導出します。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>のときこのメソッドを使います。<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>だけを上書きしても既定のバッチモードには影響しません。<code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>については<a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>と<code class="docutils literal notranslate"><span class="pre">GA</span></code>のAPIリファレンスを参照してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">mutate_batch(candidates_batch,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code>の1つだけです。形状<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">dim)</span></code>の候補個体を受け取り、同じ形状の変異後個体を返します。<code class="docutils literal notranslate"><span class="pre">mutate_range</span></code>には設計変数の下限と上限が<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>タプルとして渡されます。基底クラスは<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>を1行で呼び出すことで、便利メソッド<code class="docutils literal notranslate"><span class="pre">mutate(p,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code>を導出します。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>のときこのメソッドを使います。<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>だけを上書きしても既定のバッチモードには影響しません。<code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>については<a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>と<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>のAPIリファレンスを参照してください。</p>
 <p>クラス属性<code class="docutils literal notranslate"><span class="pre">prob</span></code>と<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>は2つのゲートを設定し、組み込みMutationの構築子はどちらもキーワード引数として受け取ります。<code class="docutils literal notranslate"><span class="pre">prob=</span></code>は個体のうち変異する割合、<code class="docutils literal notranslate"><span class="pre">prob_var=</span></code>は変数ごとの変異確率です。
 各<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>実装は行ごとに1つのゲートを抽選して通過しない行を変更せずに残し、通過した行では次元ごとに1つのゲートを抽選して通過しない次元を変更せずに残します。
-<code class="docutils literal notranslate"><span class="pre">GA</span></code>は選択したMutationメソッドを無条件に呼び、候補を事前に絞らないため、独自の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>は行ゲートを自ら実装する必要があり、継承した単一行用の<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>も同じゲートを使います。
+<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は選択したMutationメソッドを無条件に呼び、候補を事前に絞らないため、独自の<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>は行ゲートを自ら実装する必要があり、継承した単一行用の<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>も同じゲートを使います。
 <code class="docutils literal notranslate"><span class="pre">prob</span></code>を位置引数で渡すと、両方のキーワードを示す<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>になります。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -633,49 +671,49 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Uniform</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>選ばれた次元を<code class="docutils literal notranslate"><span class="pre">[lb,</span> <span class="pre">ub]</span></code>の一様乱数で置き換える</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Gaussian</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">sigma,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>選ばれた次元に<code class="docutils literal notranslate"><span class="pre">N(0,</span> <span class="pre">sigma)</span></code>のガウス摂動を加える<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id18" title="Ingo Rechenberg. Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog, 1973.">12</a>]</span></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">eta,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>多項式変異<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id17" title="Kalyanmoy Deb. Multi-Objective Optimization Using Evolutionary Algorithms. John Wiley &amp; Sons, 2001.">13</a>]</span>。<code class="docutils literal notranslate"><span class="pre">eta</span></code>が大きいほど摂動が小さくなる</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.IntegerUniform</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[lb[i],</span> <span class="pre">ub[i]]</span></code>（両端含む）の一様整数乱数で置き換える。整数変数向け</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Categorical</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">...,</span> <span class="pre">n_categories-1}</span></code>の一様整数乱数でカテゴリインデックスを置き換える。カテゴリ変数向け</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>のスカラー確率で、<code class="docutils literal notranslate"><span class="pre">Fraction</span></code>を含む任意の実数スカラーを受け付けます。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>、スカラー、0次元配列、または各要素が<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の変数ごとの1次元配列を受け付け、無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。利用者の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>サブクラスは独自の<code class="docutils literal notranslate"><span class="pre">prob</span></code>の扱いを保てます。</p>
-<p>組み込みの突然変異は範囲外の入力に自分で備えます。<code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code>は境界へ切り詰めた入力から計算するため分数の<code class="docutils literal notranslate"><span class="pre">eta</span></code>でも有限に保ち、変更した次元を境界内に切り詰め、変更しない次元は元の値のまま返します。下限または上限が無限の変数も変更せずに返します。<code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code>は選んだ次元を境界内の値で置き換え、<code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code>は有限のノイズを加え、境界外になる値はask出口の最適化の修復と最終的な切り詰めが処理します。離散一様突然変異は整数・カテゴリの範囲内の値で置き換えます。pymooとDEAPのアダプタも、ラップした演算子を呼ぶ前に入力を有限の境界へ切り詰めます。演算子が返した子は切り詰めずに返すため、境界外の子はask出口の最適化の修復と最終的な切り詰めが処理します。
-連続変数だけの問題であれば、この中から1つを選んで<code class="docutils literal notranslate"><span class="pre">GA(mutation=...,</span> <span class="pre">...)</span></code>に渡せばよいです。 探索の荒さを変数の値域そのものに合わせたいなら<code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code>、既存の値の近傍だけを摂動したいなら<code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code>か<code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code>を選ぶ、という判断が基本になります。 <code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code>は<code class="docutils literal notranslate"><span class="pre">sigma</span></code>で摂動の大きさを直接指定するのに対し、<code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code>は<code class="docutils literal notranslate"><span class="pre">eta</span></code>（分布指数）で摂動の集中度を指定し、値域からの相対的な摂動幅が自動的に決まります。 <code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>と<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code>は、乱数の生成方法（値域内の一様整数乱数への置き換え）を共通の非公開実装で共有しているだけで、公開APIとしては別クラスとして扱います。</p>
-<p>設計変数に整数変数とカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code> は変数型ごとに異なる <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> インスタンスを使います。<code class="docutils literal notranslate"><span class="pre">GA</span></code> コンストラクタの <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code> 引数を省略すると、<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> が自動的に指定されます（<code class="docutils literal notranslate"><span class="pre">prob_var</span></code> は値が受け付けられるときだけ連続変数用 <code class="docutils literal notranslate"><span class="pre">mutation</span></code> からコピーされ、受け付けられなければ既定値は <code class="docutils literal notranslate"><span class="pre">None</span></code> になり、混合問題でその確率が必要な場合は <code class="docutils literal notranslate"><span class="pre">check_problem</span></code> が警告します）。構築後に連続変数用 <code class="docutils literal notranslate"><span class="pre">mutation</span></code> の確率を直接または <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> で変更しても、これらの既定演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。<code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code> は変数型ごとに個体を列へ分け、対応する列だけに各 <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> を適用して結果を再構成します。既定のバッチモードは各型の列で <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> を呼び、逐次モードは各型の <code class="docutils literal notranslate"><span class="pre">mutate()</span></code> を呼んで、個体ごとの従来の振り分けと乱数列を保持します。変数型と <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> の対応は <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a> の <code class="docutils literal notranslate"><span class="pre">variables</span></code> 引数で決まります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>のスカラー確率で、<code class="docutils literal notranslate"><span class="pre">Fraction</span></code>を含む任意の実数スカラーを受け付けます。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>は<code class="docutils literal notranslate"><span class="pre">None</span></code>、スカラー、0次元配列、または各要素が<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の変数ごとの1次元配列を受け付け、無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。利用者の<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>サブクラスは独自の<code class="docutils literal notranslate"><span class="pre">prob</span></code>の扱いを保てます。</p>
+<p>組み込みの突然変異は範囲外の入力に自分で備えます。<code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>は境界へ切り詰めた入力から計算するため分数の<code class="docutils literal notranslate"><span class="pre">eta</span></code>でも有限に保ち、変更した次元を境界内に切り詰め、変更しない次元は元の値のまま返します。下限または上限が無限の変数も変更せずに返します。<code class="docutils literal notranslate"><span class="pre">sl.mutation.Uniform</span></code>は選んだ次元を境界内の値で置き換え、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Gaussian</span></code>は有限のノイズを加え、境界外になる値はask出口の最適化の修復と最終的な切り詰めが処理します。離散一様突然変異は整数・カテゴリの範囲内の値で置き換えます。pymooとDEAPのアダプタも、ラップした演算子を呼ぶ前に入力を有限の境界へ切り詰めます。演算子が返した子は切り詰めずに返すため、境界外の子はask出口の最適化の修復と最終的な切り詰めが処理します。
+連続変数だけの問題であれば、この中から1つを選んで<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA(mutation=...,</span> <span class="pre">...)</span></code>に渡せばよいです。 探索の荒さを変数の値域そのものに合わせたいなら<code class="docutils literal notranslate"><span class="pre">sl.mutation.Uniform</span></code>、既存の値の近傍だけを摂動したいなら<code class="docutils literal notranslate"><span class="pre">sl.mutation.Gaussian</span></code>か<code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>を選ぶ、という判断が基本になります。 <code class="docutils literal notranslate"><span class="pre">sl.mutation.Gaussian</span></code>は<code class="docutils literal notranslate"><span class="pre">sigma</span></code>で摂動の大きさを直接指定するのに対し、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Polynomial</span></code>は<code class="docutils literal notranslate"><span class="pre">eta</span></code>（分布指数）で摂動の集中度を指定し、値域からの相対的な摂動幅が自動的に決まります。 <code class="docutils literal notranslate"><span class="pre">sl.mutation.IntegerUniform</span></code>と<code class="docutils literal notranslate"><span class="pre">sl.mutation.Categorical</span></code>は、乱数の生成方法（値域内の一様整数乱数への置き換え）を共通の非公開実装で共有しているだけで、公開APIとしては別クラスとして扱います。</p>
+<p>設計変数に整数変数とカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> は変数型ごとに異なる <code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code> インスタンスを使います。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code> コンストラクタの <code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code> 引数を省略すると、<code class="docutils literal notranslate"><span class="pre">sl.mutation.IntegerUniform</span></code>/<code class="docutils literal notranslate"><span class="pre">sl.mutation.Categorical</span></code> が自動的に指定されます（<code class="docutils literal notranslate"><span class="pre">prob_var</span></code> は値が受け付けられるときだけ連続変数用 <code class="docutils literal notranslate"><span class="pre">mutation</span></code> からコピーされ、受け付けられなければ既定値は <code class="docutils literal notranslate"><span class="pre">None</span></code> になり、混合問題でその確率が必要な場合は <code class="docutils literal notranslate"><span class="pre">check_problem</span></code> が警告します）。構築後に連続変数用 <code class="docutils literal notranslate"><span class="pre">mutation</span></code> の確率を直接または <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> で変更しても、これらの既定演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA.ask()</span></code> は変数型ごとに個体を列へ分け、対応する列だけに各 <code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code> を適用して結果を再構成します。既定のバッチモードは各型の列で <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> を呼び、逐次モードは各型の <code class="docutils literal notranslate"><span class="pre">mutate()</span></code> を呼んで、個体ごとの従来の振り分けと乱数列を保持します。変数型と <code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code> の対応は <a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a> の <code class="docutils literal notranslate"><span class="pre">variables</span></code> 引数で決まります。</p>
 <div class="admonition note">
 <p class="admonition-title">注釈</p>
-<p><code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code>のみ<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、他の4クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Uniform</span></code>のみ<code class="docutils literal notranslate"><span class="pre">&#64;register()</span></code>済みで、registry名は<code class="docutils literal notranslate"><span class="pre">mutation.Uniform</span></code>です。他の4クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。</p>
 </div>
 <section id="id5">
 <h3>外部ライブラリアダプタ<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">PymooMutation(operator,</span> <span class="pre">*,</span> <span class="pre">prob=1.0)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>突然変異演算子（例：<code class="docutils literal notranslate"><span class="pre">PM()</span></code>）をラップし、既存のpymooベースの研究コードを<code class="docutils literal notranslate"><span class="pre">GA</span></code>内でそのまま再利用できるようにします。</p>
-<p><code class="docutils literal notranslate"><span class="pre">PymooCrossover</span></code>と異なり、<code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">PymooMutation</span></code>自身が適用します。これは、すべての組み込み<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>で個体レベルの確率判定を<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>内で行う規約に沿ったものです。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>はラップしたpymoo演算子から意図的に引き継がず、ここでは<code class="docutils literal notranslate"><span class="pre">None</span></code>のままです。そのため、<code class="docutils literal notranslate"><span class="pre">GA</span></code>の混合変数ルーティングは外部の<code class="docutils literal notranslate"><span class="pre">float</span></code>とは限らない値ではなく、独自の既定値にフォールバックします。<code class="docutils literal notranslate"><span class="pre">GA</span></code>の既定バッチモードでは、<code class="docutils literal notranslate"><span class="pre">PymooMutation.mutate_batch()</span></code>はゲート済み部分集合に対してラップした演算子の<code class="docutils literal notranslate"><span class="pre">_do()</span></code>を最大1回呼びます。<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>では、継承した<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>が1個体をそのバッチ実装に渡すため、直接<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>を呼ぶ場合と同様に、ゲートを通過した個体ごとに<code class="docutils literal notranslate"><span class="pre">_do()</span></code>が1回呼ばれます。<code class="docutils literal notranslate"><span class="pre">rng</span></code>はpymooの<code class="docutils literal notranslate"><span class="pre">random_state</span></code>引数を介して渡されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.mutation.Pymoo(operator,</span> <span class="pre">*,</span> <span class="pre">prob=1.0)</span></code>は、構築済みの<a class="reference external" href="https://pymoo.org/">pymoo</a>突然変異演算子（例：<code class="docutils literal notranslate"><span class="pre">PM()</span></code>）をラップし、既存のpymooベースの研究コードを<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>内でそのまま再利用できるようにします。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.crossover.Pymoo</span></code>と異なり、<code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.mutation.Pymoo</span></code>自身が適用します。これは、すべての組み込み<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>で個体レベルの確率判定を<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>内で行う規約に沿ったものです。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>はラップしたpymoo演算子から意図的に引き継がず、ここでは<code class="docutils literal notranslate"><span class="pre">None</span></code>のままです。そのため、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>の混合変数ルーティングは外部の<code class="docutils literal notranslate"><span class="pre">float</span></code>とは限らない値ではなく、独自の既定値にフォールバックします。<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>の既定バッチモードでは、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Pymoo.mutate_batch()</span></code>はゲート済み部分集合に対してラップした演算子の<code class="docutils literal notranslate"><span class="pre">_do()</span></code>を最大1回呼びます。<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>では、継承した<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>が1個体をそのバッチ実装に渡すため、直接<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>を呼ぶ場合と同様に、ゲートを通過した個体ごとに<code class="docutils literal notranslate"><span class="pre">_do()</span></code>が1回呼ばれます。<code class="docutils literal notranslate"><span class="pre">rng</span></code>はpymooの<code class="docutils literal notranslate"><span class="pre">random_state</span></code>引数を介して渡されます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">pymoo</span></code> extraのインストールについては<a class="reference internal" href="../../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
 </section>
 </section>
 <section id="id6">
 <h2>拡張フック<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p>境界外に出た値を丸めるといった後処理だけを足したい場合、サブクラスを新設せずに<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>で既存の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>インスタンスへ処理を追加できます。 <code class="docutils literal notranslate"><span class="pre">with_post</span></code>は元のインスタンスを変更せず、<code class="docutils literal notranslate"><span class="pre">fn</span></code>を追加したコピーを返します。</p>
+<p>境界外に出た値を丸めるといった後処理だけを足したい場合、サブクラスを新設せずに<code class="docutils literal notranslate"><span class="pre">with_post(fn)</span></code>で既存の<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>インスタンスへ処理を追加できます。 <code class="docutils literal notranslate"><span class="pre">with_post</span></code>は元のインスタンスを変更せず、<code class="docutils literal notranslate"><span class="pre">fn</span></code>を追加したコピーを返します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MutationUniform</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">clip_offspring</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -683,21 +721,21 @@
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">offspring</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
 
 
-<span class="n">base</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="n">base</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Uniform</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
 <span class="n">clipped</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">clip_offspring</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(offspring,</span> <span class="pre">mutate_range,</span> <span class="pre">rng,</span> <span class="pre">ctx)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>で、既存のフック（既定では何もしない恒等関数）の結果を受け取って追加の変換を返します。 複数回<code class="docutils literal notranslate"><span class="pre">with_post</span></code>を呼べば、フックは呼び出した順に連結されます。</p>
-<p>バッチモードでは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>が<code class="docutils literal notranslate"><span class="pre">post_mutation_batch(offspring_batch,</span> <span class="pre">mutate_range,</span> <span class="pre">rng,</span> <span class="pre">ctx)</span></code>を呼びます。既定の実装は個体ごとに<code class="docutils literal notranslate"><span class="pre">post_mutation()</span></code>を呼ぶため、<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>で追加したフックも引き続き動作します。後処理自体をベクトル化する場合は<code class="docutils literal notranslate"><span class="pre">post_mutation_batch()</span></code>を上書きします。この上書きでは、維持したい<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>フックも自ら合成する必要があります。</p>
+<p>バッチモードでは、<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が<code class="docutils literal notranslate"><span class="pre">post_mutation_batch(offspring_batch,</span> <span class="pre">mutate_range,</span> <span class="pre">rng,</span> <span class="pre">ctx)</span></code>を呼びます。既定の実装は個体ごとに<code class="docutils literal notranslate"><span class="pre">post_mutation()</span></code>を呼ぶため、<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>で追加したフックも引き続き動作します。後処理自体をベクトル化する場合は<code class="docutils literal notranslate"><span class="pre">post_mutation_batch()</span></code>を上書きします。この上書きでは、維持したい<code class="docutils literal notranslate"><span class="pre">with_post()</span></code>フックも自ら合成する必要があります。</p>
 </section>
 <section id="id7">
 <h2>独自Mutationの実装方法<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
-<p>独自の変異方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>を実装します。次の例は、選ばれた次元を値域の中点へ置き換えます。</p>
+<p>独自の変異方式が必要な場合は、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>を実装します。次の例は、選ばれた次元を値域の中点へ置き換えます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">MidpointMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MidpointMutation</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Mutation</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
@@ -725,16 +763,14 @@
 <p>個体レベルのゲートでは行ごとに1つの値を抽選し、通過しなかったすべての行を維持する必要があります。変数レベルの<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>ゲートは演算子ごとに異なりますが、ここでは組み込みクラスと同じ規約に従います。これらの判定を省略すると、常に全次元が変異する実装になります。</p>
 <section id="genome">
 <h3>Genomeネイティブの変異<a class="headerlink" href="#genome" title="Link to this heading">#</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>は変異演算子が<code class="docutils literal notranslate"><span class="pre">mutate_genomes(candidates,</span> <span class="pre">*,</span> <span class="pre">rng=None,</span> <span class="pre">space)</span></code>を定義していれば、<code class="docutils literal notranslate"><span class="pre">apply(candidates,</span> <span class="pre">rng=rng)</span></code>の代わりにそれを呼びます。
+<p><code class="docutils literal notranslate"><span class="pre">sl.algorithm.GenomeGA</span></code>は変異演算子が<code class="docutils literal notranslate"><span class="pre">mutate_genomes(candidates,</span> <span class="pre">*,</span> <span class="pre">rng=None,</span> <span class="pre">space)</span></code>を定義していれば、<code class="docutils literal notranslate"><span class="pre">apply(candidates,</span> <span class="pre">rng=rng)</span></code>の代わりにそれを呼びます。
 <code class="docutils literal notranslate"><span class="pre">candidates</span></code>は交叉が返した<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>、<code class="docutils literal notranslate"><span class="pre">space</span></code>は問題の<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>で、メソッドは変異後の<code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code>を返します。
 例は各順列の行を逆順にします。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mutation</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationBatch</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">PermutationSpace</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">ReverseMutation</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ReverseMutation</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">Mutation</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Reverse every candidate permutation.&quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -746,12 +782,12 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">mutate_genomes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="p">):</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">array</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="n">space</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">genome</span><span class="o">.</span><span class="n">PermutationBatch</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="n">space</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
 
 
-<span class="n">candidates</span> <span class="o">=</span> <span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">candidates</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">genome</span><span class="o">.</span><span class="n">PermutationBatch</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]],</span> <span class="n">length</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">mutated</span> <span class="o">=</span> <span class="n">ReverseMutation</span><span class="p">()</span><span class="o">.</span><span class="n">mutate_genomes</span><span class="p">(</span>
-    <span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="o">=</span><span class="n">PermutationSpace</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">space</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">PermutationSpace</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">mutated</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
 </pre></div>
@@ -761,8 +797,8 @@
 <section id="id8">
 <h2>関連コンポーネント<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">GA</span></code>が<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>をどう組み合わせるか</p></li>
-<li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">Crossover</span></a>：変異の前に呼ばれる、対になる演算子</p></li>
+<li><p><a class="reference internal" href="algorithm.html"><span class="std std-doc">sl.algorithm.Algorithm</span></a>：<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>が<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code>をどう組み合わせるか</p></li>
+<li><p><a class="reference internal" href="crossover.html"><span class="std std-doc">sl.crossover.Crossover</span></a>：変異の前に呼ばれる、対になる演算子</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/problem.html"><span class="std std-doc">Problem</span></a>：整数変数とカテゴリ変数、および混合変数Mutationとの対応の定義</p></li>
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>：<code class="docutils literal notranslate"><span class="pre">with_post</span></code> 型フックの一般的な設計思想</p></li>
 </ul>
@@ -770,13 +806,13 @@
 <section id="id9">
 <h2>参照<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.Mutation.html#saealib.Mutation" title="saealib.Mutation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Mutation</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MutationUniform.html#saealib.MutationUniform" title="saealib.MutationUniform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MutationUniform</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MutationGaussian.html#saealib.MutationGaussian" title="saealib.MutationGaussian"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MutationGaussian</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MutationPolynomial.html#saealib.MutationPolynomial" title="saealib.MutationPolynomial"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MutationPolynomial</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MutationIntegerUniform.html#saealib.MutationIntegerUniform" title="saealib.MutationIntegerUniform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MutationIntegerUniform</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.MutationCategorical.html#saealib.MutationCategorical" title="saealib.MutationCategorical"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.MutationCategorical</span></code></a></p></li>
-<li><p><a class="reference internal" href="../../api/_autosummary/saealib.PymooMutation.html#saealib.PymooMutation" title="saealib.PymooMutation"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PymooMutation</span></code></a></p></li>
+<li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">sl.mutation.Mutation</span></code></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.mutation.Uniform.html#saealib.mutation.Uniform" title="saealib.mutation.Uniform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.Uniform</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.mutation.Gaussian.html#saealib.mutation.Gaussian" title="saealib.mutation.Gaussian"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.Gaussian</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.mutation.Polynomial.html#saealib.mutation.Polynomial" title="saealib.mutation.Polynomial"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.Polynomial</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.mutation.IntegerUniform.html#saealib.mutation.IntegerUniform" title="saealib.mutation.IntegerUniform"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.IntegerUniform</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.mutation.Categorical.html#saealib.mutation.Categorical" title="saealib.mutation.Categorical"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.Categorical</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.mutation.Pymoo.html#saealib.mutation.Pymoo" title="saealib.mutation.Pymoo"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.mutation.Pymoo</span></code></a></p></li>
 </ul>
 </section>
 </section>

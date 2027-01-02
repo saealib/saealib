@@ -1,0 +1,71 @@
+﻿saealib.acquisition.MaxUncertainty
+==================================
+
+.. currentmodule:: saealib.acquisition
+
+.. autoclass:: MaxUncertainty
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~MaxUncertainty.__init__
+   ~MaxUncertainty.branch
+   ~MaxUncertainty.check_problem
+   ~MaxUncertainty.compute_reference
+   ~MaxUncertainty.evaluate
+   ~MaxUncertainty.prepare
+   ~MaxUncertainty.score
+   ~MaxUncertainty.set_params
+   ~MaxUncertainty.solve
+   ~MaxUncertainty.take
+   ~MaxUncertainty.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.__init__
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.branch
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.check_problem
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.compute_reference
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.evaluate
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.prepare
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.score
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.set_params
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.solve
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.take
+
+
+.. automethod:: saealib.acquisition.MaxUncertainty.with_transform
+
+
+

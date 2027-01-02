@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SearchSpace &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
+    <title>SearchSpace &#8212; saealib 0.1.1.dev279+g02775fb00 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
+    <script src="../../_static/documentation_options.js?v=125f4597"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -192,18 +192,42 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../references.html">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../glossary.html">
+    Glossary
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../references.html">
     References
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="../../api/index.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../../api/index.html">
     API reference
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -369,6 +393,20 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../algorithms/index.html">
     Algorithms
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../migration.html">
+    Migration guide
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../glossary.html">
+    Glossary
   </a>
 </li>
 
@@ -591,7 +629,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="searchspace">
 <h1>SearchSpace<a class="headerlink" href="#searchspace" title="Link to this heading">#</a></h1>
-<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> defines candidate representation and the services that operate on that representation.
+<div class="layer-badges"><span class="layer-badge">Layer 4: Extend Framework</span></div><p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> defines candidate <a class="reference internal" href="../../glossary.html#term-representation"><span class="xref std std-term">representation</span></a> and the services that operate on that representation.
 Algorithms and surrogates use the <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> and services provided by the space instead of changing its internal representation directly.</p>
 <section id="searchspace-s-role">
 <h2>SearchSpace’s role<a class="headerlink" href="#searchspace-s-role" title="Link to this heading">#</a></h2>
@@ -599,12 +637,12 @@ Algorithms and surrogates use the <code class="docutils literal notranslate"><sp
 <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> stores candidates row-wise; it does not directly own candidate IDs or objective values.
 <code class="docutils literal notranslate"><span class="pre">validate()</span></code> returns per-row validity and batch-wide errors in a <code class="docutils literal notranslate"><span class="pre">ValidationResult</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">ServiceRegistry</span></code> registers the services provided by a space by name.
-The space that needs them exposes sampling, validation, cloning, equivalence, distance, genome serialization, and other capabilities as SearchSpace services.
+The space that needs them exposes sampling, validation, cloning, equivalence, distance, <a class="reference internal" href="../../glossary.html#term-genome"><span class="xref std std-term">genome</span></a> serialization, and other capabilities as SearchSpace services.
 <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> is an Adapter at the evaluation boundary that converts a <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> into evaluation request data.
-<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> is a <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> defined in <code class="docutils literal notranslate"><span class="pre">saealib.space.services</span></code> and exposed as <code class="docutils literal notranslate"><span class="pre">saealib.space.FeatureEncoder</span></code>.
+<code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> is a <code class="docutils literal notranslate"><span class="pre">Protocol</span></code> exposed as <code class="docutils literal notranslate"><span class="pre">saealib.space.FeatureEncoder</span></code>.
 <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> is registered and resolved as a service in <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>, and determines the features the surrogate can learn.
 <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> is not an Adapter instance.
-The public import is <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">saealib.space</span> <span class="pre">import</span> <span class="pre">FeatureEncoder</span></code>.</p>
+Use <code class="docutils literal notranslate"><span class="pre">sl.space.FeatureEncoder</span></code>.</p>
 </section>
 <section id="what-searchspace-holds">
 <h2>What SearchSpace holds<a class="headerlink" href="#what-searchspace-holds" title="Link to this heading">#</a></h2>
@@ -623,21 +661,21 @@ For example, <code class="docutils literal notranslate"><span class="pre">Object
 <p><code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code> describes parameter types, shapes, and representation kinds.
 This description says how candidates are stored; it is not itself an implementation of sampling or feature encoding.</p>
 <p>Services are the executable boundaries that fill this gap.
-When a prepared strategy consumes <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>, execution preparation selects an encoder after checking for an explicit setting.
+When a prepared strategy consumes <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code>, execution <a class="reference internal" href="../../glossary.html#term-preparation"><span class="xref std std-term">preparation</span></a> selects an encoder after checking for an explicit setting.
 An encoder explicitly registered in <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code> always takes precedence over the default.
 <code class="docutils literal notranslate"><span class="pre">VectorSpace</span></code> uses identity encoding and reports INFO with the selection source and reason; <code class="docutils literal notranslate"><span class="pre">PermutationSpace</span></code> and <code class="docutils literal notranslate"><span class="pre">SequenceSpace</span></code> use their built-in default encodings and report a non-blocking WARNING recommending explicit selection because encoding shapes what the surrogate learns.
 This WARNING does not prevent execution.
 <code class="docutils literal notranslate"><span class="pre">ObjectSpace</span></code> and custom spaces do not receive an inferred encoder, so they must provide one when the selected strategy consumes it.
-Direct calls to <code class="docutils literal notranslate"><span class="pre">encode_features()</span></code> use the same defaults for built-in spaces and emit a Python <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> when they do; custom spaces without a supported default still require an explicit encoder.
+Custom spaces without a supported default still require an explicit encoder.
 Use <code class="docutils literal notranslate"><span class="pre">optimizer.diagnose()</span></code> to inspect the structured stream. <code class="docutils literal notranslate"><span class="pre">Optimizer.validate()</span></code> returns ERROR findings only; INFO and WARNING selections remain in the diagnostic stream.</p>
 </section>
 <section id="extending-searchspace">
 <h2>Extending SearchSpace<a class="headerlink" href="#extending-searchspace" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> owns candidate representation, candidate-generation services, and representation validity.
-It does not own candidate objective values, observation provenance, component state, or execution order.
+It does not own candidate objective values, <a class="reference internal" href="../../glossary.html#term-observation"><span class="xref std std-term">observation</span></a> <a class="reference internal" href="../../glossary.html#term-provenance"><span class="xref std std-term">provenance</span></a>, component state, or execution order.
 The space owns the representation rules and services for <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> values, while <code class="docutils literal notranslate"><span class="pre">Population</span></code> owns the live genome storage.
 <code class="docutils literal notranslate"><span class="pre">Population.genomes</span></code> exposes that storage as a read-only view, not an immutable snapshot; subsequent Population updates may change its contents.
-It does not implicitly add candidate IDs or Feedback results.</p>
+It does not implicitly add candidate IDs or <a class="reference internal" href="../../glossary.html#term-feedback"><span class="xref std std-term">Feedback</span></a> results.</p>
 <p>When adding a new candidate representation, define its <code class="docutils literal notranslate"><span class="pre">RepresentationSpec</span></code>, sampling, validation, and required services within one <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code> boundary.
 Components request registered services through <code class="docutils literal notranslate"><span class="pre">SearchSpace.services</span></code>; runtime preparation checks required services and representation rules against the problem’s space.</p>
 </section>
@@ -655,7 +693,7 @@ See the <a class="reference internal" href="../../api/index.html"><span class="s
 <ul class="simple">
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>: Combines the objective, constraints, optimization directions, and SearchSpace.</p></li>
 <li><p><a class="reference internal" href="../observation_and_state/population.html"><span class="std std-doc">Population</span></a>: Handles <code class="docutils literal notranslate"><span class="pre">GenomeBatch</span></code> values and individual evaluation results.</p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>: Requires the <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> service.</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.SurrogateManager</span></a>: Requires the <code class="docutils literal notranslate"><span class="pre">FeatureEncoder</span></code> service.</p></li>
 </ul>
 </section>
 <section id="references">

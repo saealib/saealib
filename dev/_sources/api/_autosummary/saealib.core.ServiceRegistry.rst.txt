@@ -1,0 +1,51 @@
+﻿saealib.core.ServiceRegistry
+============================
+
+.. currentmodule:: saealib.core
+
+.. autoclass:: ServiceRegistry
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~ServiceRegistry.__init__
+   ~ServiceRegistry.contains
+   ~ServiceRegistry.get
+   ~ServiceRegistry.names
+   ~ServiceRegistry.register
+   ~ServiceRegistry.require
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.core.ServiceRegistry.__init__
+
+
+.. automethod:: saealib.core.ServiceRegistry.contains
+
+
+.. automethod:: saealib.core.ServiceRegistry.get
+
+
+.. automethod:: saealib.core.ServiceRegistry.names
+
+
+.. automethod:: saealib.core.ServiceRegistry.register
+
+
+.. automethod:: saealib.core.ServiceRegistry.require
+
+
+

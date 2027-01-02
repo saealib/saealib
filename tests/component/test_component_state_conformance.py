@@ -91,6 +91,8 @@ def test_deepcopy_and_pickle_keep_component_state(way: Any) -> None:
     if isinstance(component, SlotsStateMutation):
         np.testing.assert_array_equal(deep.slot_value, [3, 4])
         np.testing.assert_array_equal(loaded.slot_value, [3, 4])
+        assert deep.slot_marker is next(iter(deep.values))
+        assert loaded.slot_marker is next(iter(loaded.values))
     if isinstance(component, SlotsAliasMutation):
         assert deep.slot_value is next(iter(deep.values))
         assert loaded.slot_value is next(iter(loaded.values))

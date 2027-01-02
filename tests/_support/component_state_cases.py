@@ -127,11 +127,14 @@ class BoundStateMutation(StateMutation):
 
 
 class SlotsStateMutation(StateMutation):
-    __slots__ = ("slot_value",)
+    __slots__ = ("slot_value", "slot_marker")
 
     def __init__(self, shift: float = 1.0) -> None:
         super().__init__(shift)
         self.slot_value = [3, 4]
+        marker = object()
+        self.slot_marker = marker
+        self.values = {marker}
 
 
 class SlotsAliasMutation(StateMutation):

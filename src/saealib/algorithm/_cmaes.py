@@ -13,12 +13,15 @@ from saealib.algorithm.es import (
     Covariance,
     CSAStepSize,
     FullCovariance,
+    Recombination,
+    StepSize,
     WeightedRecombination,
     _normalized_weights,
 )
 from saealib.component.parameters import updates
 from saealib.exceptions import ValidationError
 from saealib.registry import register
+from saealib.survivor_selection import OffspringTruncation, SurvivorSelection
 
 if TYPE_CHECKING:
     from saealib.comparator import Comparator
@@ -44,16 +47,31 @@ class CMAES(ES):
     Parameters
     ----------
     lam : int or None, optional
-        Positive number of offspring per generation, at least ``2``. ``None``
-        derives ``4 + floor(3 * ln(dim))`` from the problem dimension when the
-        run first asks or tells; the default for every positive dimension is at
-        least ``4``.
+        Positive number of offspring per generation. With ``mu=None`` it must
+        be at least ``2`` so that ``mu = floor(lam / 2)`` is at least ``1``.
+        ``None`` derives ``4 + floor(3 * ln(dim))`` from the problem dimension
+        when the run first asks or tells; the default for every positive
+        dimension is at least ``4``.
+    mu : int or None, optional
+        Positive number of parent positions and survivors. ``None`` uses
+        ``floor(lam / 2)``; it may be set only together with ``lam``.
+    rho : int or None, optional
+        Positive number of parents recombined into each offspring. ``None``
+        uses ``mu``; it may be set only together with ``lam``.
+    survivor_selection : SurvivorSelection or None, optional
+        Survivor selection component. ``None`` uses
+        :class:`~saealib.survivor_selection.OffspringTruncation` (comma
+        selection).
+    recombination : Recombination or None, optional
+        Recombination component. ``None`` uses
+        :class:`~saealib.algorithm.es.WeightedRecombination` with CMA-ES
+        default rank weights.
+    step_size : StepSize or None, optional
+        Step-size component. ``None`` uses
+        :class:`~saealib.algorithm.es.CSAStepSize`.
     covariance : Covariance or None, optional
         Covariance component. ``None`` uses
         :class:`~saealib.algorithm.es.FullCovariance`.
-
-    Other Parameters
-    ----------------
     initial_step : float or None, optional
         Positive initial step size. ``None`` uses ``0.3`` times the mean bound
         width, inherited from :class:`~saealib.algorithm.ES`.
@@ -76,7 +94,9 @@ class CMAES(ES):
 
     When ``lam`` is ``None``, the resolved ``lam``, ``mu``, and ``rho`` are set
     on the running copy at the first generation; the template keeps ``None``
-    and serializes as ``lam=None``.
+    and serializes as ``lam=None``. Explicit ``mu`` or ``rho`` require ``lam``.
+    The constructor arguments and live sizes round-trip through registry specs
+    and presets, including sizes and components changed during a run.
 
     References
     ----------
@@ -111,18 +131,37 @@ class CMAES(ES):
         self,
         lam: int | None = None,
         *,
+        mu: int | None = None,
+        rho: int | None = None,
+        survivor_selection: SurvivorSelection | None = None,
+        recombination: Recombination | None = None,
+        step_size: StepSize | None = None,
         covariance: Covariance | None = None,
         initial_step: float | None = None,
     ) -> None:
         """Initialize a CMA-ES algorithm specialization."""
+        selection_part = (
+            OffspringTruncation() if survivor_selection is None else survivor_selection
+        )
+        recombination_part = (
+            WeightedRecombination() if recombination is None else recombination
+        )
+        step_part = CSAStepSize() if step_size is None else step_size
         covariance_part = FullCovariance() if covariance is None else covariance
         if lam is None:
+            if mu is not None or rho is not None:
+                raise ValidationError(
+                    "algorithm.CMAES with deferred lam derives mu and rho from "
+                    "the problem dimension; pass lam together with mu or rho, "
+                    "or leave all three unset"
+                )
             super().__init__(
                 1,
                 2,
                 rho=1,
-                recombination=WeightedRecombination(),
-                step_size=CSAStepSize(),
+                survivor_selection=selection_part,
+                recombination=recombination_part,
+                step_size=step_part,
                 covariance=covariance_part,
                 initial_step=initial_step,
             )
@@ -131,18 +170,23 @@ class CMAES(ES):
             self.rho = None
             return
         lam_value = _positive_int("lam", lam)
-        if lam_value < 2:
-            raise ValidationError(
-                "algorithm.CMAES needs lam >= 2 so that mu = floor(lam / 2) "
-                f"is at least 1, got lam={lam_value}"
-            )
-        mu_value = lam_value // 2
+        if mu is None:
+            if lam_value < 2:
+                raise ValidationError(
+                    "algorithm.CMAES needs lam >= 2 so that mu = floor(lam / 2) "
+                    f"is at least 1, got lam={lam_value}"
+                )
+            mu_value = lam_value // 2
+        else:
+            mu_value = _positive_int("mu", mu)
+        rho_value = mu_value if rho is None else _positive_int("rho", rho)
         super().__init__(
             mu_value,
             lam_value,
-            rho=mu_value,
-            recombination=WeightedRecombination(),
-            step_size=CSAStepSize(),
+            rho_value,
+            survivor_selection=selection_part,
+            recombination=recombination_part,
+            step_size=step_part,
             covariance=covariance_part,
             initial_step=initial_step,
         )
@@ -190,6 +234,17 @@ class CMAES(ES):
         if lam is None:
             lam = _default_lam(int(self.problem.dim))
         return self._rank_weights_for(lam, count)
+
+    def _lower_parent_advice(self) -> str:
+        """Return how a caller can reduce the required parent count."""
+        return "lower lam so that mu and rho (floor(lam / 2)) decrease"
+
+    def _lower_survivor_advice(self) -> str:
+        """Return how a caller can reduce the required survivor count."""
+        return (
+            "lower lam so that mu = floor(lam / 2) is at most the number of "
+            "offspring rows"
+        )
 
     def _validate_weight_policy(
         self, mu: int, lam: int, error_type: type[Exception]
@@ -259,9 +314,9 @@ class CMAES(ES):
             new_lam = _positive_int("lam", base_lam if lam is None else lam)
             if new_mu != base_mu:
                 raise ValidationError(
-                    f"algorithm.ES with rho=mu={base_mu} cannot change mu during "
-                    "a run because every offspring recombines all mu parents; "
-                    "change mu before the run or use rho smaller than mu"
+                    f"algorithm.CMAES with rho=mu={base_mu} cannot change mu "
+                    "during a run; mu and rho follow floor(lam / 2), so change "
+                    "lam instead or keep mu unchanged"
                 )
             self._validate_sizes(new_mu, new_lam, base_mu, ValidationError)
             self._validate_weight_policy(new_mu, new_lam, ValidationError)
@@ -278,9 +333,9 @@ class CMAES(ES):
         new_lam = _positive_int("lam", current_lam if lam is None else lam)
         if current_rho == current_mu and new_mu != current_mu:
             raise ValidationError(
-                f"algorithm.ES with rho=mu={self.mu} cannot change mu during a "
-                "run because every offspring recombines all mu parents; change mu "
-                "before the run or use rho smaller than mu"
+                f"algorithm.CMAES with rho=mu={self.mu} cannot change mu during "
+                "a run; keep mu unchanged, or lower lam before the run so that "
+                "mu = floor(lam / 2) is smaller"
             )
         self._validate_sizes(new_mu, new_lam, current_rho, ValidationError)
         self._validate_weight_policy(new_mu, new_lam, ValidationError)

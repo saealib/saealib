@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -29,9 +29,6 @@ from saealib.component.roles import (
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import register
-
-if TYPE_CHECKING:
-    pass
 
 
 def _positive_finite(name: str, value: Any) -> float:
@@ -129,17 +126,22 @@ def _normalized_weights(weights: Any) -> np.ndarray:
     return scaled / float(np.sum(scaled))
 
 
-def _weight_array(weights: Any) -> np.ndarray:
-    """Return validated non-negative recombination weights."""
-    return _checked_weight_array(weights)
-
-
 class Recombination(Component):
     """Base class for recombination of a parent family into one child.
 
     A recombination component combines one parent family of shape ``(rho, dim)``
     into a single vector of shape ``(dim,)``. The algorithm applies it to object
     vectors and, for self-adaptation, to the per-individual step sizes.
+
+    Notes
+    -----
+    A custom subclass used with :class:`~saealib.algorithm.es.CSAStepSize` or
+    a covariance component must keep :meth:`weights_for` consistent with
+    :meth:`combine`. The algorithm derives ``mu_eff`` and covariance rank-mu
+    weights from :meth:`weights_for`, while offspring sampling uses
+    :meth:`combine`; mismatched weights break cumulative step-size and
+    covariance adaptation. The base :meth:`weights_for` returns uniform
+    weights, matching uniform recombination.
     """
 
     @abstractmethod
@@ -177,6 +179,12 @@ class Recombination(Component):
         -------
         np.ndarray
             Non-negative weights of length ``count`` that sum to one.
+
+        Notes
+        -----
+        Custom recombination subclasses used with cumulative step-size
+        adaptation or a covariance component must override this method so that
+        the returned weights match the mixture performed by :meth:`combine`.
         """
         _positive_int("count", count)
         return np.full(count, 1.0 / count, dtype=float)
@@ -268,7 +276,7 @@ class WeightedRecombination(Recombination):
         if weights is None:
             self.weights = None
         else:
-            self.weights = _weight_array(weights).copy()
+            self.weights = _checked_weight_array(weights).copy()
 
     def weights_for(self, count: int) -> np.ndarray:
         """Return normalized weights for a family of ``count`` parents.
@@ -370,6 +378,18 @@ class StepSize(Component):
     """
 
     uses_parent_steps: ClassVar[bool] = True
+
+    @property
+    def is_started(self) -> bool:
+        """Return whether the component holds initialized adaptation state.
+
+        Returns
+        -------
+        bool
+            ``True`` once the component has been started. Components with no
+            internal adaptation state may always report ``True``.
+        """
+        return bool(getattr(self, "_es_started", False))
 
     @abstractmethod
     def start(self, dim: int, mu_eff: float, initial_step: float) -> None:
@@ -550,6 +570,12 @@ class SelfAdaptationStepSize(StepSize):
         if not isinstance(per_variable, (bool, np.bool_)):
             raise ValidationError(f"per_variable must be a bool, got {per_variable!r}")
         self.per_variable = bool(per_variable)
+        self._dim = 0
+
+    @property
+    def is_started(self) -> bool:
+        """Return ``True``; self-adaptation keeps its step sizes in rows."""
+        return True
 
     def start(self, dim: int, mu_eff: float, initial_step: float) -> None:
         """Record the dimension and validate the initial step size.
@@ -722,6 +748,11 @@ class OneFifthStepSize(StepSize):
         self._trials = 0
         self._successes = 0.0
 
+    @property
+    def is_started(self) -> bool:
+        """Return whether the global step size has been initialized."""
+        return self.sigma is not None
+
     def start(self, dim: int, mu_eff: float, initial_step: float) -> None:
         """Initialize the global step size and success window.
 
@@ -880,6 +911,11 @@ class CSAStepSize(StepSize):
         self._chi = 1.0
         self._generation = 0
 
+    @property
+    def is_started(self) -> bool:
+        """Return whether the step size and evolution path are initialized."""
+        return self.sigma is not None and self.path is not None
+
     def start(self, dim: int, mu_eff: float, initial_step: float) -> None:
         """Initialize the step size, path, and derived constants.
 
@@ -899,12 +935,7 @@ class CSAStepSize(StepSize):
         self.sigma = _positive_finite("initial_step", initial_step)
         self.path = np.zeros(dimension, dtype=float)
         self._generation = 0
-        self._c = (effective + 2.0) / (dimension + effective + 5.0)
-        self._damping = (
-            1.0
-            + 2.0 * max(0.0, math.sqrt((effective - 1.0) / (dimension + 1.0)) - 1.0)
-            + self._c
-        )
+        self._c, self._damping = self._constants_for(effective)
         self._chi = math.sqrt(dimension) * (
             1.0 - 1.0 / (4.0 * dimension) + 1.0 / (21.0 * dimension * dimension)
         )
@@ -1058,6 +1089,17 @@ class Covariance(Component):
     inverse ``inverse`` of the sampling covariance and learns from selected
     normalized steps. The identity transform is used when ``ES(covariance=None)``.
     """
+
+    @property
+    def is_started(self) -> bool:
+        """Return whether the component holds initialized covariance state.
+
+        Returns
+        -------
+        bool
+            ``True`` once the component has been started.
+        """
+        return bool(getattr(self, "_es_started", False))
 
     @abstractmethod
     def start(self, dim: int, mu_eff: float) -> None:
@@ -1264,6 +1306,11 @@ class DiagonalCovariance(Covariance):
         self._variances: np.ndarray | None = None
         self._path: np.ndarray | None = None
 
+    @property
+    def is_started(self) -> bool:
+        """Return whether the variances and path are initialized."""
+        return self._dim > 0 and self._variances is not None and self._path is not None
+
     def start(self, dim: int, mu_eff: float) -> None:
         """Initialize unit variances, the covariance path, and constants.
 
@@ -1414,6 +1461,17 @@ class FullCovariance(Covariance):
         self._root: np.ndarray | None = None
         self._inverse: np.ndarray | None = None
         self._path: np.ndarray | None = None
+
+    @property
+    def is_started(self) -> bool:
+        """Return whether the covariance matrix, transforms, and path are set."""
+        return (
+            self._dim > 0
+            and self._covariance is not None
+            and self._root is not None
+            and self._inverse is not None
+            and self._path is not None
+        )
 
     def start(self, dim: int, mu_eff: float) -> None:
         """Initialize the identity covariance, path, and constants.

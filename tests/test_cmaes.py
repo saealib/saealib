@@ -22,8 +22,10 @@ from saealib import (
     ReplaceComponent,
     SetParameter,
     ValidationError,
+    load_preset,
     max_fe,
     max_gen,
+    save_preset,
 )
 from saealib.algorithm import CMAES
 from saealib.algorithm.es import (
@@ -31,6 +33,7 @@ from saealib.algorithm.es import (
     CSAStepSize,
     DiagonalCovariance,
     FullCovariance,
+    IntermediateRecombination,
     WeightedRecombination,
 )
 from saealib.comparator import SingleObjective
@@ -40,7 +43,7 @@ from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
 from saealib.strategy import Direct
-from saealib.survivor_selection import OffspringTruncation
+from saealib.survivor_selection import OffspringTruncation, Truncation
 
 
 def _sphere_problem(dim: int = 2) -> Problem:
@@ -659,6 +662,34 @@ class TestCMAESConstruction:
         with pytest.raises(ConfigurationError, match="covariance"):
             CMAES(lam=4, covariance=WeightedRecombination())  # type: ignore[arg-type]
 
+    def test_explicit_sizes_and_components_are_accepted_and_roundtrip(self):
+        algorithm = CMAES(
+            lam=6,
+            mu=2,
+            rho=2,
+            survivor_selection=Truncation(),
+            recombination=IntermediateRecombination(),
+            covariance=DiagonalCovariance(),
+            initial_step=0.5,
+        )
+        assert (algorithm.lam, algorithm.mu, algorithm.rho) == (6, 2, 2)
+        assert isinstance(algorithm.survivor_selection, Truncation)
+        assert isinstance(algorithm.recombination, IntermediateRecombination)
+        assert isinstance(algorithm.covariance, DiagonalCovariance)
+        assert isinstance(algorithm.step_size, CSAStepSize)
+        rebuilt = build(to_spec(algorithm))
+        assert (rebuilt.lam, rebuilt.mu, rebuilt.rho) == (6, 2, 2)
+        assert isinstance(rebuilt.survivor_selection, Truncation)
+        assert isinstance(rebuilt.recombination, IntermediateRecombination)
+        assert isinstance(rebuilt.covariance, DiagonalCovariance)
+        assert isinstance(rebuilt.step_size, CSAStepSize)
+        assert rebuilt.initial_step == pytest.approx(0.5)
+
+    @pytest.mark.parametrize("kwargs", [{"mu": 3}, {"rho": 2}])
+    def test_deferred_lam_refuses_explicit_sizes(self, kwargs):
+        with pytest.raises(ValidationError, match="deferred lam"):
+            CMAES(**kwargs)
+
     def test_sep_cma_constructs_with_diagonal_covariance(self):
         algorithm = CMAES(lam=6, covariance=DiagonalCovariance())
         assert isinstance(algorithm.covariance, DiagonalCovariance)
@@ -1031,6 +1062,147 @@ class TestCMAESRuntime:
                 assert status.name == "ADVANCED"
         finally:
             FlakyCovariance.fail = False
+
+    def test_copy_pickle_and_transition_preserve_learned_state(self, checked_runtime):
+        problem = _sphere_problem(4)
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(lam=8)),
+            initializer=LHS(8, 8),
+            termination=max_fe(120),
+        )
+        with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
+            for _ in range(3):
+                runtime.step()
+            run = runtime.optimizer.strategy.algorithm
+            sigma = run.step_size.sigma
+            path = run.step_size.path.copy()
+            root = run.covariance.root().copy()
+            population = runtime.optimizer.observation.population.extract(np.arange(4))
+            for duplicate in (
+                copy.deepcopy(run),
+                pickle.loads(pickle.dumps(run)),
+            ):
+                with standalone(
+                    duplicate, problem=problem, rng=np.random.default_rng(0)
+                ):
+                    duplicate.ask(
+                        population,
+                        None,
+                        n_offspring=None,
+                        comparator=SingleObjective(),
+                    )
+                assert duplicate.step_size.sigma == pytest.approx(sigma)
+                np.testing.assert_allclose(duplicate.step_size.path, path)
+                np.testing.assert_allclose(duplicate.covariance.root(), root)
+            old_step = run.step_size
+            transferred_sigma = 1.0
+            transferred_path = np.array([10.0, 20.0, 30.0, 40.0])
+
+            def carry(transition):
+                transition.incoming.start(4, 2.6, transferred_sigma)
+                transition.incoming.path = transferred_path.copy()
+
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.step_size",
+                    CSAStepSize(),
+                    transition=sl.transition.Transition.from_function(carry),
+                )
+            )
+            runtime.step()
+            new_step = runtime.optimizer.strategy.algorithm.step_size
+            assert new_step is not old_step
+            assert new_step.sigma > 20.0
+            assert float(np.linalg.norm(new_step.path)) > 20.0
+            runtime.step()
+            assert new_step.sigma > 20.0
+
+    def test_runtime_changes_roundtrip_through_specs_and_presets(
+        self, checked_runtime, tmp_path
+    ):
+        problem = sphere_problem_bounded_by_five()
+
+        def check(algorithm):
+            assert type(algorithm) is CMAES
+            assert (algorithm.lam, algorithm.mu, algorithm.rho) == (12, 3, 3)
+            assert isinstance(algorithm.survivor_selection, OffspringTruncation)
+            assert isinstance(algorithm.recombination, IntermediateRecombination)
+            assert isinstance(algorithm.step_size, CSAStepSize)
+            assert isinstance(algorithm.covariance, FullCovariance)
+            assert algorithm.initial_step == pytest.approx(0.25)
+
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(lam=6, initial_step=0.25)),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.request(SetParameter("strategy.algorithm", "lam", 12))
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.recombination",
+                    IntermediateRecombination(),
+                )
+            )
+            runtime.step()
+            run = runtime.optimizer.strategy.algorithm
+            check(build(to_spec(run)))
+            path = save_preset(runtime.optimizer, tmp_path / "cmaes.yaml")
+        loaded = Optimizer(problem, **load_preset(path))
+        check(loaded.strategy.algorithm)
+
+    def test_multi_objective_problem_is_refused_before_running(self):
+        problem = Problem(
+            lambda x: np.asarray(
+                [
+                    float(np.asarray(x, dtype=float)[0] ** 2),
+                    float(np.asarray(x, dtype=float)[1] ** 2),
+                ]
+            ),
+            dim=2,
+            n_obj=2,
+            direction=np.array([-1.0, -1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(lam=4)),
+            initializer=LHS(4, 4),
+            termination=max_gen(2),
+        )
+        with pytest.raises(ConfigurationError, match="one objective") as raised:
+            optimizer.create_runtime(seed=0)
+        assert "algorithm.CMAES" in str(raised.value)
+
+    def test_cmaes_error_messages_name_cmaes_and_lam(self):
+        problem = _sphere_problem(2)
+        algorithm = CMAES(lam=8)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [0.1, 0.1]],
+            [[0.0], [0.1]],
+            [1, 2],
+            steps=[[0.3, 0.3], [0.3, 0.3]],
+        )
+        with (
+            standalone(algorithm, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match=r"algorithm\.CMAES") as raised,
+        ):
+            algorithm.ask(
+                population,
+                None,
+                n_offspring=None,
+                comparator=SingleObjective(),
+            )
+        message = str(raised.value)
+        assert "algorithm.ES" not in message
+        assert "lam" in message
+        assert "initial population" in message
 
     def test_deferred_sizes_accept_lam_before_first_step(self, checked_runtime):
         problem = sphere_problem_bounded_by_five()

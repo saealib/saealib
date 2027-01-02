@@ -14,6 +14,7 @@ from saealib.algorithm.base import Algorithm, _driver_bounds, _require_role
 from saealib.algorithm.es import (
     Covariance,
     CSAStepSize,
+    DominantRecombination,
     IntermediateRecombination,
     OneFifthStepSize,
     Recombination,
@@ -21,6 +22,7 @@ from saealib.algorithm.es import (
     StepSize,
     WeightedRecombination,
     _normalized_weights,
+    _positive_finite,
 )
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -47,20 +49,7 @@ def _initial_step_value(initial_step: Any) -> float | None:
     """Return a validated positive initial step or ``None``."""
     if initial_step is None:
         return None
-    if isinstance(initial_step, (bool, np.bool_)) or not isinstance(
-        initial_step, (int, float, np.integer, np.floating)
-    ):
-        raise ValidationError(
-            "initial_step must be a positive finite number or None, got "
-            f"{initial_step!r}"
-        )
-    value = float(initial_step)
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValidationError(
-            "initial_step must be a positive finite number or None, got "
-            f"{initial_step!r}"
-        )
-    return value
+    return _positive_finite("initial_step", initial_step)
 
 
 def _step_size_attribute(dim: int) -> PopulationAttribute:
@@ -248,26 +237,37 @@ class ES(Algorithm):
         self, mu: int, lam: int, rho: int, error_type: type[Exception]
     ) -> None:
         """Refuse size combinations the assembled parts cannot carry out."""
+        owner = _component_name(self)
         if rho > mu:
             raise error_type(
-                f"algorithm.ES needs rho <= mu so that a family can use distinct "
+                f"{owner} needs rho <= mu so that a family can use distinct "
                 f"parents, but rho={rho} and mu={mu}"
             )
         if isinstance(self.survivor_selection, OffspringTruncation) and mu >= lam:
             raise error_type(
-                "algorithm.ES with OffspringTruncation (comma selection) needs "
+                f"{owner} with OffspringTruncation (comma selection) needs "
                 f"mu < lam so that offspring compete, but mu={mu} and "
                 f"lam={lam}; increase lam above {mu} or use "
                 "survivor_selection.Truncation() for plus selection"
             )
         if isinstance(self.step_size, CSAStepSize) and rho != mu:
             raise error_type(
-                "algorithm.ES with CSAStepSize follows one common centre and "
+                f"{owner} with CSAStepSize follows one common centre and "
                 f"needs rho == mu, but rho={rho} and mu={mu}"
+            )
+        if isinstance(self.step_size, CSAStepSize) and isinstance(
+            self.recombination, DominantRecombination
+        ):
+            raise error_type(
+                f"{owner} with CSAStepSize needs every offspring to start from "
+                "one common centre, but DominantRecombination draws each "
+                "coordinate from a uniformly chosen parent independently per "
+                "offspring; use IntermediateRecombination(), "
+                "WeightedRecombination(), or a different step_size"
             )
         if isinstance(self.step_size, OneFifthStepSize) and (mu != 1 or lam != 1):
             raise error_type(
-                "algorithm.ES with OneFifthStepSize implements the (1+1) "
+                f"{owner} with OneFifthStepSize implements the (1+1) "
                 f"one-fifth rule and needs mu == 1 and lam == 1, but mu={mu} "
                 f"and lam={lam}"
             )
@@ -287,6 +287,22 @@ class ES(Algorithm):
     ) -> None:
         """Check recombination weights a strategy derives from its sizes."""
         del mu, lam, error_type
+
+    def _lower_parent_advice(self) -> str:
+        """Return how a caller can reduce the required parent count."""
+        return "lower rho or mu"
+
+    def _lower_survivor_advice(self) -> str:
+        """Return how a caller can reduce the required survivor count."""
+        return "lower mu to at most the number of offspring rows"
+
+    def _current_step_value(self, steps: np.ndarray, initial_step: float) -> float:
+        """Return a current step size from rows, or ``initial_step``."""
+        array = np.asarray(steps, dtype=float)
+        valid = array[np.isfinite(array) & (array > 0.0)]
+        if not valid.size:
+            return initial_step
+        return float(np.mean(valid))
 
     def _validate_combination(self) -> None:
         """Refuse combinations the strategy cannot carry out."""
@@ -311,9 +327,9 @@ class ES(Algorithm):
         new_lam = _positive_int("lam", lam)
         if self.rho == self.mu and new_mu != self.mu:
             raise ValidationError(
-                f"algorithm.ES with rho=mu={self.mu} cannot change mu during a "
-                "run because every offspring recombines all mu parents; change mu "
-                "before the run or use rho smaller than mu"
+                f"{_component_name(self)} with rho=mu={self.mu} cannot change mu "
+                "during a run because every offspring recombines all mu parents; "
+                "change mu before the run or use rho smaller than mu"
             )
         self._validate_sizes(new_mu, new_lam, self.rho, ValidationError)
         self._validate_weight_policy(new_mu, new_lam, ValidationError)
@@ -338,26 +354,45 @@ class ES(Algorithm):
     def check_problem(
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Check bounds, refuse categorical variables, and validate combinations.
+        """Check objectives, bounds, variables, combinations, and live sizes.
 
         The assembled component tree is validated for this problem dimension,
         including dimension-derived sizes of deferred CMA-ES configurations and
         passive weight positivity, so replacements and parameter changes are
-        refused before publication.
+        refused before publication. A live replacement is also refused when
+        the current population has fewer rows than the required ``rho``.
 
         Parameters
         ----------
         problem : ProblemView
             The bound problem.
         population_size : int or None
-            Runtime population size, unused by this algorithm.
+            Current population row count for a live change, or ``None`` during
+            preparation before a population exists.
 
         Returns
         -------
         tuple of Diagnostic
-            One error diagnostic when the problem has categorical variables.
+            One error diagnostic when the problem is not accepted.
         """
-        del population_size
+        owner = _component_name(self)
+        if problem.n_obj != 1:
+            return (
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{owner} optimises one objective (single-objective "
+                        f"problems only), and the problem has {problem.n_obj} "
+                        "objectives; use a multi-objective algorithm instead"
+                    ),
+                    path=ContractPath(components=("algorithm",)),
+                    resolutions=(
+                        "Use a single-objective problem for ES or CMA-ES, or "
+                        "use a multi-objective algorithm such as NSGA2.",
+                    ),
+                ),
+            )
         _driver_bounds(cast(Any, problem))
         self._validate_for_dimension(int(problem.dim))
         if problem.categorical_mask.any():
@@ -366,7 +401,7 @@ class ES(Algorithm):
                     severity=Severity.ERROR,
                     code="component_protocol_mismatch",
                     message=(
-                        "algorithm.ES varies continuous coordinates with Gaussian "
+                        f"{owner} varies continuous coordinates with Gaussian "
                         "mutations and cannot update categorical variables; "
                         "integer variables are allowed and rounded at the ask exit"
                     ),
@@ -377,6 +412,28 @@ class ES(Algorithm):
                     ),
                 ),
             )
+        if population_size is not None:
+            _, _, rho = self._resolved_validation_sizes(int(problem.dim))
+            if population_size < rho:
+                return (
+                    Diagnostic(
+                        severity=Severity.ERROR,
+                        code="component_protocol_mismatch",
+                        message=(
+                            f"{owner} needs at least rho={rho} parent rows to "
+                            f"form each parent family, but the current population "
+                            f"has {population_size} row(s); increase the "
+                            f"population to at least {rho} before replacing the "
+                            f"algorithm, or {self._lower_parent_advice()}"
+                        ),
+                        path=ContractPath(components=("algorithm",)),
+                        resolutions=(
+                            f"Increase the population to at least {rho} rows, or "
+                            f"{self._lower_parent_advice()} before replacing the "
+                            "algorithm.",
+                        ),
+                    ),
+                )
         return ()
 
     def _resolved_initial_step(self, problem: Problem) -> float:
@@ -388,24 +445,31 @@ class ES(Algorithm):
         width = float(np.mean(ub - lb))
         if not math.isfinite(width) or width <= 0.0:
             raise ValidationError(
-                "algorithm.ES needs finite positive bound widths to derive "
-                f"initial_step, but the mean width is {width!r}; pass initial_step"
+                f"{_component_name(self)} needs finite positive bound widths to "
+                f"derive initial_step, but the mean width is {width!r}; pass "
+                "initial_step"
             )
         return 0.3 * width
 
-    def _ensure_adaptation(self, dim: int, mu_eff: float, initial_step: float) -> None:
-        """Start replaced adaptation components once for this run."""
-        step_token = id(self.step_size)
-        if getattr(self, "_started_step_size_id", None) != step_token:
-            self.step_size.start(dim, mu_eff, initial_step)
-            self._started_step_size_id = step_token
+    def _ensure_adaptation(
+        self,
+        dim: int,
+        mu_eff: float,
+        initial_step: float,
+        current_step: float | None = None,
+    ) -> None:
+        """Start unstarted adaptation components with the current or initial step."""
+        if not self.step_size.is_started:
+            start_step = initial_step if current_step is None else current_step
+            self.step_size.start(dim, mu_eff, start_step)
+            if not self.step_size.is_started:
+                object.__setattr__(self.step_size, "_es_started", True)
         if self.covariance is None:
-            self._started_covariance_id = None
             return
-        covariance_token = id(self.covariance)
-        if getattr(self, "_started_covariance_id", None) != covariance_token:
+        if not self.covariance.is_started:
             self.covariance.start(dim, mu_eff)
-            self._started_covariance_id = covariance_token
+            if not self.covariance.is_started:
+                object.__setattr__(self.covariance, "_es_started", True)
 
     def _weights_for_count(self, count: int) -> np.ndarray:
         """Return recombination weights for ``count`` parent rows."""
@@ -478,7 +542,8 @@ class ES(Algorithm):
         """Return the weighted reference centre of the parent rows."""
         if parent_count == 0:
             raise ValidationError(
-                "algorithm.ES needs parent rows to compute a generation reference"
+                f"{_component_name(self)} needs parent rows to compute a "
+                "generation reference"
             )
         try:
             weights = self._weights_for_count(parent_count)
@@ -500,7 +565,9 @@ class ES(Algorithm):
     def _covariance_matrix(self, value: Any, dim: int, method: str) -> np.ndarray:
         """Return a validated square transform matrix from a covariance part."""
         if self.covariance is None:
-            raise ConfigurationError("algorithm.ES has no covariance component")
+            raise ConfigurationError(
+                f"{_component_name(self)} has no covariance component"
+            )
         matrix = np.asarray(value, dtype=float)
         if matrix.shape != (dim, dim) or not np.all(np.isfinite(matrix)):
             raise ValidationError(
@@ -549,15 +616,15 @@ class ES(Algorithm):
         ]
         if len(order) != parent_count:
             raise ValidationError(
-                f"algorithm.ES parent ranking returned {len(order)} rows for "
-                f"{parent_count} requested parents"
+                f"{_component_name(self)} parent ranking returned {len(order)} "
+                f"rows for {parent_count} requested parents"
             )
         if self.rho > parent_count:
             raise ValidationError(
-                f"algorithm.ES needs at least rho={self.rho} parent rows to form "
-                f"each parent family, but only {parent_count} row(s) are available; "
-                f"increase the initial population to at least {self.rho}, or lower "
-                "rho or mu"
+                f"{_component_name(self)} needs at least rho={self.rho} parent "
+                f"rows to form each parent family, but only {parent_count} "
+                "row(s) are available; increase the initial population to at "
+                f"least {self.rho}, or {self._lower_parent_advice()}"
             )
         initial_step = self._resolved_initial_step(problem)
         parent_x = np.asarray(population.get_array("x"), dtype=float)[order].copy()
@@ -578,7 +645,12 @@ class ES(Algorithm):
                 "step-size columns"
             )
         mu_eff = self._mu_eff()
-        self._ensure_adaptation(dim, mu_eff, initial_step)
+        self._ensure_adaptation(
+            dim,
+            mu_eff,
+            initial_step,
+            self._current_step_value(parent_steps, initial_step),
+        )
         count = self.lam
         families = _families(parent_count, count, self.rho, self.rng)
         base_x = np.empty((count, dim), dtype=float)
@@ -633,8 +705,8 @@ class ES(Algorithm):
             offsets = np.asarray(survivor_idx, dtype=np.intp) - first_child
             if np.any(offsets < 0) or np.any(offsets >= len(offspring)):
                 raise ValidationError(
-                    "algorithm.ES comma selection chose a survivor outside the "
-                    "offspring rows"
+                    f"{_component_name(self)} comma selection chose a survivor "
+                    "outside the offspring rows"
                 )
             selected_mask = np.zeros(len(offspring), dtype=bool)
             selected_mask[offsets] = True
@@ -646,8 +718,8 @@ class ES(Algorithm):
             ranked_selected = ranked[selected_mask[ranked]]
         if len(ranked_selected) != len(survivor_idx):
             raise ValidationError(
-                "algorithm.ES could not order the selected survivors from the "
-                "comparator ranking"
+                f"{_component_name(self)} could not order the selected survivors "
+                "from the comparator ranking"
             )
         return ranked_selected.astype(np.intp, copy=False)
 
@@ -737,12 +809,13 @@ class ES(Algorithm):
         needed = min(self.mu, self.lam)
         if len(offspring) < needed:
             raise ValidationError(
-                f"algorithm.ES needs at least {needed} offspring rows to "
-                f"select {self.mu} survivor(s) (mu={self.mu}, lam={self.lam}), "
-                f"but only {len(offspring)} arrived. Evaluate or predict more "
-                "offspring rows (raise evaluation_ratio or evaluate every "
-                "candidate), use feedback.ComparatorWorstFallback(), or lower "
-                "mu to at most the number of offspring rows"
+                f"{_component_name(self)} needs at least {needed} offspring "
+                f"rows to select {self.mu} survivor(s) (mu={self.mu}, "
+                f"lam={self.lam}), but only {len(offspring)} arrived. Evaluate "
+                "or predict more offspring rows (raise evaluation_ratio or "
+                "evaluate every candidate), use "
+                "feedback.ComparatorWorstFallback(), or "
+                f"{self._lower_survivor_advice()}"
             )
         if len(population):
             parent_count = min(self.mu, len(population))
@@ -765,10 +838,10 @@ class ES(Algorithm):
         pool._extend_internal(offspring, preserve_ids=True)
         if len(pool) < self.mu:
             raise ValidationError(
-                f"algorithm.ES needs {self.mu} survivor rows, but the selection "
-                f"pool has {len(pool)} row(s) from {parent_count} parent(s) and "
-                f"{len(offspring)} offspring rows; evaluate or predict more "
-                "offspring or reduce mu"
+                f"{_component_name(self)} needs {self.mu} survivor rows, but "
+                f"the selection pool has {len(pool)} row(s) from {parent_count} "
+                f"parent(s) and {len(offspring)} offspring rows; evaluate or "
+                "predict more offspring or reduce mu"
             )
         selected = self.survivor_selection.select(
             pool,
@@ -805,12 +878,17 @@ class ES(Algorithm):
         ].copy()
         if selected_x.shape != (self.mu, dim):
             raise ValidationError(
-                f"algorithm.ES selection produced x shape {selected_x.shape}; "
-                f"expected ({self.mu}, {dim})"
+                f"{_component_name(self)} selection produced x shape "
+                f"{selected_x.shape}; expected ({self.mu}, {dim})"
             )
         initial_step = self._resolved_initial_step(problem)
         mu_eff = self._mu_eff()
-        self._ensure_adaptation(int(problem.dim), mu_eff, initial_step)
+        self._ensure_adaptation(
+            int(problem.dim),
+            mu_eff,
+            initial_step,
+            self._current_step_value(selected_steps_raw, initial_step),
+        )
         old_global = self.step_size.current_step_size()
         success = self._success_rate(comparator, pool, first_child)
         need_shift = (
@@ -867,8 +945,8 @@ class ES(Algorithm):
         if self.covariance is not None:
             if normalized_steps is None or weights_selected is None or shift is None:
                 raise ValidationError(
-                    "algorithm.ES could not compute selected steps for the "
-                    "covariance component"
+                    f"{_component_name(self)} could not compute selected steps "
+                    "for the covariance component"
                 )
             self.covariance.learn(
                 normalized_steps.copy(),

@@ -320,6 +320,37 @@ class TestRecombinationComponents:
             parents[choices, np.arange(3)],
         )
 
+    def test_parent_family_is_ordered_by_parent_rank(self):
+        problem = _sphere_problem(2)
+        recombination = _RecordingRecombination()
+        algorithm = ES(3, 12, rho=2, recombination=recombination)
+        population = _population(
+            problem,
+            algorithm,
+            [[3.0, 3.0], [0.0, 0.0], [2.0, 2.0], [1.0, 1.0]],
+            [[3.0], [0.0], [2.0], [1.0]],
+            [1, 2, 3, 4],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(5)):
+            algorithm.ask(
+                population,
+                None,
+                n_offspring=None,
+                comparator=SingleObjective(),
+            )
+        x_families = [
+            family for family in recombination.families if family.shape[1] == 2
+        ]
+        assert len(x_families) == 12
+        reversed_families = 0
+        for family in x_families:
+            values = family[:, 0]
+            assert len(np.unique(values)) == 2
+            assert list(values) == sorted(values)
+            if values[0] > values[1]:
+                reversed_families += 1
+        assert reversed_families == 0
+
     def test_invalid_parent_shape_and_weights_are_refused(self):
         with pytest.raises(ValidationError):
             IntermediateRecombination().combine(np.array([1.0, 2.0]))
@@ -406,6 +437,20 @@ class TestStepSizeComponents:
         step.learn(step=vector)
         np.testing.assert_allclose(step.path, expected_path)
         assert step.current_step_size() == pytest.approx(expected_sigma)
+
+    def test_csa_stall_gate_uses_completed_generation_count(self):
+        step = CSAStepSize()
+        step.start(2, 1.0, 1.0)
+        c, _ = step._constants_for(1.0)
+        factor = math.sqrt(c * (2.0 - c) * 1.0)
+        threshold = (1.4 + 2.0 / 3.0) * step._chi
+        length_g1 = threshold * math.sqrt(1.0 - (1.0 - c) ** 2)
+        length_g2 = threshold * math.sqrt(1.0 - (1.0 - c) ** 4)
+        target = 0.5 * (length_g1 + length_g2)
+        step.learn(step=np.array([target / factor, 0.0]))
+        assert step._generation == 1
+        assert float(np.linalg.norm(step.path)) == pytest.approx(target)
+        assert step.h_sigma() == 0.0
 
     def test_global_step_components_require_start(self):
         with pytest.raises(ConfigurationError):
@@ -734,6 +779,95 @@ class TestESAskTell:
         steps, _, _ = covariance.learned[0]
         assert steps[0, 0] < steps[1, 0]
 
+    def test_one_fifth_equal_offspring_is_not_a_success(self):
+        problem = _sphere_problem(1)
+        algorithm = ES(
+            1,
+            1,
+            survivor_selection=Truncation(),
+            step_size=OneFifthStepSize(),
+            initial_step=1.0,
+        )
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0]],
+            [[0.0]],
+            [1],
+            steps=[[1.0]],
+        )
+        comparator = SingleObjective()
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            candidates = algorithm.ask(
+                population, None, n_offspring=None, comparator=comparator
+            )
+            offspring = _offspring_from_candidates(
+                candidates, problem, f=[[0.0]], ids=[10]
+            )
+            algorithm.tell(population, offspring, None, comparator=comparator)
+        assert algorithm.step_size.sigma == pytest.approx(0.85)
+
+    def test_default_initial_step_is_three_tenths_of_mean_width(self):
+        problem = _sphere_problem(1)
+        algorithm = ES(
+            1,
+            1,
+            survivor_selection=Truncation(),
+            step_size=OneFifthStepSize(),
+        )
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0]],
+            [[0.0]],
+            [1],
+            steps=[[np.nan]],
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            candidates = algorithm.ask(
+                population,
+                None,
+                n_offspring=None,
+                comparator=SingleObjective(),
+            )
+        np.testing.assert_allclose(
+            candidates.get_array("step_size"), np.full((1, 1), 0.3 * 4.0)
+        )
+
+    def test_tell_writes_updated_global_step_size_to_survivor_rows(self):
+        problem = _sphere_problem(1)
+        algorithm = ES(
+            1,
+            1,
+            survivor_selection=Truncation(),
+            step_size=OneFifthStepSize(),
+            initial_step=1.0,
+        )
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0]],
+            [[10.0]],
+            [1],
+            steps=[[1.0]],
+        )
+        comparator = SingleObjective()
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            candidates = algorithm.ask(
+                population, None, n_offspring=None, comparator=comparator
+            )
+            offspring = _offspring_from_candidates(
+                candidates, problem, f=[[1.0]], ids=[10]
+            )
+            next_population = algorithm.tell(
+                population, offspring, None, comparator=comparator
+            )
+        expected = 1.0 / algorithm.step_size.factor
+        assert algorithm.step_size.sigma == pytest.approx(expected)
+        np.testing.assert_allclose(
+            next_population.get_array("step_size"), np.full((1, 1), expected)
+        )
+
     def test_invalid_component_return_shapes_are_refused(self):
         class BadRecombination(Recombination):
             def combine(self, parents, rng=None):
@@ -1033,6 +1167,97 @@ class TestESRuntime:
             assert (
                 runtime.optimizer.strategy.algorithm.recombination is old_recombination
             )
+            status = runtime.step()
+            assert status.name == "ADVANCED"
+
+    def test_replacing_step_size_without_transition_starts_from_current_step(
+        self, checked_runtime
+    ):
+        problem = _sphere_problem(4)
+        algorithm = ES(
+            1,
+            1,
+            survivor_selection=Truncation(),
+            step_size=OneFifthStepSize(),
+            initial_step=0.5,
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=algorithm),
+            initializer=LHS(4, 4),
+            termination=max_gen(20),
+        )
+        with checked_runtime(optimizer, seed=3, on_rejection="stop") as runtime:
+            runtime.step()
+            old_step = runtime.optimizer.strategy.algorithm.step_size
+            for _ in range(10):
+                runtime.step()
+                old_step = runtime.optimizer.strategy.algorithm.step_size
+                if abs(float(old_step.sigma) - 0.5) > 1e-12:
+                    break
+            assert abs(float(old_step.sigma) - 0.5) > 1e-12
+            runtime.request(
+                ReplaceComponent("strategy.algorithm.step_size", OneFifthStepSize())
+            )
+            runtime.step()
+            expected = float(old_step.sigma)
+            runtime.step()
+            new_step = runtime.optimizer.strategy.algorithm.step_size
+            assert new_step is not old_step
+            assert new_step.sigma == pytest.approx(expected)
+            assert abs(float(new_step.sigma) - 0.5) > 1e-12
+
+    def test_csa_and_dominant_recombination_are_refused(self):
+        with pytest.raises(ConfigurationError, match="DominantRecombination"):
+            ES(
+                4,
+                8,
+                rho=4,
+                recombination=DominantRecombination(),
+                step_size=CSAStepSize(),
+            )
+        algorithm = ES(4, 8, rho=4, recombination=DominantRecombination())
+        algorithm.step_size = CSAStepSize()
+        with pytest.raises(ValidationError, match="DominantRecombination"):
+            algorithm._validate_for_dimension(2)
+
+    def test_multi_objective_problem_is_refused_before_running(self):
+        problem = _two_objective_problem()
+        for algorithm in (ES(2, 4), CMAES(lam=4)):
+            optimizer = Optimizer(
+                problem,
+                strategy=Direct(algorithm=algorithm),
+                initializer=LHS(4, 4),
+                termination=max_gen(2),
+            )
+            with pytest.raises(ConfigurationError, match="one objective"):
+                optimizer.create_runtime(seed=0)
+
+    @pytest.mark.parametrize("policy", ("continue", "stop"))
+    def test_live_replacement_requiring_more_parents_is_rejected_atomically(
+        self, checked_runtime, policy
+    ):
+        problem = sphere_problem_bounded_by_five()
+        algorithm = ES(3, 9)
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=algorithm),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=1, on_rejection=policy) as runtime:
+            runtime.step()
+            runtime.step()
+            runtime.request(ReplaceComponent("strategy.algorithm", CMAES(lam=8)))
+            if policy == "stop":
+                with pytest.raises(ReplacementRejectedError):
+                    runtime.step()
+            else:
+                with pytest.warns(RuntimeWarning, match="refused a change"):
+                    runtime.step()
+            placed = runtime.optimizer.strategy.algorithm
+            assert type(placed) is ES
+            assert (placed.mu, placed.lam, placed.rho) == (3, 9, 1)
             status = runtime.step()
             assert status.name == "ADVANCED"
 

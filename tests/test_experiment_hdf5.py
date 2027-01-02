@@ -1,6 +1,7 @@
 import builtins
 import importlib.util
 import json
+import sys
 
 import numpy as np
 import pytest
@@ -19,8 +20,13 @@ from saealib.experiment._hdf5 import write_trial
 from saealib.space import PermutationSpace
 from saealib.termination import Termination, max_fe
 
+_H5PY_MISSING_REASON = (
+    "h5py has no Python 3.15 wheel yet"
+    if sys.version_info >= (3, 15)
+    else "h5py is not installed"
+)
 requires_h5py = pytest.mark.skipif(
-    importlib.util.find_spec("h5py") is None, reason="h5py is not installed"
+    importlib.util.find_spec("h5py") is None, reason=_H5PY_MISSING_REASON
 )
 
 
@@ -169,8 +175,10 @@ def test_hdf5_missing_dependency_message(monkeypatch, tmp_path):
         return original_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", fail_h5py)
-    with pytest.raises(ImportError, match=r"pip install saealib\[hdf5\]"):
+    with pytest.raises(ImportError, match=r"pip install saealib\[hdf5\]") as raised:
         read_hdf5_trial(tmp_path / "missing.h5")
+    if sys.version_info >= (3, 15):
+        assert "no h5py wheel is available for Python 3.15 yet" in str(raised.value)
 
 
 def test_invalid_result_format_is_rejected(tmp_path):

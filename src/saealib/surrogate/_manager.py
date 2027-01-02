@@ -1559,7 +1559,7 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
         if all(s is None for s in stds):
             std = None
         elif all(s is not None for s in stds):
-            std = np.concatenate(stds, axis=0)  # type: ignore  # narrowed by all() check above
+            std = np.concatenate(stds, axis=0)  # narrowed by all() check above
         else:
             raise ValidationError(
                 f"Cannot stack quantity {name!r}: std is present on some "
@@ -1579,7 +1579,7 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
     if all(label is None for label in labels):
         label = None
     elif all(label is not None for label in labels):
-        label = np.concatenate(labels, axis=0)  # type: ignore  # narrowed by all() check above
+        label = np.concatenate(labels, axis=0)  # narrowed by all() check above
     else:
         raise ValidationError(
             "Cannot stack predictions: label is present on some but not others."

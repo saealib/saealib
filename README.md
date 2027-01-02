@@ -72,7 +72,7 @@ component reference, tutorials, and API.
 ## Installation
 
 ### Requirements
-- Python >= 3.10
+- Python 3.11–3.15
 
 ```bash
 pip install saealib

@@ -5,7 +5,7 @@ primary_layer: layer1
 # Installation
 
 ## Requirements
-- Python >= 3.10
+- Python 3.11–3.15
 
 See [pyproject.toml](https://github.com/saealib/saealib/blob/main/pyproject.toml) for the exact versions of the dependencies.
 
@@ -65,6 +65,8 @@ All options are shown in the following table.
 | `rich` | Rich progress bars for experiment sweeps |
 | `hdf5` | HDF5 trial-result storage and loading via h5py |
 | `all` | All optional dependencies listed above |
+
+On Python 3.15, the `hdf5` extra omits `h5py` because no h5py wheel for Python 3.15 is available yet.
 
 ## Verifying the installation
 Once installation is complete, check the version with the following command.

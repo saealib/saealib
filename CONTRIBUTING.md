@@ -152,6 +152,8 @@ The Japanese build is not run with `-W`. Sphinx's own Japanese message catalog r
 
 Conventions for keeping the trees consistent — what to translate, what to copy verbatim, and the agreed terminology — are in `docs/translation-guide.md`.
 
+Building the documentation requires Python 3.13 or newer.
+
 To check and build the documentation locally:
 
 ```bash

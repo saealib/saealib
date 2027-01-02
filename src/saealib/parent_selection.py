@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
@@ -160,8 +160,8 @@ class Tournament(ParentSelection):
                     if (
                         cmp.compare_population(
                             population,
-                            idx,
-                            best_idx,
+                            cast(int, idx),
+                            cast(int, best_idx),
                         )
                         < 0
                     ):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import numpy as np
 import pytest
@@ -51,11 +51,11 @@ def _rows(collection: Any, name: str) -> list[Any]:
     return np.asarray(collection.get_array(name)[: len(collection)]).tolist()
 
 
-def _row_values(collection: Any, row: list[float]) -> np.ndarray:
+def _row_values(collection: Any, row: list[float]) -> int:
     values = np.asarray(collection.get_array("x")[: len(collection)])
     matches = np.flatnonzero(np.all(values == np.asarray(row), axis=1))
     assert len(matches) == 1
-    return matches[0]
+    return cast(int, matches[0])
 
 
 def test_receive_evaluates_a_batch_with_the_child_problem_on_its_next_step() -> None:

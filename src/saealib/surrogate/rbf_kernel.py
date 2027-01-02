@@ -8,11 +8,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
-from typing import ClassVar
+from typing import ClassVar, Self
 
 import numpy as np
 import scipy.spatial
-from typing_extensions import Self
 
 from saealib.exceptions import ValidationError
 from saealib.registry import register

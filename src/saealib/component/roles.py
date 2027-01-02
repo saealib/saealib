@@ -58,6 +58,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Final, NamedTuple, cast
 
+from saealib._annotations import signature
 from saealib._component_names import _component_name
 from saealib.exceptions import ConfigurationError, ValidationError
 
@@ -839,7 +840,7 @@ def _base_optionals(base: type, definition: Role) -> Role:
             methods.append(method)
             continue
         try:
-            parameters = inspect.signature(raw, follow_wrapped=False).parameters
+            parameters = signature(raw, follow_wrapped=False).parameters
         except (TypeError, ValueError):
             methods.append(method)
             continue

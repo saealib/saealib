@@ -3068,7 +3068,7 @@ def test_failed_step_retries_after_ndarray_resize(checked_runtime: Any) -> None:
         def ask(self, population, archive, *, n_offspring, comparator):
             if failing[0]:
                 failing[0] = False
-                self.array.resize((3, 2), refcheck=False)
+                cast(Any, self.array).resize((3, 2), refcheck=False)
                 self.array[0, 0] = 99.0
                 raise RuntimeError("resize refusal")
             return super().ask(

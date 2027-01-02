@@ -91,6 +91,7 @@ Regression surrogates via a scikit-learn-compatible API carry a `Sklearn` prefix
 | `sl.surrogate.Torch` | PyTorch-based models (the `torch` extra) |
 
 `sl.surrogate.SklearnGPR` computes standard deviation from the GP kernel via `return_std=True`, and returns `provides_uncertainty=True`.
+When `kernel` is omitted it uses the fixed kernel `ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")` so few scaled rows do not collapse the fit; pass a `kernel` with free bounds to train it, or `kernel=None` for scikit-learn's own default.
 
 The following classes are classification surrogates aimed at feasibility prediction.
 

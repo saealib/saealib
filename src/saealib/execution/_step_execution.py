@@ -64,7 +64,7 @@ import weakref
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple, NoReturn
+from typing import Any, NamedTuple, NoReturn, cast
 
 import numpy as np
 
@@ -281,14 +281,12 @@ def _declares(root: Any, name: str) -> bool:
 
 
 def _add_exception_note(error: BaseException, note: str) -> None:
-    """Attach *note* to *error* on every supported Python version."""
-    add_note = getattr(error, "add_note", None)
-    if add_note is not None:
-        try:
-            add_note(note)
-            return
-        except (AttributeError, TypeError):
-            pass
+    """Attach *note* to *error*, handling an exception that refuses notes."""
+    try:
+        error.add_note(note)
+        return
+    except (AttributeError, TypeError):
+        pass
     notes = getattr(error, "__notes__", None)
     if notes is None:
         setattr(error, "__notes__", [note])
@@ -5308,8 +5306,8 @@ class _Optimization:
 
     def _count_outside_rows(self, trial: _Trial) -> None:
         """Note the archive rows outside the bounds that a publication adds."""
-        added = np.count_nonzero(~_in_bounds_rows(trial.archive)) - np.count_nonzero(
-            ~_in_bounds_rows(self.published.archive)
+        added = cast(int, np.count_nonzero(~_in_bounds_rows(trial.archive))) - cast(
+            int, np.count_nonzero(~_in_bounds_rows(self.published.archive))
         )
         if added > 0:
             old = self._run._outside_rows

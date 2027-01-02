@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from math import ceil
 from typing import Any
 
+from saealib._annotations import class_annotations
 from saealib._component_names import _component_name
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -398,7 +399,7 @@ def _strategy_child_slots(strategy: object) -> dict[str, object]:
 
 def _strategy_accepts_slot(strategy: object, slot: str) -> bool:
     """Return whether ``strategy`` exposes the named child position."""
-    annotations = getattr(type(strategy), "__annotations__", {})
+    annotations = class_annotations(type(strategy))
     required = getattr(strategy, "_required_children", ())
     return slot in required or slot in annotations or hasattr(strategy, slot)
 

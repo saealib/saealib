@@ -10,6 +10,7 @@ Covers:
 """
 
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -150,6 +151,64 @@ class TestSklearnGPRSurrogate:
         gp.fit(X, y)
         assert gp._models is not None
         assert gp._models[0] is not gp._models[1]
+
+    @pytest.mark.parametrize("case", ["default", "explicit", "none"])
+    def test_fitted_kernel_for_default_explicit_and_none(self, case: str) -> None:
+        from sklearn.gaussian_process import GaussianProcessRegressor
+        from sklearn.gaussian_process.kernels import RBF, ConstantKernel, Matern
+
+        from saealib.registry import to_spec
+
+        train_x = np.linspace(-1.0, 1.0, 12).reshape(-1, 1)
+        train_y = np.sin(train_x[:, 0])
+        if case == "default":
+            gp = SklearnGPR()
+            kernel: Any = gp.estimator.kernel
+            assert isinstance(kernel.k1, ConstantKernel)
+            assert kernel.k1.constant_value == 1.0
+            assert kernel.k1.constant_value_bounds == "fixed"
+            assert isinstance(kernel.k2, RBF)
+            assert kernel.k2.length_scale == 1.0
+            assert kernel.k2.length_scale_bounds == "fixed"
+            assert to_spec(gp)["params"] == {}
+            gp.fit(train_x, train_y)
+            assert gp._models is not None
+            fitted: Any = gp._models[0].kernel_
+            assert fitted.k1.constant_value == 1.0
+            assert fitted.k1.constant_value_bounds == "fixed"
+            assert fitted.k2.length_scale == 1.0
+            assert fitted.k2.length_scale_bounds == "fixed"
+        elif case == "explicit":
+            explicit = Matern(nu=2.5, length_scale=0.7, length_scale_bounds="fixed")
+            gp = SklearnGPR(kernel=explicit)
+            assert gp.estimator.kernel == explicit
+            assert gp.kwargs == {"kernel": explicit}
+            gp.fit(train_x, train_y)
+            assert gp._models is not None
+            fitted = gp._models[0].kernel_
+            assert isinstance(fitted, Matern)
+            assert fitted.nu == 2.5
+            assert fitted.length_scale == 0.7
+        else:
+            gp = SklearnGPR(kernel=None)
+            assert gp.estimator.kernel is None
+            assert gp.kwargs == {"kernel": None}
+            assert to_spec(gp)["params"] == {"kernel": None}
+            gp.fit(train_x, train_y)
+            assert gp._models is not None
+            assert gp._models[0].kernel is None
+            reference = GaussianProcessRegressor(kernel=None).fit(train_x, train_y)
+            assert repr(gp._models[0].kernel_) == repr(reference.kernel_)
+
+    def test_default_kernel_keeps_predictions_distinct_on_few_rows(self) -> None:
+        rng = np.random.default_rng(2)
+        train_x = rng.uniform(-1.0, 1.0, size=(12, 3))
+        train_y = rng.normal(size=12)
+        query = rng.uniform(-1.0, 1.0, size=(4, 3))
+        gp = SklearnGPR()
+        gp.fit(train_x, train_y)
+        pred = gp.predict(query)
+        assert np.ptp(pred.value[:, 0]) > 1e-6
 
 
 # ===========================================================================

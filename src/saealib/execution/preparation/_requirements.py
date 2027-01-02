@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from inspect import signature
 from typing import Any
 
+from saealib._annotations import signature
 from saealib._component_names import _component_name
 from saealib._preparation_vocabulary import (
     ASSUMPTION_KEYS,

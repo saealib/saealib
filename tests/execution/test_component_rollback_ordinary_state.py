@@ -1015,7 +1015,7 @@ def test_failed_boundary_restores_buffers_and_random_states() -> None:
 
 def test_failed_boundary_restores_replaced_arrays_and_odd_equality_values() -> None:
     class UnreadableArray(np.ndarray):
-        def __eq__(self, other: Any) -> bool:
+        def __eq__(self, other: Any) -> Any:
             del other
             raise RuntimeError("array comparison failed")
 

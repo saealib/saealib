@@ -13,6 +13,7 @@ import pytest
 import yaml
 from _support.branch_templates import Caller
 from _support.strategy_nodes import ScriptedStrategy
+from _support.warnings import assert_runtime_warnings, constraint_fallback_warnings
 
 from saealib import (
     InequalityConstraint,
@@ -2900,19 +2901,33 @@ def test_saved_runtime_default_manager_keeps_constraint_fallback(
         termination=max_fe(8),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
-        with pytest.warns(RuntimeWarning, match="learning objective values only"):
+        with pytest.warns(RuntimeWarning) as caught:
             runtime.run()
+        assert_runtime_warnings(
+            caught,
+            *constraint_fallback_warnings(
+                "surrogate.PerObjective",
+                "expects 1 target columns, got 2",
+                diagnostic=False,
+            ),
+        )
         path = save_preset(runtime.optimizer, tmp_path / "runtime_default.yaml")
 
     reloaded = Optimizer(constrained, **load_preset(path))
     assert not any(item.code == "check_fit_refused" for item in reloaded.diagnose())
     with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(reloaded, seed=0) as runtime,
     ):
         result = runtime.run()
         live = runtime.optimizer.strategy.surrogate_manager
         assert getattr(live, "targets", None) == ["f", "g"]
+    assert_runtime_warnings(
+        caught,
+        *constraint_fallback_warnings(
+            "surrogate.PerObjective", "expects 1 target columns, got 2"
+        ),
+    )
     assert result.fe > 0
 
 
@@ -2946,12 +2961,18 @@ def test_saved_default_manager_before_fallback_keeps_constraint_fallback(
     reloaded = Optimizer(constrained, **load_preset(path))
     assert not any(item.code == "check_fit_refused" for item in reloaded.diagnose())
     with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(reloaded, seed=0) as runtime,
     ):
         result = runtime.run()
         live = runtime.optimizer.strategy.surrogate_manager
         assert live.targets == ["f", "g"]
+    assert_runtime_warnings(
+        caught,
+        *constraint_fallback_warnings(
+            "surrogate.PerObjective", "expects 1 target columns, got 2"
+        ),
+    )
     assert result.fe == 24
 
 
@@ -2976,11 +2997,25 @@ def test_saved_edited_default_manager_keeps_constraint_fallback(
         termination=max_fe(24),
     )
     with checked_runtime(optimizer, seed=0) as runtime:
-        with pytest.warns(RuntimeWarning, match="learning objective values only"):
+        with pytest.warns(RuntimeWarning) as caught:
             runtime.step()
             runtime.step()
-        with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
+        assert_runtime_warnings(
+            caught,
+            *constraint_fallback_warnings(
+                "surrogate.PerObjective",
+                "expects 1 target columns, got 2",
+                diagnostic=False,
+            ),
+        )
+        with pytest.warns(RuntimeWarning) as caught:
             runtime.request(SetParameter("strategy.surrogate_manager.rows", "k", 7))
+        rebuilt = [str(item.message) for item in caught]
+        assert len(rebuilt) == 1
+        assert (
+            "changing undeclared configuration 'k' of surrogate.rows.Nearest "
+            "rebuilt it and reset" in rebuilt[0]
+        )
         runtime.step()
         path = save_preset(runtime.optimizer, tmp_path / "edited_default.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
@@ -2991,7 +3026,7 @@ def test_saved_edited_default_manager_keeps_constraint_fallback(
     reloaded = Optimizer(constrained, **load_preset(path))
     assert not any(item.code == "check_fit_refused" for item in reloaded.diagnose())
     with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(reloaded, seed=0) as runtime,
     ):
         result = runtime.run()
@@ -3000,6 +3035,12 @@ def test_saved_edited_default_manager_keeps_constraint_fallback(
         assert to_spec(live).get("_registry_stage_metadata") == {
             "_default_surrogate_targets": True
         }
+    assert_runtime_warnings(
+        caught,
+        *constraint_fallback_warnings(
+            "surrogate.PerObjective", "expects 1 target columns, got 2"
+        ),
+    )
     assert result.fe == 24
 
 

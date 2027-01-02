@@ -5,10 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, TypeAlias, cast
+from typing import Any, Self, TypeAlias, cast
 
 import numpy as np
-from typing_extensions import Self
 
 from saealib._identity import CandidateIds
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
@@ -485,6 +484,8 @@ def _quantity_parts(value: Any) -> tuple[str, int | str]:
 
 class ObservationRecords:
     """Record-facing wrapper around parallel NumPy columns."""
+
+    _columns: dict[str, np.ndarray]
 
     def __init__(
         self,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 from typing import TYPE_CHECKING, Any
 
+from saealib._annotations import signature
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -30,7 +31,7 @@ def _removed_initialize_message(cls: type) -> str:
 
 def _is_removed_initialize_hook(function: Any) -> bool:
     try:
-        parameters = list(inspect.signature(function).parameters.values())
+        parameters = list(signature(function).parameters.values())
     except (TypeError, ValueError):
         return False
     if len(parameters) != 3 or parameters[0].name != "self":

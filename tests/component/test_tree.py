@@ -5,7 +5,7 @@ from __future__ import annotations
 import collections.abc
 import dataclasses
 import json
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pytest
@@ -1177,10 +1177,14 @@ def test_an_array_subclass_is_read_through_the_base_type() -> None:
             calls.append("dtype")
             raise AssertionError("the dtype property ran")
 
-        @property
-        def flat(self) -> Any:
-            calls.append("flat")
-            raise AssertionError("the flat property ran")
+        if TYPE_CHECKING:
+            flat: Any
+        else:
+
+            @property
+            def flat(self) -> Any:
+                calls.append("flat")
+                raise AssertionError("the flat property ran")
 
     class Holder(Component):
         def __init__(self) -> None:

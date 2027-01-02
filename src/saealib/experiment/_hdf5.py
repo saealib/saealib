@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from types import ModuleType
@@ -21,6 +22,12 @@ def _require_h5py() -> ModuleType:
     try:
         import h5py
     except ModuleNotFoundError as exc:
+        if sys.version_info >= (3, 15):
+            raise ImportError(
+                "HDF5 results require h5py, but no h5py wheel is available for "
+                "Python 3.15 yet. Use Python 3.14 or earlier and install it with "
+                "`pip install saealib[hdf5]`."
+            ) from exc
         raise ImportError(
             "HDF5 results require h5py. Install it with `pip install saealib[hdf5]`."
         ) from exc

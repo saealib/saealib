@@ -60,6 +60,7 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
+from saealib._annotations import signature
 from saealib._component_names import _class_path, _component_name, _object_path
 from saealib._migration import _old_registered_guidance, _old_registered_replacement
 from saealib.component._direction import _Directed
@@ -860,7 +861,7 @@ def _constructor_spec(
 
     parameters = [
         parameter
-        for name, parameter in inspect.signature(cls.__init__).parameters.items()
+        for name, parameter in signature(cls.__init__).parameters.items()
         if name != "self"
     ]
     recorded = None
@@ -1378,10 +1379,8 @@ def _inject_params(spec: Any, **overrides: Any) -> Any:
         return {**spec, "params": new_params}
 
     target = get(spec["type"])
-    signature = inspect.signature(
-        target.__init__ if inspect.isclass(target) else target
-    )
-    accepted = signature.parameters
+    target_signature = signature(target.__init__ if inspect.isclass(target) else target)
+    accepted = target_signature.parameters
     new_params = {k: _inject_params(v, **overrides) for k, v in params.items()}
     for name, value in overrides.items():
         if name in accepted and name not in new_params:

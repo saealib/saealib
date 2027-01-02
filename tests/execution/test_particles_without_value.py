@@ -17,6 +17,7 @@ from _support.collection_helpers import (
     constraint_source_codes,
 )
 from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
+from _support.warnings import assert_runtime_warnings
 
 from saealib import (
     InequalityConstraint,
@@ -362,11 +363,22 @@ def test_an_algorithm_that_needs_every_value_warns_once_and_keeps_its_population
 ) -> None:
     strategy = _scored(PreSelection, N, 3, algorithm=_OwnTell())
     with (
-        pytest.warns(RuntimeWarning, match="_OwnTell needs a value") as caught,
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(_optimizer(strategy), seed=1) as runtime,
     ):
         states = list(runtime.iterate())
-    assert len([w for w in caught if "needs a value" in str(w.message)]) == 1
+    assert_runtime_warnings(
+        caught,
+        "strategy.surrogate_manager: constraints_not_learned: "
+        "surrogate.manager.Global does not learn the problem's constraints; "
+        "an explicit manager is used as configured. The default manager learns "
+        "the objective and all constraints.",
+        "_OwnTell needs a value for every candidate, and 5 of 8 candidates got "
+        "none, so the population stays as it was; later generations of this run "
+        "are not reported. Evaluate every candidate and retry failed "
+        "evaluations, or use feedback=feedback.ComparatorWorstFallback() with a "
+        "surrogate strategy.",
+    )
     for state in states:
         np.testing.assert_array_equal(state.population.x, states[0].population.x)
 

@@ -26,6 +26,9 @@ page_type: concept
 |---|---|
 | `sl.algorithm.GA` | 交叉と変異による遺伝的アルゴリズム |
 | `sl.algorithm.PSO` | 速度と{term}`位置 <position>`の更新による粒子群最適化 |
+| `sl.algorithm.DE` | ドナー方針、1子交叉、置き換え、溢れ時の生存選択による差分進化 |
+| `sl.algorithm.EnsembleDE` | 割り当て方針を通じて複数の`sl.algorithm.de.Variant`レシピを混ぜる差分進化 |
+| `sl.algorithm.GDE3` | 支配置き換えを使う多目的差分進化 |
 | `sl.algorithm.GenomeGA` | `SearchSpace`の{term}`Genome <genome>`を直接扱う遺伝的アルゴリズム |
 | `sl.algorithm.Pymoo` | pymooアルゴリズムのアダプター |
 | `saealib.algorithm.DeapGenerateUpdate` | DEAPのgenerate/update戦略のアダプター |
@@ -104,6 +107,16 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`{term}`テーブル <history table>`には入ることがあります。多くの戦略の既定である`sl.feedback.TrueOnly`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback=sl.feedback.Mixed()`を渡します。`gen_ctrl > 0`の`sl.strategy.GenerationBased`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
 
 別のアルゴリズムが`sl.algorithm.PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
+
+### DE：差分進化
+
+`sl.algorithm.DE`はドナー方針（`base`）、1子のDE交叉、任意の`control`、置き換え方針、任意の`mutant_repair`、溢れたときだけ使う生存選択を組み立てます。DEには親選択や突然変異の段がありません。`base`が集団、順位、置き換え親アーカイブからドナーを作り、`crossover`がターゲットとドナーを組み合わせ、`replacement`が溢れ時の切り詰め前に残る行を決めます。
+
+`sl.algorithm.DE`は`n_parents=2`、`n_children=1`の交叉、たとえば`sl.crossover.Binomial`、`Exponential`、`NoCrossover`を要求します。これらの交叉は共有の`sl.crossover.Crossover`ロールを持つため、`Binomial`は1ペア1子の`sl.algorithm.GA`でも動きます。`sl.mutation`、`sl.parent_selection`、`DuplicateElimination`はGAの部品で、DEは受け付けません。DE専用の`Base`、`Control`、`Replacement`、`MutantRepair`、`Allocation`、`Variant`は`GA`が拒否します。`sl.survivor_selection.Truncation`は両方で使えます。GAは親子を合わせたプールに`first_child=n_parents`を渡し、DEは置き換え後の行数が目標を超えたときだけ`first_child=None`で呼びます。
+
+`sl.algorithm.EnsembleDE`は`base`、`crossover`、`control`を直接受け取る代わりに、`sl.algorithm.de.Variant`の`variants`と`allocation`部品を受け取ります。`sl.algorithm.GDE3`は`DominanceReplacement`とランダム基底・二項交叉の既定値を持つ薄い`DE`の派生クラスです。系統ごとのレシピ、正確な修復順序、サイズの挙動は[差分進化（DE）](../../algorithms/differential_evolution.md)と[GDE3](../../algorithms/gde3.md)を参照してください。
+
+DEの修復は、共通のask出口の段の前に局所的な段が1つ増えます。任意の`mutant_repair`が交叉前に各ドナーへ作用します。ask出口の`Optimizer(repair=...)`部品と最終的な切り詰め・丸めは、GAやほかのアルゴリズムと同じく、最外の`ask()`出口で1回実行されます。`population_size`はDE、EnsembleDE、GDE3の正の整数の実行中パラメータです。増加はコミットポイントで拒否され、縮小は要求する子の数と`tell()`で残す行を変えます。
 
 ### 外部ライブラリアダプタ
 
@@ -192,6 +205,8 @@ print(result.fe, result.x.shape)
 ## 関連コンポーネント
 
 - [sl.crossover.Crossover](crossover.md) / [sl.mutation.Mutation](mutation.md) / [sl.parent_selection.ParentSelection](parent_selection.md) / [sl.survivor_selection.SurvivorSelection](survivor_selection.md)：`sl.algorithm.GA`が組み合わせる4つの演算子
+- [差分進化（DE）](../../algorithms/differential_evolution.md) / [GDE3](../../algorithms/gde3.md)：DE系統のレシピ、部品、修復順序、集団サイズ
+- [APIリファレンス：アルゴリズム](../../api/algorithms.md)：公開DEクラスと生成API項目
 - [Problem](../problem_and_ranking/problem.md)：`variables`による混合変数の定義
 - [制約と違反の集約](../problem_and_ranking/constraints.md)：`sl.repair.Repair`部品と`cv`を導出する`violation_aggregator`
 - [sl.strategy.OptimizationStrategy](../execution_and_evaluation/strategies.md)：`ask()`/`tell()`の間で真の評価を行うかを決めます
@@ -201,6 +216,9 @@ print(result.fe, result.x.shape)
 
 - {py:class}`sl.algorithm.Algorithm`
 - {py:class}`sl.algorithm.GA`
+- {py:class}`sl.algorithm.DE`
+- {py:class}`sl.algorithm.EnsembleDE`
+- {py:class}`sl.algorithm.GDE3`
 - {py:class}`sl.algorithm.PSO`
 - {py:class}`sl.algorithm.GenomeGA`
 - {py:class}`saealib.algorithm.Pymoo`

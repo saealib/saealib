@@ -70,6 +70,21 @@ many-objective optimizationを主対象とし、3目的でもreference-direction
 被支配超体積を選択基準に直接組み込んだ、定常状態の多目的進化アルゴリズム。
 :::
 
+
+:::{grid-item-card} 差分進化（DE）
+:link: differential_evolution
+:link-type: doc
+
+重み付き差分から作るドナーによる集団探索。jDE、JADE、SHADE、L-SHADE、CoDE・SaDE型の混成を含みます。
+:::
+
+:::{grid-item-card} GDE3
+:link: gde3
+:link-type: doc
+
+パレート支配の置き換えと溢れ時の生存選択を使う多目的差分進化。
+:::
+
 ::::
 
 ```{toctree}
@@ -83,4 +98,6 @@ nsga2
 spea2
 nsga3
 sms_emoa
+differential_evolution
+gde3
 ```

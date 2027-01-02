@@ -70,6 +70,20 @@ Primarily targets many-objective optimization, while exposing reference-directio
 Steady-state multi-objective evolutionary algorithm that incorporates dominated hypervolume directly into the selection criterion.
 :::
 
+:::{grid-item-card} Differential Evolution (DE)
+:link: differential_evolution
+:link-type: doc
+
+Population-based search using donors from weighted differences, with jDE, JADE, SHADE, L-SHADE, and CoDE/SaDE-style ensembles.
+:::
+
+:::{grid-item-card} GDE3
+:link: gde3
+:link-type: doc
+
+Multi-objective differential evolution with Pareto dominance replacement and overflow survivor selection.
+:::
+
 ::::
 
 ```{toctree}
@@ -83,4 +97,6 @@ nsga2
 spea2
 nsga3
 sms_emoa
+differential_evolution
+gde3
 ```

@@ -14,6 +14,8 @@ page_type: concept
 
 $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu,\lambda)$方式（子だけのプールから選ぶ）かは、`pool`に何を含めるかという`sl.algorithm.Algorithm`側の構築方法で決まります。 `sl.survivor_selection.SurvivorSelection`のインターフェース自体はどちらの方式かを区別しません。
 
+`sl.algorithm.GA`は毎回の親子結合プールで生存選択を呼び、`first_child`に親の行数を渡します。`sl.algorithm.DE`、`sl.algorithm.EnsembleDE`、`sl.algorithm.GDE3`はまず置き換え方針を適用し、置き換え後のプールが目標サイズより多いときだけ生存選択を呼びます。プールが親の後ろに追加の子を並べた形であり、親子の固定レイアウトとは限らないため`first_child=None`を渡します。GAとDEで共有する独自の選択は、`first_child`が`None`でないことや、`first_child=None`のときの特定の行順序に依存しないようにします。
+
 ## 組み込みのSurvivorSelection
 
 | クラス | パラメータ | 特徴 |
@@ -58,7 +60,8 @@ class ElitistSurvivorSelection(sl.survivor_selection.SurvivorSelection):
 
 ## 関連コンポーネント
 
-- [sl.algorithm.Algorithm](algorithm.md)：`sl.algorithm.GA.tell()`が`pool`をどう構築し`sl.survivor_selection.SurvivorSelection`をどう呼ぶか
+- [sl.algorithm.Algorithm](algorithm.md)：`sl.algorithm.GA.tell()`と`sl.algorithm.DE.tell()`が`pool`をどう構築し`sl.survivor_selection.SurvivorSelection`をどう呼ぶか
+- [差分進化（DE）](../../algorithms/differential_evolution.md)：DE、EnsembleDE、GDE3での溢れ時だけの生存選択とターゲットサイズ
 - [sl.comparator.Comparator](../problem_and_ranking/comparators.md)：`rank_population`/`compare_population`による個体のランク付け
 
 ## 参照

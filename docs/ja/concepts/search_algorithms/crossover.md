@@ -26,8 +26,13 @@ page_type: concept
 | `sl.crossover.TwoPoint` | `prob` | 2点交叉 |
 | `sl.crossover.IntegerSBX` | `prob, eta, *, prob_var=0.5` | `sl.crossover.SBX`{cite}`deb1995sbx`と同じ計算をしたのち整数に丸める。整数変数向け |
 | `sl.crossover.Categorical` | `prob` | 各次元を50/50でどちらかの親の値をそのままコピーする。カテゴリ変数向け |
+| `sl.crossover.Binomial` | `rate=None` | 差分進化の二項交叉：親2から子1を作る。親0がターゲット、親1がドナー。ランダムな1座標は必ずドナーからコピーし、ほかの座標は一様乱数が`rate`以下のときドナーからコピーする。既定率`0.9` |
+| `sl.crossover.Exponential` | `rate=None` | 差分進化の指数交叉：親2から子1を作る。ランダムな開始座標は必ずドナーからコピーし、巡回するドナー区間は一様乱数が`rate`より厳密に小さい間だけ延びる。既定率`0.9` |
+| `sl.crossover.NoCrossover` | なし | ドナー（親1）を乱数を消費せずそのまま返す。子ごとの交叉率を受け取って無視する |
 
 `prob`は`[0, 1]`のスカラー確率で、`Fraction`を含む任意の実数スカラーを受け付けます。`prob_var`と`swap_rate`はスカラー、0次元配列、または各要素が`[0, 1]`の変数ごとの1次元配列を受け付け、無効な値は`ValidationError`になります。基底の`sl.crossover.Crossover`を直接継承したサブクラスは独自の`prob`の扱いを保てますが、同梱の交叉演算子を継承したサブクラスは構築時と`SetParameter`の検査を引き継ぎます。
+
+`sl.crossover.Binomial`、`Exponential`、`NoCrossover`は共有の1子DE交叉（`n_parents=2`、`n_children=1`）です。通常の`Crossover`ロールを持つため、`sl.crossover.Binomial`は1ペア1子に設定した`sl.algorithm.GA`でも使え、`Exponential`と`NoCrossover`も同じロールと形を持ちます。`DE`と`EnsembleDE`はこの親2・子1の形を要求します。DEのパラメータ制御と組み合わせると、`Binomial`と`Exponential`は子ごとの交叉率を受け付け、`NoCrossover`は受け取って無視します。固定の交叉率`rate`と制御部品を同時に指定した構成は`DE`、`EnsembleDE`、`Variant`、`GDE3`が拒否します。
 
 組み込みの交叉は範囲外の親の値に自分で備えます。`sl.crossover.SBX`と`sl.crossover.IntegerSBX`は入力を有限の境界へ切り詰め、子をその境界内に収め、分数の`eta`でも有限の値を返します。ほかの組み込みは親の値をコピーまたは混合し、NaNを作りません。`sl.crossover.BLXAlpha`は境界外の子を作ることがありますが、その場合はask出口の最適化の修復と最終的な切り詰めが処理します。pymooとDEAPの交叉アダプタは、ラップした演算子を呼ぶ前に範囲外の親の入力を切り詰め、演算子が返した子は切り詰めずに返します。境界外の子はask出口の最適化の修復と最終的な切り詰めが処理します。
 連続変数だけの問題であれば、この中から1つを選んで`sl.algorithm.GA(crossover=..., ...)`に渡せばよいです。 `sl.crossover.BLXAlpha`/`sl.crossover.Uniform`は無制約な問題で素直に使え、境界を活かした交叉が必要なら`sl.crossover.SBX`を選ぶ、という判断が基本になります。
@@ -41,7 +46,7 @@ page_type: concept
 変数の型と`sl.crossover.Crossover`の対応づけは[Problem](../problem_and_ranking/problem.md)の`variables`引数で決まります。
 
 ```{note}
-`sl.crossover.BLXAlpha`のみ`@register()`済みで、registry名は`crossover.BLXAlpha`です。他の6クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。
+`sl.crossover.BLXAlpha`、`sl.crossover.Order`、`sl.crossover.Binomial`、`sl.crossover.Exponential`、`sl.crossover.NoCrossover`が現在`@register()`済みで、registry名は`crossover.<Name>`です。`SBX`、`Uniform`、`OnePoint`、`TwoPoint`、`IntegerSBX`、`Categorical`は現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。
 ```
 
 ### 外部ライブラリアダプタ
@@ -127,7 +132,8 @@ print(children.array.tolist())
 
 ## 関連コンポーネント
 
-- [sl.algorithm.Algorithm](algorithm.md)：`sl.algorithm.GA`が`sl.crossover.Crossover`をどう組み合わせるか
+- [sl.algorithm.Algorithm](algorithm.md)：`sl.algorithm.GA`と`sl.algorithm.DE`が`sl.crossover.Crossover`をどう組み合わせるか
+- [差分進化（DE）](../../algorithms/differential_evolution.md)：DE系統での`sl.crossover.Binomial`、`Exponential`、`NoCrossover`
 - [sl.mutation.Mutation](mutation.md)：交叉の次に呼ばれる、対になる演算子
 - [sl.parent_selection.ParentSelection](parent_selection.md)：`sl.crossover.Crossover`に渡す親個体を選ぶ演算子
 - [Problem](../problem_and_ranking/problem.md)：整数変数とカテゴリ変数の定義と、混合変数向けCrossoverの対応関係
@@ -143,4 +149,7 @@ print(children.array.tolist())
 - {py:class}`saealib.crossover.TwoPoint`
 - {py:class}`saealib.crossover.IntegerSBX`
 - {py:class}`saealib.crossover.Categorical`
+- {py:class}`sl.crossover.Binomial`
+- {py:class}`sl.crossover.Exponential`
+- {py:class}`sl.crossover.NoCrossover`
 - {py:class}`saealib.crossover.Pymoo`

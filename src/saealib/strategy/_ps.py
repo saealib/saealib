@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from saealib._argument_checks import _positive_int
+from saealib._component_names import _component_name
 from saealib.component.parameters import updates
+from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.evaluation_planner import _StrategyTopKPlanner
 from saealib.feedback import TrueOnly
 from saealib.registry import register
@@ -80,6 +82,41 @@ class PreSelection(_ScoredStrategyComponent):
         )
         if provenance:
             self._default_component_provenance = tuple(provenance)
+
+    def check_problem(self, problem, population_size):
+        """Refuse more candidates than a population-limited algorithm can ask."""
+        diagnostics = list(super().check_problem(problem, population_size))
+        limit = population_size
+        configured = getattr(self.algorithm, "population_size", None)
+        if (
+            isinstance(configured, int)
+            and not isinstance(configured, bool)
+            and configured > 0
+        ):
+            limit = configured if limit is None else min(int(limit), configured)
+        if (
+            limit is not None
+            and bool(getattr(self.algorithm, "_offspring_limited_by_population", False))
+            and self.n_candidates > int(limit)
+        ):
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=(
+                        f"{_component_name(self)} asks for {self.n_candidates} "
+                        f"candidates, but {_component_name(self.algorithm)} can "
+                        f"ask for at most {int(limit)} child rows for a "
+                        f"population of {int(limit)} rows"
+                    ),
+                    path=ContractPath(components=("strategy",)),
+                    resolutions=(
+                        "Set n_candidates to at most the population size, or use a "
+                        "different algorithm.",
+                    ),
+                )
+            )
+        return tuple(diagnostics)
 
     @updates("n_candidates", "n_select")
     def _change_counts(self, n_candidates: int, n_select: int) -> None:

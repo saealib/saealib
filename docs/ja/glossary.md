@@ -79,16 +79,34 @@ prediction channel
     {term}`predicted quantity`に改名されました。
 
 donor
-    差分進化で交叉の前にある試料ベクトルです。基底ベクトルと重み付きの差分対から作り、`sl.algorithm.DE`が各ターゲットと `sl.crossover.Binomial` または `sl.crossover.Exponential` で組み合わせます。
+    差分進化で交叉の前に作るベクトルです。基底ベクトルと重み付きの差分対から作り、`sl.algorithm.DE`が各ターゲットと`sl.crossover.Binomial`、`sl.crossover.Exponential`、または`sl.crossover.NoCrossover`で組み合わせます。
+
+base policy
+    差分進化のドナー選択部品です。`donor()`メソッドが集団、順位、置き換えアーカイブからターゲット行ごとに1つのドナー・ベクトルを作ります。`sl.algorithm.de.Base`がロールの基底で、`sl.algorithm.de.RandomBase`や`sl.algorithm.de.CurrentToPBestBase`などの方針があります。
+
+control
+    差分進化の子ごとのパラメータ部品です。`sample()`が`F`と`CR`を供給し、`learn()`が評価済みの子から制御部品を更新します。`sl.algorithm.de.Control`がロールの基底で、`sl.algorithm.de.JDEControl`、`sl.algorithm.de.JADEControl`、`sl.algorithm.de.SHADEControl`、`sl.algorithm.de.CoDEControl`、`sl.algorithm.de.SaDEControl`があります。
+
+replacement policy
+    評価済みの子をターゲットと比較し、生存選択へ入る集団を返す差分進化の部品です。`sl.algorithm.de.Replacement`がロールの基底で、`sl.algorithm.de.OneToOneReplacement`は子がターゲットと同等以上なら置き換え、`sl.algorithm.de.DominanceReplacement`は子が支配するか比較不能なときだけ残します。
+
+mutant repair
+    差分進化で交叉前にドナーへ掛ける任意の局所修復です。`sl.algorithm.de.MutantRepair`がロールの基底で、`sl.algorithm.de.MidpointToParentMutantRepair`は違反した座標を境界と切り詰めたターゲット親の中点へ移し、`sl.repair.Repair`部品も`mutant_repair`として使えます。
+
+target vector
+    差分進化がドナーと試料の子を作る元になる集団の行です。ターゲットは置き換え方針によって子に置き換えられ、`ask()`の間は変更されません。
+
+trial vector
+    差分進化の交叉がターゲット・ベクトルとドナーから作り、評価前にある候補です。`tell()`へ渡す子の行になり、受け入れられた試料ベクトルはターゲットを置き換え、拒否された試料ベクトルは捨てられます。
 
 replaced archive
-    差分進化でより良い試料の子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`の `replaced_archive` が定める割合まで保持し、基底の方針から参照できます。
+    差分進化で、比較器の下でターゲットより厳密に良いと判定された受け入れ子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`と`sl.algorithm.EnsembleDE`の`replaced_archive`から`floor(replaced_archive * target_size)`行まで保持します。読み取り専用のコピーを基底の方針へ渡し、`sl.algorithm.de.CurrentToPBestBase`は第2差分行を集団とこのアーカイブの和から抽出します。
 
 variant
-    差分進化の混成で使う1つの試料生成の組み合わせです。基底の方針、差分の数、交叉、固定または適応の倍率と交叉率を持ちます。`sl.algorithm.EnsembleDE`の `variants` に `sl.algorithm.de.Variant` を渡します。
+    差分進化の混成で使う1つの試料生成の組み合わせです。基底の方針、差分の数、交叉、固定または適応の倍率と交叉率を持ちます。`sl.algorithm.de.Variant`を`sl.algorithm.EnsembleDE`の`variants`に渡し、各変種は自分の制御とパラメータを保ちます。
 
 allocation
-    差分進化の混成で、1世代の子に親の行と変種を割り当て、受け入れ結果から学習する部品です。`sl.algorithm.de.CoDEAllocation`はすべての親に全変種を試し、`sl.algorithm.de.SaDEAllocation`は最近の変種ごとの成功率に従って確率比例系統抽出で選びます。
+    差分進化の混成で、1世代の子に親の行と変種を割り当て、受け入れ結果から学習する部品です。`sl.algorithm.de.CoDEAllocation`は変種優先の順序ですべての親に全変種を試し、`sl.algorithm.de.SaDEAllocation`は最近の成功率から確率比例系統抽出で各親に1つの変種を選びます。
 
 history channel
     {term}`history table`に改名されました。

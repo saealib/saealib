@@ -79,16 +79,34 @@ prediction channel
     Renamed to {term}`predicted quantity`.
 
 donor
-    The trial vector before crossover in differential evolution, built from a base vector and weighted difference pairs. `sl.algorithm.DE` combines each target with its donor through `sl.crossover.Binomial` or `sl.crossover.Exponential`.
+    The vector built before crossover in differential evolution from a base vector and weighted difference pairs. `sl.algorithm.DE` combines each target with its donor through `sl.crossover.Binomial`, `sl.crossover.Exponential`, or `sl.crossover.NoCrossover`.
+
+base policy
+    The donor-selection part of differential evolution: its `donor()` method builds one donor vector per target row from the population, ranking, and replaced archive. `sl.algorithm.de.Base` is the role base, with policies such as `sl.algorithm.de.RandomBase` and `sl.algorithm.de.CurrentToPBestBase`.
+
+control
+    The per-child parameter part of differential evolution: `sample()` supplies `F` and `CR`, and `learn()` updates the control from evaluated children. `sl.algorithm.de.Control` is the role base, with `sl.algorithm.de.JDEControl`, `sl.algorithm.de.JADEControl`, `sl.algorithm.de.SHADEControl`, `sl.algorithm.de.CoDEControl`, and `sl.algorithm.de.SaDEControl`.
+
+replacement policy
+    The part of differential evolution that compares evaluated children with their targets and returns the population entering survivor selection. `sl.algorithm.de.Replacement` is the role base; `sl.algorithm.de.OneToOneReplacement` replaces a target when its child is no worse, and `sl.algorithm.de.DominanceReplacement` keeps a child only when it dominates or is incomparable.
+
+mutant repair
+    The optional local repair of a differential-evolution donor before crossover. `sl.algorithm.de.MutantRepair` is the role base, `sl.algorithm.de.MidpointToParentMutantRepair` moves violated coordinates to the midpoint between the bound and the clipped target parent, and `sl.repair.Repair` parts can also fill `mutant_repair`.
+
+target vector
+    The population row for which differential evolution builds a donor and a trial child. A target is replaced by its child through the replacement policy; the target is not changed during `ask()`.
+
+trial vector
+    The candidate produced by differential evolution crossover from a target vector and its donor, before evaluation. It becomes the child row passed to `tell()`; an accepted trial vector can replace its target, while a rejected one is discarded.
 
 replaced archive
-    The design vectors of parents replaced by strictly better trial children in differential evolution, kept up to the fraction set by `replaced_archive` on `sl.algorithm.DE` and available to its base policy.
+    The design vectors of parents replaced by accepted trial children that are strictly better than the target under the comparator in differential evolution, kept up to `floor(replaced_archive * target_size)` rows on `sl.algorithm.DE` and `sl.algorithm.EnsembleDE`. A read-only copy is passed to the base policy, and `sl.algorithm.de.CurrentToPBestBase` samples its second difference row from the population and this archive together.
 
 variant
-    One trial-generation recipe in a differential-evolution ensemble: its base donor policy, number of difference pairs, crossover, and fixed or adaptive scale and crossover rate. `sl.algorithm.de.Variant` is passed in the `variants` list of `sl.algorithm.EnsembleDE`.
+    One trial-generation recipe in a differential-evolution ensemble: its base policy, difference count, crossover, and fixed or adaptive scale and crossover rate. `sl.algorithm.de.Variant` is passed in the `variants` list of `sl.algorithm.EnsembleDE`, and each variant keeps its own control and parameters.
 
 allocation
-    The part of a differential-evolution ensemble that assigns parent rows and variants to the children of one generation and learns from their acceptance. `sl.algorithm.de.CoDEAllocation` tries every variant for every parent, and `sl.algorithm.de.SaDEAllocation` follows recent variant success rates with stochastic universal selection.
+    The part of a differential-evolution ensemble that assigns parent rows and variants to the children of one generation and learns from their acceptance. `sl.algorithm.de.CoDEAllocation` tries every variant for every parent in variant-major order, and `sl.algorithm.de.SaDEAllocation` chooses one variant per parent with stochastic universal selection from recent success rates.
 
 history channel
     Renamed to {term}`history table`.

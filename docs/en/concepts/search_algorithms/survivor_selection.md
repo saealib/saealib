@@ -18,6 +18,8 @@ As with [sl.parent_selection.ParentSelection](parent_selection.md), `comparator`
 Whether it's a $(\mu+\lambda)$ scheme (selecting from a pool of parents and offspring combined) or a $(\mu,\lambda)$ scheme (selecting from a pool of offspring only) is determined by how `sl.algorithm.Algorithm` builds `pool` — that is, what it includes.
 `sl.survivor_selection.SurvivorSelection`'s interface itself doesn't distinguish between the two schemes.
 
+`sl.algorithm.GA` calls survivor selection on every combined parent/offspring pool and passes `first_child` equal to the number of parent rows. `sl.algorithm.DE`, `sl.algorithm.EnsembleDE`, and `sl.algorithm.GDE3` first apply their replacement policy and call survivor selection only when the replacement pool has more rows than the target size; they pass `first_child=None` because the pool can be parents with extra children appended, not a fixed parents-then-children layout. A custom selection shared between GA and DE should not rely on `first_child` being non-`None` or on a particular row ordering when `first_child=None`.
+
 ## Built-in SurvivorSelections
 
 | Class | Parameters | Characteristics |
@@ -66,7 +68,8 @@ Schemes that don't assume a ranking at all, such as tournament-style survivor se
 
 ## Related components
 
-- [sl.algorithm.Algorithm](algorithm.md): How `sl.algorithm.GA.tell()` builds `pool` and calls `sl.survivor_selection.SurvivorSelection`
+- [sl.algorithm.Algorithm](algorithm.md): How `sl.algorithm.GA.tell()` and `sl.algorithm.DE.tell()` build `pool` and call `sl.survivor_selection.SurvivorSelection`
+- [Differential Evolution](../../algorithms/differential_evolution.md): Overflow-only survivor selection and target sizing in DE, EnsembleDE, and GDE3
 - [sl.comparator.Comparator](../problem_and_ranking/comparators.md): Ranking individuals via `rank_population`/`compare_population`
 
 ## References

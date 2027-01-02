@@ -35,8 +35,13 @@ Groups that fail the gate simply duplicate the parents as children, so both meth
 | `sl.crossover.TwoPoint` | `prob` | Two-point crossover |
 | `sl.crossover.IntegerSBX` | `prob, eta, *, prob_var=0.5` | Performs the same computation as `sl.crossover.SBX` {cite}`deb1995sbx` and then rounds to an integer. For integer variables |
 | `sl.crossover.Categorical` | `prob` | Copies each dimension's value directly from one parent or the other, 50/50. For categorical variables |
+| `sl.crossover.Binomial` | `rate=None` | Differential-evolution binomial crossover: two parents produce one child; parent 0 is the target and parent 1 is the donor. A random coordinate is always copied from the donor, and other coordinates copy the donor when a uniform draw is less than or equal to `rate`. Default rate `0.9` |
+| `sl.crossover.Exponential` | `rate=None` | Differential-evolution exponential crossover: two parents produce one child. The random start coordinate and a cyclic block copied from the donor are always copied; the block extends while a uniform draw is strictly less than `rate`. Default rate `0.9` |
+| `sl.crossover.NoCrossover` | none | Passes the donor (parent 1) through unchanged without consuming random material; accepts and ignores a per-child rate |
 
 `prob` is a scalar probability in `[0, 1]`; any real scalar, including `Fraction`, is accepted. `prob_var` and `swap_rate` accept a scalar, a 0-d array, or a per-variable 1-D array with every element in `[0, 1]`; invalid values raise `ValidationError`. Direct subclasses of the base `sl.crossover.Crossover` keep their own `prob` semantics; subclasses that inherit a bundled crossover keep its constructor and `SetParameter` checks.
+
+`sl.crossover.Binomial`, `Exponential`, and `NoCrossover` are the shared one-child DE crossovers (`n_parents=2`, `n_children=1`). Because they carry the ordinary `Crossover` role, `sl.crossover.Binomial` can also be used in `sl.algorithm.GA` configured for one child per pair, and `Exponential` and `NoCrossover` have the same role and shape. `DE` and `EnsembleDE` require this two-parent, one-child shape; with a DE parameter control, `Binomial` and `Exponential` accept per-child rates, while `NoCrossover` accepts and ignores them. A fixed crossover `rate` set together with a control is refused by `DE`, `EnsembleDE`, `Variant`, and `GDE3`.
 
 Built-in crossovers protect themselves from out-of-bounds parent values. `sl.crossover.SBX` and `sl.crossover.IntegerSBX` clip their inputs to finite bounds, keep their children inside those bounds, and stay finite for fractional `eta`. The other built-ins copy or blend parent values without producing NaN; `sl.crossover.BLXAlpha` can still produce children outside the bounds, which the optimizer repair and final clipping handle at the ask exit. The pymoo and DEAP crossover adapters clip out-of-bounds parent inputs before calling the wrapped operator and return its children without clipping them, leaving children outside the bounds for the optimizer repair and final clipping at the ask exit.
 For problems with only continuous variables, pick one of these and pass it to `sl.algorithm.GA(crossover=..., ...)`.
@@ -55,7 +60,7 @@ A mismatch for an active variable type raises `ConfigurationError`; operators fo
 The correspondence between variable types and `sl.crossover.Crossover` is determined by [Problem](../problem_and_ranking/problem.md)'s `variables` argument.
 
 ```{note}
-Only `sl.crossover.BLXAlpha` is currently `@register()`ed, under the registry name `crossover.BLXAlpha`; the other 6 classes are not yet registered with the Registry.
+`sl.crossover.BLXAlpha`, `sl.crossover.Order`, `sl.crossover.Binomial`, `sl.crossover.Exponential`, and `sl.crossover.NoCrossover` are currently `@register()`ed under the registry names `crossover.<Name>`. `SBX`, `Uniform`, `OnePoint`, `TwoPoint`, `IntegerSBX`, and `Categorical` are not yet registered with the Registry.
 Keep this difference in mind if you resolve classes from strings via the Registry.
 ```
 
@@ -153,7 +158,8 @@ print(children.array.tolist())
 
 ## Related components
 
-- [sl.algorithm.Algorithm](algorithm.md): How `sl.algorithm.GA` combines `sl.crossover.Crossover`
+- [sl.algorithm.Algorithm](algorithm.md): How `sl.algorithm.GA` and `sl.algorithm.DE` combine `sl.crossover.Crossover`
+- [Differential Evolution](../../algorithms/differential_evolution.md): `sl.crossover.Binomial`, `Exponential`, and `NoCrossover` in the DE family
 - [sl.mutation.Mutation](mutation.md): The paired operator called next, after crossover
 - [sl.parent_selection.ParentSelection](parent_selection.md): The operator that selects the parents passed to `sl.crossover.Crossover`
 - [Problem](../problem_and_ranking/problem.md): Defining integer and categorical variables, and their correspondence with mixed-variable Crossovers
@@ -169,4 +175,7 @@ print(children.array.tolist())
 - {py:class}`saealib.crossover.TwoPoint`
 - {py:class}`saealib.crossover.IntegerSBX`
 - {py:class}`saealib.crossover.Categorical`
+- {py:class}`sl.crossover.Binomial`
+- {py:class}`sl.crossover.Exponential`
+- {py:class}`sl.crossover.NoCrossover`
 - {py:class}`saealib.crossover.Pymoo`

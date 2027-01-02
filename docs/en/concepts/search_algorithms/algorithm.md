@@ -26,6 +26,9 @@ The decision about which candidates receive expensive true evaluations belongs o
 |---|---|
 | `sl.algorithm.GA` | Genetic algorithm via crossover and mutation |
 | `sl.algorithm.PSO` | Particle swarm optimization via velocity and position updates |
+| `sl.algorithm.DE` | Differential evolution via donor policies, one-child crossover, replacement, and overflow survivor selection |
+| `sl.algorithm.EnsembleDE` | Differential evolution mixing several `sl.algorithm.de.Variant` recipes through an allocation policy |
+| `sl.algorithm.GDE3` | Multi-objective differential evolution with dominance replacement |
 | `sl.algorithm.GenomeGA` | Genetic algorithm that handles the `SearchSpace` {term}`Genome <genome>` directly |
 | `sl.algorithm.Pymoo` | Adapter around a pymoo algorithm |
 | `saealib.algorithm.DeapGenerateUpdate` | Adapter around a DEAP generate/update strategy |
@@ -114,6 +117,16 @@ A particle that was not evaluated, because the planner left it out or its evalua
 When another algorithm replaces `sl.algorithm.PSO`, when rows migrate between islands, or when `branch()` or `solve()` starts from the rows, a particle without a value is handed over at the position and with the value of its pbest. A swarm that continues the same particles keeps them as they are.
 Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dominated solution set; the built-in `sl.algorithm.PSO` targets single-objective continuous problems.
 
+### DE: differential evolution
+
+`sl.algorithm.DE` assembles a donor policy (`base`), a one-child DE crossover, an optional `control`, a replacement policy, an optional `mutant_repair`, and a survivor selection applied only on overflow. DE has no parent selection or mutation step: `base` builds a donor from the population, ranking, and replaced archive; `crossover` combines the target and donor; `replacement` decides which rows survive before overflow trimming.
+
+`sl.algorithm.DE` requires a crossover with `n_parents=2` and `n_children=1`, such as `sl.crossover.Binomial`, `Exponential`, or `NoCrossover`. Those crossovers keep the shared `sl.crossover.Crossover` role, so `Binomial` can also run in a one-child-per-pair `sl.algorithm.GA`; `sl.mutation`, `sl.parent_selection`, and `DuplicateElimination` are GA parts and are not accepted by DE. DE-only `Base`, `Control`, `Replacement`, `MutantRepair`, `Allocation`, and `Variant` components are refused by `GA`. `sl.survivor_selection.Truncation` works in both: GA passes a combined parent/offspring pool with `first_child=n_parents`, while DE calls it only when replacement leaves more rows than the target and passes `first_child=None`.
+
+`sl.algorithm.EnsembleDE` takes `variants` of `sl.algorithm.de.Variant` and an `allocation` part instead of `base`, `crossover`, and `control` at the top level. `sl.algorithm.GDE3` is a thin `DE` subclass with `DominanceReplacement` and random-base binomial defaults. See [Differential Evolution](../../algorithms/differential_evolution.md) and [GDE3](../../algorithms/gde3.md) for the family recipes, exact repair order, and sizing behavior.
+
+For DE, repair has one extra local stage before the shared ask-exit stage: an optional `mutant_repair` acts on each donor before crossover. The ask-exit `Optimizer(repair=...)` parts and final clipping/rounding still run once at the outermost `ask()` exit, as for GA and other algorithms. `population_size` is a positive-integer runtime parameter on DE, EnsembleDE, and GDE3: growth is refused at the commit point, and shrinking changes the children requested and the rows kept at `tell()`.
+
 ### External library adapters
 
 `sl.algorithm.Pymoo(pymoo_algorithm, *, allow_partial_tell=False)` wraps an already-constructed [pymoo](https://pymoo.org/) algorithm (e.g. `NSGA2()`, `DE()`) so an existing pymoo algorithm can run saealib's ask-tell loop and surrogate-assisted strategies unchanged.
@@ -201,6 +214,8 @@ The feedback a strategy builds is selected by its `feedback`; see [Feedback](../
 ## Related components
 
 - [sl.crossover.Crossover](crossover.md) / [sl.mutation.Mutation](mutation.md) / [sl.parent_selection.ParentSelection](parent_selection.md) / [sl.survivor_selection.SurvivorSelection](survivor_selection.md): The four operators `sl.algorithm.GA` combines
+- [Differential Evolution](../../algorithms/differential_evolution.md) / [GDE3](../../algorithms/gde3.md): DE family recipes, parts, repair order, and population sizing
+- [API reference: Algorithms](../../api/algorithms.md): Public DE classes and generated API entries
 - [Problem](../problem_and_ranking/problem.md): Defining mixed variables via `variables`
 - [Constraints and violation aggregation](../problem_and_ranking/constraints.md): `sl.repair.Repair` parts and the `violation_aggregator` that derives `cv`
 - [sl.strategy.OptimizationStrategy](../execution_and_evaluation/strategies.md): Decides which candidates receive true evaluation between `ask()`/`tell()`
@@ -210,6 +225,9 @@ The feedback a strategy builds is selected by its `feedback`; see [Feedback](../
 
 - {py:class}`sl.algorithm.Algorithm`
 - {py:class}`sl.algorithm.GA`
+- {py:class}`sl.algorithm.DE`
+- {py:class}`sl.algorithm.EnsembleDE`
+- {py:class}`sl.algorithm.GDE3`
 - {py:class}`sl.algorithm.PSO`
 - {py:class}`sl.algorithm.GenomeGA`
 - {py:class}`saealib.algorithm.Pymoo`

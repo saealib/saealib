@@ -9,51 +9,12 @@ import numpy as np
 from saealib.exceptions import ValidationError
 from saealib.registry import register
 from saealib.surrogate._prediction import SurrogatePrediction
+from saealib.surrogate._validation import _validated_train_x, _validated_train_y
 from saealib.surrogate.base import (
     RegressionSurrogate,
     _fit_answer,
     _regression_targets_check,
 )
-
-
-def _validated_train_x(train_x: Any) -> np.ndarray:
-    try:
-        array = np.asarray(train_x, dtype=float)
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValidationError(
-            "train_x must be convertible to a finite 2-D array"
-        ) from error
-    if array.ndim != 2:
-        raise ValidationError("train_x must be a 2-D array")
-    if array.shape[0] == 0:
-        raise ValidationError("train_x must contain at least one sample")
-    if array.shape[1] == 0:
-        raise ValidationError("train_x must have at least one feature")
-    if not np.all(np.isfinite(array)):
-        raise ValidationError("train_x must contain only finite values")
-    return array
-
-
-def _validated_train_y(train_y: Any, n_samples: int) -> np.ndarray:
-    try:
-        array = np.asarray(train_y, dtype=float)
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValidationError(
-            "train_y must be convertible to a finite 1-D or 2-D array"
-        ) from error
-    if array.ndim not in (1, 2):
-        raise ValidationError("train_y must be a 1-D or 2-D array")
-    if not np.all(np.isfinite(array)):
-        raise ValidationError("train_y must contain only finite values")
-    if array.ndim == 1:
-        array = array.reshape(-1, 1)
-    if array.shape[1] == 0:
-        raise ValidationError("train_y must have at least one objective")
-    if array.shape[0] != n_samples:
-        raise ValidationError(
-            "train_x and train_y must contain the same number of samples"
-        )
-    return array
 
 
 def _quadratic_basis(points: np.ndarray) -> np.ndarray:

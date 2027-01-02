@@ -3,29 +3,47 @@
 from __future__ import annotations
 
 import numbers
-from typing import Any
+import warnings
+from typing import Any, ClassVar
 
 import numpy as np
+from scipy.linalg import cho_factor, cho_solve, solve_triangular
+from scipy.optimize import minimize
 
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ValidationError
 from saealib.registry import register
 from saealib.surrogate._prediction import PredictedQuantity, SurrogatePrediction
+from saealib.surrogate._validation import _validated_train_x, _validated_train_y
 from saealib.surrogate.base import (
     RegressionSurrogate,
     _fit_answer,
     _regression_targets_check,
 )
+from saealib.transform import StandardScaling
 
 _LENGTH_SCALE_ERROR = (
-    "length_scale must be a positive finite real number or a non-empty "
+    "length_scale must be None, a positive finite real number, or a non-empty "
     "one-dimensional sequence of positive finite real numbers"
 )
 _NUGGET_ERROR = "nugget must be a finite real number >= 0"
 _JOINT_COVARIANCE_ERROR = "joint_covariance must be a bool"
+_JOINT_MULTI_OBJECTIVE_ERROR = (
+    "surrogate.Kriging with joint_covariance=True is supported for "
+    "single-objective regression only; set joint_covariance=False or fit one "
+    "objective per model"
+)
+_LENGTH_SCALE_BOUNDS = (1e-2, 1e2)
+_LOG_LENGTH_SCALE_BOUNDS = (
+    float(np.log(_LENGTH_SCALE_BOUNDS[0])),
+    float(np.log(_LENGTH_SCALE_BOUNDS[1])),
+)
+_MAX_KERNEL_DISTANCE = 1e3
 
 
-def _validate_length_scale(value: Any) -> float | tuple[float, ...]:
+def _validate_length_scale(value: Any) -> float | tuple[float, ...] | None:
+    if value is None:
+        return None
     if isinstance(value, (bool, np.bool_)):
         raise ValidationError(_LENGTH_SCALE_ERROR)
     if isinstance(value, numbers.Real):
@@ -72,53 +90,30 @@ def _validate_joint_covariance(value: Any) -> bool:
 def _matern52(
     left: np.ndarray, right: np.ndarray, length_scales: np.ndarray
 ) -> np.ndarray:
-    scaled_left = left[:, None, :] / length_scales
-    scaled_right = right[None, :, :] / length_scales
-    distance = np.sqrt(
-        np.maximum(0.0, np.sum((scaled_left - scaled_right) ** 2, axis=-1))
+    """Return the unit-variance Matern 5/2 ARD correlation matrix.
+
+    The scaled distance is evaluated with overflow protection so a very small
+    positive length scale behaves like the zero-correlation limit instead of
+    producing NaN.
+    """
+    difference = left[:, None, :] - right[None, :, :]
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        scaled = difference / length_scales
+    finite = np.all(np.isfinite(scaled), axis=-1)
+    safe = np.where(np.isfinite(scaled), scaled, 0.0)
+    magnitude = np.max(np.abs(safe), axis=-1)
+    nonzero = magnitude > 0.0
+    safe_magnitude = np.where(nonzero, magnitude, 1.0)
+    normalized = safe / safe_magnitude[..., None]
+    norm_squared = np.sum(normalized * normalized, axis=-1)
+    distance = np.where(nonzero, safe_magnitude * np.sqrt(norm_squared), 0.0)
+    usable = finite & (magnitude < 1e150) & (distance <= _MAX_KERNEL_DISTANCE)
+    distance = np.where(usable, distance, 0.0)
+    scaled_distance = np.sqrt(5.0) * distance
+    kernel = (1.0 + scaled_distance + (5.0 / 3.0) * distance**2) * np.exp(
+        -scaled_distance
     )
-    scaled = np.sqrt(5.0) * distance
-    return (1.0 + scaled + (5.0 / 3.0) * distance**2) * np.exp(-scaled)
-
-
-def _validated_train_x(train_x: Any) -> np.ndarray:
-    try:
-        array = np.asarray(train_x, dtype=float)
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValidationError(
-            "train_x must be convertible to a finite 2-D array"
-        ) from error
-    if array.ndim != 2:
-        raise ValidationError("train_x must be a 2-D array")
-    if array.shape[0] == 0:
-        raise ValidationError("train_x must contain at least one sample")
-    if array.shape[1] == 0:
-        raise ValidationError("train_x must have at least one feature")
-    if not np.all(np.isfinite(array)):
-        raise ValidationError("train_x must contain only finite values")
-    return array
-
-
-def _validated_train_y(train_y: Any, n_samples: int) -> np.ndarray:
-    try:
-        array = np.asarray(train_y, dtype=float)
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValidationError(
-            "train_y must be convertible to a finite 1-D or 2-D array"
-        ) from error
-    if array.ndim not in (1, 2):
-        raise ValidationError("train_y must be a 1-D or 2-D array")
-    if not np.all(np.isfinite(array)):
-        raise ValidationError("train_y must contain only finite values")
-    if array.ndim == 1:
-        array = array.reshape(-1, 1)
-    if array.shape[1] == 0:
-        raise ValidationError("train_y must have at least one objective")
-    if array.shape[0] != n_samples:
-        raise ValidationError(
-            "train_x and train_y must contain the same number of samples"
-        )
-    return array
+    return np.where(usable, kernel, 0.0)
 
 
 @register("surrogate.Kriging")
@@ -130,40 +125,68 @@ class Kriging(RegressionSurrogate):
 
     ``k(x, x') = (1 + sqrt(5) r + 5/3 r^2) exp(-sqrt(5) r)``
 
-    with ``r = sqrt(sum_j ((x_j - x'_j) / length_scale_j)^2)``. The signal
-    variance is 1, the prior mean is zero, and outputs are not normalized.
-    ``length_scale`` and ``nugget`` are fixed hyperparameters, not optimized
-    during ``fit``: a scalar is broadcast to every feature and a sequence gives
-    one automatic relevance determination length scale per feature. ``nugget``
-    is added to the training covariance diagonal.
+    with ``r = sqrt(sum_j ((x_j - x'_j) / length_scale_j)^2)``. The prior mean
+    is zero. With the default ``length_scale=None``, one length scale per
+    feature is learned by maximizing the Gaussian process log marginal
+    likelihood at every ``fit`` in log-length-scale space with deterministic
+    multi-start L-BFGS-B inside fixed bounds ``[1e-2, 1e2]`` in the scaled
+    input space. The profile signal variance of each objective is
+    ``(y^T A^{-1} y) / n`` for the normalized correlation matrix
+    ``A = R + nugget * I``, so the learned covariance is
+    ``sigma_f^2 * (R + nugget * I)``. If the optimizer fails, or every target
+    is constant, the model keeps finite positive length scales and emits one
+    ``RuntimeWarning``; set ``length_scale`` explicitly to avoid optimization.
+
+    A scalar or sequence ``length_scale`` fixes the hyperparameters instead:
+    a scalar is broadcast to every feature, a sequence gives one automatic
+    relevance determination length scale per feature, and the signal variance
+    is one (the covariance is ``R + nugget * I``). ``nugget`` is added to the
+    normalized correlation diagonal in both cases.
+
+    ``Kriging`` defaults to ``default_transform={"f": StandardScaling()}``,
+    matching ``SklearnGPR``. A manager therefore fits the objective in
+    standardized units and rescales predictions and standard deviations back
+    to the problem units. ``length_scale`` counts in the units the surrogate
+    sees: through a manager, input variables are scaled to ``[0, 1]`` by
+    their bounds, while a direct ``fit(x, y)`` call uses the raw units of
+    ``x``. A covariance for several objectives cannot be rescaled, so
+    ``joint_covariance=True`` is accepted for single-objective regression
+    only and is refused for a multi-objective problem before preparation and
+    for a multi-column fit. Single-objective ``joint_covariance=True`` returns
+    the pairwise posterior covariance in the original objective unit through
+    ``StandardScaling`` inverse rescaling.
 
     Each objective is fitted as an independent Gaussian process with the same
-    kernel. ``predict`` returns posterior means and standard deviations of shape
-    ``(n_test, n_obj)``. By default ``joint_covariance`` is ``False`` and the
-    prediction's ``covariance`` is ``None``: the standard deviation is enough
-    for the uncertainty-based acquisition functions and avoids carrying an
-    unused test-by-test covariance matrix. With ``joint_covariance=True`` the
-    posterior covariance across test points is returned with shape
-    ``(n_test, n_test)`` for one objective and ``(n_test, n_test, n_obj)`` for
-    several objectives, repeating the same covariance for each independent
-    objective. A single manager fit that covers both objectives and constraints
-    cannot return covariance, because the manager refuses a covariance that
-    spans several prediction quantities; with ``joint_covariance=True`` use a
-    separate manager for objectives and constraints, or limit the manager to
-    objective targets such as ``targets=["f"]``.
+    kernel and, for learned fits, one shared per-feature length-scale vector
+    with a per-objective profile signal variance. ``predict`` returns posterior
+    means and standard deviations of shape ``(n_test, n_obj)``. By default
+    ``joint_covariance`` is ``False`` and the prediction's ``covariance`` is
+    ``None``. ``BatchExpectedImprovement`` needs candidate correlations, so it
+    requires a single-objective ``Kriging(joint_covariance=True)``; its
+    candidate-joint scores otherwise treat candidates as independent. With
+    ``joint_covariance=True`` the covariance across test points has shape
+    ``(n_test, n_test)``. A single manager fit that covers both objectives and
+    constraints cannot return covariance, because the manager refuses a
+    covariance that spans several prediction quantities; with
+    ``joint_covariance=True`` use a separate manager for objectives and
+    constraints, or limit the manager to objective targets such as
+    ``targets=["f"]``.
 
     Attributes
     ----------
-    length_scale : float or tuple of float
-        Configured length scale (scalar or per-feature).
+    length_scale : float, tuple of float, or None
+        Configured length scale (scalar or per-feature), or ``None`` when the
+        length scales are learned at each fit.
     nugget : float
-        Configured observation noise added to the training covariance diagonal.
+        Configured observation noise added to the normalized correlation
+        diagonal.
     joint_covariance : bool
         Whether ``predict`` returns the pairwise posterior covariance across
         test points. Defaults to ``False``.
     length_scales : numpy.ndarray or None
-        Per-feature length scales of the most recent successful fit, shape
-        ``(n_features,)``; ``None`` before fitting or after a failed fit.
+        Defensive copy of the active per-feature length scales of the most
+        recent successful fit, shape ``(n_features,)``; ``None`` before fitting
+        or after a failed fit.
     n_features_in_ : int or None
         Number of input features of the most recent successful fit.
     n_obj : int or None
@@ -181,10 +204,11 @@ class Kriging(RegressionSurrogate):
 
     provides_uncertainty = True
     independent_outputs = True
+    default_transform: ClassVar = {"f": StandardScaling()}
 
     def __init__(
         self,
-        length_scale: float | tuple[float, ...] = 1.0,
+        length_scale: float | tuple[float, ...] | None = None,
         nugget: float = 1e-10,
         *,
         joint_covariance: bool = False,
@@ -199,16 +223,17 @@ class Kriging(RegressionSurrogate):
         self._length_scales: np.ndarray | None = None
         self._cholesky: np.ndarray | None = None
         self._coefficients: np.ndarray | None = None
+        self._signal_variances: np.ndarray | None = None
         self._n_features_in: int | None = None
         self._n_obj: int | None = None
 
     @property
-    def length_scale(self) -> float | tuple[float, ...]:
-        """Return the configured length scale."""
+    def length_scale(self) -> float | tuple[float, ...] | None:
+        """Return the configured length scale, or ``None`` when learned."""
         return self._length_scale
 
     @length_scale.setter
-    def length_scale(self, value: float | tuple[float, ...]) -> None:
+    def length_scale(self, value: float | tuple[float, ...] | None) -> None:
         self._length_scale = _validate_length_scale(value)
         self._invalidate_fit()
 
@@ -229,7 +254,7 @@ class Kriging(RegressionSurrogate):
 
     @property
     def length_scales(self) -> np.ndarray | None:
-        """Return per-feature length scales of the last fit, or ``None``."""
+        """Return a copy of the per-feature length scales of the last fit."""
         if self._length_scales is None:
             return None
         return self._length_scales.copy()
@@ -246,6 +271,8 @@ class Kriging(RegressionSurrogate):
 
     def _resolved_length_scales(self, n_features: int) -> np.ndarray:
         value = self._length_scale
+        if value is None:
+            raise ValidationError("length_scale is learned at fit time")
         if not isinstance(value, tuple):
             return np.full(n_features, float(value), dtype=float)
         if len(value) != n_features:
@@ -254,6 +281,30 @@ class Kriging(RegressionSurrogate):
                 f"train_x has {n_features} features"
             )
         return np.asarray(value, dtype=float)
+
+    def check_problem(
+        self, problem: Any, population_size: int | None
+    ) -> tuple[Any, ...]:
+        """Refuse a problem the configured Kriging model cannot fit."""
+        del population_size
+        n_obj = int(getattr(problem, "n_obj"))
+        if self._joint_covariance and n_obj > 1:
+            raise ValidationError(
+                "surrogate.Kriging with joint_covariance=True is supported for "
+                "single-objective regression only; "
+                f"the problem has {n_obj} objectives. Set joint_covariance=False "
+                "or use one objective per model."
+            )
+        value = self._length_scale
+        if isinstance(value, tuple):
+            dimension = int(getattr(problem, "dim"))
+            if len(value) != dimension:
+                raise ValidationError(
+                    f"surrogate.Kriging length_scale has {len(value)} entries, "
+                    f"but the problem has {dimension} variables; provide one "
+                    "length scale per variable or a scalar"
+                )
+        return ()
 
     def check_fit(self, data: Any) -> bool | str | None:
         """Return whether the target columns are all real-valued."""
@@ -266,10 +317,134 @@ class Kriging(RegressionSurrogate):
         del n_columns
         try:
             array = _validated_train_x(train_x)
-            self._resolved_length_scales(array.shape[1])
+            if self._length_scale is not None:
+                self._resolved_length_scales(array.shape[1])
         except ValidationError as error:
             return _fit_answer(self, str(error))
         return _fit_answer(self, True)
+
+    def _learn_length_scales(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        """Return length scales learned by profile maximum likelihood."""
+        n_samples, n_features = x.shape
+        varying = np.ptp(y, axis=0) > 0.0
+        if not np.any(varying):
+            warnings.warn(
+                "surrogate.Kriging length_scale optimization has no interior "
+                "optimum for constant training targets; keeping finite positive "
+                "length scales at the upper bound. Set length_scale explicitly "
+                "to silence this warning.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            return np.full(n_features, _LENGTH_SCALE_BOUNDS[1], dtype=float)
+        targets = y[:, varying]
+        n_objectives = targets.shape[1]
+        difference = x[:, None, :] - x[None, :, :]
+        squared = difference * difference
+        sqdiff = np.moveaxis(squared, 2, 0).reshape(n_features, -1)
+        diag = np.diag_indices(n_samples)
+        identity = np.eye(n_samples, dtype=float)
+        sqrt_five = np.sqrt(5.0)
+        max_r2 = (_MAX_KERNEL_DISTANCE**2) / 5.0
+
+        def objective_and_gradient(
+            log_scales: np.ndarray,
+        ) -> tuple[float, np.ndarray]:
+            clipped = np.clip(log_scales, *_LOG_LENGTH_SCALE_BOUNDS)
+            inv_length_squared = np.exp(-2.0 * clipped)
+            with np.errstate(over="ignore", invalid="ignore"):
+                r2 = (inv_length_squared @ sqdiff).reshape(n_samples, n_samples)
+            usable = np.isfinite(r2) & (r2 <= max_r2)
+            safe_r2 = np.where(usable, r2, 0.0)
+            distance = np.sqrt(safe_r2)
+            scaled = sqrt_five * distance
+            exponential = np.exp(-scaled)
+            correlation = np.where(
+                usable, (1.0 + scaled + (5.0 / 3.0) * safe_r2) * exponential, 0.0
+            )
+            correlation[diag] += self._nugget
+            try:
+                factor = cho_factor(
+                    correlation, lower=True, check_finite=False, overwrite_a=False
+                )
+            except (np.linalg.LinAlgError, ValueError):
+                return 1e100, np.zeros(n_features, dtype=float)
+            try:
+                alpha = cho_solve(factor, targets, check_finite=False)
+                inverse = cho_solve(factor, identity, check_finite=False)
+            except (np.linalg.LinAlgError, ValueError):
+                return 1e100, np.zeros(n_features, dtype=float)
+            q = np.sum(targets * alpha, axis=0)
+            diagonal = np.diag(factor[0])
+            if (
+                not np.all(np.isfinite(q))
+                or np.any(q <= 0.0)
+                or np.any(diagonal <= 0.0)
+                or not np.all(np.isfinite(diagonal))
+            ):
+                return 1e100, np.zeros(n_features, dtype=float)
+            logdet = 2.0 * float(np.sum(np.log(diagonal)))
+            value = 0.5 * (
+                n_samples * float(np.sum(np.log(q / n_samples))) + n_objectives * logdet
+            )
+            factor_matrix = np.where(
+                usable, (5.0 / 3.0) * (1.0 + scaled) * exponential, 0.0
+            )
+            weights = 1.0 / q
+            outer = (alpha * weights[None, :]) @ alpha.T
+            combined = (
+                0.5 * factor_matrix * (n_objectives * inverse - n_samples * outer)
+            )
+            gradient = inv_length_squared * (sqdiff @ combined.reshape(-1))
+            return float(value), gradient
+
+        bounds = [_LOG_LENGTH_SCALE_BOUNDS] * n_features
+        starts = (
+            np.full(n_features, np.log(0.1)),
+            np.full(n_features, np.log(1.0)),
+            np.full(n_features, np.log(10.0)),
+        )
+        best_value = np.inf
+        best_scales: np.ndarray | None = None
+        any_success = False
+        for start in starts:
+            try:
+                result = minimize(
+                    objective_and_gradient,
+                    start,
+                    jac=True,
+                    method="L-BFGS-B",
+                    bounds=bounds,
+                    options={"maxiter": 60, "ftol": 1e-9, "gtol": 1e-6},
+                )
+            except Exception:
+                continue
+            candidate = np.asarray(result.x, dtype=float).reshape(-1)
+            value = float(result.fun)
+            usable = (
+                np.all(np.isfinite(candidate)) and np.isfinite(value) and value < 1e50
+            )
+            if usable and value < best_value:
+                best_value = value
+                best_scales = np.clip(candidate, *_LOG_LENGTH_SCALE_BOUNDS)
+            status = getattr(result, "status", None)
+            if bool(result.success) or (usable and status == 2):
+                any_success = True
+        if best_scales is None or not any_success:
+            warnings.warn(
+                "surrogate.Kriging could not finish the length_scale "
+                "optimization; using finite positive fallback length scales. "
+                "Set length_scale explicitly to choose fixed hyperparameters.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            source = (
+                np.full(n_features, np.log(1.0)) if best_scales is None else best_scales
+            )
+        else:
+            source = best_scales
+        scales = np.exp(np.clip(source, *_LOG_LENGTH_SCALE_BOUNDS))
+        return np.clip(scales, *_LENGTH_SCALE_BOUNDS)
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """Fit one Gaussian process per objective.
@@ -284,18 +459,24 @@ class Kriging(RegressionSurrogate):
         Raises
         ------
         ValidationError
-            If inputs are empty, non-finite, mismatched, or the kernel
-            hyperparameters are invalid for the feature dimension.
+            If inputs are empty, non-finite, mismatched, ``joint_covariance``
+            is true for several output columns, or the kernel hyperparameters
+            are invalid for the feature dimension.
         """
         try:
             x = np.array(_validated_train_x(train_x), dtype=np.float64, copy=True)
             y = _validated_train_y(train_y, x.shape[0])
-            length_scales = self._resolved_length_scales(x.shape[1])
+            if self._joint_covariance and y.shape[1] > 1:
+                raise ValidationError(_JOINT_MULTI_OBJECTIVE_ERROR)
             if self._nugget == 0.0 and len(np.unique(x, axis=0)) != len(x):
                 raise ValidationError(
                     "training inputs must not contain duplicate rows when nugget "
                     "is 0; increase nugget"
                 )
+            if self._length_scale is None:
+                length_scales = self._learn_length_scales(x, y)
+            else:
+                length_scales = self._resolved_length_scales(x.shape[1])
             covariance = _matern52(x, x, length_scales)
             covariance = covariance + self._nugget * np.eye(len(x))
             try:
@@ -305,7 +486,17 @@ class Kriging(RegressionSurrogate):
                     "training covariance matrix is not positive definite; "
                     "increase nugget"
                 ) from error
-            coefficients = np.linalg.solve(cholesky.T, np.linalg.solve(cholesky, y))
+            coefficients = solve_triangular(
+                cholesky.T,
+                solve_triangular(cholesky, y, lower=True, check_finite=False),
+                lower=False,
+                check_finite=False,
+            )
+            if self._length_scale is None:
+                quadratic = np.sum(y * coefficients, axis=0)
+                signal_variances = np.maximum(quadratic / x.shape[0], 0.0)
+            else:
+                signal_variances = np.ones(y.shape[1], dtype=float)
         except Exception:
             self._invalidate_fit()
             raise
@@ -313,6 +504,7 @@ class Kriging(RegressionSurrogate):
         self._length_scales = length_scales
         self._cholesky = cholesky
         self._coefficients = coefficients
+        self._signal_variances = signal_variances
         self._n_features_in = x.shape[1]
         self._n_obj = y.shape[1]
 
@@ -330,7 +522,7 @@ class Kriging(RegressionSurrogate):
             The ``"objective"`` quantity holds ``value`` and ``std`` of shape
             ``(n_test, n_obj)``. Its ``covariance`` is ``None`` unless
             ``joint_covariance=True``; then it has shape ``(n_test, n_test)``
-            for one objective or ``(n_test, n_test, n_obj)`` otherwise.
+            for the single objective the model accepts.
 
         Raises
         ------
@@ -364,36 +556,34 @@ class Kriging(RegressionSurrogate):
             )
         assert self._length_scales is not None
         assert self._coefficients is not None
+        assert self._signal_variances is not None
         assert self._n_obj is not None
         if test.shape[0] == 0:
             value = np.empty((0, self._n_obj), dtype=float)
             std = np.empty((0, self._n_obj), dtype=float)
-            covariance = None
-            if self._joint_covariance:
-                covariance = (
-                    np.empty((0, 0), dtype=float)
-                    if self._n_obj == 1
-                    else np.empty((0, 0, self._n_obj), dtype=float)
-                )
+            covariance = (
+                np.empty((0, 0), dtype=float) if self._joint_covariance else None
+            )
             quantity = PredictedQuantity(value=value, std=std, covariance=covariance)
             return SurrogatePrediction(quantities={"objective": quantity}, x=test)
         cross = _matern52(test, self._train_x, self._length_scales)
         value = cross @ self._coefficients
-        solved = np.linalg.solve(self._cholesky, cross.T)
-        output_covariance: np.ndarray | None = None
+        solved = solve_triangular(
+            self._cholesky, cross.T, lower=True, check_finite=False
+        )
         if self._joint_covariance:
             test_covariance = _matern52(test, test, self._length_scales)
             covariance = test_covariance - solved.T @ solved
             covariance = 0.5 * (covariance + covariance.T)
+            covariance = covariance * self._signal_variances[0]
             std_single = np.sqrt(np.maximum(0.0, np.diag(covariance)))
-            output_covariance = (
-                covariance
-                if self._n_obj == 1
-                else np.repeat(covariance[:, :, None], self._n_obj, axis=2)
-            )
+            output_covariance: np.ndarray | None = covariance
+            std = np.repeat(std_single[:, None], self._n_obj, axis=1)
         else:
             variance = 1.0 - np.sum(solved * solved, axis=0)
-            std_single = np.sqrt(np.maximum(0.0, variance))
-        std = np.repeat(std_single[:, None], self._n_obj, axis=1)
+            std = np.sqrt(
+                np.maximum(0.0, variance)[:, None] * self._signal_variances[None, :]
+            )
+            output_covariance = None
         quantity = PredictedQuantity(value=value, std=std, covariance=output_covariance)
         return SurrogatePrediction(quantities={"objective": quantity}, x=test)

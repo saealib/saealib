@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy as _copy
 import numbers
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any
@@ -195,6 +194,10 @@ def _validate_reference_points(value: Any) -> np.ndarray:
         raise ValidationError("reference_points must have at least one objective")
     if not np.all(np.isfinite(reference_points)):
         raise ValidationError("reference_points must contain only finite values")
+    if np.any(reference_points < 0.0):
+        raise ValidationError(
+            "reference_points must contain only nonnegative coordinates"
+        )
     norms = np.linalg.norm(reference_points, axis=1)
     if not np.all(np.isfinite(norms)) or np.any(norms <= 0.0):
         raise ValidationError("reference_points rows must have finite positive norms")
@@ -251,10 +254,24 @@ class RVEA(SurvivorSelection):
     rows by APD fill the requested count, so exactly ``n_survivors`` indices are
     returned and the component works with ``GA(population_size=...)``.
 
-    Reference points are normalized to unit direction vectors internally. They
-    must be distinct directions; duplicates are refused. Objective value
+    Reference points are normalized to nonnegative unit direction vectors
+    internally. They must have nonnegative coordinates, positive row norms, and
+    distinct directions; invalid rows and duplicates are refused. Reference
+    vectors stay fixed during a run: the reference-vector adaptation of Cheng et
+    al. Section III-D is not included. When objective scales differ, multiply
+    the reference points by the objective ranges, for example
+    ``reference_points * np.array([1.0, 100.0])``, so the angles measure the
+    scaled space.
+
+    Constraint handling follows Cheng et al. Algorithm 5. Within each non-empty
+    niche, if at least one candidate is feasible (``cv <= 0``), the feasible
+    candidate with the smallest angle-penalized distance is selected;
+    otherwise the candidate with the smallest constraint violation is selected.
+    When ``n_survivors`` differs from the number of non-empty niches, trimming
+    and filling prioritize feasible candidates by smallest APD ahead of
+    infeasible candidates by smallest constraint violation. Objective value
     translation respects the comparator's direction (maximization is negated
-    before taking minima). Constraint violations are not used by this selection.
+    before taking minima).
 
     The progress ratio comes from ``progress.ratio``, the evaluated-FE fraction
     ``fe / max_fe`` clipped to ``[0, 1]``, not the paper's generation ratio
@@ -278,7 +295,7 @@ class RVEA(SurvivorSelection):
 
     def __init__(self, reference_points: np.ndarray, alpha: float = 2.0) -> None:
         self._reference_points = _validate_reference_points(reference_points)
-        self.alpha = _validate_alpha(alpha)
+        self.alpha = alpha
         self._directions, self._minimum_angles = _reference_geometry(
             self._reference_points
         )
@@ -290,34 +307,45 @@ class RVEA(SurvivorSelection):
         result.setflags(write=False)
         return result
 
+    @property
+    def alpha(self) -> float:
+        """Return the angle-penalty exponent."""
+        return self._alpha
+
+    @alpha.setter
+    def alpha(self, value: Any) -> None:
+        self._alpha = _validate_alpha(value)
+
+    def check_problem(
+        self, problem: Any, population_size: int | None
+    ) -> tuple[Any, ...]:
+        """Refuse a problem whose objective count differs from the reference points."""
+        del population_size
+        n_obj = int(getattr(problem, "n_obj"))
+        width = self._reference_points.shape[1]
+        if width != n_obj:
+            raise ValidationError(
+                "survivor_selection.RVEA reference_points have "
+                f"{width} objectives, but the problem has {n_obj}; provide one "
+                "reference component per objective"
+            )
+        return ()
+
     def __getstate__(self) -> dict[str, Any]:
         """Return the state carried by copy and pickle."""
         return dict(self.__dict__)
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         """Restore configuration, frozen reference arrays, and cached geometry."""
-        self.__dict__.update(state)
-        self.alpha = _validate_alpha(self.alpha)
+        restored = dict(state)
+        if "alpha" in restored and "_alpha" not in restored:
+            restored["_alpha"] = restored.pop("alpha")
+        self.__dict__.update(restored)
+        self.alpha = self.alpha
         self._reference_points = _validate_reference_points(self._reference_points)
         self._directions, self._minimum_angles = _reference_geometry(
             self._reference_points
         )
-
-    def __copy__(self) -> RVEA:
-        """Return a shallow copy with isolated read-only reference arrays."""
-        clone = type(self).__new__(type(self))
-        clone.__setstate__(self.__getstate__())
-        return clone
-
-    def __deepcopy__(self, memo: dict[int, Any]) -> RVEA:
-        """Return a deep copy with isolated read-only reference arrays."""
-        existing = memo.get(id(self))
-        if existing is not None:
-            return existing
-        clone = type(self).__new__(type(self))
-        memo[id(self)] = clone
-        clone.__setstate__(_copy.deepcopy(self.__getstate__(), memo))
-        return clone
 
     def _progress_ratio(self) -> float:
         try:
@@ -402,6 +430,19 @@ class RVEA(SurvivorSelection):
             raise ValidationError(
                 "survivor_selection.RVEA needs finite objective values"
             )
+        if "cv" in pool.schema:
+            cv_values = np.asarray(pool.get_array("cv"), dtype=float)
+            if cv_values.shape != (n_rows,):
+                raise ValidationError(
+                    "survivor_selection.RVEA needs one constraint violation per "
+                    "pool row"
+                )
+            if not np.all(np.isfinite(cv_values)):
+                raise ValidationError(
+                    "survivor_selection.RVEA needs finite constraint violations"
+                )
+        else:
+            cv_values = np.zeros(n_rows, dtype=float)
         if requested == 0:
             return np.empty(0, dtype=np.intp)
         direction = getattr(comparator, "direction", None)
@@ -429,28 +470,47 @@ class RVEA(SurvivorSelection):
         ratio = self._progress_ratio()
         penalty_scale = n_objectives * (ratio**self.alpha)
         apd = (1.0 + penalty_scale * (angles / gamma)) * norms
+        feasible = cv_values <= 0.0
         niche_best: dict[int, int] = {}
-        niche_best_apd: dict[int, float] = {}
         for row in range(n_rows):
             niche = int(associated[row])
-            value = float(apd[row])
-            if niche not in niche_best or value < niche_best_apd[niche]:
+            if niche not in niche_best:
                 niche_best[niche] = row
-                niche_best_apd[niche] = value
+                continue
+            current = niche_best[niche]
+            if feasible[row] and not feasible[current]:
+                niche_best[niche] = row
+            elif feasible[row] and feasible[current]:
+                if float(apd[row]) < float(apd[current]):
+                    niche_best[niche] = row
+            elif (
+                not feasible[row]
+                and not feasible[current]
+                and float(cv_values[row]) < float(cv_values[current])
+            ):
+                niche_best[niche] = row
+
+        def row_priority(row: int) -> tuple[int, float, int]:
+            if feasible[row]:
+                return (0, float(apd[row]), row)
+            return (1, float(cv_values[row]), row)
+
+        def niche_priority(niche: int) -> tuple[int, float, int]:
+            row = niche_best[niche]
+            if feasible[row]:
+                return (0, float(apd[row]), niche)
+            return (1, float(cv_values[row]), niche)
+
         niches = sorted(niche_best)
         if len(niches) > requested:
-            kept = sorted(
-                sorted(niches, key=lambda niche: (niche_best_apd[niche], niche))[
-                    :requested
-                ]
-            )
+            kept = sorted(sorted(niches, key=niche_priority)[:requested])
             selected = [niche_best[niche] for niche in kept]
         else:
             selected = [niche_best[niche] for niche in niches]
             if len(selected) < requested:
                 chosen = set(selected)
                 remaining = [row for row in range(n_rows) if row not in chosen]
-                remaining.sort(key=lambda row: (float(apd[row]), row))
+                remaining.sort(key=row_priority)
                 selected.extend(remaining[: requested - len(selected)])
         return np.asarray(selected, dtype=np.intp)
 

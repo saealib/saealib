@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -244,6 +244,30 @@ class Roulette(ParentSelection):
 
     def __init__(self):
         super().__init__()
+
+    def check_problem(
+        self, problem: Any, population_size: int | None
+    ) -> tuple[Any, ...]:
+        """Refuse multi-objective or constrained problems before evaluation."""
+        del population_size
+        n_obj = int(getattr(problem, "n_obj"))
+        if n_obj > 1:
+            raise ValidationError(
+                "parent_selection.Roulette supports single-objective populations "
+                f"only; the problem has {n_obj} objectives"
+            )
+        constraints = getattr(problem, "constraints", None)
+        n_constraints = getattr(problem, "n_constraints", None)
+        if n_constraints is None:
+            n_constraints = getattr(problem, "n_constr", None)
+        if n_constraints is None:
+            n_constraints = len(constraints) if constraints else 0
+        if int(n_constraints) > 0 or bool(constraints):
+            raise ValidationError(
+                "parent_selection.Roulette supports unconstrained problems only; "
+                "the problem has constraints"
+            )
+        return ()
 
     def select(
         self,

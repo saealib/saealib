@@ -78,6 +78,8 @@ def test_rvea_is_registered_survivor_selection_with_progress_read() -> None:
         [[np.nan, 1.0], [1.0, 0.0]],
         [[np.inf, 1.0], [1.0, 0.0]],
         [[1.0, 0.0], [2.0, 0.0]],
+        [[1.0, -1.0], [1.0, 1.0]],
+        [[1.0, 0.0], [-1.0, 0.0]],
         [["a", "b"], ["c", "d"]],
     ],
 )
@@ -107,6 +109,91 @@ def test_rvea_rejects_proportional_non_axis_reference_directions(
 def test_rvea_rejects_invalid_alpha(alpha) -> None:
     with pytest.raises(ValidationError, match="alpha"):
         RVEA([[0.0, 1.0], [1.0, 0.0]], alpha=alpha)
+
+
+def test_rvea_validates_alpha_on_assignment_after_construction() -> None:
+    selection = RVEA([[0.0, 1.0], [1.0, 0.0]], alpha=2.0)
+    for bad in (0.0, -1.0, float("nan"), float("inf"), True, "2.0", None):
+        with pytest.raises(ValidationError, match="alpha"):
+            selection.alpha = bad
+    assert selection.alpha == 2.0
+    selection.alpha = 3.5
+    assert selection.alpha == 3.5
+
+
+def test_rvea_rejects_negative_reference_point_coordinates() -> None:
+    for reference_points in (
+        [[1.0, -1.0], [1.0, 1.0]],
+        [[1.0, 0.0], [-1.0, 0.0]],
+    ):
+        with pytest.raises(ValidationError, match="nonnegative"):
+            RVEA(reference_points)
+
+
+def test_rvea_algorithm5_prefers_feasible_candidate_in_each_niche() -> None:
+    selection = RVEA([[1.0, 0.0], [0.0, 1.0]], alpha=2.0)
+    pool = _population(
+        [[0.2, 0.0], [2.0, 0.0], [0.0, 0.3]],
+        cv_values=[1.0, 0.0, 1.0],
+    )
+    assert selection.select(pool, 2, comparator=Pareto()).tolist() == [1, 2]
+
+
+def test_rvea_algorithm5_uses_minimum_cv_when_niche_is_all_infeasible() -> None:
+    selection = RVEA([[1.0, 0.0], [0.0, 1.0]], alpha=2.0)
+    pool = _population(
+        [[0.5, 0.0], [1.0, 0.0], [0.0, 0.2]],
+        cv_values=[2.0, 0.5, 0.0],
+    )
+    assert selection.select(pool, 2, comparator=Pareto()).tolist() == [1, 2]
+
+
+def test_rvea_algorithm5_trimming_and_filling_prioritize_feasible() -> None:
+    selection = RVEA([[1.0, 0.0], [0.0, 1.0]], alpha=2.0)
+    trimmed_pool = _population(
+        [[5.0, 0.0], [0.0, 0.1]],
+        cv_values=[0.0, 0.01],
+    )
+    assert selection.select(trimmed_pool, 1, comparator=Pareto()).tolist() == [0]
+    filled_pool = _population(
+        [[5.0, 0.0], [0.5, 0.0], [10.0, 0.0]],
+        cv_values=[0.0, 0.5, 0.0],
+    )
+    assert selection.select(filled_pool, 2, comparator=Pareto()).tolist() == [0, 2]
+
+
+def test_rvea_gamma_uses_minimum_neighbor_angle_with_nonuniform_directions() -> None:
+    angle25 = np.deg2rad(25.0)
+    selection = RVEA([[1.0, 0.0], [0.5, np.sqrt(3.0) / 2.0], [0.0, 1.0]], alpha=2.0)
+    pool = _population(
+        [
+            [1.0, 0.0],
+            [0.6 * np.cos(angle25), 0.6 * np.sin(angle25)],
+            [0.0, 100.0],
+        ]
+    )
+    with standalone(selection, rng=np.random.default_rng(0), fe=100, max_fe=100):
+        selected = selection.select(pool, 1, comparator=Pareto())
+    assert selected.tolist() == [0]
+
+
+def test_rvea_selection_changes_with_alpha() -> None:
+    angle35 = np.deg2rad(35.0)
+    pool = _population(
+        [
+            [1.05, 0.0],
+            [0.8 * np.cos(angle35), 0.8 * np.sin(angle35)],
+            [0.0, 100.0],
+        ]
+    )
+    low = RVEA([[1.0, 0.0], [0.0, 1.0]], alpha=0.5)
+    high = RVEA([[1.0, 0.0], [0.0, 1.0]], alpha=5.0)
+    with standalone(low, rng=np.random.default_rng(0), fe=20, max_fe=100):
+        low_selected = low.select(pool, 1, comparator=Pareto())
+    with standalone(high, rng=np.random.default_rng(0), fe=20, max_fe=100):
+        high_selected = high.select(pool, 1, comparator=Pareto())
+    assert low_selected.tolist() == [0]
+    assert high_selected.tolist() == [1]
 
 
 def test_rvea_selects_minimum_apd_candidate_per_nonempty_niche() -> None:

@@ -802,8 +802,6 @@ def build_strategy(
     if config.surrogate != "none":
         manager = build_surrogate_manager(config.surrogate, config.training_set)
         acquisition = build_acquisition(config.acquisition)
-        if config.surrogate == "kriging" and _problem.n_obj > 1:
-            acquisition = acquisition.with_transform(f=None)
     kwargs = {
         "algorithm": algorithm,
         "evaluation_planner": planner,

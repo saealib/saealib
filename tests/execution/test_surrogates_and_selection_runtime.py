@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 
 from saealib import (
+    ConfigurationError,
     InequalityConstraint,
     Optimizer,
     Problem,
@@ -23,7 +26,7 @@ from saealib.strategy import Direct, IndividualBased, PreSelection
 from saealib.surrogate import Kriging, Quadratic
 from saealib.surrogate.manager import Global, Local, Single
 from saealib.surrogate.rows import AllRows
-from saealib.survivor_selection import Truncation
+from saealib.survivor_selection import RVEA, Truncation
 
 
 def _sphere_problem() -> Problem:
@@ -99,11 +102,7 @@ def test_multi_objective_surrogate_manager_prediction_shapes(
     for _ in range(5):
         point = rng.uniform(-1.0, 1.0, size=2)
         archive.add(x=point, f=two_objectives(point))
-    model = (
-        surrogate_factory(joint_covariance=True)
-        if surrogate_factory is Kriging
-        else surrogate_factory()
-    )
+    model = surrogate_factory()
     manager = Single(
         model,
         targets=["f"],
@@ -117,12 +116,9 @@ def test_multi_objective_surrogate_manager_prediction_shapes(
     if surrogate_factory is Kriging:
         assert prediction.std is not None
         assert prediction.std.shape == (2, 2)
-        covariance = prediction.quantities["objective"].covariance
-        assert covariance is not None
-        assert covariance.shape == (2, 2, 2)
     else:
         assert prediction.std is None
-        assert prediction.quantities["objective"].covariance is None
+    assert prediction.quantities["objective"].covariance is None
 
 
 def _constrained_problem() -> Problem:
@@ -210,7 +206,7 @@ def test_default_kriging_runs_with_manager_shapes_and_problem_kinds(
 def test_kriging_joint_covariance_refuses_mixed_objective_and_constraint_fit() -> None:
     optimizer = _kriging_manager_optimizer(_constrained_problem(), "single", joint=True)
     with (
-        pytest.raises(ValidationError, match="more than one prediction quantity"),
+        pytest.raises(ValidationError, match="single-objective regression only"),
         optimizer.create_runtime(seed=0) as runtime,
     ):
         runtime.run()
@@ -304,3 +300,147 @@ def test_ga_with_random_parent_selection_runs_through_checked_runtime(
     assert len(result.population) == 6
     archive_f = result.archive.get_array("f")
     assert len(archive_f) > 6 and np.isfinite(archive_f).all()
+
+
+def test_kriging_refuses_multi_objective_joint_covariance_before_evaluation() -> None:
+    optimizer = Optimizer(
+        _multi_objective_problem(),
+        strategy=IndividualBased(0.5),
+        surrogate=Kriging(length_scale=1.0, joint_covariance=True),
+        initializer=LHS(6, 6),
+        termination=max_fe(14),
+    )
+    with pytest.raises(ConfigurationError, match="single-objective regression only"):
+        optimizer.create_runtime(seed=0)
+
+
+def test_kriging_refuses_mismatched_length_scale_before_evaluation() -> None:
+    optimizer = Optimizer(
+        _sphere_problem(),
+        strategy=IndividualBased(0.5),
+        surrogate=Kriging(length_scale=(1.0, 2.0, 3.0)),
+        initializer=LHS(6, 6),
+        termination=max_fe(14),
+    )
+    with pytest.raises(ConfigurationError, match="length_scale"):
+        optimizer.create_runtime(seed=0)
+
+
+def _single_kriging_runtime(checked_runtime: Any):
+    model = Kriging(length_scale=1.0, nugget=0.01)
+    manager = Single(
+        model,
+        targets=["f"],
+        rows=AllRows(),
+        fit_scope="shared",
+    )
+    optimizer = Optimizer(
+        _sphere_problem(),
+        strategy=IndividualBased(0.5, surrogate_manager=manager),
+        initializer=LHS(6, 6),
+        termination=max_fe(14),
+    )
+    return optimizer
+
+
+def test_kriging_refuses_mismatched_length_scale_set_parameter_live(
+    checked_runtime,
+) -> None:
+    from saealib.execution.commit import SetParameter
+
+    optimizer = _single_kriging_runtime(checked_runtime)
+    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+        runtime.step()
+        tree = runtime.optimizer.observation.tree
+        position = next(
+            str(candidate) for candidate in tree if isinstance(tree[candidate], Kriging)
+        )
+        runtime.request(SetParameter(position, "length_scale", (1.0, 2.0, 3.0)))
+        with pytest.raises(ConfigurationError, match="length_scale"):
+            runtime.step()
+
+
+def test_kriging_refuses_mismatched_length_scale_replacement_live(
+    checked_runtime,
+) -> None:
+    from saealib.execution.commit import ReplaceComponent
+
+    optimizer = _single_kriging_runtime(checked_runtime)
+    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+        runtime.step()
+        tree = runtime.optimizer.observation.tree
+        position = next(
+            str(candidate) for candidate in tree if isinstance(tree[candidate], Kriging)
+        )
+        runtime.request(
+            ReplaceComponent(
+                position, Kriging(length_scale=(1.0, 2.0, 3.0), nugget=0.01)
+            )
+        )
+        with pytest.raises(ConfigurationError, match="length_scale"):
+            runtime.step()
+
+
+def _rvea_optimizer(problem: Problem, reference_points: np.ndarray) -> Optimizer:
+    algorithm = GA(
+        crossover=SBX(prob=0.9, eta=10.0),
+        mutation=Polynomial(prob_var=0.5, eta=10.0),
+        parent_selection=Random(),
+        survivor_selection=RVEA(reference_points),
+        population_size=4,
+    )
+    return Optimizer(
+        problem,
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(4, 4),
+        termination=max_fe(16),
+    )
+
+
+def test_rvea_refuses_reference_dimension_mismatch_before_evaluation() -> None:
+    optimizer = _rvea_optimizer(_multi_objective_problem(), np.eye(3))
+    with pytest.raises(ConfigurationError, match="reference_points"):
+        optimizer.create_runtime(seed=0)
+
+
+def test_rvea_refuses_reference_dimension_mismatch_replacement_live(
+    checked_runtime,
+) -> None:
+    from saealib.execution.commit import ReplaceComponent
+
+    optimizer = _rvea_optimizer(_multi_objective_problem(), np.eye(2))
+    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+        runtime.step()
+        tree = runtime.optimizer.observation.tree
+        position = next(
+            str(candidate) for candidate in tree if isinstance(tree[candidate], RVEA)
+        )
+        runtime.request(ReplaceComponent(position, RVEA(np.eye(3))))
+        with pytest.raises(ConfigurationError, match="reference_points"):
+            runtime.step()
+
+
+def _ga_with_roulette(problem: Problem) -> Optimizer:
+    algorithm = GA(
+        crossover=SBX(prob=0.9, eta=10.0),
+        mutation=Polynomial(prob_var=0.5, eta=10.0),
+        parent_selection=Roulette(),
+        survivor_selection=Truncation(),
+        population_size=6,
+    )
+    return Optimizer(
+        problem,
+        strategy=Direct(algorithm=algorithm),
+        initializer=LHS(6, 6),
+        termination=max_fe(12),
+    )
+
+
+def test_roulette_refuses_multi_objective_problem_before_evaluation() -> None:
+    with pytest.raises(ConfigurationError, match="single-objective"):
+        _ga_with_roulette(_multi_objective_problem()).create_runtime(seed=0)
+
+
+def test_roulette_refuses_constrained_problem_before_evaluation() -> None:
+    with pytest.raises(ConfigurationError, match="unconstrained"):
+        _ga_with_roulette(_constrained_problem()).create_runtime(seed=0)

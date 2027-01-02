@@ -187,23 +187,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --group docs
 
-      - name: Build final-release snapshots with sphinx-multiversion (en)
-        run: |
-          if git tag -l 'v*' | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            uv run --group docs sphinx-multiversion -c docs docs/en docs/_build/html
-          else
-            echo "No final release tags yet (pre-1.0) — skipping multiversion snapshot build."
-            mkdir -p docs/_build/html
-          fi
-
-      - name: Build final-release snapshots with sphinx-multiversion (ja)
-        run: |
-          if git tag -l 'v*' | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            uv run --group docs sphinx-multiversion -c docs -D language=ja docs/ja docs/_build/html/ja
-          else
-            echo "No final release tags yet (pre-1.0) — skipping multiversion snapshot build."
-            mkdir -p docs/_build/html/ja
-          fi
+      - name: Build final-release snapshots
+        run: uv run --group docs python scripts/build_release_docs.py docs/_build/html
 
       - name: Build rolling "dev" docs for this tag (en)
         run: uv run --group docs sphinx-build -b html -c docs docs/en docs/_build/html/dev

@@ -192,6 +192,7 @@ class LiveAppendingStrategy(AppendingStrategy):
     def propose(self, population, archive, *, limit, comparator=None):
         self._check_archive_access(population)
         assert not self.archives["elite"].get_array("x").flags.writeable
+        self.proposals.append(len(self.proposals))
         before = self.shared["counter"]
         self.shared["counter"] = before + 1
         return super().propose(population, archive, limit=limit, comparator=comparator)
@@ -201,7 +202,6 @@ class LiveAppendingStrategy(AppendingStrategy):
         next_population = super().apply_results(
             results, population, archive, comparator=comparator
         )
-        self.proposals.append(len(self.proposals))
         return next_population
 
 

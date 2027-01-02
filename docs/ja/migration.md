@@ -343,7 +343,7 @@ for k in (1, 3):
 | `optimizer.surrogate = ...` | `Optimizer(problem, surrogate=...)` |
 | `comparator.eps_cv = ...` | `Optimizer(problem, comparator=sl.comparator.SingleObjective(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)))`、または`sl.controller.EpsilonSchedule` / 実行中の`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))` |
 
-`Optimizer`への`strategy`、`comparator`、`termination`、`initializer`の代入は引き続き許可され、新しいRuntimeを作るときに反映されます。実行中は、オプティマイザーや束縛済みコンポーネントへの直接代入が変わりない実行中の規則で拒否されます。`runtime.optimizer.pending`、`runtime.request(...)`、またはコントローラーを使います。特に、実行中のアルゴリズムは`runtime.request(sl.ReplaceComponent("strategy.algorithm", ...))`で置き換え、緩和は`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))`で変更します。#491が`Problem`で拒否する代入（`problem.comparator`、`problem.eps_cv`、`problem.eps_obj`、`problem.handler`）は上で説明したとおり`ValidationError`になります。
+`Optimizer`への`strategy`、`comparator`、`termination`、`initializer`の代入は引き続き許可され、新しいRuntimeを作るときに反映されます。実行中は、オプティマイザーや束縛済みコンポーネントへの直接代入が拒否されます。変更するには、`runtime.optimizer.pending`、`runtime.request(...)`、またはコントローラーを使います。特に、実行中のアルゴリズムは`runtime.request(sl.ReplaceComponent("strategy.algorithm", ...))`で置き換え、緩和は`runtime.request(sl.SetParameter("comparator.constraint_rule", "eps_cv", ...))`で変更します。`Problem`では、`problem.comparator`、`problem.eps_cv`、`problem.eps_obj`、`problem.handler`への代入が上記のとおり`ValidationError`になります。
 
 たとえば、次のように構築時とRuntime作成時に渡します：
 

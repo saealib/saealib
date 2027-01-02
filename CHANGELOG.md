@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0b1]
+## [0.2.0b1] - 2027-01-02
 
 Saealib 0.2.0b1 is a breaking redesign around composable components, constructor-based `Optimizer` objects, `Runtime` commit points, and kind modules. Upgrading from 0.1.0 requires following the [migration guide](https://saealib.github.io/saealib/dev/migration.html) ([日本語](https://saealib.github.io/saealib/ja/dev/migration.html)), which maps old modules, methods, names, signatures, saved settings, and removed APIs. In a fresh environment pin this beta first with `pip install "saealib==0.2.0b1"`, and upgrade an existing 0.1.0 installation with `pip install --upgrade "saealib==0.2.0b1"`. The unpinned `pip install --pre saealib` and `pip install --upgrade --pre saealib` follow the latest eligible pre-release, but `--pre` also allows pre-releases of dependencies: at the time of writing it selected `scipy 2.0.0rc1` instead of the stable `scipy 1.18.1`.
 

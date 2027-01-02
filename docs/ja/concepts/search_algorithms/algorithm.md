@@ -98,13 +98,13 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 ### MOEA/D
 
-`sl.algorithm.MOEAD(weights, variation, *, decomposition=None, neighbours=20, mating_nearby=1.0, max_replaced=None)`は、有効なsubproblemごとに子を1つ作り、各subproblemを解IDへ対応付けるため、複数のsubproblemが1つの個体群行を共有できます。
+`sl.algorithm.MOEAD(weights, variation, *, decomposition=None, neighbours=20, mating_nearby=1.0, max_replaced=None)`は、subproblemごとに子を1つ作り、各subproblemを解IDへ対応付けるため、複数のsubproblemが1つの個体群行を共有できます。
 `weights`はsubproblemごとに1行を持ち、`sl.algorithm.moead.GeneticVariation`と`sl.algorithm.moead.DifferentialVariation`が子を作り、`sl.decomposition.Tchebycheff`、`WeightedSum`、`PBI`が最小化フレーム`-f * direction`で目的をスカラー化します。
 ideal pointと実行可能性優先の置換ルールは`tell()`内で更新されます。`max_replaced=None`は元の無制限の近傍置換、`max_replaced=2`と`mating_nearby=0.9`の組み合わせが文書化された差分レシピです。
 `MOEAD`は`_allows_concurrent_asks = False`と`_requires_complete_batch = True`を設定するため、`sl.strategy.SteadyState`と`completion="partial_allowed"`は拒否されます。`IndividualBased`や`PreSelection`からの部分評価フィードバックは受け付けます。
 `on_population_change`は島の移住などステップ外の行変更の後で、ideal pointを保ちながらsubproblemから解への対応を再構築します。
 実行中の`decomposition`変更には`ReplaceComponent`ではなく`SetParameter("strategy.algorithm", "decomposition", new_decomposition)`を使います。近傍、ideal point、対応は保たれます。
-手順全体、重みベクトルの生成、独自分解のプリセット保存は[MOEA/D](../../algorithms/moead.md)を参照してください。
+手順全体、`sl.uniform_weight_vectors`による重みベクトルの生成、独自分解のプリセット保存は[MOEA/D](../../algorithms/moead.md)を参照してください。
 
 ### PSO法
 

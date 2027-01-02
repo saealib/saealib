@@ -40,7 +40,7 @@ from saealib.algorithm.moead import (
     Variation,
 )
 from saealib.crossover import SBX, Crossover
-from saealib.decomposition import PBI, Tchebycheff, WeightedSum
+from saealib.decomposition import PBI, Decomposition, Tchebycheff, WeightedSum
 from saealib.feedback import FeedbackResult, TrueOnly
 from saealib.initializer import LHS
 from saealib.mutation import Mutation, Polynomial, Uniform
@@ -129,6 +129,7 @@ def _moead_population(
     ids: Any,
     *,
     subproblem: Any = None,
+    cv: Any = None,
 ) -> Population:
     x_array = np.asarray(x, dtype=float)
     f_array = np.asarray(f, dtype=float)
@@ -151,17 +152,209 @@ def _moead_population(
     }
     if subproblem is not None:
         data["subproblem"] = np.asarray(subproblem, dtype=np.int64)
+    if cv is not None:
+        data["cv"] = np.asarray(cv, dtype=float)
     population._extend_internal(data, preserve_ids=True)
     return population
 
 
-def _feedback_result(ids: Any, f: Any) -> FeedbackResult:
+@pytest.mark.parametrize("kind", ["genetic", "differential"])
+def test_moead_variation_applies_operator_post_hooks_to_every_child(kind: str) -> None:
+    crossover_calls: list[int] = []
+    mutation_calls: list[int] = []
+
+    def round_crossover(child: Any, *_: Any) -> np.ndarray:
+        crossover_calls.append(1)
+        return np.round(np.asarray(child) * 4.0) / 4.0
+
+    def round_mutation(child: Any, *_: Any) -> np.ndarray:
+        mutation_calls.append(1)
+        return np.round(np.asarray(child) * 4.0) / 4.0
+
+    crossover = SBX(prob=1.0, eta=15.0).with_post(round_crossover)
+    mutation = Polynomial(eta=20.0, prob_var=1.0).with_post(round_mutation)
+    if kind == "genetic":
+        variation = GeneticVariation(crossover, mutation)
+    else:
+        variation = DifferentialVariation(mutation, F=0.5, CR=1.0)
+    parents = np.asarray([[0.13, 0.71], [0.42, 0.28], [0.84, 0.63]])
+    children = variation.make(
+        parents,
+        np.arange(3),
+        [np.arange(3)] * 3,
+        (np.zeros(2), np.ones(2)),
+        rng=np.random.default_rng(18),
+    )
+    np.testing.assert_allclose(children * 4.0, np.round(children * 4.0))
+    assert len(crossover_calls) == (3 if kind == "genetic" else 0)
+    assert len(mutation_calls) == 3
+
+
+def test_moead_aggregate_receives_copies_of_objectives_and_ideal() -> None:
+    problem = Problem(
+        lambda x: np.asarray(x, dtype=float),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0.0, 0.0],
+        ub=[5.0, 5.0],
+    )
+
+    class Mutating(Decomposition):
+        def aggregate(self, f, weights, ideal_point):
+            f -= ideal_point
+            return np.sum(f * weights, axis=1)
+
+    class Equivalent(Decomposition):
+        def aggregate(self, f, weights, ideal_point):
+            return np.sum((f - ideal_point) * weights, axis=1)
+
+    def run(decomposition):
+        algorithm = MOEAD(
+            _weights(3), _variation(), decomposition=decomposition, neighbours=2
+        )
+        population = _moead_population(
+            [[1, 1], [2, 2], [3, 3]], [[1, 2], [2, 1], [3, 3]], [10, 11, 12]
+        )
+        offspring = _moead_population([[4, 4]], [[0.5, 0.7]], [20], subproblem=[0])
+        with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(1)):
+            algorithm.tell(
+                population,
+                offspring,
+                _feedback_result([20], [[0.5, 0.7]]),
+                comparator=None,
+            )
+        return algorithm._subproblem_ids.copy(), algorithm._ideal.copy()
+
+    mutating = run(Mutating())
+    equivalent = run(Equivalent())
+    np.testing.assert_array_equal(mutating[0], equivalent[0])
+    np.testing.assert_allclose(mutating[1], equivalent[1])
+
+
+def test_moead_equal_scalarized_score_replaces_incumbent() -> None:
+    problem = Problem(
+        lambda x: np.asarray(x),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0, 0],
+        ub=[2, 2],
+    )
+    algorithm = MOEAD(
+        _weights(2), _variation(), decomposition=WeightedSum(), neighbours=2
+    )
+    population = _moead_population([[0, 0], [1, 1]], [[1, 1], [1, 1]], [10, 11])
+    offspring = _moead_population([[2, 2]], [[1, 1]], [20], subproblem=[0])
+    with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(2)):
+        algorithm.tell(
+            population, offspring, _feedback_result([20], [[1, 1]]), comparator=None
+        )
+    np.testing.assert_array_equal(algorithm._subproblem_ids, [20, 20])
+
+
+def test_moead_equal_infeasible_cv_replaces_incumbent() -> None:
+    problem = _constrained_problem()
+    algorithm = MOEAD(
+        _weights(2), _variation(), decomposition=WeightedSum(), neighbours=2
+    )
+    population = _moead_population(
+        [[0.8, 0.8], [0.7, 0.7]], [[0.8, 0.8], [0.7, 0.7]], [10, 11], cv=[1.0, 2.0]
+    )
+    offspring = _moead_population(
+        [[0.9, 0.9]], [[0.9, 0.9]], [20], subproblem=[0], cv=[1.0]
+    )
+    with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(3)):
+        algorithm.tell(
+            population,
+            offspring,
+            _feedback_result([20], [[0.9, 0.9]], cv=[1.0]),
+            comparator=None,
+        )
+    assert algorithm._subproblem_ids[0] == 20
+
+
+def test_moead_updates_ideal_before_scalarized_replacement() -> None:
+    observed: list[np.ndarray] = []
+
+    class ObserveIdeal(Decomposition):
+        def aggregate(self, f, weights, ideal_point):
+            observed.append(np.asarray(ideal_point).copy())
+            return np.sum((f - ideal_point) * weights, axis=1)
+
+    problem = Problem(
+        lambda x: np.asarray(x),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0, 0],
+        ub=[2, 2],
+    )
+    algorithm = MOEAD(
+        _weights(2), _variation(), decomposition=ObserveIdeal(), neighbours=2
+    )
+    algorithm._ideal = np.asarray([0.8, 0.8])
+    population = _moead_population([[0, 0], [1, 1]], [[1, 1], [1, 1]], [10, 11])
+    offspring = _moead_population([[2, 2]], [[0.2, 0.3]], [20], subproblem=[0])
+    with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(4)):
+        algorithm.tell(
+            population,
+            offspring,
+            _feedback_result([20], [[0.2, 0.3]]),
+            comparator=None,
+        )
+    assert observed
+    np.testing.assert_allclose(observed[0], [0.2, 0.3])
+
+
+def test_moead_global_mating_scans_subproblems_in_random_order() -> None:
+    problem = Problem(
+        lambda x: np.asarray(x),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, -1.0]),
+        lb=[0, 0],
+        ub=[2, 2],
+    )
+    algorithm = MOEAD(
+        _weights(3),
+        _variation(),
+        decomposition=WeightedSum(),
+        neighbours=3,
+        max_replaced=1,
+    )
+    algorithm._mating_local = {0: False}
+    population = _moead_population([[0, 0], [1, 1], [2, 2]], [[1, 1]] * 3, [10, 11, 12])
+    offspring = _moead_population([[3, 3]], [[0, 0]], [20], subproblem=[0])
+    seed = 5
+    order = np.random.default_rng(seed).permutation(3)
+    assert order[0] != 0
+    with sl.standalone(algorithm, problem=problem, rng=np.random.default_rng(seed)):
+        algorithm.tell(
+            population, offspring, _feedback_result([20], [[0, 0]]), comparator=None
+        )
+    assert algorithm._subproblem_ids[order[0]] == 20
+
+
+def test_moead_population_change_keeps_ideal_after_migration() -> None:
+    algorithm = MOEAD(_weights(3), _variation(), neighbours=2)
+    retained = np.asarray([0.25, 0.75])
+    algorithm._ideal = retained.copy()
+    algorithm._subproblem_ids = np.asarray([10, 11, 12], dtype=np.int64)
+    population = _moead_population(
+        [[0, 0], [1, 1], [2, 2], [3, 3]], [[1, 1]] * 4, [11, 12, 13, 20]
+    )
+    algorithm.on_population_change(population, np.asarray([10]), np.asarray([20]))
+    np.testing.assert_allclose(algorithm._ideal, retained)
+
+
+def _feedback_result(ids: Any, f: Any, *, cv: Any = None) -> FeedbackResult:
     id_array = np.asarray(ids, dtype=np.int64)
     return FeedbackResult(
         candidate_ids=id_array,
         f=np.asarray(f, dtype=float),
         g=None,
-        cv=None,
+        cv=None if cv is None else np.asarray(cv, dtype=float),
         evaluated_mask=np.ones(len(id_array), dtype=bool),
         source=np.zeros(len(id_array), dtype=np.uint8),
     )

@@ -382,6 +382,12 @@ class GeneticVariation(Variation):
                     "with at least one child"
                 )
             children[gate] = crossed[:, 0, :]
+        children = np.asarray(
+            crossover.post_crossover_batch(
+                children, parents[picks], _operator_rng(crossover, operator_rng), None
+            ),
+            dtype=float,
+        )
         mutated = np.asarray(
             mutation_operator.mutate_batch(children, mutation_bounds, rng=operator_rng)
         )
@@ -390,7 +396,15 @@ class GeneticVariation(Variation):
                 "algorithm.moead.GeneticVariation mutation returned shape "
                 f"{mutated.shape}; expected {(len(indices), dimension)}"
             )
-        return np.asarray(mutated, dtype=float)
+        return np.asarray(
+            mutation_operator.post_mutation_batch(
+                mutated,
+                mutation_bounds,
+                _operator_rng(mutation_operator, operator_rng),
+                None,
+            ),
+            dtype=float,
+        )
 
 
 @register("algorithm.moead.DifferentialVariation")
@@ -555,5 +569,10 @@ class DifferentialVariation(Variation):
                     "algorithm.moead.DifferentialVariation mutation returned shape "
                     f"{mutated.shape}; expected {(len(indices), dimension)}"
                 )
-            trial = mutated
+            trial = mutation_operator.post_mutation_batch(
+                mutated,
+                mutation_bounds,
+                _operator_rng(mutation_operator, operator_rng),
+                None,
+            )
         return np.asarray(trial, dtype=float)

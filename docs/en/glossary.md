@@ -49,7 +49,7 @@ subproblem
     One scalar optimization problem in MOEA/D, defined by one row of the weight table. `sl.algorithm.MOEAD` maps each subproblem to a solution ID and stores the `subproblem` column on candidate rows.
 
 ideal point
-    The best finite objective value seen so far in the minimization frame `-f * direction`. `sl.algorithm.MOEAD` updates its ideal point before replacement; on constrained problems only feasible rows contribute.
+    The best finite objective value seen so far in the minimization frame `-f * direction`. `sl.algorithm.MOEAD` updates its ideal point before replacement; on constrained problems only feasible rows contribute. Under the default `IndividualBased` and `GenerationBased` strategies, predicted values can enter the ideal point and do not revert.
 
 weight vector
     A non-negative row of the weight table that supplies the coefficients of one subproblem. `sl.algorithm.MOEAD` stores `weights` as a read-only array of shape `(n_subproblems, n_obj)`.

@@ -30,7 +30,7 @@ MOEA/Dの多様性は、支配ランクによる多様性維持ではなく、�
 **Output** 各subproblemの現行解と累積非劣解アーカイブ
 
 1. subproblemの重み表を作り、各subproblem $i$について近い$T$個の重みベクトルからなる近傍$B(i)$を計算する。初期個体群$x^1, \ldots, x^N$を用意し、有限な実行可能行からideal point $z$を追跡する
-2. 有効なsubproblem $i$ごとに親プールを選ぶ（確率`mating_nearby`で近傍$B(i)$、それ以外は全subproblem）。プールから異なる2親を引き、設定したvariation部品で子$y$を1つ生成する
+2. 各subproblem $i$について親プールを選ぶ（確率`mating_nearby`で近傍$B(i)$、それ以外は全subproblem）。プールから異なる2親を引き、設定したvariation部品で子$y$を1つ生成する
 3. 目的値を最小化フレーム$-f \cdot \text{direction}$へ変換し、有限な行でideal pointを更新する。制約付き問題では実行可能な行だけが寄与し、最初の実行可能行が現れるまでideal pointは未設定のままにする
 4. 子ごとにその近傍（全体交配時は全subproblemのランダム順）を走査し、実行可能性優先ルールで優れていれば現行解を置き換える。置換数は子あたり`max_replaced`個まで（`max_replaced=None`なら無制限）で、同値なら現行解を置き換える
 5. subproblemから解への対応と、累積非劣解履歴を保持する実行側アーカイブを更新する
@@ -44,7 +44,7 @@ flowchart TD
     INIT["InitializerとMOEADの構築<br/>重み、近傍B(i)、<br/>初期個体群、ideal pointの追跡"] --> GEN
     subgraph GEN["1世代（Runtime.stepとDirect）"]
         direction TB
-        ASK["MOEAD.ask()<br/>mating_nearbyが局所または全体プールを選択 →<br/>Variation.makeが異なる2親を抽出 →<br/>有効なsubproblemごとに子を1つ生成"] --> EVAL["真の評価<br/>（または設定したfeedback戦略）"]
+        ASK["MOEAD.ask()<br/>mating_nearbyが局所または全体プールを選択 →<br/>Variation.makeが異なる2親を抽出 →<br/>subproblemごとに子を1つ生成"] --> EVAL["真の評価<br/>（または設定したfeedback戦略）"]
         EVAL --> TELL["MOEAD.tell()<br/>最小化フレーム -f * direction →<br/>有限な実行可能行からideal pointを更新 →<br/>max_replaced上限付きの実行可能性優先置換 →<br/>subproblemから解への対応を更新"]
     end
     GEN --> TERM{"終了条件に<br/>到達したか？"}
@@ -56,9 +56,9 @@ flowchart TD
 
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
-| 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`neighbours`。自分自身を優先した二乗ユークリッド距離と安定順序で$B(i)$を作る | 準備: 重み表と近傍 |
+| 重み表と近傍 | `sl.algorithm.MOEAD`に渡す`weights`、$T$を決める`neighbours`。自分自身を優先した二乗ユークリッド距離と安定順序で$B(i)$を作る（浮動小数点の丸めにより、距離が完全に等しい場合の判定が変わることがあります） | 準備: 重み表と近傍 |
 | 初期化 | `sl.initializer.LHS(n_init_archive=n_weights, n_init_population=n_weights)`（重み1行につき初期行1行） | 準備: 初期個体群とideal point |
-| 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`が有効なsubproblemごとに子を作り、`tell()`がideal point、subproblem対応、置換を更新する） | 生成・評価・更新 |
+| 探索アルゴリズム本体 | `sl.algorithm.MOEAD`（`ask()`がすべてのsubproblemについて子を作り、`tell()`がideal point、subproblem対応、置換を更新する） | 生成・評価・更新 |
 | Variation | `sl.algorithm.moead.GeneticVariation(crossover, mutation)`または`sl.algorithm.moead.DifferentialVariation(mutation=None, *, F=0.5, CR=1.0)` | 生成: 子のvariation |
 | 分解 | `sl.decomposition.Tchebycheff()`（既定）、`sl.decomposition.WeightedSum()`、`sl.decomposition.PBI(theta=5.0)` | 更新: ideal pointと置換 |
 | 評価戦略 | `sl.strategy.Direct(algorithm=algorithm)`。`sl.strategy.IndividualBased`や`sl.strategy.PreSelection`のようなサロゲート戦略も部分評価フィードバックを`tell()`へ渡せる | 生成と評価 |
@@ -152,26 +152,7 @@ def build_differential_optimizer():
 import numpy as np
 
 
-def simplex_weights(n_partitions, n_obj):
-    if not isinstance(n_obj, int) or isinstance(n_obj, bool) or n_obj < 2:
-        raise ValueError("n_obj must be an integer >= 2")
-    if (
-        not isinstance(n_partitions, int)
-        or isinstance(n_partitions, bool)
-        or n_partitions < 1
-    ):
-        raise ValueError("n_partitions must be an integer >= 1")
-    rows = []
-
-    def visit(prefix, remaining, slots):
-        if slots == 1:
-            rows.append([*prefix, remaining / n_partitions])
-            return
-        for value in range(remaining + 1):
-            visit([*prefix, value / n_partitions], remaining - value, slots - 1)
-
-    visit([], n_partitions, n_obj)
-    return np.asarray(rows, dtype=float)
+weights = sl.uniform_weight_vectors(n_obj=3, n_divisions=2)
 ```
 
 ### 最大化と実行可能性優先の制約
@@ -241,11 +222,11 @@ def save_custom_decomposition(path):
 
 ## 原法との差分
 
-- **実行構造**：saealibは初期化と評価を実行側のステップモデルへ畳み込みます。`MOEAD.ask()`が有効なsubproblemの子をバッチで作り、`MOEAD.tell()`が評価後のバッチフィードバックを消費します。アルゴリズムはsubproblemから解IDへの対応を保持するため、複数のsubproblemが1つの個体群行を共有でき、個体群は各解を1回だけ持ちます。
-- **参照点と実行可能性**：原論文は参照点を問題固有の方法で初期化し、Step 2.3で新しい解からだけ更新します。saealibは置換前に親子を合わせたプールの有限な実行可能行からideal pointを更新し、単調に保ち、制約付き問題では実行不可能行を除外します。実行可能性優先の置換は制約向けのsaealib拡張です。
+- **実行構造**：saealibは初期化と評価を実行側のステップモデルへ畳み込みます。`MOEAD.ask()`が全subproblemの子を1世代分まとめて作り、`MOEAD.tell()`が評価後のバッチフィードバックを消費します。論文では子を1つ作るたびに更新するため、新しい解がすぐ親になれます。saealibでは次の世代まで親にならず、収束が遅くなることがあります。アルゴリズムはsubproblemから解IDへの対応を保持するため、複数のsubproblemが1つの個体群行を共有でき、個体群は各解を1回だけ持ちます。
+- **参照点と実行可能性**：原論文は参照点を問題固有の方法で初期化し、Step 2.3で新しい解からだけ更新します。saealibは置換前に親子を合わせたプールの有限な実行可能行からideal pointを更新し、単調に保ちます。既定の`IndividualBased`と`GenerationBased`では予測値もideal pointに入り、元には戻りません。制約付き問題では実行不可能行を除外します。実行可能性優先の置換は制約向けのsaealib拡張です。
 - **修復と改善**：原論文のStep 2.2は問題固有の修復・改善ヒューリスティックを適用します。saealibは問題固有の修復を`Optimizer(repair=...)`に任せ、ask出口で切り詰めと丸めを行い、`DifferentialVariation`に省略可能なmutation部品を用意します。`GeneticVariation`は交叉の子0を採用してから突然変異を適用します。
 - **外部集団**：原論文はStep 2.5で外部集団`EP`を維持します。`MOEAD`は`EP`を持たず、実行側のアーカイブと`result.pareto_archive`が累積非劣解履歴を提供します。
-- **交配と置換の制御**：`mating_nearby`と`max_replaced`はStep 2.1/2.4を一般化します。`mating_nearby=1.0`かつ`max_replaced=None`では交配が近傍内に留まり、改善する近傍の現行解をすべて置き換えられるため、元のMOEA/Dの構成に一致します。`neighbours=20`、`mating_nearby=0.9`、`max_replaced=2`の構成は文書化された差分レシピであり、ここで差分レシピについて原典との等価性は主張しません。
+- **交配と置換の制御**：`mating_nearby`と`max_replaced`はStep 2.1/2.4を一般化します。`mating_nearby=1.0`かつ`max_replaced=None`では交配が近傍内に留まり、改善する近傍の現行解をすべて置き換えられるため、元のMOEA/Dの構成に沿います。ただし、論文とは異なり世代ごとにバッチ更新します。`neighbours=20`、`mating_nearby=0.9`、`max_replaced=2`の構成は文書化された差分レシピであり、ここで差分レシピについて原典との等価性は主張しません。`max_replaced`を使う場合、近傍は無作為順ではなく近い順に走査されます。共有行により`len(population) < len(weights)`になった後は、別の`MOEAD`への置換や`neighbours`の変更は実行時に拒否されます。
 - **近傍の境界条件**：近傍に異なるsubproblemが1つしかない場合、`ask()`は2親を引けるまで異なるsubproblemを親プールへ追加します。小さな近傍サイズでも二親variationを動かすための実装です。
 - **目的の正規化**：組み込みの分解は呼び出し側の問題directionと目的スケールを前提とし、`MOEAD`自身は適応的正規化を実装しません。
 

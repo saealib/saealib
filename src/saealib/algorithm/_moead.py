@@ -172,7 +172,7 @@ class MOEAD(Algorithm):
     neighbours : int, optional
         Neighbourhood size in ``[1, n_weights]``, default 20.  Neighbourhoods
         are the closest weight rows by squared Euclidean distance with stable
-        index order.
+        index order. Floating-point rounding can affect exact-distance ties.
     mating_nearby : float, optional
         Probability in ``(0, 1]`` that a subproblem mates inside its
         neighbourhood; otherwise it draws parents from all subproblems.  Default
@@ -726,7 +726,7 @@ class MOEAD(Algorithm):
                     )
                 raw = np.asarray(
                     self.decomposition.aggregate(
-                        f_min, self.weights[subproblem], ideal
+                        f_min.copy(), self.weights[subproblem], ideal.copy()
                     ),
                     dtype=float,
                 )

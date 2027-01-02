@@ -33,7 +33,7 @@ def _block(language: str, needle: str) -> str:
 
 def _exec(language: str, needle: str) -> dict[str, Any]:
     block = _block(language, needle)
-    namespace: dict[str, Any] = {"__name__": "docpage"}
+    namespace: dict[str, Any] = {"__name__": "docpage", "sl": sl}
     exec(compile(block, f"{language}/algorithms/moead.md", "exec"), namespace)
     return namespace
 
@@ -76,12 +76,11 @@ def test_documented_differential_recipe_runs(language: str, checked_runtime) -> 
 
 @pytest.mark.parametrize("language", ["en", "ja"])
 def test_documented_weight_helper_makes_valid_tables(language: str) -> None:
-    namespace = _exec(language, "def simplex_weights")
-    simplex_weights = namespace["simplex_weights"]
-    two = simplex_weights(3, 2)
+    namespace = _exec(language, "weights = sl.uniform_weight_vectors")
+    three = namespace["weights"]
+    two = sl.uniform_weight_vectors(n_obj=2, n_divisions=3)
     assert two.shape == (4, 2)
     np.testing.assert_allclose(two.sum(axis=1), 1.0)
-    three = simplex_weights(2, 3)
     assert three.shape == (6, 3)
     np.testing.assert_allclose(three.sum(axis=1), 1.0)
     assert np.all(three >= 0.0)

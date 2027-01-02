@@ -643,7 +643,7 @@ def build_algorithm(name: str, problem: Problem) -> Any:
                 SBX(0.9, 15.0),
                 Polynomial(eta=20.0, prob_var=0.3),
             )
-            return MOEAD(weights, variation, neighbours=2)
+            return MOEAD(weights, variation, neighbours=1)
         variation = _sl_algorithm.moead.DifferentialVariation(
             Polynomial(eta=20.0, prob_var=0.3),
             F=0.5,
@@ -652,7 +652,7 @@ def build_algorithm(name: str, problem: Problem) -> Any:
         return MOEAD(
             weights,
             variation,
-            neighbours=2,
+            neighbours=1,
             mating_nearby=0.9,
             max_replaced=2,
         )

@@ -19,6 +19,7 @@ from saealib import (
     IntegerVariable,
     Optimizer,
     Problem,
+    ReplaceComponent,
     SetParameter,
     ValidationError,
     max_fe,
@@ -148,7 +149,11 @@ class _RecordingCovariance(Covariance):
         steps: np.ndarray,
         weights: np.ndarray,
         shift: np.ndarray,
+        *,
+        mu_eff: float | None = None,
+        h_sigma: float = 1.0,
     ) -> None:
+        del mu_eff, h_sigma
         self.learned.append(
             (
                 np.asarray(steps, dtype=float).copy(),
@@ -235,6 +240,139 @@ class TestCovarianceComponents:
         np.testing.assert_allclose(root @ root.T, expected, atol=1e-12)
         np.testing.assert_allclose(root @ inverse, np.eye(dim), atol=1e-12)
         assert abs(expected[0, 1]) > 1e-4
+
+    def test_covariance_learn_refreshes_constants_and_retains_state(self):
+        dim = 2
+        first_steps = np.array([[0.4, -0.2], [0.8, 0.5]])
+        first_weights = np.array([0.5, 0.5])
+        second_steps = np.array([[0.1, 0.2], [0.3, -0.1]])
+        second_weights = np.array([0.6, 0.4])
+        new_mu_eff = 3.0
+        cc, c1, cmu = _constants(dim, new_mu_eff)
+        for cls in (DiagonalCovariance, FullCovariance):
+            covariance = cls()
+            covariance.start(dim, 1.0)
+            covariance.learn(first_steps, first_weights, first_weights @ first_steps)
+            old_path = covariance._path.copy()
+            if cls is DiagonalCovariance:
+                old_variances = covariance._variances.copy()
+            else:
+                old_covariance = covariance._covariance.copy()
+            covariance.learn(
+                second_steps,
+                second_weights,
+                second_weights @ second_steps,
+                mu_eff=new_mu_eff,
+                h_sigma=0.0,
+            )
+            delta = cc * (2.0 - cc)
+            expected_path = (1.0 - cc) * old_path
+            np.testing.assert_allclose(covariance._path, expected_path)
+            assert covariance._mu_eff == pytest.approx(new_mu_eff)
+            assert covariance._cc == pytest.approx(cc)
+            assert covariance._c1 == pytest.approx(c1)
+            assert covariance._cmu == pytest.approx(cmu)
+            if cls is DiagonalCovariance:
+                rank = second_weights @ (second_steps * second_steps)
+                expected = (
+                    (1.0 - c1 - cmu + c1 * delta) * old_variances
+                    + c1 * expected_path * expected_path
+                    + cmu * rank
+                )
+                np.testing.assert_allclose(
+                    covariance.root(), np.diag(np.sqrt(expected)), atol=1e-12
+                )
+            else:
+                rank = (second_weights[:, None] * second_steps).T @ second_steps
+                expected = (
+                    (1.0 - c1 - cmu + c1 * delta) * old_covariance
+                    + c1 * np.outer(expected_path, expected_path)
+                    + cmu * rank
+                )
+                expected = 0.5 * (expected + expected.T)
+                np.testing.assert_allclose(
+                    covariance.root() @ covariance.root().T,
+                    expected,
+                    atol=1e-12,
+                )
+
+    def test_covariance_h_sigma_stall_and_delta_compensation(self):
+        dim = 2
+        mu_eff = 1.0
+        steps = np.array([[5.0, 0.0]])
+        weights = np.array([1.0])
+        shift = np.array([5.0, 0.0])
+        cc, c1, cmu = _constants(dim, mu_eff)
+        delta = cc * (2.0 - cc)
+        path = math.sqrt(cc * (2.0 - cc) * mu_eff) * shift
+        for cls in (DiagonalCovariance, FullCovariance):
+            open_covariance = cls()
+            open_covariance.start(dim, mu_eff)
+            open_covariance.learn(steps, weights, shift, h_sigma=1.0)
+            stalled = cls()
+            stalled.start(dim, mu_eff)
+            stalled.learn(steps, weights, shift, h_sigma=0.0)
+            if cls is DiagonalCovariance:
+                rank = weights @ (steps * steps)
+                expected_open = (
+                    (1.0 - c1 - cmu) * np.ones(dim) + c1 * path * path + cmu * rank
+                )
+                expected_stalled = (1.0 - c1 - cmu + c1 * delta) * np.ones(
+                    dim
+                ) + cmu * rank
+                np.testing.assert_allclose(
+                    open_covariance.root(),
+                    np.diag(np.sqrt(expected_open)),
+                    atol=1e-12,
+                )
+                np.testing.assert_allclose(
+                    stalled.root(),
+                    np.diag(np.sqrt(expected_stalled)),
+                    atol=1e-12,
+                )
+            else:
+                rank = (weights[:, None] * steps).T @ steps
+                expected_open = (
+                    (1.0 - c1 - cmu) * np.eye(dim)
+                    + c1 * np.outer(path, path)
+                    + cmu * rank
+                )
+                expected_stalled = (1.0 - c1 - cmu + c1 * delta) * np.eye(
+                    dim
+                ) + cmu * rank
+                np.testing.assert_allclose(
+                    open_covariance.root() @ open_covariance.root().T,
+                    expected_open,
+                    atol=1e-12,
+                )
+                np.testing.assert_allclose(
+                    stalled.root() @ stalled.root().T,
+                    expected_stalled,
+                    atol=1e-12,
+                )
+            np.testing.assert_allclose(stalled._path, np.zeros(dim))
+            np.testing.assert_allclose(open_covariance._path, path)
+
+    @pytest.mark.parametrize("cls", [DiagonalCovariance, FullCovariance])
+    def test_invalid_h_sigma_and_mu_eff_leave_covariance_state_unchanged(self, cls):
+        covariance = cls()
+        covariance.start(2, 2.0)
+        steps = np.array([[0.2, 0.3]])
+        weights = np.array([1.0])
+        shift = np.array([0.2, 0.3])
+        covariance.learn(steps, weights, shift)
+        old_root = covariance.root().copy()
+        old_inverse = covariance.inverse().copy()
+        old_path = covariance._path.copy()
+        for bad in (1.5, -0.1, math.nan, True, "x"):
+            with pytest.raises(ValidationError, match="h_sigma"):
+                covariance.learn(steps, weights, shift, h_sigma=bad)
+        for bad in (0.0, -1.0, math.nan, True, "x"):
+            with pytest.raises(ValidationError, match="mu_eff"):
+                covariance.learn(steps, weights, shift, mu_eff=bad)
+        np.testing.assert_allclose(covariance.root(), old_root)
+        np.testing.assert_allclose(covariance.inverse(), old_inverse)
+        np.testing.assert_allclose(covariance._path, old_path)
 
     def test_covariance_path_accumulates_over_updates(self):
         dim = 2
@@ -435,6 +573,49 @@ class TestCMAESFidelityRegressions:
         )
 
 
+class TestCMAESStallAndRefresh:
+    @pytest.mark.parametrize("cls", [FullCovariance, DiagonalCovariance])
+    def test_cmaes_stalls_covariance_path_and_compensates_decay(self, cls):
+        dim = 2
+        problem = _sphere_problem(dim)
+        algorithm = CMAES(lam=2, covariance=cls(), initial_step=1.0)
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 0.0]],
+            [[10.0], [20.0]],
+            [1, 2],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        offspring = _population(
+            problem,
+            algorithm,
+            [[10.0, 0.0], [0.0, 0.0]],
+            [[0.0], [100.0]],
+            [10, 11],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        comparator = SingleObjective()
+        cc, c1, cmu = _constants(dim, 1.0)
+        delta = cc * (2.0 - cc)
+        step = np.array([10.0, 0.0])
+        expected = (1.0 - c1 - cmu + c1 * delta) * np.eye(dim) + cmu * np.outer(
+            step, step
+        )
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            algorithm.tell(population, offspring, None, comparator=comparator)
+        assert algorithm.step_size.h_sigma() == 0.0
+        np.testing.assert_allclose(algorithm.covariance._path, np.zeros(dim))
+        root = algorithm.covariance.root()
+        if cls is DiagonalCovariance:
+            np.testing.assert_allclose(
+                np.diag(root) ** 2, np.diag(expected), atol=1e-12
+            )
+            np.testing.assert_allclose(root - np.diag(np.diag(root)), 0.0)
+        else:
+            np.testing.assert_allclose(root @ root.T, expected, atol=1e-12)
+
+
 class TestCMAESConstruction:
     def test_default_components_and_deferred_sizes(self):
         algorithm = CMAES()
@@ -552,7 +733,7 @@ class TestCMAESRuntime:
         assert np.allclose(root, np.diag(np.diag(root)))
         assert not np.allclose(root, np.eye(3))
 
-    def test_partial_tell_fewer_than_mu_offspring_is_refused(self):
+    def test_partial_tell_fewer_than_mu_offspring_rows_is_refused(self):
         problem = _sphere_problem(2)
         algorithm = CMAES(lam=6)
         population = _population(
@@ -571,7 +752,7 @@ class TestCMAESRuntime:
             two = _offspring_from_candidates(
                 candidates.extract([0, 1]), problem, f=[[0.5], [0.6]], ids=[10, 11]
             )
-            with pytest.raises(ValidationError, match="evaluated offspring"):
+            with pytest.raises(ValidationError, match="offspring rows"):
                 algorithm.tell(population, two, None, comparator=comparator)
             three = _offspring_from_candidates(
                 candidates.extract([0, 1, 2]),
@@ -605,6 +786,251 @@ class TestCMAESRuntime:
             runtime.step()
             assert algorithm.lam == 8
             assert algorithm.mu == 3
+
+    @pytest.mark.parametrize("covariance", [FullCovariance(), DiagonalCovariance()])
+    def test_runtime_lam_change_validates_passive_weights_and_refreshes_constants(
+        self, checked_runtime, covariance
+    ):
+        problem = sphere_problem_bounded_by_five()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(6, covariance=covariance)),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=17, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            algorithm = runtime.optimizer.strategy.algorithm
+            old_sigma = algorithm.step_size.sigma
+            old_path = algorithm.step_size.path.copy()
+            old_covariance_path = algorithm.covariance._path.copy()
+            old_generation = algorithm.step_size._generation
+            runtime.request(SetParameter("strategy.algorithm", "lam", 5))
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert algorithm.lam == 6
+            assert algorithm.step_size.sigma == old_sigma
+            np.testing.assert_allclose(algorithm.step_size.path, old_path)
+            np.testing.assert_allclose(algorithm.covariance._path, old_covariance_path)
+            runtime.request(SetParameter("strategy.algorithm", "lam", 12))
+            runtime.step()
+            assert algorithm.lam == 12
+            expected_mu_eff = algorithm._mu_eff()
+            assert expected_mu_eff > 0.0
+            assert algorithm.step_size._mu_eff == pytest.approx(expected_mu_eff)
+            assert algorithm.covariance._mu_eff == pytest.approx(expected_mu_eff)
+            dim = 2
+            cs = (expected_mu_eff + 2.0) / (dim + expected_mu_eff + 5.0)
+            damping = (
+                1.0
+                + 2.0 * max(0.0, math.sqrt((expected_mu_eff - 1.0) / (dim + 1.0)) - 1.0)
+                + cs
+            )
+            assert algorithm.step_size._c == pytest.approx(cs)
+            assert algorithm.step_size._damping == pytest.approx(damping)
+            cc, c1, cmu = _constants(dim, expected_mu_eff)
+            assert algorithm.covariance._cc == pytest.approx(cc)
+            assert algorithm.covariance._c1 == pytest.approx(c1)
+            assert algorithm.covariance._cmu == pytest.approx(cmu)
+            assert algorithm.step_size._generation == old_generation + 1
+            assert algorithm.step_size._generation > 1
+
+    @pytest.mark.parametrize("covariance", [FullCovariance(), DiagonalCovariance()])
+    def test_deferred_lam_change_validates_passive_weights(
+        self, checked_runtime, covariance
+    ):
+        problem = sphere_problem_bounded_by_five()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(covariance=covariance)),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=18, on_rejection="stop") as runtime:
+            runtime.request(SetParameter("strategy.algorithm", "lam", 5))
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert runtime.optimizer.strategy.algorithm.lam is None
+            runtime.request(SetParameter("strategy.algorithm", "lam", 6))
+            runtime.step()
+            runtime.step()
+            algorithm = runtime.optimizer.strategy.algorithm
+            assert (algorithm.lam, algorithm.mu, algorithm.rho) == (6, 3, 3)
+            assert algorithm.step_size._mu_eff == pytest.approx(algorithm._mu_eff())
+            assert algorithm.covariance._mu_eff == pytest.approx(algorithm._mu_eff())
+
+    def test_runtime_rejects_incompatible_replacements_atomically(
+        self, checked_runtime
+    ):
+        problem = sphere_problem_bounded_by_five()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(6)),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=19, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            algorithm = runtime.optimizer.strategy.algorithm
+            old_step_size = algorithm.step_size
+            old_recombination = algorithm.recombination
+            old_sigma = algorithm.step_size.sigma
+            old_path = algorithm.step_size.path.copy()
+            old_covariance_path = algorithm.covariance._path.copy()
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.step_size",
+                    sl.algorithm.es.OneFifthStepSize(),
+                )
+            )
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert runtime.optimizer.strategy.algorithm.step_size is old_step_size
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.recombination",
+                    WeightedRecombination(weights=[1.0, 2.0]),
+                )
+            )
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert (
+                runtime.optimizer.strategy.algorithm.recombination is old_recombination
+            )
+            assert algorithm.step_size.sigma == old_sigma
+            np.testing.assert_allclose(algorithm.step_size.path, old_path)
+            np.testing.assert_allclose(algorithm.covariance._path, old_covariance_path)
+            status = runtime.step()
+            assert status.name == "ADVANCED"
+
+    def test_weighted_recombination_subclass_overrides_are_honored(
+        self, checked_runtime
+    ):
+        class RecordingRecombination(WeightedRecombination):
+            def __init__(self) -> None:
+                super().__init__()
+                self.calls: list[tuple[str, Any]] = []
+
+            def weights_for(self, count):
+                self.calls.append(("weights", count))
+                return super().weights_for(count)
+
+            def combine(self, parents, rng=None):
+                self.calls.append(("combine", tuple(np.shape(parents))))
+                return super().combine(parents, rng)
+
+        problem = sphere_problem_bounded_by_five()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(6)),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=20, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.recombination",
+                    RecordingRecombination(),
+                )
+            )
+            runtime.step()
+            recording = runtime.optimizer.strategy.algorithm.recombination
+            assert isinstance(recording, RecordingRecombination)
+            kinds = {kind for kind, _ in recording.calls}
+            assert kinds == {"weights", "combine"}
+
+    def test_weighted_recombination_subclass_errors_are_not_bypassed(
+        self, checked_runtime
+    ):
+        class RaisingRecombination(WeightedRecombination):
+            def weights_for(self, count):
+                del count
+                raise ValueError("weights override called")
+
+            def combine(self, parents, rng=None):
+                del parents, rng
+                raise ValueError("combine override called")
+
+        problem = sphere_problem_bounded_by_five()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(6)),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=21, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.recombination",
+                    RaisingRecombination(),
+                )
+            )
+            with pytest.raises(ValueError, match="weights override called"):
+                runtime.step()
+
+    def test_failed_covariance_update_rolls_back_adaptation(self, checked_runtime):
+        class FlakyCovariance(FullCovariance):
+            fail = False
+
+            def learn(self, steps, weights, shift, *, mu_eff=None, h_sigma=1.0):
+                super().learn(
+                    steps,
+                    weights,
+                    shift,
+                    mu_eff=mu_eff,
+                    h_sigma=h_sigma,
+                )
+                if type(self).fail:
+                    assert self._path is not None
+                    self._path[:] = 999.0
+                    raise RuntimeError("injected covariance failure")
+
+        FlakyCovariance.fail = False
+        problem = sphere_problem_bounded_by_five()
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=CMAES(6, covariance=FlakyCovariance())),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        try:
+            with checked_runtime(optimizer, seed=22, on_rejection="stop") as runtime:
+                runtime.step()
+                runtime.step()
+                algorithm = runtime.optimizer.strategy.algorithm
+                covariance = algorithm.covariance
+                snapshot = (
+                    algorithm.step_size.sigma,
+                    algorithm.step_size.path.copy(),
+                    covariance._path.copy(),
+                    covariance._root.copy(),
+                    covariance._inverse.copy(),
+                    runtime.result().population.get_array("id").copy(),
+                )
+                FlakyCovariance.fail = True
+                with pytest.raises(RuntimeError, match="injected covariance failure"):
+                    runtime.step()
+                algorithm = runtime.optimizer.strategy.algorithm
+                covariance = algorithm.covariance
+                assert algorithm.step_size.sigma == pytest.approx(snapshot[0])
+                np.testing.assert_allclose(algorithm.step_size.path, snapshot[1])
+                np.testing.assert_allclose(covariance._path, snapshot[2])
+                np.testing.assert_allclose(covariance._root, snapshot[3])
+                np.testing.assert_allclose(covariance._inverse, snapshot[4])
+                np.testing.assert_array_equal(
+                    runtime.result().population.get_array("id"), snapshot[5]
+                )
+                FlakyCovariance.fail = False
+                status = runtime.step()
+                assert status.name == "ADVANCED"
+        finally:
+            FlakyCovariance.fail = False
 
     def test_deferred_sizes_accept_lam_before_first_step(self, checked_runtime):
         problem = sphere_problem_bounded_by_five()

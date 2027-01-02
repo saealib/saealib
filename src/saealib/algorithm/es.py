@@ -73,24 +73,65 @@ def _parent_matrix(parents: Any, *, owner: str) -> np.ndarray:
     return array
 
 
-def _weight_array(weights: Any) -> np.ndarray:
-    """Return validated non-negative recombination weights."""
+def _checked_weight_array(weights: Any) -> np.ndarray:
+    """Return validated non-negative weights without summing raw values."""
+    if isinstance(weights, np.ndarray):
+        raw_input: Any = weights
+        if weights.dtype == np.bool_ or (
+            weights.dtype == object
+            and any(isinstance(item, (bool, np.bool_)) for item in weights.ravel())
+        ):
+            raise ValidationError("recombination weights must be numbers, not bools")
+    else:
+        try:
+            items = list(weights)
+        except TypeError:
+            raw_input = weights
+        else:
+            if any(isinstance(item, (bool, np.bool_)) for item in items):
+                raise ValidationError(
+                    "recombination weights must be numbers, not bools"
+                )
+            raw_input = items
     try:
-        array = np.asarray(weights, dtype=float)
+        raw = np.asarray(raw_input)
     except (TypeError, ValueError) as error:
         raise ValidationError("recombination weights must be numeric") from error
-    if array.ndim != 1 or len(array) == 0:
+    if raw.ndim != 1 or len(raw) == 0:
         raise ValidationError(
             "recombination weights must be a non-empty one-dimensional sequence"
         )
-    if any(isinstance(item, (bool, np.bool_)) for item in np.asarray(weights).ravel()):
+    if raw.dtype == np.bool_ or any(
+        isinstance(item, (bool, np.bool_)) for item in raw.ravel()
+    ):
         raise ValidationError("recombination weights must be numbers, not bools")
+    try:
+        array = np.asarray(raw, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValidationError("recombination weights must be numeric") from error
     if not np.all(np.isfinite(array)) or np.any(array < 0.0):
         raise ValidationError("recombination weights must be finite and non-negative")
-    total = float(np.sum(array))
-    if total <= 0.0:
+    maximum = float(np.max(array))
+    if not math.isfinite(maximum) or maximum <= 0.0:
         raise ValidationError("recombination weights must have a positive sum")
+    scaled = array / maximum
+    total = float(np.sum(scaled))
+    if not math.isfinite(total) or total <= 0.0:
+        raise ValidationError("recombination weights must have a positive finite sum")
     return array
+
+
+def _normalized_weights(weights: Any) -> np.ndarray:
+    """Return validated weights normalized without overflowing their sum."""
+    array = _checked_weight_array(weights)
+    maximum = float(np.max(array))
+    scaled = array / maximum
+    return scaled / float(np.sum(scaled))
+
+
+def _weight_array(weights: Any) -> np.ndarray:
+    """Return validated non-negative recombination weights."""
+    return _checked_weight_array(weights)
 
 
 class Recombination(Component):
@@ -207,10 +248,13 @@ class WeightedRecombination(Recombination):
 
     Notes
     -----
-    When ``weights`` is given, its length must match the recombination mixing
-    number ``rho`` of the evolution strategy that uses this component. The
-    default rank weights use the parent family size ``count``; :class:`CMAES`
-    supplies its own ``lambda``-based CMA-ES rank weights by default.
+    Weights must be finite, non-negative numbers; booleans, non-finite values,
+    and all-zero totals are refused. Normalization divides by the maximum weight
+    before summing so very large finite weights do not overflow. When
+    ``weights`` is given, its length must match the recombination mixing number
+    ``rho`` of the evolution strategy that uses this component. The default
+    rank weights use the parent family size ``count``; :class:`CMAES` supplies
+    its own ``lambda``-based CMA-ES rank weights by default.
     """
 
     def __init__(self, weights: Any = None) -> None:
@@ -251,7 +295,7 @@ class WeightedRecombination(Recombination):
                     f"weight(s), but the parent family has {parent_count} row(s)"
                 )
             raw = np.asarray(self.weights, dtype=float)
-        return raw / float(np.sum(raw))
+        return _normalized_weights(raw)
 
     def combine(
         self,
@@ -388,7 +432,7 @@ class StepSize(Component):
             Selected normalized step mean, prepared for cumulative path
             adaptation. ``None`` when the component does not use a path.
         success : float or None, optional
-            Fraction of evaluated offspring that improved on the parent, or
+            Fraction of offspring rows that improved on the parent, or
             ``None`` for components that do not use success counts.
         mu_eff : float or None, optional
             Effective number of recombined parents, if useful to the component.
@@ -419,6 +463,17 @@ class StepSize(Component):
             Current global step size, or ``None`` for per-individual steps.
         """
         return None
+
+    def h_sigma(self) -> float:
+        """Return the covariance path stall coefficient for the current step.
+
+        Returns
+        -------
+        float
+            ``1.0`` when the covariance path update is open. Components without
+            a cumulative evolution path keep the path open.
+        """
+        return 1.0
 
 
 register_role(
@@ -804,7 +859,12 @@ class CSAStepSize(StepSize):
     step size as
     ``sigma <- sigma * exp((c / damping) * (||path|| / E||N(0, I)|| - 1))``,
     with ``E||N(0, I)||`` approximated by
-    ``sqrt(dim) * (1 - 1 / (4 * dim) + 1 / (21 * dim**2))``.
+    ``sqrt(dim) * (1 - 1 / (4 * dim) + 1 / (21 * dim**2))``. Updating with a new
+    ``mu_eff`` refreshes ``c`` and ``damping`` while keeping the learned
+    ``sigma`` and ``path``. :meth:`h_sigma` reports whether the normalized path
+    length stays below ``(1.4 + 2 / (dim + 1)) * E||N(0, I)||`` for the current
+    generation; covariance components use that coefficient to stall their path
+    update.
     """
 
     uses_parent_steps: ClassVar[bool] = False
@@ -818,6 +878,7 @@ class CSAStepSize(StepSize):
         self._c = 0.0
         self._damping = 1.0
         self._chi = 1.0
+        self._generation = 0
 
     def start(self, dim: int, mu_eff: float, initial_step: float) -> None:
         """Initialize the step size, path, and derived constants.
@@ -837,6 +898,7 @@ class CSAStepSize(StepSize):
         self._mu_eff = effective
         self.sigma = _positive_finite("initial_step", initial_step)
         self.path = np.zeros(dimension, dtype=float)
+        self._generation = 0
         self._c = (effective + 2.0) / (dimension + effective + 5.0)
         self._damping = (
             1.0
@@ -846,6 +908,16 @@ class CSAStepSize(StepSize):
         self._chi = math.sqrt(dimension) * (
             1.0 - 1.0 / (4.0 * dimension) + 1.0 / (21.0 * dimension * dimension)
         )
+
+    def _constants_for(self, mu_eff: float) -> tuple[float, float]:
+        """Return the cumulation coefficient and damping for ``mu_eff``."""
+        c = (mu_eff + 2.0) / (self._dim + mu_eff + 5.0)
+        damping = (
+            1.0
+            + 2.0 * max(0.0, math.sqrt((mu_eff - 1.0) / (self._dim + 1.0)) - 1.0)
+            + c
+        )
+        return c, damping
 
     def _initialized(self, dim: int) -> float:
         if self.sigma is None or self._dim != dim:
@@ -904,10 +976,18 @@ class CSAStepSize(StepSize):
         success : float or None, optional
             Unused.
         mu_eff : float or None, optional
-            Unused; the value from `start` sets the constants.
+            Effective number of recombined parents. A value different from the
+            started one refreshes the cumulation and damping constants while
+            keeping ``sigma`` and ``path``.
         """
-        del success, mu_eff
+        del success
+        effective = (
+            self._mu_eff if mu_eff is None else _positive_finite("mu_eff", mu_eff)
+        )
         if step is None:
+            if mu_eff is not None and self._dim > 0 and self.sigma is not None:
+                self._mu_eff = effective
+                self._c, self._damping = self._constants_for(effective)
             return
         sigma = self._initialized(self._dim)
         if self.path is None:
@@ -922,16 +1002,21 @@ class CSAStepSize(StepSize):
                 "CSAStepSize.learn() needs a finite step vector of shape "
                 f"({self._dim},), got {vector.shape}"
             )
-        c = self._c
-        self.path = (1.0 - c) * self.path + math.sqrt(
-            c * (2.0 - c) * self._mu_eff
+        c, damping = self._constants_for(effective)
+        updated_path = (1.0 - c) * self.path + math.sqrt(
+            c * (2.0 - c) * effective
         ) * vector
-        length = float(np.linalg.norm(self.path))
-        updated = sigma * math.exp((c / self._damping) * (length / self._chi - 1.0))
+        length = float(np.linalg.norm(updated_path))
+        updated = sigma * math.exp((c / damping) * (length / self._chi - 1.0))
         if not math.isfinite(updated) or updated <= 0.0:
             raise ValidationError(
                 "CSAStepSize produced a non-finite or non-positive step size"
             )
+        self._mu_eff = effective
+        self._c = c
+        self._damping = damping
+        self.path = updated_path
+        self._generation += 1
         self.sigma = updated
 
     def current_step_size(self) -> float | np.ndarray | None:
@@ -943,6 +1028,27 @@ class CSAStepSize(StepSize):
             Current ``sigma``, or ``None`` before `start`.
         """
         return self.sigma
+
+    def h_sigma(self) -> float:
+        """Return the Hansen covariance path stall coefficient.
+
+        Returns
+        -------
+        float
+            ``1.0`` while the normalized evolution-path length stays below
+            ``(1.4 + 2 / (dim + 1)) * chi``, otherwise ``0.0`` so covariance
+            learning stalls the path update and compensates the decay.
+        """
+        if self._generation <= 0 or self.path is None or self._dim <= 0:
+            return 1.0
+        denominator = math.sqrt(
+            max(0.0, 1.0 - (1.0 - self._c) ** (2.0 * self._generation))
+        )
+        if not math.isfinite(denominator) or denominator <= 0.0:
+            return 1.0
+        length = float(np.linalg.norm(self.path))
+        threshold = (1.4 + 2.0 / (self._dim + 1.0)) * self._chi
+        return 1.0 if length / denominator < threshold else 0.0
 
 
 class Covariance(Component):
@@ -995,6 +1101,9 @@ class Covariance(Component):
         steps: np.ndarray,
         weights: np.ndarray,
         shift: np.ndarray,
+        *,
+        mu_eff: float | None = None,
+        h_sigma: float = 1.0,
     ) -> None:
         """Update covariance state from one selected generation.
 
@@ -1006,6 +1115,14 @@ class Covariance(Component):
             Normalized selection weights of length ``n_selected``.
         shift : np.ndarray
             Weighted mean selected normalized step of shape ``(dim,)``.
+        mu_eff : float or None, optional
+            Current effective parent count. A value different from the started
+            one refreshes the learning constants while keeping the learned
+            covariance and path.
+        h_sigma : float, optional
+            Hansen covariance path stall coefficient in ``[0, 1]``. ``0`` stalls
+            the path update and adds the ``(1 - h_sigma) c_c (2 - c_c)`` decay
+            compensation term; the default keeps the path open.
         """
         pass
 
@@ -1064,13 +1181,13 @@ def _covariance_inputs(
             f"{owner}.learn() needs a non-empty finite step array of shape "
             f"(n, {dim}), got shape {vectors.shape}"
         )
-    raw_weights = _weight_array(weights)
+    raw_weights = _checked_weight_array(weights)
     if len(raw_weights) != vectors.shape[0]:
         raise ValidationError(
             f"{owner}.learn() needs one weight per step vector, got "
             f"{len(raw_weights)} weight(s) for {vectors.shape[0]} step(s)"
         )
-    normalized_weights = raw_weights / float(np.sum(raw_weights))
+    normalized_weights = _normalized_weights(raw_weights)
     direction = np.asarray(shift, dtype=float)
     if direction.shape != (dim,) or not np.all(np.isfinite(direction)):
         raise ValidationError(
@@ -1078,6 +1195,18 @@ def _covariance_inputs(
             f"got shape {direction.shape}"
         )
     return vectors, normalized_weights, direction
+
+
+def _checked_h_sigma(h_sigma: Any) -> float:
+    """Return a validated covariance path stall coefficient in [0, 1]."""
+    if isinstance(h_sigma, (bool, np.bool_)) or not isinstance(
+        h_sigma, (int, float, np.integer, np.floating)
+    ):
+        raise ValidationError(f"h_sigma must be in [0, 1], got {h_sigma!r}")
+    value = float(h_sigma)
+    if not math.isfinite(value) or value < 0.0 or value > 1.0:
+        raise ValidationError(f"h_sigma must be in [0, 1], got {h_sigma!r}")
+    return value
 
 
 def _cma_constants(dim: int, mu_eff: float) -> tuple[float, float, float]:
@@ -1103,15 +1232,19 @@ class DiagonalCovariance(Covariance):
     Notes
     -----
     The covariance path follows
-    ``p <- (1 - c_c) * p + sqrt(c_c * (2 - c_c) * mu_eff) * shift`` with
-    ``c_c = (4 + mu_eff / dim) / (dim + 4 + 2 * mu_eff / dim)``. The variance
-    update is
-    ``diag(C) <- (1 - c_1 - c_mu) * diag(C) + c_1 * p**2
-    + c_mu * sum_i w_i * step_i**2``
-    with
+    ``p <- (1 - c_c) * p + h_sigma * sqrt(c_c * (2 - c_c) * mu_eff) * shift``
+    with ``c_c = (4 + mu_eff / dim) / (dim + 4 + 2 * mu_eff / dim)`` and the
+    Hansen stall coefficient ``h_sigma``. The variance update is
+    ``diag(C) <- (1 - c_1 - c_mu + c_1 * delta) * diag(C) + c_1 * p**2
+    + c_mu * sum_i w_i * step_i**2`` with
+    ``delta = (1 - h_sigma) * c_c * (2 - c_c)``,
     ``c_1 = 2 / ((dim + 1.3)**2 + mu_eff)`` and
     ``c_mu = min(1 - c_1, 2 * (1/4 + mu_eff + 1 / mu_eff - 2)
-    / ((dim + 2)**2 + mu_eff))``.
+    / ((dim + 2)**2 + mu_eff))``. Calling ``learn`` with a new ``mu_eff``
+    refreshes the constants while keeping the learned variances and path.
+    ``root`` and ``inverse`` return dense diagonal matrices, so sampling and
+    transform construction remain dense even though the learned covariance is
+    diagonal.
 
     Examples
     --------
@@ -1185,6 +1318,9 @@ class DiagonalCovariance(Covariance):
         steps: np.ndarray,
         weights: np.ndarray,
         shift: np.ndarray,
+        *,
+        mu_eff: float | None = None,
+        h_sigma: float = 1.0,
     ) -> None:
         """Update the diagonal covariance from selected normalized steps.
 
@@ -1196,25 +1332,42 @@ class DiagonalCovariance(Covariance):
             Non-negative selection weights of length ``n_selected``.
         shift : np.ndarray
             Weighted mean selected normalized step of shape ``(dim,)``.
+        mu_eff : float or None, optional
+            Current effective parent count for refreshing the learning constants.
+        h_sigma : float, optional
+            Covariance path stall coefficient in ``[0, 1]``; zero stalls the
+            path update and compensates the covariance decay.
         """
         variances, path = self._started()
         vectors, normalized_weights, direction = _covariance_inputs(
             steps, weights, shift, self._dim, owner=_component_name(self)
         )
-        updated_path = (1.0 - self._cc) * path + math.sqrt(
-            self._cc * (2.0 - self._cc) * self._mu_eff
+        effective = (
+            self._mu_eff if mu_eff is None else _positive_finite("mu_eff", mu_eff)
+        )
+        cc, c1, cmu = (
+            (self._cc, self._c1, self._cmu)
+            if mu_eff is None
+            else _cma_constants(self._dim, effective)
+        )
+        stall = _checked_h_sigma(h_sigma)
+        updated_path = (1.0 - cc) * path + stall * math.sqrt(
+            cc * (2.0 - cc) * effective
         ) * direction
+        delta = (1.0 - stall) * cc * (2.0 - cc)
         rank_mu = normalized_weights @ (vectors * vectors)
         updated = (
-            (1.0 - self._c1 - self._cmu) * variances
-            + self._c1 * updated_path * updated_path
-            + self._cmu * rank_mu
+            (1.0 - c1 - cmu + c1 * delta) * variances
+            + c1 * updated_path * updated_path
+            + cmu * rank_mu
         )
         if not np.all(np.isfinite(updated)) or not np.all(np.isfinite(updated_path)):
             raise ValidationError(
                 "algorithm.es.DiagonalCovariance.learn() produced non-finite "
                 "covariance state"
             )
+        self._mu_eff = effective
+        self._cc, self._c1, self._cmu = cc, c1, cmu
         self._path = updated_path
         self._variances = np.maximum(updated, 1e-20)
 
@@ -1231,13 +1384,16 @@ class FullCovariance(Covariance):
     Notes
     -----
     The path and learning constants follow the diagonal component:
-    ``p <- (1 - c_c) * p + sqrt(c_c * (2 - c_c) * mu_eff) * shift`` and
-    ``C <- (1 - c_1 - c_mu) * C + c_1 * p p^T
-    + c_mu * sum_i w_i * step_i step_i^T``, with
+    ``p <- (1 - c_c) * p + h_sigma * sqrt(c_c * (2 - c_c) * mu_eff) * shift``
+    and ``C <- (1 - c_1 - c_mu + c_1 * delta) * C + c_1 * p p^T
+    + c_mu * sum_i w_i * step_i step_i^T`` with
+    ``delta = (1 - h_sigma) * c_c * (2 - c_c)``,
     ``c_1 = 2 / ((dim + 1.3)**2 + mu_eff)`` and
     ``c_mu = min(1 - c_1, 2 * (1/4 + mu_eff + 1 / mu_eff - 2)
-    / ((dim + 2)**2 + mu_eff))``. Eigenvalues are floored at ``1e-20`` before
-    the square-root transforms are formed.
+    / ((dim + 2)**2 + mu_eff))``. Calling ``learn`` with a new ``mu_eff``
+    refreshes the constants while keeping the learned matrix and path.
+    Eigenvalues are floored at ``1e-20`` before the square-root transforms are
+    formed.
 
     Examples
     --------
@@ -1322,6 +1478,9 @@ class FullCovariance(Covariance):
         steps: np.ndarray,
         weights: np.ndarray,
         shift: np.ndarray,
+        *,
+        mu_eff: float | None = None,
+        h_sigma: float = 1.0,
     ) -> None:
         """Update the covariance matrix from selected normalized steps.
 
@@ -1333,19 +1492,34 @@ class FullCovariance(Covariance):
             Non-negative selection weights of length ``n_selected``.
         shift : np.ndarray
             Weighted mean selected normalized step of shape ``(dim,)``.
+        mu_eff : float or None, optional
+            Current effective parent count for refreshing the learning constants.
+        h_sigma : float, optional
+            Covariance path stall coefficient in ``[0, 1]``; zero stalls the
+            path update and compensates the covariance decay.
         """
         covariance, _, _, path = self._started()
         vectors, normalized_weights, direction = _covariance_inputs(
             steps, weights, shift, self._dim, owner=_component_name(self)
         )
-        updated_path = (1.0 - self._cc) * path + math.sqrt(
-            self._cc * (2.0 - self._cc) * self._mu_eff
+        effective = (
+            self._mu_eff if mu_eff is None else _positive_finite("mu_eff", mu_eff)
+        )
+        cc, c1, cmu = (
+            (self._cc, self._c1, self._cmu)
+            if mu_eff is None
+            else _cma_constants(self._dim, effective)
+        )
+        stall = _checked_h_sigma(h_sigma)
+        updated_path = (1.0 - cc) * path + stall * math.sqrt(
+            cc * (2.0 - cc) * effective
         ) * direction
+        delta = (1.0 - stall) * cc * (2.0 - cc)
         rank_mu = (normalized_weights[:, None] * vectors).T @ vectors
         updated = (
-            (1.0 - self._c1 - self._cmu) * covariance
-            + self._c1 * np.outer(updated_path, updated_path)
-            + self._cmu * rank_mu
+            (1.0 - c1 - cmu + c1 * delta) * covariance
+            + c1 * np.outer(updated_path, updated_path)
+            + cmu * rank_mu
         )
         if not np.all(np.isfinite(updated)) or not np.all(np.isfinite(updated_path)):
             raise ValidationError(
@@ -1362,6 +1536,8 @@ class FullCovariance(Covariance):
                 "eigendecomposition"
             )
         scales = np.sqrt(np.maximum(eigenvalues, 1e-20))
+        self._mu_eff = effective
+        self._cc, self._c1, self._cmu = cc, c1, cmu
         self._covariance = symmetric
         self._path = updated_path
         self._root = (eigenvectors * scales) @ eigenvectors.T

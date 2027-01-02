@@ -19,12 +19,14 @@ from saealib import (
     IntegerVariable,
     Optimizer,
     Problem,
+    ReplaceComponent,
     SetParameter,
     ValidationError,
     max_fe,
     max_gen,
 )
-from saealib.algorithm import ES
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import CMAES, ES
 from saealib.algorithm.es import (
     Covariance,
     CSAStepSize,
@@ -35,14 +37,17 @@ from saealib.algorithm.es import (
     SelfAdaptationStepSize,
     WeightedRecombination,
 )
-from saealib.comparator import SingleObjective
+from saealib.comparator import NSGA2, SingleObjective
 from saealib.component import standalone
 from saealib.core import build_from_spec, build_tree, capture_configuration
 from saealib.exceptions import ReplacementRejectedError
+from saealib.feedback import ComparatorWorstFallback
 from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import build, get, to_spec
-from saealib.strategy import Direct
+from saealib.strategy import Direct, GenerationBased, IndividualBased, PreSelection
+from saealib.surrogate import RegressionSurrogate, SurrogatePrediction
+from saealib.surrogate.manager import Global
 from saealib.survivor_selection import OffspringTruncation, Truncation
 
 
@@ -56,6 +61,36 @@ def _sphere_problem(dim: int = 2, *, maximize: bool = False) -> Problem:
         lb=[-2.0] * dim,
         ub=[2.0] * dim,
     )
+
+
+def _two_objective_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.asarray(
+            [
+                float(np.asarray(x, dtype=float)[0] ** 2),
+                float(np.asarray(x, dtype=float)[1] ** 2),
+            ]
+        ),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+
+
+class _ConstantRegression(RegressionSurrogate):
+    def __init__(self, value: float) -> None:
+        self.value = np.atleast_1d(np.asarray(value, dtype=float))
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        return SurrogatePrediction.objective(
+            value=np.tile(self.value, (len(rows), 1)), x=rows
+        )
 
 
 def _population(
@@ -156,7 +191,16 @@ class _TrackingCovariance(Covariance):
         self.inverses += 1
         return 0.5 * np.eye(2)
 
-    def learn(self, steps: np.ndarray, weights: np.ndarray, shift: np.ndarray) -> None:
+    def learn(
+        self,
+        steps: np.ndarray,
+        weights: np.ndarray,
+        shift: np.ndarray,
+        *,
+        mu_eff: float | None = None,
+        h_sigma: float = 1.0,
+    ) -> None:
+        del mu_eff, h_sigma
         self.learned.append(
             (
                 np.asarray(steps).copy(),
@@ -286,6 +330,16 @@ class TestRecombinationComponents:
         with pytest.raises(ValidationError):
             WeightedRecombination(weights=[1.0, 2.0]).combine(np.array([[1.0]]))
 
+    def test_weighted_recombination_rejects_booleans_and_normalizes_extreme_weights(
+        self,
+    ):
+        with pytest.raises(ValidationError, match="bool"):
+            WeightedRecombination(weights=[True, 2])
+        recombination = WeightedRecombination(weights=[1e308, 1e308])
+        np.testing.assert_allclose(recombination.weights_for(2), [0.5, 0.5])
+        parents = np.array([[0.0, 0.0], [2.0, 4.0]])
+        np.testing.assert_allclose(recombination.combine(parents), [1.0, 2.0])
+
 
 class TestStepSizeComponents:
     def test_self_adaptation_scalar_uses_log_normal_rule(self):
@@ -359,6 +413,38 @@ class TestStepSizeComponents:
         with pytest.raises(ConfigurationError):
             CSAStepSize().propose(np.empty((1, 0)), 1, 2)
 
+    def test_csa_refreshes_constants_and_stall_coefficient(self):
+        step = CSAStepSize()
+        step.start(2, 1.0, 0.5)
+        step.learn(step=np.array([0.2, -0.1]))
+        old_path = step.path.copy()
+        old_sigma = step.sigma
+        old_generation = step._generation
+        new_mu_eff = 3.0
+        vector = np.array([0.3, 0.1])
+        step.learn(step=vector, mu_eff=new_mu_eff)
+        c = (new_mu_eff + 2.0) / (2.0 + new_mu_eff + 5.0)
+        damping = 1.0 + 2.0 * max(0.0, math.sqrt((new_mu_eff - 1.0) / 3.0) - 1.0) + c
+        expected_path = (1.0 - c) * old_path + math.sqrt(
+            c * (2.0 - c) * new_mu_eff
+        ) * vector
+        expected_sigma = old_sigma * math.exp(
+            (c / damping) * (float(np.linalg.norm(expected_path)) / step._chi - 1.0)
+        )
+        assert step._mu_eff == pytest.approx(new_mu_eff)
+        assert step._c == pytest.approx(c)
+        assert step._damping == pytest.approx(damping)
+        np.testing.assert_allclose(step.path, expected_path)
+        assert step.sigma == pytest.approx(expected_sigma)
+        assert step._generation == old_generation + 1
+        assert step.h_sigma() in (0.0, 1.0)
+        step.start(2, 1.0, 1.0)
+        step.learn(step=np.array([0.05, 0.0]))
+        assert step.h_sigma() == 1.0
+        step.start(2, 1.0, 1.0)
+        step.learn(step=np.array([5.0, 0.0]))
+        assert step.h_sigma() == 0.0
+
 
 class TestESAskTell:
     def test_comma_tell_keeps_child_ids_and_step_sizes(self):
@@ -419,7 +505,7 @@ class TestESAskTell:
             )
         assert sorted(next_population.get_array("id").tolist()) == [1, 10]
 
-    def test_partial_tell_requires_minimum_evaluated_offspring(self):
+    def test_partial_tell_requires_minimum_offspring_rows(self):
         problem = _sphere_problem(2)
         algorithm = ES(3, 6)
         population = _population(
@@ -437,7 +523,7 @@ class TestESAskTell:
             two = _offspring_from_candidates(
                 candidates.extract([0, 1]), problem, f=[[0.5], [0.6]], ids=[10, 11]
             )
-            with pytest.raises(ValidationError, match="evaluated offspring"):
+            with pytest.raises(ValidationError, match="offspring rows"):
                 algorithm.tell(population, two, None, comparator=comparator)
             five = _offspring_from_candidates(
                 candidates.extract([0, 1, 2, 3, 4]),
@@ -569,6 +655,85 @@ class TestESAskTell:
         assert weights.sum() == pytest.approx(1.0)
         assert shift.shape == (2,)
 
+    def test_custom_recombination_weights_are_validated_before_use(self):
+        class BooleanWeights(Recombination):
+            def combine(self, parents, rng=None):
+                del rng
+                return np.mean(np.asarray(parents, dtype=float), axis=0)
+
+            def weights_for(self, count):
+                del count
+                return [True, 2]
+
+        class ExtremeWeights(Recombination):
+            def combine(self, parents, rng=None):
+                del rng
+                return np.mean(np.asarray(parents, dtype=float), axis=0)
+
+            def weights_for(self, count):
+                del count
+                return [1e308, 1e308]
+
+        problem = _sphere_problem(2)
+        population = _population(
+            problem,
+            ES(2, 4, rho=2),
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0], [1.0]],
+            [1, 2],
+        )
+        bad = ES(2, 4, rho=2, recombination=BooleanWeights())
+        with (
+            standalone(bad, problem=problem, rng=np.random.default_rng(0)),
+            pytest.raises(ValidationError, match="bool"),
+        ):
+            bad.ask(population, None, n_offspring=None, comparator=SingleObjective())
+        good = ES(2, 4, rho=2, recombination=ExtremeWeights())
+        np.testing.assert_allclose(good._weights_for_count(2), [0.5, 0.5])
+        with standalone(good, problem=problem, rng=np.random.default_rng(0)):
+            candidates = good.ask(
+                population, None, n_offspring=None, comparator=SingleObjective()
+            )
+        assert np.all(np.isfinite(candidates.get_array("x")))
+
+    def test_comma_adaptation_uses_offspring_rank_order(self):
+        problem = _two_objective_problem()
+        covariance = _TrackingCovariance()
+        algorithm = ES(
+            2,
+            3,
+            rho=2,
+            recombination=WeightedRecombination(),
+            step_size=CSAStepSize(),
+            covariance=covariance,
+            initial_step=1.0,
+        )
+        population = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0]],
+            [[0.0, 2.0], [1.0, 3.0]],
+            [1, 2],
+            steps=[[1.0, 1.0], [1.0, 1.0]],
+        )
+        offspring = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [5.0, 0.0], [9.0, 9.0]],
+            [[2.0, 2.0], [3.0, 1.0], [3.0, 3.0]],
+            [10, 11, 12],
+            steps=[[1.0, 1.0], [1.0, 1.0], [1.0, 1.0]],
+        )
+        comparator = NSGA2()
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(0)):
+            next_population = algorithm.tell(
+                population, offspring, None, comparator=comparator
+            )
+        assert next_population.get_array("id").tolist() == [10, 11]
+        assert len(covariance.learned) == 1
+        steps, _, _ = covariance.learned[0]
+        assert steps[0, 0] < steps[1, 0]
+
     def test_invalid_component_return_shapes_are_refused(self):
         class BadRecombination(Recombination):
             def combine(self, parents, rng=None):
@@ -597,6 +762,24 @@ class TestESAskTell:
 
 
 class TestOffspringTruncation:
+    def test_comma_selection_ranks_offspring_without_parents(self):
+        problem = _two_objective_problem()
+        algorithm = ES(2, 3)
+        pool = _population(
+            problem,
+            algorithm,
+            [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]],
+            [[0.0, 2.0], [1.0, 3.0], [2.0, 2.0], [3.0, 1.0]],
+            [1, 2, 3, 4],
+        )
+        selection = OffspringTruncation()
+        assert selection.select(
+            pool, 1, first_child=1, comparator=NSGA2()
+        ).tolist() == [1]
+        assert selection.select(
+            pool, 2, first_child=1, comparator=NSGA2()
+        ).tolist() == [1, 3]
+
     def test_selects_only_offspring_rows_in_rank_order(self):
         problem = _sphere_problem(2)
         algorithm = ES(2, 3)
@@ -805,6 +988,150 @@ class TestESRuntime:
             with pytest.raises(ReplacementRejectedError):
                 runtime.step()
             assert runtime.optimizer.strategy.algorithm.mu == 4
+
+    def test_runtime_rejects_incompatible_component_replacements_atomically(
+        self, checked_runtime
+    ):
+        problem = sphere_problem_bounded_by_five()
+        algorithm = ES(
+            3,
+            6,
+            rho=3,
+            recombination=WeightedRecombination(),
+            step_size=CSAStepSize(),
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=algorithm),
+            initializer=LHS(8, 6),
+            termination=max_gen(8),
+        )
+        with checked_runtime(optimizer, seed=13, on_rejection="stop") as runtime:
+            runtime.step()
+            runtime.step()
+            placed = runtime.optimizer.strategy.algorithm
+            old_step_size = placed.step_size
+            old_sigma = placed.step_size.sigma
+            old_path = placed.step_size.path.copy()
+            runtime.request(
+                ReplaceComponent("strategy.algorithm.step_size", OneFifthStepSize())
+            )
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert runtime.optimizer.strategy.algorithm.step_size is old_step_size
+            assert placed.step_size.sigma == old_sigma
+            np.testing.assert_allclose(placed.step_size.path, old_path)
+            old_recombination = placed.recombination
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.algorithm.recombination",
+                    WeightedRecombination(weights=[1.0, 2.0]),
+                )
+            )
+            with pytest.raises(ReplacementRejectedError):
+                runtime.step()
+            assert (
+                runtime.optimizer.strategy.algorithm.recombination is old_recombination
+            )
+            status = runtime.step()
+            assert status.name == "ADVANCED"
+
+    def test_pre_selection_requires_enough_offspring_rows_or_fallback(
+        self, checked_runtime
+    ):
+        problem = _sphere_problem(2)
+
+        def optimizer(feedback=None):
+            return Optimizer(
+                problem,
+                strategy=PreSelection(
+                    6,
+                    2,
+                    algorithm=CMAES(6),
+                    surrogate_manager=Global(_ConstantRegression(-1.0)),
+                    acquisition=MeanPrediction(),
+                    feedback=feedback,
+                ),
+                initializer=LHS(6, 4),
+                termination=max_gen(4),
+            )
+
+        with checked_runtime(optimizer(), seed=14, on_rejection="stop") as runtime:
+            runtime.step()
+            with pytest.raises(ValidationError, match="offspring rows"):
+                runtime.step()
+
+        with checked_runtime(
+            optimizer(ComparatorWorstFallback()), seed=14, on_rejection="stop"
+        ) as runtime:
+            runtime.step()
+            status = runtime.step()
+            result = runtime.result()
+            placed = runtime.optimizer.strategy.algorithm
+        assert status.name == "ADVANCED"
+        assert result.fe > 6
+        assert np.any(result.population.get_array("objective_source") != 0)
+        assert placed.step_size.path is not None
+        assert placed.step_size._generation >= 1
+
+    def test_individual_and_generation_based_strategies_feed_es_rows(
+        self, checked_runtime
+    ):
+        problem = _sphere_problem(2)
+        individual = Optimizer(
+            problem,
+            strategy=IndividualBased(
+                0.33,
+                algorithm=CMAES(6),
+                surrogate_manager=Global(_ConstantRegression(-1.0)),
+                acquisition=MeanPrediction(),
+            ),
+            initializer=LHS(6, 4),
+            termination=max_gen(4),
+        )
+        with checked_runtime(individual, seed=15, on_rejection="stop") as runtime:
+            runtime.step()
+            status = runtime.step()
+            result = runtime.result()
+            placed = runtime.optimizer.strategy.algorithm
+        assert status.name == "ADVANCED"
+        assert result.fe > 6
+        assert np.any(result.population.get_array("objective_source") != 0)
+        assert placed.step_size.path is not None
+        assert np.any(placed.step_size.path != 0.0)
+
+        generation = Optimizer(
+            problem,
+            strategy=GenerationBased(
+                2,
+                algorithm=CMAES(6),
+                surrogate_manager=Global(_ConstantRegression(-1.0)),
+                acquisition=MeanPrediction(),
+            ),
+            initializer=LHS(6, 4),
+            termination=max_gen(3),
+        )
+        with checked_runtime(generation, seed=15, on_rejection="stop") as runtime:
+            runtime.step()
+            status = runtime.step()
+            placed = runtime.optimizer.strategy.algorithm
+        assert status.name == "ADVANCED"
+        assert placed.step_size.path is not None
+        assert placed.step_size._generation >= 2
+
+    def test_plus_strategy_allows_lambda_below_mu(self, checked_runtime):
+        problem = _sphere_problem(2)
+        optimizer = Optimizer(
+            problem,
+            strategy=Direct(algorithm=ES(4, 2, survivor_selection=Truncation())),
+            initializer=LHS(4, 4),
+            termination=max_gen(4),
+        )
+        with checked_runtime(optimizer, seed=16, on_rejection="stop") as runtime:
+            runtime.run()
+            result = runtime.result()
+        assert result.fe > 0
+        assert len(result.population) == 4
 
 
 class TestESConfigurationAndExports:

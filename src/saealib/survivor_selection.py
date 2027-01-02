@@ -260,13 +260,13 @@ class OffspringTruncation(SurvivorSelection):
             raise ValidationError(
                 f"survivor_selection.OffspringTruncation needs {wanted} offspring "
                 f"rows to select survivors, but only {available} of {len(pool)} "
-                "pool rows are offspring; evaluate at least "
-                f"{wanted} offspring candidates, or lower mu to at most the "
-                "number of evaluated offspring"
+                "pool rows are offspring; provide at least "
+                f"{wanted} offspring rows, or lower mu to at most the "
+                "number of offspring rows"
             )
-        order = np.asarray(comparator.rank_population(pool), dtype=np.intp)
-        offspring_order = order[order >= start]
-        return offspring_order[:wanted]
+        offspring = pool.extract(np.arange(start, len(pool), dtype=np.intp))
+        order = np.asarray(comparator.rank_population(offspring), dtype=np.intp)
+        return (order[:wanted] + start).astype(np.intp, copy=False)
 
 
 __all__ = [

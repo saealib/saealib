@@ -14,6 +14,7 @@ from saealib.algorithm.es import (
     CSAStepSize,
     FullCovariance,
     WeightedRecombination,
+    _normalized_weights,
 )
 from saealib.component.parameters import updates
 from saealib.exceptions import ValidationError
@@ -66,11 +67,12 @@ class CMAES(ES):
     :class:`~saealib.algorithm.es.CSAStepSize`, and survivor selection is
     :class:`~saealib.survivor_selection.OffspringTruncation` (comma selection).
     Combinations in which comma selection or cumulative step-size adaptation
-    cannot apply are refused at construction, and fewer evaluated offspring
-    than ``mu`` raises an explanatory error in ``tell()``. Because ``rho == mu``,
-    ``mu`` cannot change during a run; ``lam`` can change when it stays above
-    ``mu``. Categorical problems are refused; integer variables are rounded at
-    the ask exit.
+    cannot apply are refused at construction, and fewer than ``mu`` offspring
+    rows raises an explanatory error in ``tell()``. Because ``rho == mu``,
+    ``mu`` cannot change during a run; ``lam`` can change while it stays at
+    least ``2 * mu`` so that every passive rank weight remains strictly
+    positive. Categorical problems are refused; integer variables are rounded
+    at the ask exit.
 
     When ``lam`` is ``None``, the resolved ``lam``, ``mu``, and ``rho`` are set
     on the running copy at the first generation; the template keeps ``None``
@@ -155,22 +157,59 @@ class CMAES(ES):
         self.mu = mu_value
         self.rho = mu_value
 
+    def _resolved_validation_sizes(self, dim: int) -> tuple[int, int, int]:
+        """Return explicit or dimension-derived sizes without mutating state."""
+        if self.lam is not None:
+            if self.mu is None or self.rho is None:
+                raise ValidationError(
+                    "algorithm.CMAES has lam set without matching mu and rho"
+                )
+            return self.mu, self.lam, self.rho
+        lam_value = _default_lam(dim)
+        mu_value = lam_value // 2
+        return mu_value, lam_value, mu_value
+
+    def _rank_weights_for(self, lam: int, count: int) -> np.ndarray:
+        """Return normalized strictly positive Hansen rank weights."""
+        lam_value = _positive_int("lam", lam)
+        parent_count = _positive_int("count", count)
+        raw = np.log((lam_value + 1.0) / 2.0) - np.log(
+            np.arange(1, parent_count + 1, dtype=float)
+        )
+        if not np.all(np.isfinite(raw)) or np.any(raw <= 0.0):
+            raise ValidationError(
+                "algorithm.CMAES passive rank weights must be strictly "
+                f"positive, but lam={lam_value} and mu={parent_count} produce "
+                "a non-positive selected weight; keep lam at least 2 * mu"
+            )
+        return _normalized_weights(raw)
+
     def _rank_weights(self, count: int) -> np.ndarray:
         """Return normalized Hansen (2016) rank weights for ``count`` rows."""
-        parent_count = _positive_int("count", count)
         lam = self.lam
         if lam is None:
             lam = _default_lam(int(self.problem.dim))
-        raw = np.log((lam + 1.0) / 2.0) - np.log(
-            np.arange(1, parent_count + 1, dtype=float)
-        )
-        return raw / float(np.sum(raw))
+        return self._rank_weights_for(lam, count)
+
+    def _validate_weight_policy(
+        self, mu: int, lam: int, error_type: type[Exception]
+    ) -> None:
+        """Refuse passive default weights when a selected rank is non-positive."""
+        recombination = self.recombination
+        if (
+            type(recombination) is WeightedRecombination
+            and recombination.weights is None
+        ):
+            try:
+                self._rank_weights_for(lam, mu)
+            except ValidationError as error:
+                raise error_type(str(error)) from error
 
     def _weights_for_count(self, count: int) -> np.ndarray:
         """Return CMA-ES default weights or the configured recombination's."""
         recombination = self.recombination
         if (
-            isinstance(recombination, WeightedRecombination)
+            type(recombination) is WeightedRecombination
             and recombination.weights is None
         ):
             return self._rank_weights(count)
@@ -185,7 +224,7 @@ class CMAES(ES):
         """Combine a parent family with CMA-ES default rank weights."""
         recombination = self.recombination
         if (
-            isinstance(recombination, WeightedRecombination)
+            type(recombination) is WeightedRecombination
             and recombination.weights is None
         ):
             array = np.asarray(parents, dtype=float)
@@ -216,14 +255,37 @@ class CMAES(ES):
             dim = int(self.problem.dim)
             base_lam = _default_lam(dim)
             base_mu = base_lam // 2
-            new_mu = base_mu if mu is None else mu
-            new_lam = base_lam if lam is None else lam
-            self.mu = base_mu
-            self.lam = base_lam
+            new_mu = _positive_int("mu", base_mu if mu is None else mu)
+            new_lam = _positive_int("lam", base_lam if lam is None else lam)
+            if new_mu != base_mu:
+                raise ValidationError(
+                    f"algorithm.ES with rho=mu={base_mu} cannot change mu during "
+                    "a run because every offspring recombines all mu parents; "
+                    "change mu before the run or use rho smaller than mu"
+                )
+            self._validate_sizes(new_mu, new_lam, base_mu, ValidationError)
+            self._validate_weight_policy(new_mu, new_lam, ValidationError)
+            self.mu = new_mu
+            self.lam = new_lam
             self.rho = base_mu
-            ES._change_sizes(self, new_mu, new_lam)
             return
-        ES._change_sizes(self, mu, lam)
+        current_mu = self.mu
+        current_rho = self.rho
+        current_lam = self.lam
+        if current_mu is None or current_rho is None or current_lam is None:
+            raise ValidationError("algorithm.CMAES sizes are not resolved")
+        new_mu = _positive_int("mu", current_mu if mu is None else mu)
+        new_lam = _positive_int("lam", current_lam if lam is None else lam)
+        if current_rho == current_mu and new_mu != current_mu:
+            raise ValidationError(
+                f"algorithm.ES with rho=mu={self.mu} cannot change mu during a "
+                "run because every offspring recombines all mu parents; change mu "
+                "before the run or use rho smaller than mu"
+            )
+        self._validate_sizes(new_mu, new_lam, current_rho, ValidationError)
+        self._validate_weight_policy(new_mu, new_lam, ValidationError)
+        self.mu = new_mu
+        self.lam = new_lam
 
     def ask(
         self,

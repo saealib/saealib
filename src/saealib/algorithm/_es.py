@@ -20,6 +20,7 @@ from saealib.algorithm.es import (
     SelfAdaptationStepSize,
     StepSize,
     WeightedRecombination,
+    _normalized_weights,
 )
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -92,16 +93,16 @@ def _families(
 
 def _validated_weights(weights: Any, count: int, *, owner: str) -> np.ndarray:
     """Return normalized non-negative weights of length ``count``."""
-    array = np.asarray(weights, dtype=float)
-    if array.shape != (count,) or not np.all(np.isfinite(array)) or np.any(array < 0.0):
+    try:
+        normalized = _normalized_weights(weights)
+    except ValidationError as error:
+        raise ValidationError(f"{owner} {error}") from error
+    if normalized.shape != (count,):
         raise ValidationError(
             f"{owner} must return {count} finite non-negative weight(s), got shape "
-            f"{array.shape}"
+            f"{normalized.shape}"
         )
-    total = float(np.sum(array))
-    if total <= 0.0:
-        raise ValidationError(f"{owner} must have a positive weight sum")
-    return array / total
+    return normalized
 
 
 def _weights_for(component: Recombination, count: int) -> np.ndarray:
@@ -162,10 +163,18 @@ class ES(Algorithm):
     ``CSAStepSize`` requires ``rho == mu``. ``OneFifthStepSize`` requires
     ``mu == 1`` and ``lam == 1``.
 
-    Every evaluated row must carry its own step-size column so that selected
-    rows keep their mutation strengths and identities. ``tell()`` needs at
-    least ``min(mu, lam)`` evaluated offspring; a smaller partial generation
+    Every evaluated or predicted row must carry its own step-size column so
+    that selected rows keep their mutation strengths and identities. ``tell()``
+    needs at least ``min(mu, lam)`` offspring rows, counting truly evaluated,
+    predicted, and fallback-filled rows alike; a smaller partial generation
     raises an explanatory error instead of silently updating from too few rows.
+    For plus selection with ``lam < mu`` the minimum is ``lam`` because parent
+    rows compete in the selection pool; comma selection requires ``mu < lam``
+    and at least ``mu`` offspring rows. Selected predicted or fallback rows
+    participate in ranking and adaptation in the same way as evaluated rows;
+    the archive keeps their objective provenance. Strategies that request a
+    refilling or concurrent ask, such as ``sl.strategy.SteadyState``, are not
+    compatible with an evolution strategy.
 
     References
     ----------
@@ -235,46 +244,65 @@ class ES(Algorithm):
         self.initial_step = _initial_step_value(initial_step)
         self._validate_combination()
 
-    def _validate_combination(self) -> None:
-        """Refuse combinations the strategy cannot carry out."""
-        if self.rho > self.mu:
-            raise ConfigurationError(
+    def _validate_sizes(
+        self, mu: int, lam: int, rho: int, error_type: type[Exception]
+    ) -> None:
+        """Refuse size combinations the assembled parts cannot carry out."""
+        if rho > mu:
+            raise error_type(
                 f"algorithm.ES needs rho <= mu so that a family can use distinct "
-                f"parents, but rho={self.rho} and mu={self.mu}"
+                f"parents, but rho={rho} and mu={mu}"
             )
-        if (
-            isinstance(self.survivor_selection, OffspringTruncation)
-            and self.mu >= self.lam
-        ):
-            raise ConfigurationError(
+        if isinstance(self.survivor_selection, OffspringTruncation) and mu >= lam:
+            raise error_type(
                 "algorithm.ES with OffspringTruncation (comma selection) needs "
-                f"mu < lam so that offspring compete, but mu={self.mu} and "
-                f"lam={self.lam}; increase lam above {self.mu} or use "
+                f"mu < lam so that offspring compete, but mu={mu} and "
+                f"lam={lam}; increase lam above {mu} or use "
                 "survivor_selection.Truncation() for plus selection"
             )
-        if isinstance(self.step_size, CSAStepSize) and self.rho != self.mu:
-            raise ConfigurationError(
+        if isinstance(self.step_size, CSAStepSize) and rho != mu:
+            raise error_type(
                 "algorithm.ES with CSAStepSize follows one common centre and "
-                f"needs rho == mu, but rho={self.rho} and mu={self.mu}"
+                f"needs rho == mu, but rho={rho} and mu={mu}"
             )
-        if isinstance(self.step_size, OneFifthStepSize) and (
-            self.mu != 1 or self.lam != 1
-        ):
-            raise ConfigurationError(
+        if isinstance(self.step_size, OneFifthStepSize) and (mu != 1 or lam != 1):
+            raise error_type(
                 "algorithm.ES with OneFifthStepSize implements the (1+1) "
-                f"one-fifth rule and needs mu == 1 and lam == 1, but mu={self.mu} "
-                f"and lam={self.lam}"
+                f"one-fifth rule and needs mu == 1 and lam == 1, but mu={mu} "
+                f"and lam={lam}"
             )
         if (
             isinstance(self.recombination, WeightedRecombination)
             and self.recombination.weights is not None
-            and len(self.recombination.weights) != self.rho
+            and len(self.recombination.weights) != rho
         ):
-            raise ConfigurationError(
+            raise error_type(
                 "algorithm.es.WeightedRecombination has "
-                f"{len(self.recombination.weights)} weight(s), but rho={self.rho} "
+                f"{len(self.recombination.weights)} weight(s), but rho={rho} "
                 "parents form each family"
             )
+
+    def _validate_weight_policy(
+        self, mu: int, lam: int, error_type: type[Exception]
+    ) -> None:
+        """Check recombination weights a strategy derives from its sizes."""
+        del mu, lam, error_type
+
+    def _validate_combination(self) -> None:
+        """Refuse combinations the strategy cannot carry out."""
+        self._validate_sizes(self.mu, self.lam, self.rho, ConfigurationError)
+        self._validate_weight_policy(self.mu, self.lam, ConfigurationError)
+
+    def _resolved_validation_sizes(self, dim: int) -> tuple[int, int, int]:
+        """Return the sizes that a configuration would use for ``dim``."""
+        del dim
+        return self.mu, self.lam, self.rho
+
+    def _validate_for_dimension(self, dim: int) -> None:
+        """Validate the assembled strategy for a problem dimension."""
+        mu, lam, rho = self._resolved_validation_sizes(int(dim))
+        self._validate_sizes(mu, lam, rho, ValidationError)
+        self._validate_weight_policy(mu, lam, ValidationError)
 
     @updates("mu", "lam")
     def _change_sizes(self, mu: int, lam: int) -> None:
@@ -287,31 +315,8 @@ class ES(Algorithm):
                 "run because every offspring recombines all mu parents; change mu "
                 "before the run or use rho smaller than mu"
             )
-        if self.rho > new_mu:
-            raise ValidationError(
-                f"algorithm.ES needs rho <= mu, but rho={self.rho} and the new "
-                f"mu is {new_mu}"
-            )
-        if (
-            isinstance(self.survivor_selection, OffspringTruncation)
-            and new_mu >= new_lam
-        ):
-            raise ValidationError(
-                "algorithm.ES with OffspringTruncation (comma selection) needs "
-                f"mu < lam, but the new values are mu={new_mu} and lam={new_lam}"
-            )
-        if isinstance(self.step_size, CSAStepSize) and self.rho != new_mu:
-            raise ValidationError(
-                "algorithm.ES with CSAStepSize needs rho == mu, but rho="
-                f"{self.rho} and the new mu is {new_mu}"
-            )
-        if isinstance(self.step_size, OneFifthStepSize) and (
-            new_mu != 1 or new_lam != 1
-        ):
-            raise ValidationError(
-                "algorithm.ES with OneFifthStepSize needs mu == 1 and lam == 1, "
-                f"but the new values are mu={new_mu} and lam={new_lam}"
-            )
+        self._validate_sizes(new_mu, new_lam, self.rho, ValidationError)
+        self._validate_weight_policy(new_mu, new_lam, ValidationError)
         self.mu = new_mu
         self.lam = new_lam
 
@@ -333,7 +338,12 @@ class ES(Algorithm):
     def check_problem(
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Check bounds and refuse categorical variables.
+        """Check bounds, refuse categorical variables, and validate combinations.
+
+        The assembled component tree is validated for this problem dimension,
+        including dimension-derived sizes of deferred CMA-ES configurations and
+        passive weight positivity, so replacements and parameter changes are
+        refused before publication.
 
         Parameters
         ----------
@@ -349,6 +359,7 @@ class ES(Algorithm):
         """
         del population_size
         _driver_bounds(cast(Any, problem))
+        self._validate_for_dimension(int(problem.dim))
         if problem.categorical_mask.any():
             return (
                 Diagnostic(
@@ -613,18 +624,53 @@ class ES(Algorithm):
         comparator: Comparator,
         pool: Population,
         survivor_idx: np.ndarray,
+        first_child: int,
     ) -> np.ndarray:
         """Return the selected row indices in comparator rank order."""
-        ranked = np.asarray(comparator.rank_population(pool), dtype=np.intp)
-        selected_mask = np.zeros(len(pool), dtype=bool)
-        selected_mask[survivor_idx] = True
-        ranked_selected = ranked[selected_mask[ranked]]
+        if isinstance(self.survivor_selection, OffspringTruncation):
+            offspring = pool.extract(np.arange(first_child, len(pool), dtype=np.intp))
+            ranked = np.asarray(comparator.rank_population(offspring), dtype=np.intp)
+            offsets = np.asarray(survivor_idx, dtype=np.intp) - first_child
+            if np.any(offsets < 0) or np.any(offsets >= len(offspring)):
+                raise ValidationError(
+                    "algorithm.ES comma selection chose a survivor outside the "
+                    "offspring rows"
+                )
+            selected_mask = np.zeros(len(offspring), dtype=bool)
+            selected_mask[offsets] = True
+            ranked_selected = ranked[selected_mask[ranked]] + first_child
+        else:
+            ranked = np.asarray(comparator.rank_population(pool), dtype=np.intp)
+            selected_mask = np.zeros(len(pool), dtype=bool)
+            selected_mask[survivor_idx] = True
+            ranked_selected = ranked[selected_mask[ranked]]
         if len(ranked_selected) != len(survivor_idx):
             raise ValidationError(
                 "algorithm.ES could not order the selected survivors from the "
                 "comparator ranking"
             )
-        return ranked_selected
+        return ranked_selected.astype(np.intp, copy=False)
+
+    def _covariance_stall_coefficient(self) -> float:
+        """Return the step-size component's path stall coefficient."""
+        method = getattr(self.step_size, "h_sigma", None)
+        if not callable(method):
+            return 1.0
+        value = method()
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, float, np.integer, np.floating)
+        ):
+            raise ValidationError(
+                f"{_component_name(self.step_size)}.h_sigma() must return a "
+                f"number in [0, 1], got {value!r}"
+            )
+        coefficient = float(value)
+        if not math.isfinite(coefficient) or coefficient < 0.0 or coefficient > 1.0:
+            raise ValidationError(
+                f"{_component_name(self.step_size)}.h_sigma() must return a "
+                f"number in [0, 1], got {value!r}"
+            )
+        return coefficient
 
     def _success_rate(
         self,
@@ -632,7 +678,7 @@ class ES(Algorithm):
         pool: Population,
         first_child: int,
     ) -> float | None:
-        """Return the fraction of evaluated offspring better than the best parent."""
+        """Return the fraction of offspring rows better than the best parent."""
         if first_child == 0:
             return None
         children = len(pool) - first_child
@@ -673,9 +719,17 @@ class ES(Algorithm):
         Raises
         ------
         ValidationError
-            If fewer than ``min(mu, lam)`` evaluated offspring arrived, or a
+            If fewer than ``min(mu, lam)`` offspring rows arrived, or a
             selection, recombination or adaptation component returns an
             invalid result.
+
+        Notes
+        -----
+        Every row in ``offspring`` counts toward the minimum, whether it came
+        from a true evaluation, a prediction, or a fallback value. For plus
+        selection with ``lam < mu`` the minimum is ``lam`` because parent rows
+        compete in the selection pool. Selected predicted or fallback rows take
+        part in ranking and adaptation exactly like evaluated rows.
         """
         del feedback
         problem = cast(Problem, self.problem)
@@ -683,12 +737,12 @@ class ES(Algorithm):
         needed = min(self.mu, self.lam)
         if len(offspring) < needed:
             raise ValidationError(
-                f"algorithm.ES needs at least {needed} evaluated offspring to "
+                f"algorithm.ES needs at least {needed} offspring rows to "
                 f"select {self.mu} survivor(s) (mu={self.mu}, lam={self.lam}), "
-                f"but only {len(offspring)} arrived. Evaluate more offspring "
-                "(raise evaluation_ratio or evaluate every candidate), use "
-                "feedback.ComparatorWorstFallback(), or lower mu to at most the "
-                "number of evaluated offspring"
+                f"but only {len(offspring)} arrived. Evaluate or predict more "
+                "offspring rows (raise evaluation_ratio or evaluate every "
+                "candidate), use feedback.ComparatorWorstFallback(), or lower "
+                "mu to at most the number of offspring rows"
             )
         if len(population):
             parent_count = min(self.mu, len(population))
@@ -713,8 +767,8 @@ class ES(Algorithm):
             raise ValidationError(
                 f"algorithm.ES needs {self.mu} survivor rows, but the selection "
                 f"pool has {len(pool)} row(s) from {parent_count} parent(s) and "
-                f"{len(offspring)} evaluated offspring; evaluate more offspring or "
-                "reduce mu"
+                f"{len(offspring)} offspring rows; evaluate or predict more "
+                "offspring or reduce mu"
             )
         selected = self.survivor_selection.select(
             pool,
@@ -744,7 +798,7 @@ class ES(Algorithm):
                 "out-of-range or repeated row indices"
             )
         survivor_idx = survivor_idx.astype(np.intp, copy=False)
-        ranked_idx = self._ranked_selected(comparator, pool, survivor_idx)
+        ranked_idx = self._ranked_selected(comparator, pool, survivor_idx, first_child)
         selected_x = np.asarray(pool.get_array("x"), dtype=float)[ranked_idx].copy()
         selected_steps_raw = np.asarray(pool.get_array(_STEP_SIZE_COLUMN), dtype=float)[
             ranked_idx
@@ -820,6 +874,8 @@ class ES(Algorithm):
                 normalized_steps.copy(),
                 weights_selected.copy(),
                 shift.copy(),
+                mu_eff=mu_eff,
+                h_sigma=self._covariance_stall_coefficient(),
             )
         next_population = pool.extract(survivor_idx)
         steps_next = np.asarray(

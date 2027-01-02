@@ -27,7 +27,7 @@ CMA-ESはHansenとOstermeierの累積刻み幅適応と共分散適応{cite}`han
 **Inputs** 目的関数、親の数 $\mu$、子の数 $\lambda$、組み換えに使う親の数 $\rho$、初期刻み幅
 **Output** 最終世代の個体群
 
-1. $\mu$個の親行を刻み幅付きで初期化して評価する。初期刻み幅は`initial_step`、省略時は範囲幅の平均の$0.3$倍とする
+1. 初期化の部品で親行を作って評価する。`step_size`列は無いかNaNのことがあり、最初の世代で`initial_step`または範囲幅の平均の$0.3$倍から埋める。実行には評価済みの親行が$\rho$個以上必要で、親をすべて使う想定なら$\mu$行以上を用意する
 2. $\lambda$個の子を生成する。子ごとに$\rho$個の親の組を選んで座標と刻み幅を組み替え、子の刻み幅を提案し、共分散部品で変換したガウス変異を加える
 3. 設定した評価戦略で子を評価する
 4. 親を先、子を後に並べて選択プールを作る。カンマ選択は子だけ、プラス選択はまとめたプール全体を順位付けする
@@ -40,8 +40,8 @@ CMA-ESはHansenとOstermeierの累積刻み幅適応と共分散適応{cite}`han
 
 ```{mermaid}
 flowchart TD
-    INIT["Initializer<br/>Sample parent rows and assign initial step sizes<br/>(L1)"] --> GEN
-    subgraph GEN["One generation (sl.algorithm.ES.step)"]
+    INIT["Initializer<br/>Sample and evaluate parent rows; step sizes are<br/>resolved at first ask when missing<br/>(L1)"] --> GEN
+    subgraph GEN["One generation (Runtime.step)"]
         direction TB
         ASK["ES.ask()<br/>Rank parents, form rho-parent families,<br/>recombine and sample Gaussian children<br/>(L2)"] --> EVAL["Evaluation<br/>Direct or surrogate-assisted strategy<br/>(L3)"]
         EVAL --> TELL["ES.tell()<br/>Build pool and select mu survivors<br/>(L4-L5)"]
@@ -61,7 +61,7 @@ flowchart TD
 | 刻み幅 | `sl.algorithm.es.SelfAdaptationStepSize`、`sl.algorithm.es.OneFifthStepSize`、`sl.algorithm.es.CSAStepSize` | L2、L6 |
 | 共分散部品 | 等方サンプリングなら`None`、それ以外は`sl.algorithm.es.DiagonalCovariance`または`sl.algorithm.es.FullCovariance` | L2、L6 |
 | 生存選択 | カンマ選択は`sl.survivor_selection.OffspringTruncation`、プラス選択は`sl.survivor_selection.Truncation` | L4〜5 |
-| 評価戦略 | すべての子を真に評価する`sl.strategy.Direct`、またはサロゲート支援の戦略 | L3 |
+| 評価戦略 | すべての子を真に評価する`sl.strategy.Direct`、または`tell()`に行を届けるサロゲート支援の戦略。`sl.strategy.SteadyState`は並行askを要求するため使えない | L3 |
 | 比較器 | 有効な比較器が親・子・生存個体を順位付けする。制約と最大化はその規則に従う | L5〜6 |
 
 次の例は7つの変種をすべて、固定シードと小さな評価予算で実行します。
@@ -175,11 +175,12 @@ run_variant(
 
 - **乱数と親個体群**：saealib版は評価済みの親個体群に対するask/tell部品として実装しており、初期中心は親行から作ります。単一の`x0`ベクトルを明示する形ではありません。`initial_step`の既定値は範囲幅の平均の`0.3`倍ですが、pycmaでは初期標準偏差を明示して設定します。
 - **範囲と変数型**：`sl.algorithm.ES`と`sl.algorithm.CMAES`は共分散空間での範囲変換を行いません。候補はask出口で`Optimizer`が修復・射影し、整数変数はそこで丸められ、カテゴリ問題は拒否されます。そのため、pycmaの既定の`BoundTransform`とsaealibの射影経路は異なります。
-- **共分散適応**：共分散更新はパッシブ更新で、active CMAの負の重みは実装していません。pycmaは既定でactive共分散適応を有効にするため、パッシブ更新に合わせるときは無効にする必要があります。再開、IPOP/BIPOP、`(1+1)`-CMA-ES、MO-CMA-ES、FEPはこの系統に含みません。
+- **共分散適応**：共分散更新はパッシブ更新で、active CMAの負の重みは実装していません。pycmaは既定でactive共分散適応を有効にするため、パッシブ更新に合わせるときは無効にする必要があります。`CSAStepSize`と組むときは、`DiagonalCovariance`と`FullCovariance`の両方でHansenの`h_sigma`ゲートを共分散経路の更新に適用し、共分散の減衰に`delta(h_sigma) = (1 - h_sigma) c_c (2 - c_c)`の補償を加えます。他の刻み幅部品には累積進化経路がないため、ゲートは開いたままです。再開、IPOP/BIPOP、`(1+1)`-CMA-ES、MO-CMA-ES、FEPはこの系統に含みません。
 - **累積刻み幅の定数**：`sl.algorithm.es.CSAStepSize`はHansenのチュートリアルの式に従います。`c = (mu_eff + 2) / (dim + mu_eff + 5)`、減衰`1 + 2 * max(0, sqrt((mu_eff - 1) / (dim + 1)) - 1) + c`、期待ノルムの近似`sqrt(dim) * (1 - 1 / (4 * dim) + 1 / (21 * dim**2))`です。pycma 4.4.4は`cs`の分母とガンマ関数による厳密なノルムが異なるため、平均と共分散経路が一致しても1ステップの刻み幅が少し異なることがあります。
-- **分離可能な対角共分散**：`sl.algorithm.es.DiagonalCovariance`は、`FullCovariance`と同じCMA-ESの経路・ランク1・ランクμ更新を対角に制限して適用します。pycma 4.4.4の`CMA_diagonal=True`が使う別の定数や対角スケールの表現は使わず、独自に調整されたsep-CMA-ESの定数と厳密に一致するとは主張しません。
+- **分離可能な対角共分散**：`sl.algorithm.es.DiagonalCovariance`は、`FullCovariance`と同じCMA-ESの経路・ランク1・ランクμ更新を対角に制限して適用します。pycma 4.4.4の`CMA_diagonal=True`が使う別の定数や対角スケールの表現は使わず、独自に調整されたsep-CMA-ESの定数と厳密に一致するとは主張しません。`root()`と`inverse()`は密な対角行列を返すため、サンプリング変換は密なままです。対角専用の高速経路はこの実装に含みません。
 - **重み**：`sl.algorithm.CMAES`は既定の`WeightedRecombination`に正規化したHansenの順位重み`log((lam + 1) / 2) - log(i)`を使います。単独の`sl.algorithm.es.WeightedRecombination`の既定値は親数に基づく`log(count + 0.5) - log(i)`のままで、`weights=`を明示すると常にそちらを優先します。
-- **評価と選択**：世代は設定した戦略で評価し、有効な比較器で順位付けするため、制約付き問題と最大化問題はES専用の比較規則ではなく、saealibの通常の比較器の意味に従います。
+- **評価と選択**：世代は設定した戦略で評価し、有効な比較器で順位付けするため、制約付き問題と最大化問題はES専用の比較規則ではなく、saealibの通常の比較器の意味に従います。フィードバック行は真の評価、予測、`feedback.ComparatorWorstFallback()`による補完のいずれでもよく、そのすべてが`tell()`の要求する`min(mu, lam)`行に数えられます。選ばれた予測行や補完行は評価行と同じように順位付けと適応に参加し、アーカイブには`objective_source`が残ります。プラス選択で`lam < mu`のときは親行も選択プールで競うため、最小行数は`lam`です。
+- **外からの集団変更**：`ES`と`CMAES`は`on_population_change`を持ちません。行の注入や移住では学習済みの刻み幅・経路・共分散を保持し、`step_size`列のない注入行は次のaskで`initial_step`を使います。変更後の集団から適応状態を作り直すことはしません。
 
 ## パラメータと変種
 
@@ -200,14 +201,14 @@ run_variant(
 `sl.algorithm.ES(mu, lam, rho=1, *, survivor_selection=None, recombination=None, step_size=None, covariance=None, initial_step=None)`は正の整数`mu`、`lam`、`rho`を受け取ります。
 省略時は`survivor_selection`が`OffspringTruncation()`、`recombination`が`IntermediateRecombination()`、`step_size`が`SelfAdaptationStepSize()`、`covariance`が`None`で、等方サンプリングを使います。
 `initial_step`は正の有限数で、省略時は決定変数ごとの`ub - lb`の平均の`0.3`倍です。
-`mu`と`lam`は実行中パラメータです。変更時は構築時と同じ組み合わせの規則を検査し、`rho == mu`の間は`mu`の変更を拒否します。
+`mu`と`lam`は実行中パラメータです。変更時は構築時と同じ組み合わせの規則を検査し、`rho == mu`の間は`mu`の変更を拒否します。有効な変更では新しい有効親数から刻み幅部品と共分散部品の定数を更新し、学習済みの刻み幅・経路・共分散は保持します。適用できないパラメータ値や部品の差し替えは原子的に拒否され、公開中の設定と状態はそのまま使えます。
 
 `sl.algorithm.CMAES(lam=None, *, covariance=None, initial_step=None)`は`ES`の薄い特化です。
 `lam`を省略すると、最初のaskまたはtellで問題の次元から`lam = 4 + floor(3 * ln(dim))`、`mu = floor(lam / 2)`、`rho = mu`を導きます。
 雛形は`lam=None`を保ち、そのまま保存します。実行中の写しは解決した整数を保持します。
 `lam`を明示する場合は`2`以上の整数で、`mu = floor(lam / 2)`と`rho = mu`をすぐに設定します。
 既定の部品は`WeightedRecombination()`、`CSAStepSize()`、`OffspringTruncation()`、`FullCovariance()`です。
-`rho == mu`なので実行中に`mu`は変更できません。`lam`は`mu`より大きい間は変更できます。
+`rho == mu`なので実行中に`mu`は変更できません。`lam`は`2 * mu`以上の間は変更でき、選ばれるパッシブ重みがすべて厳密に正になります。有効なサイズや組み換え重みの変更では新しい有効親数から刻み幅と共分散の定数を更新し、学習済みの刻み幅・経路・共分散は保持します。
 
 ### 組み換え・刻み幅・共分散の部品
 
@@ -216,26 +217,28 @@ run_variant(
 - `DominantRecombination()`は座標ごとに一様に選んだ親の値をコピーします。
 - `SelfAdaptationStepSize(per_variable=False)`は各個体の刻み幅に`exp(tau * N(0, 1))`（`tau = 1 / sqrt(dim)`）を掛けます。`per_variable=True`では座標ごとに`exp(tau_0 * N_0(0, 1) + tau * N_i(0, 1))`を使い、`tau_0 = 1 / sqrt(2 * dim)`、`tau = 1 / sqrt(2 * sqrt(dim))`です。
 - `OneFifthStepSize()`は全体の刻み幅を1つ持ち、`dim`世代の期間で成功を集計し、成功率が`1/5`より低いか高いかに応じて刻み幅を`0.85`倍または`0.85`で割ります。
-- `CSAStepSize()`は全体の刻み幅と進化経路を持ち、経路を`sqrt(c * (2 - c) * mu_eff)`で更新し、刻み幅を`exp((c / damping) * (||path|| / chi - 1))`で更新します。
-- `DiagonalCovariance()`は座標ごとに1つの分散を適応し、対角の平方根変換と逆平方根変換を返します。
-- `FullCovariance()`は対称な共分散行列全体を適応し、更新ごとに対称化して固有値を`1e-20`で下限を付け、対称な平方根変換と逆平方根変換を返します。
+- `CSAStepSize()`は全体の刻み幅と進化経路を持ち、経路を`sqrt(c * (2 - c) * mu_eff)`で更新し、刻み幅を`exp((c / damping) * (||path|| / chi - 1))`で更新します。共分散部品が使うゲート係数`h_sigma`を公開します。
+- `DiagonalCovariance()`は座標ごとに1つの分散を適応し、密な対角の平方根変換と逆平方根変換を返します。`learn`は現在の`mu_eff`を受け取って定数を更新し、経路のゲートと減衰補償のための`h_sigma`も受け取ります。
+- `FullCovariance()`は対称な共分散行列全体を適応し、更新ごとに対称化して固有値を`1e-20`で下限を付け、対称な平方根変換と逆平方根変換を返します。同じ`mu_eff`の更新と`h_sigma`ゲートを受け取ります。
 
 ### 検査と制限
 
 - `OffspringTruncation`はカンマ選択を実装し`mu < lam`が必要です。`Truncation`はプラス選択になります。
 - `rho`は`mu`を超えてはいけません。
 - `CSAStepSize`は`rho == mu`、`OneFifthStepSize`は`mu == 1`かつ`lam == 1`が必要です。
-- 明示した`WeightedRecombination.weights`の長さは`rho`と一致する必要があります。
-- `tell()`は少なくとも`min(mu, lam)`個の評価済みの子が必要です。それより少ない部分世代では、個数と対処法を示す`ValidationError`を送出します。カンマ選択はさらに、`mu`個の生存個体を選べるだけの子行を必要とします。
+- 明示した`WeightedRecombination.weights`の長さは`rho`と一致する必要があります。重みは有限の非負数（真偽値は不可）で、和を取る前に最大値で割って正規化し、パッシブなCMA-ESの既定順位重みは選ばれる順位すべてで厳密に正でなければなりません。
+- `tell()`は評価済み・予測済み・フォールバック補完済みを問わず、少なくとも`min(mu, lam)`個の子行が必要です。それより少ない部分世代では、個数と対処法を示す`ValidationError`を送出します。カンマ選択はさらに、`mu`個の生存個体を選べるだけの子行を必要とします。プラス選択で`lam < mu`のときは最小行数が`lam`です。
 - カテゴリ問題は実行前に拒否されます。整数変数は使用でき、ask出口で丸められます。
-- アルゴリズムは`lam`を子の数とするため、戦略の`n_offspring`を無視して`lam`個の候補を要求します。
+- アルゴリズムは`lam`を子の数とするため、戦略の`n_offspring`を無視して`lam`個の候補を要求します。`SteadyState`は並行askを要求するため使えません。
 - CMA-ESと共分散の変種は、active共分散、再開、複数領域の変種、チェックポイントの保存と再開を実装しません。
 
 ### 計算量
 
-次元を$d$とすると、サンプリングと組み換えは$O(\lambda \rho d)$です。
+次元を$d$、子の数を$\lambda$とします。親の組の選択は$\rho = 1$または$\rho = \mu$なら$O(\lambda)$、それ以外は乱数列のソートで$O(\lambda \mu \log \mu)$です。
+組み換えそのものは$O(\lambda \rho d)$です。
+共分散なしのサンプリングは$O(\lambda d)$、共分散部品がある場合は`root()`と`inverse()`が密な$d \times d$変換を返すため、サンプリングと変換の構成に$O(\lambda d^2)$、メモリに$O(d^2)$が必要で、`DiagonalCovariance`でも同じです。
 選択の計算量は有効な比較器と、`mu + lambda`または`lambda`のプールの大きさに依存します。
-共分散の更新は`DiagonalCovariance`で$O(d^2)$、`FullCovariance`の固有値分解で$O(d^3)$です。
+`DiagonalCovariance`は分散を$O(\mu d)$の演算で更新し、密な対角変換を$O(d^2)$で作ります。`FullCovariance`はランクμ更新に$O(\mu d^2)$、固有値分解に$O(d^3)$を使います。
 
 ## 関連
 

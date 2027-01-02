@@ -322,6 +322,14 @@ class SklearnGPR(SklearnSurrogate):
     enabling compatibility with acquisition functions such as EI, LCB,
     PoF, and MaxUncertainty.
 
+    When ``kernel`` is omitted, the default is the fixed kernel
+    ``ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")``.  The inputs are
+    scaled by the variable bounds, and training a free kernel on the few rows
+    of a typical start can collapse its length scale and make every prediction
+    the same value.  Pass a ``kernel`` with free bounds to train the kernel,
+    or ``kernel=None`` for scikit-learn's own default; an explicit kernel and
+    an explicit ``kernel=None`` pass through unchanged.
+
     Parameters
     ----------
     **kwargs
@@ -345,9 +353,13 @@ class SklearnGPR(SklearnSurrogate):
 
     def __init__(self, **kwargs: object) -> None:
         from sklearn.gaussian_process import GaussianProcessRegressor
+        from sklearn.gaussian_process.kernels import RBF, ConstantKernel
 
         self.kwargs = kwargs
-        super().__init__(GaussianProcessRegressor(**kwargs))
+        options = dict(kwargs)
+        if "kernel" not in options:
+            options["kernel"] = ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")
+        super().__init__(GaussianProcessRegressor(**options))
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         """

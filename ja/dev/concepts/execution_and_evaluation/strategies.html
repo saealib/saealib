@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -719,9 +719,9 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MyDirectStrategy</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate and truly evaluate candidates through an explicit algorithm.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Generate and truly evaluate candidates through an explicit algorithm."""</span>
 
-    <span class="n">_required_children</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">)</span>
+    <span class="n">_required_children</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"algorithm"</span><span class="p">,</span> <span class="s2">"evaluation_planner"</span><span class="p">,</span> <span class="s2">"feedback"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">evaluation_planner</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">feedback</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="n">algorithm</span> <span class="ow">or</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
@@ -749,13 +749,13 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
         <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="o">.</span><span class="n">final</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">population</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
-        <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">evaluated</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">))</span>
         <span class="n">evaluation</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
             <span class="n">evaluation</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">EvaluationResult</span><span class="p">(</span>
-                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
-                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
                 <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
             <span class="p">)</span>
         <span class="n">feedback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
@@ -914,7 +914,7 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

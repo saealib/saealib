@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -733,8 +733,8 @@
 次に<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>で短い最適化を実行し、検証と実行経路を確認します。
 抽象基底クラスの一覧化や実行フレームワークの変更はこのガイドの範囲外です。対応するAPIリファレンスまたはフレームワーク拡張のドキュメントを参照してください。</p>
 </section>
-<section id="operatornativecomponent">
-<span id="port-operators-to-native-saealib-code"></span><h2>外部OperatorをnativeなComponentへ移植する<a class="headerlink" href="#operatornativecomponent" title="Link to this heading">#</a></h2>
+<section id="port-operators-to-native-saealib-code">
+<span id="operatornativecomponent"></span><h2>外部OperatorをnativeなComponentへ移植する<a class="headerlink" href="#port-operators-to-native-saealib-code" title="Link to this heading">#</a></h2>
 <p><a class="reference internal" href="external_libraries.html"><span class="std std-doc">pymooアダプター</span></a>で外部演算子をラップすると、そのライブラリへのランタイム依存が残ります。pymooアダプターは<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>の既定バッチモードで個体群単位のベクトル化を維持し、ラップした演算子をバッチ全体またはゲート済み部分集合に対して一度だけ呼び出すため、要素ごとの呼び出しオーバーヘッドをなくす目的だけなら通常は移植不要です。ランタイム依存をなくしたい場合や、ソフトウェア論文向けにロジックをsaealibネイティブコードとして直接監査・引用可能にしたい場合に演算子を移植します。中核のロジックは通常変わらず、主な変更は必要に応じた配列形状の調整とsaealibのRNGの使用です。</p>
 <p>移植時に間違えやすい点は、個体レベルの確率ゲートを置く場所です。saealibの<code class="docutils literal notranslate"><span class="pre">sl.algorithm.GA</span></code>は<code class="docutils literal notranslate"><span class="pre">sl.crossover.Crossover.prob</span></code>を自ら判定し、ゲートを通過した親グループだけを<code class="docutils literal notranslate"><span class="pre">crossover_batch()</span></code>へ渡します。一方、<code class="docutils literal notranslate"><span class="pre">sl.mutation.Mutation.mutate_batch()</span></code>は行ごとに1つの<code class="docutils literal notranslate"><span class="pre">self.prob</span></code>ゲートを抽選し、通過しなかった行を変更せずに残す必要があります。pymooの組み込みMutationもDEAPの<code class="docutils literal notranslate"><span class="pre">toolbox.mutate()</span></code>（<code class="docutils literal notranslate"><span class="pre">algorithms.varAnd</span></code>の<code class="docutils literal notranslate"><span class="pre">mutpb</span></code>によって外部でゲートされます）もゲートを演算子の外に置くため、移植後のMutationには元のコードになかったゲート配列が通常必要です。</p>
 <section id="pymoo">
@@ -950,7 +950,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluator">Evaluatorを拡張する</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">登録または組み込む</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">最小テストを置く</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#operatornativecomponent">外部OperatorをnativeなComponentへ移植する</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#port-operators-to-native-saealib-code">外部OperatorをnativeなComponentへ移植する</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pymoo">pymooから移植する</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#deap">DEAPから移植する</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#algorithmproblem">AlgorithmとProblemの移植</a></li>
@@ -1005,7 +1005,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

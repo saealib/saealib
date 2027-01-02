@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.checkpoint &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.checkpoint &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,28 +994,28 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.checkpoint</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Checkpoint entry point refused by the runtime.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Checkpoint entry point refused by the runtime."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_checkpoint_unsupported</span><span class="p">(</span><span class="n">entry_point</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the refusal raised by unsupported checkpoint entry points.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the refusal raised by unsupported checkpoint entry points."""</span>
     <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">entry_point</span><span class="si">}</span><span class="s2">: saving and resuming a run is not supported by &quot;</span>
-        <span class="s2">&quot;the runtime in this version.&quot;</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entry_point</span><span class="si">}</span><span class="s2">: saving and resuming a run is not supported by "</span>
+        <span class="s2">"the runtime in this version."</span>
     <span class="p">)</span>
 
 
 <div class="viewcode-block" id="CheckpointCallback">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CheckpointCallback</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Public checkpoint callback, currently unsupported by the runtime.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Public checkpoint callback, currently unsupported by the runtime."""</span>
 
 <div class="viewcode-block" id="CheckpointCallback.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CheckpointCallback.html#saealib.CheckpointCallback.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">&quot;CheckpointCallback&quot;</span><span class="p">)</span></div>
+        <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">"CheckpointCallback"</span><span class="p">)</span></div>
 </div>
 
 </pre></div>
@@ -1068,7 +1068,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

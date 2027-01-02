@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.component.boundary &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.component.boundary &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,10 +995,10 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.component.boundary のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;The boundary a role-method call of a bound component passes through.</span>
+<span></span><span class="sd">"""The boundary a role-method call of a bound component passes through.</span>
 
 <span class="sd">A role method is a plain instance method that a component class defines itself,</span>
-<span class="sd">and the role boundary wraps it in that class&#39;s namespace.  Inheritance is</span>
+<span class="sd">and the role boundary wraps it in that class's namespace.  Inheritance is</span>
 <span class="sd">ordinary Python lookup: a class that does not define the method inherits the</span>
 <span class="sd">wrapper of the nearest base that does.  A role method declared anywhere else,</span>
 <span class="sd">on a mixin or on a class that does not hold the role, is refused by the role</span>
@@ -1011,7 +1011,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">unassigned rows assigns nothing: the boundary lets the plain function report the</span>
 <span class="sd">``TypeError``, so the message does not depend on whether anyone subscribed, and</span>
 <span class="sd">records the failed call when a trace is on.  A binding without hooks is the</span>
-<span class="sd">run&#39;s default: the role context and nothing else.  A component no run has bound</span>
+<span class="sd">run's default: the role context and nothing else.  A component no run has bound</span>
 <span class="sd">runs its own method directly, without a role frame or a record, so a plain call</span>
 <span class="sd">of a standalone component stays short.  A call is passed through</span>
 <span class="sd">without a boundary only when the nearest active frame is the same component and</span>
@@ -1033,7 +1033,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">population carried across standalone blocks is reconciled with the allocator of</span>
 <span class="sd">the block that sees it, and one run processes its components on its runtime</span>
 <span class="sd">thread.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1045,10 +1045,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">wraps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">NamedTuple</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._identity</span><span class="w"> </span><span class="kn">import</span> <span class="n">IDAllocator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1089,32 +1090,32 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span>
 
-<span class="n">_BEFORE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;before&quot;</span>
-<span class="n">_AFTER</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;after&quot;</span>
-<span class="n">_OK</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;ok&quot;</span>
-<span class="n">_FAILED</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;failed&quot;</span>
+<span class="n">_BEFORE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"before"</span>
+<span class="n">_AFTER</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"after"</span>
+<span class="n">_OK</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"ok"</span>
+<span class="n">_FAILED</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"failed"</span>
 <span class="n">_MISSING</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
 <span class="n">_UNASSIGNED_ID</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
-<span class="n">_INSTALL_FAILED</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_install_failed&quot;</span>
+<span class="n">_INSTALL_FAILED</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_install_failed"</span>
 
 
 <div class="viewcode-block" id="RoleCallEvent">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.RoleCallEvent.html#saealib.core.RoleCallEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RoleCallEvent</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One role-method call of a bound component, before or after it runs.</span>
+<span class="w">    </span><span class="sd">"""One role-method call of a bound component, before or after it runs.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    position : Position or None</span>
-<span class="sd">        Position of the component in the run&#39;s tree, or ``None`` when the run</span>
+<span class="sd">        Position of the component in the run's tree, or ``None`` when the run</span>
 <span class="sd">        did not place it.</span>
 <span class="sd">    role : str</span>
 <span class="sd">        Name of the role the method belongs to.</span>
 <span class="sd">    method : str</span>
 <span class="sd">        Name of the role method.</span>
 <span class="sd">    phase : str</span>
-<span class="sd">        ``&quot;before&quot;`` while the call has not run, ``&quot;after&quot;`` once it returned.</span>
+<span class="sd">        ``"before"`` while the call has not run, ``"after"`` once it returned.</span>
 <span class="sd">    inputs : Mapping of str to object</span>
 <span class="sd">        Arguments by parameter name, with the defaults of omitted parameters</span>
 <span class="sd">        filled in.  A keyword-only role parameter the override takes through</span>
@@ -1124,16 +1125,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``*args`` tuple and the ``**kwargs`` mapping.  An array deeper inside</span>
 <span class="sd">        another container is not protected.</span>
 <span class="sd">    output : object</span>
-<span class="sd">        Value the call returned, ``None`` for a ``&quot;before&quot;`` event.  An array</span>
+<span class="sd">        Value the call returned, ``None`` for a ``"before"`` event.  An array</span>
 <span class="sd">        value and the items of a returned tuple are read-only views.</span>
 <span class="sd">    component : Component</span>
 <span class="sd">        Component whose role method runs.</span>
 <span class="sd">    nested : bool</span>
 <span class="sd">        Whether another call of the same role and method is still running.</span>
 <span class="sd">    progress : Progress or None</span>
-<span class="sd">        Counters of the component&#39;s optimization when the event was built, or</span>
+<span class="sd">        Counters of the component's optimization when the event was built, or</span>
 <span class="sd">        ``None`` when its optimization had not started.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">position</span><span class="p">:</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">role</span><span class="p">:</span> <span class="nb">str</span>
@@ -1150,12 +1151,12 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_RoleCallRecord</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One boundary call as the run trace records it.</span>
+<span class="w">    </span><span class="sd">"""One boundary call as the run trace records it.</span>
 
 <span class="sd">    A record exists from the moment the call starts, so records keep entry</span>
 <span class="sd">    order, and it keeps the entry facts and IDs even when the call fails.  The</span>
 <span class="sd">    output facts and IDs are filled in when the call returns.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">sequence</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">parent</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1171,7 +1172,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_RoleHooks</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The hooks one run installs for the role calls of its components.</span>
+<span class="w">    </span><span class="sd">"""The hooks one run installs for the role calls of its components.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1196,7 +1197,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    finished_inner_generations_at : callable or None</span>
 <span class="sd">        Records the count of finished inner generations for the optimization</span>
 <span class="sd">        at one position while its trial is open.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">allocator</span><span class="p">:</span> <span class="n">IDAllocator</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">IDAllocator</span><span class="p">)</span>
     <span class="n">trace</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_RoleCallRecord</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1217,13 +1218,13 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">temporary_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_RoleHooks</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return hooks for a temporary copy of a component tree.</span>
+<span class="w">        </span><span class="sd">"""Return hooks for a temporary copy of a component tree.</span>
 
 <span class="sd">        A copy reads ``self.progress`` as the original does.  When a component</span>
 <span class="sd">        of the copy first uses ``self.shared``, the copy takes a shallow copy of</span>
-<span class="sd">        the original&#39;s current shared values; arrays stay read-only rather than</span>
+<span class="sd">        the original's current shared values; arrays stay read-only rather than</span>
 <span class="sd">        being copied, and its writes stay in the copy.  When it first uses</span>
-<span class="sd">        ``self.archives``, the copy takes a private copy of the original&#39;s</span>
+<span class="sd">        ``self.archives``, the copy takes a private copy of the original's</span>
 <span class="sd">        current named archives, and its writes stay in the copy.</span>
 
 <span class="sd">        Parameters</span>
@@ -1232,7 +1233,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Position the copied tree is bound at.</span>
 <span class="sd">        component : Component</span>
 <span class="sd">            Component at the root of the copied tree.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">copied</span> <span class="o">=</span> <span class="n">_RoleHooks</span><span class="p">(</span>
             <span class="n">progress_at</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">progress_at</span><span class="p">,</span>
             <span class="n">standalone</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">standalone</span><span class="p">,</span>
@@ -1284,7 +1285,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">position</span><span class="p">:</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">enabled</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Deliver role calls to ``handler``.</span>
+<span class="w">        </span><span class="sd">"""Deliver role calls to ``handler``.</span>
 
 <span class="sd">        Handlers run in registration order across role, position, and</span>
 <span class="sd">        all-role subscriptions.  A handler runs with the role context</span>
@@ -1304,12 +1305,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Predicate checked while a role call runs; the handler receives the</span>
 <span class="sd">            call and its event is built only when it returns true.  No event is</span>
 <span class="sd">            built for the call when it returns false.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_subscriptions</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">role</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">handler</span><span class="p">,</span> <span class="n">enabled</span><span class="p">))</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Contract</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The wrapper of one role method, prepared once at installation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The wrapper of one role method, prepared once at installation."""</span>
 
     <span class="n">role</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">method</span><span class="p">:</span> <span class="nb">str</span>
@@ -1332,7 +1333,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">parameters</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ParameterSpec</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Contract</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the wrapper data of one role method.</span>
+<span class="w">    </span><span class="sd">"""Prepare the wrapper data of one role method.</span>
 
 <span class="sd">    ``parameters`` are the role parameters the role checker accepted for this</span>
 <span class="sd">    function, which takes the positional ones in the same places. A name absent</span>
@@ -1340,13 +1341,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    position, ``*args`` receives it and no named positional parameter holds that</span>
 <span class="sd">    place; otherwise the boundary reports the value under its role name from the</span>
 <span class="sd">    keywords.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">signature</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">follow_wrapped</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-    <span class="n">first</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+<span class="sd">    """</span>
+    <span class="n">contract_signature</span> <span class="o">=</span> <span class="n">signature</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">follow_wrapped</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
     <span class="n">keyword_variadic</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
         <span class="p">(</span>
             <span class="n">parameter</span><span class="o">.</span><span class="n">name</span>
-            <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">VAR_KEYWORD</span>
         <span class="p">),</span>
         <span class="kc">None</span><span class="p">,</span>
@@ -1355,7 +1356,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">name</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
-            <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span>
             <span class="ow">and</span> <span class="n">keyword_variadic</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="ow">and</span> <span class="nb">next</span><span class="p">(</span>
                 <span class="p">(</span><span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">parameters</span> <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">),</span>
@@ -1369,12 +1370,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">parameter</span><span class="o">.</span><span class="n">name</span>
         <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">parameters</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">has_default</span>
-        <span class="ow">and</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span>
+        <span class="ow">and</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span>
         <span class="ow">and</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">absorbed</span>
     <span class="p">)</span>
     <span class="n">has_positional_variadic</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">VAR_POSITIONAL</span>
-        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
     <span class="p">)</span>
     <span class="n">positional_role_kinds</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">ParameterKind</span><span class="o">.</span><span class="n">POSITIONAL_ONLY</span><span class="p">,</span>
@@ -1388,7 +1389,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">dropped</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_positional_variadic</span>
     <span class="p">)</span>
     <span class="n">places</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
         <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span>
@@ -1399,7 +1400,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">named_places</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">places</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
     <span class="k">for</span> <span class="n">place</span><span class="p">,</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parameters</span><span class="p">):</span>
         <span class="k">if</span> <span class="p">(</span>
-            <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">contract_signature</span><span class="o">.</span><span class="n">parameters</span>
             <span class="ow">and</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">positional_role_kinds</span>
             <span class="ow">and</span> <span class="n">has_positional_variadic</span>
             <span class="ow">and</span> <span class="n">place</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">named_places</span>
@@ -1409,7 +1410,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">role</span><span class="o">=</span><span class="n">role</span><span class="p">,</span>
         <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
         <span class="n">function</span><span class="o">=</span><span class="n">function</span><span class="p">,</span>
-        <span class="n">signature</span><span class="o">=</span><span class="n">signature</span><span class="p">,</span>
+        <span class="n">signature</span><span class="o">=</span><span class="n">contract_signature</span><span class="p">,</span>
         <span class="n">receiver</span><span class="o">=</span><span class="n">first</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
         <span class="n">variadic_receiver</span><span class="o">=</span><span class="n">first</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">VAR_POSITIONAL</span><span class="p">,</span>
         <span class="n">keyword_variadic</span><span class="o">=</span><span class="n">keyword_variadic</span><span class="p">,</span>
@@ -1423,15 +1424,15 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_placeholder</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stand-in whose wrapper supplies the code object of every wrapper.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Stand-in whose wrapper supplies the code object of every wrapper."""</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_make_wrapper</span><span class="p">(</span><span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the boundary wrapper of one role method.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the boundary wrapper of one role method."""</span>
 
     <span class="nd">@wraps</span><span class="p">(</span><span class="n">contract</span><span class="o">.</span><span class="n">function</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">directed</span> <span class="ow">and</span> <span class="s2">&quot;direction&quot;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">directed</span> <span class="ow">and</span> <span class="s2">"direction"</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_call_directed</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_call</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
 
@@ -1441,12 +1442,12 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_actual_call_arguments</span><span class="p">(</span>
     <span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the arguments the override itself takes.</span>
+<span class="w">    </span><span class="sd">"""Return the arguments the override itself takes.</span>
 
 <span class="sd">    Optional role parameters omitted by the override are removed from both</span>
 <span class="sd">    positional and keyword arguments; they remain visible to the event and</span>
 <span class="sd">    trace facts.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">actual_args</span> <span class="o">=</span> <span class="n">args</span>
     <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">dropped_positions</span><span class="p">:</span>
         <span class="n">kept</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
@@ -1477,7 +1478,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PopulationBackup</span><span class="p">:</span>
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;data&quot;</span><span class="p">,</span> <span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="s2">&quot;schema&quot;</span><span class="p">,</span> <span class="s2">&quot;size&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"data"</span><span class="p">,</span> <span class="s2">"population"</span><span class="p">,</span> <span class="s2">"schema"</span><span class="p">,</span> <span class="s2">"size"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">population</span> <span class="o">=</span> <span class="n">population</span>
@@ -1522,12 +1523,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">copied</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span>
                     <span class="n">population</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_duplicate_ids</span><span class="o">=</span><span class="kc">True</span>
                 <span class="p">)</span>
-        <span class="n">copied</span><span class="o">.</span><span class="n">_aliases</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="s2">&quot;_aliases&quot;</span><span class="p">,</span> <span class="p">{}))</span>
+        <span class="n">copied</span><span class="o">.</span><span class="n">_aliases</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="s2">"_aliases"</span><span class="p">,</span> <span class="p">{}))</span>
         <span class="k">return</span> <span class="n">copied</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_ArrayBackup</span><span class="p">:</span>
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;array&quot;</span><span class="p">,</span> <span class="s2">&quot;copy&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"array"</span><span class="p">,</span> <span class="s2">"copy"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">array</span> <span class="o">=</span> <span class="n">array</span>
@@ -1544,7 +1545,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">dtype_descriptor</span><span class="o">.</span><span class="fm">__set__</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">resize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">refcheck</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">)</span><span class="o">.</span><span class="n">resize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">refcheck</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="o">.</span><span class="n">shape</span><span class="o">.</span><span class="fm">__set__</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">[</span><span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span>
@@ -1597,7 +1598,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_InputState</span><span class="p">:</span>
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;result&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"result"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1613,9 +1614,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">state</span> <span class="o">=</span> <span class="n">_InputState</span><span class="p">()</span>
     <span class="n">module</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__module__</span>
     <span class="k">if</span> <span class="p">(</span>
-        <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;tell&quot;</span><span class="p">,</span> <span class="s2">&quot;apply_results&quot;</span><span class="p">)</span>
-        <span class="ow">or</span> <span class="n">contract</span><span class="o">.</span><span class="n">role</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="s2">&quot;strategy&quot;</span><span class="p">)</span>
-        <span class="ow">or</span> <span class="n">module</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;saealib.&quot;</span><span class="p">)</span>
+        <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"tell"</span><span class="p">,</span> <span class="s2">"apply_results"</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">contract</span><span class="o">.</span><span class="n">role</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"algorithm"</span><span class="p">,</span> <span class="s2">"strategy"</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">module</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"saealib."</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">yield</span> <span class="n">state</span>
         <span class="k">return</span>
@@ -1625,12 +1626,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">failure</span> <span class="o">=</span> <span class="n">_restore_input_backups</span><span class="p">(</span><span class="n">backups</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">failure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">add_note</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;add_note&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">add_note</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">add_note</span><span class="p">(</span>
-                    <span class="s2">&quot;restoring an input after the failure also failed: &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">failure</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">failure</span><span class="si">}</span><span class="s2">&quot;</span>
-                <span class="p">)</span>
+            <span class="n">error</span><span class="o">.</span><span class="n">add_note</span><span class="p">(</span>
+                <span class="s2">"restoring an input after the failure also failed: "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">failure</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">failure</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
         <span class="k">raise</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">changed</span> <span class="o">=</span> <span class="p">[</span><span class="n">backup</span> <span class="k">for</span> <span class="n">backup</span> <span class="ow">in</span> <span class="n">backups</span> <span class="k">if</span> <span class="n">backup</span><span class="o">.</span><span class="n">changed</span><span class="p">()]</span>
@@ -1656,7 +1655,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_outer_algorithm_ask_active</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether an enclosing algorithm ``ask`` of this optimization is running.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether an enclosing algorithm ``ask`` of this optimization is running."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
 
     <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
@@ -1664,8 +1663,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">while</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">_open</span><span class="p">:</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">frame</span><span class="o">.</span><span class="n">optimization</span> <span class="ow">is</span> <span class="n">optimization</span>
-            <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">role</span> <span class="o">==</span> <span class="s2">&quot;algorithm&quot;</span>
-            <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">method</span> <span class="o">==</span> <span class="s2">&quot;ask&quot;</span>
+            <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">role</span> <span class="o">==</span> <span class="s2">"algorithm"</span>
+            <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">method</span> <span class="o">==</span> <span class="s2">"ask"</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="n">frame</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">parent</span>
@@ -1673,12 +1672,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rows_without_objective</span><span class="p">(</span><span class="n">candidates</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the row indices of ``candidates`` that do not carry ``f``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the row indices of ``candidates`` that do not carry ``f``."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
-    <span class="k">if</span> <span class="s2">&quot;f&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+    <span class="k">if</span> <span class="s2">"f"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
-    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">stored</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
@@ -1688,7 +1687,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_project_candidate_rows</span><span class="p">(</span><span class="n">candidates</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Project selected candidate rows when no optimizer owns the call.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Project selected candidate rows when no optimizer owns the call."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.repair</span><span class="w"> </span><span class="kn">import</span> <span class="n">repair_candidates</span>
@@ -1703,8 +1702,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">projected</span><span class="p">,</span> <span class="n">equal_nan</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">candidates</span>
     <span class="n">updated</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">))</span>
-    <span class="k">if</span> <span class="s2">&quot;x&quot;</span> <span class="ow">in</span> <span class="n">updated</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-        <span class="n">updated</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">projected</span><span class="p">})</span>
+    <span class="k">if</span> <span class="s2">"x"</span> <span class="ow">in</span> <span class="n">updated</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="n">updated</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="p">{</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">projected</span><span class="p">})</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">updated</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="p">{},</span> <span class="n">genome</span><span class="o">=</span><span class="n">DenseVectorBatch</span><span class="p">(</span><span class="n">projected</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">updated</span>
@@ -1717,9 +1716,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Repair an algorithm&#39;s ask result once at the outermost ask exit.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Repair an algorithm's ask result once at the outermost ask exit."""</span>
     <span class="k">del</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span>
-    <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">role</span> <span class="o">!=</span> <span class="s2">&quot;algorithm&quot;</span> <span class="ow">or</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="o">!=</span> <span class="s2">&quot;ask&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">role</span> <span class="o">!=</span> <span class="s2">"algorithm"</span> <span class="ow">or</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="o">!=</span> <span class="s2">"ask"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
@@ -1733,8 +1732,8 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
 
     <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
-    <span class="n">root</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">optimization</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;root&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;_repaired_candidates&quot;</span><span class="p">):</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">optimization</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">"root"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"_repaired_candidates"</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">root</span><span class="o">.</span><span class="n">_repaired_candidates</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">binding</span><span class="o">.</span><span class="n">problem</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1743,38 +1742,38 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_checked_result</span><span class="p">(</span><span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;tell&quot;</span><span class="p">,</span> <span class="s2">&quot;apply_results&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"tell"</span><span class="p">,</span> <span class="s2">"apply_results"</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
     <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">() returned None &quot;</span>
-            <span class="s2">&quot;instead of the next population; return the population unchanged &quot;</span>
-            <span class="s2">&quot;when nothing changes&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;population_not_returned&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">() returned None "</span>
+            <span class="s2">"instead of the next population; return the population unchanged "</span>
+            <span class="s2">"when nothing changes"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"population_not_returned"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">Population</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">() returned &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="si">}</span><span class="s2"> instead of the next Population&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;population_not_returned&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">() returned "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="si">}</span><span class="s2"> instead of the next Population"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"population_not_returned"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_checked_result_ids</span><span class="p">(</span><span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;tell&quot;</span><span class="p">,</span> <span class="s2">&quot;apply_results&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"tell"</span><span class="p">,</span> <span class="s2">"apply_results"</span><span class="p">):</span>
         <span class="k">return</span>
-    <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">):</span>
+    <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">):</span>
         <span class="k">return</span>
-    <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">ids</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">ids</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">() returned a &quot;</span>
-            <span class="s2">&quot;population whose candidate IDs are missing or repeated; repeated &quot;</span>
-            <span class="s2">&quot;seats belong in the method&#39;s state, not as duplicate population rows&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;duplicate_population_ids&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">}</span><span class="s2">() returned a "</span>
+            <span class="s2">"population whose candidate IDs are missing or repeated; repeated "</span>
+            <span class="s2">"seats belong in the method's state, not as duplicate population rows"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"duplicate_population_ids"</span><span class="p">,</span>
         <span class="p">)</span>
 
 
@@ -1798,8 +1797,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_call_directed</span><span class="p">(</span>
     <span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run a call that names ``direction``, also for a method that does not take it.&quot;&quot;&quot;</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;direction&quot;</span><span class="p">]</span>
+<span class="w">    </span><span class="sd">"""Run a call that names ``direction``, also for a method that does not take it."""</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">kwargs</span><span class="p">[</span><span class="s2">"direction"</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_call</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1807,24 +1806,24 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_call</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
     <span class="n">columns</span> <span class="o">=</span> <span class="n">component</span><span class="o">.</span><span class="n">_direction_columns</span><span class="p">(</span>
-        <span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">arguments</span><span class="p">,</span> <span class="s2">&quot;direction&quot;</span><span class="p">:</span> <span class="n">value</span><span class="p">}</span>
+        <span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">arguments</span><span class="p">,</span> <span class="s2">"direction"</span><span class="p">:</span> <span class="n">value</span><span class="p">}</span>
     <span class="p">)</span>
     <span class="n">direction</span> <span class="o">=</span> <span class="n">_checked_direction</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
-    <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="s2">&quot;direction&quot;</span><span class="p">:</span> <span class="n">direction</span><span class="p">}</span>
+    <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="s2">"direction"</span><span class="p">:</span> <span class="n">direction</span><span class="p">}</span>
     <span class="k">with</span> <span class="n">_passing</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">direction</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">_call</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
 
 
 <span class="n">_WRAPPER_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
-    <span class="n">_make_wrapper</span><span class="p">(</span><span class="n">_make_contract</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">_placeholder</span><span class="p">,</span> <span class="p">())),</span> <span class="s2">&quot;__code__&quot;</span>
+    <span class="n">_make_wrapper</span><span class="p">(</span><span class="n">_make_contract</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">_placeholder</span><span class="p">,</span> <span class="p">())),</span> <span class="s2">"__code__"</span>
 <span class="p">)</span>
 
 
-<span class="n">_CONTRACT_CELL</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">_WRAPPER_CODE</span><span class="o">.</span><span class="n">co_freevars</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">&quot;contract&quot;</span><span class="p">)</span>
+<span class="n">_CONTRACT_CELL</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">_WRAPPER_CODE</span><span class="o">.</span><span class="n">co_freevars</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"contract"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_role_wrapper_contract</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Contract</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the contract of a boundary wrapper, by code identity.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the contract of a boundary wrapper, by code identity."""</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span> <span class="ow">or</span> <span class="n">value</span><span class="o">.</span><span class="vm">__code__</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_WRAPPER_CODE</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">closure</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="vm">__closure__</span>
@@ -1836,7 +1835,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_wrapper</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">role</span><span class="p">:</span> <span class="n">Role</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">RoleMethod</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the wrapper of one role method defined by ``cls``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepare the wrapper of one role method defined by ``cls``."""</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">method</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
@@ -1847,7 +1846,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_role_wrappers</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">role</span><span class="p">:</span> <span class="n">Role</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the wrappers of ``role`` for the methods ``cls`` defines.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepare the wrappers of ``role`` for the methods ``cls`` defines."""</span>
     <span class="n">namespace</span> <span class="o">=</span> <span class="n">_class_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
     <span class="n">plan</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="n">role</span><span class="o">.</span><span class="n">methods</span><span class="p">:</span>
@@ -1859,7 +1858,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_class_wrappers</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the wrappers of every role method ``cls`` defines.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepare the wrappers of every role method ``cls`` defines."""</span>
     <span class="n">namespace</span> <span class="o">=</span> <span class="n">_class_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
     <span class="n">plan</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">roles_of</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
@@ -1872,7 +1871,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_install_wrappers</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Install prepared wrappers, restoring the class on failure.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Install prepared wrappers, restoring the class on failure."""</span>
     <span class="n">installed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">for</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">wrapper</span> <span class="ow">in</span> <span class="n">plan</span><span class="p">:</span>
@@ -1888,39 +1887,39 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">installed</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">plan</span><span class="p">):</span>
             <span class="bp">cls</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">plan</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">installed</span><span class="p">)][:</span><span class="mi">2</span><span class="p">]</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> cannot be wrapped by the role &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;boundary: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> cannot be wrapped by the role "</span>
+                <span class="sa">f</span><span class="s2">"boundary: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="n">_INSTALL_FAILED</span><span class="p">,</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
         <span class="k">raise</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Invocation</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The boundary call whose role body is running now.</span>
+<span class="w">    </span><span class="sd">"""The boundary call whose role body is running now.</span>
 
 <span class="sd">    An invocation names its hooks while its role body runs and drops them when</span>
 <span class="sd">    the body ends, so it is the parent only of a call of the same hooks, and a</span>
 <span class="sd">    context copied during the call cannot make a later call name an ended</span>
 <span class="sd">    invocation as its parent.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;hooks&quot;</span><span class="p">,</span> <span class="s2">&quot;sequence&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"hooks"</span><span class="p">,</span> <span class="s2">"sequence"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hooks</span><span class="p">:</span> <span class="n">_RoleHooks</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span><span class="p">:</span> <span class="n">_RoleHooks</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">hooks</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="o">=</span> <span class="n">sequence</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">owns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hooks</span><span class="p">:</span> <span class="n">_RoleHooks</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether ``hooks`` owns this still running invocation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether ``hooks`` owns this still running invocation."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="n">hooks</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;End the invocation, so it is no longer the parent of a call.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""End the invocation, so it is no longer the parent of a call."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span> <span class="o">=</span> <span class="kc">None</span>
 
 
 <span class="n">_ACTIVE_INVOCATION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">ContextVar</span><span class="p">[</span><span class="n">_Invocation</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span>
-    <span class="s2">&quot;saealib_role_call_invocation&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+    <span class="s2">"saealib_role_call_invocation"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
 <span class="p">)</span>
 
 
@@ -1930,10 +1929,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``args`` name the archive and encoder of ``frame``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether ``args`` name the archive and encoder of ``frame``."""</span>
     <span class="n">current</span> <span class="o">=</span> <span class="n">_Arguments</span><span class="p">(</span><span class="n">contract</span><span class="o">.</span><span class="n">places</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
     <span class="n">running</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">arguments</span>
-    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;feature_encoder&quot;</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"archive"</span><span class="p">,</span> <span class="s2">"feature_encoder"</span><span class="p">):</span>
         <span class="n">held</span> <span class="o">=</span> <span class="n">running</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">current</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
@@ -1947,10 +1946,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run one role-method call of a bound component through the boundary.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Run one role-method call of a bound component through the boundary."""</span>
     <span class="n">frame</span> <span class="o">=</span> <span class="n">_ACTIVE_ROLE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">owns</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">method</span> <span class="o">==</span> <span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">role</span> <span class="o">==</span> <span class="s2">&quot;surrogate_manager&quot;</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_same_manager_call</span><span class="p">(</span>
+        <span class="k">if</span> <span class="n">contract</span><span class="o">.</span><span class="n">role</span> <span class="o">==</span> <span class="s2">"surrogate_manager"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_same_manager_call</span><span class="p">(</span>
             <span class="n">frame</span><span class="p">,</span> <span class="n">contract</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="n">_run_body</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">binding</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
@@ -1976,7 +1975,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run the role method on the values its transform setting asks for.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Run the role method on the values its transform setting asks for."""</span>
     <span class="n">outer</span> <span class="o">=</span> <span class="n">_ACTIVE_ROLE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
     <span class="n">actual_args</span><span class="p">,</span> <span class="n">actual_kwargs</span> <span class="o">=</span> <span class="n">_actual_call_arguments</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
     <span class="n">call</span> <span class="o">=</span> <span class="n">_Arguments</span><span class="p">(</span><span class="n">contract</span><span class="o">.</span><span class="n">places</span><span class="p">,</span> <span class="n">actual_args</span><span class="p">,</span> <span class="n">actual_kwargs</span><span class="p">)</span>
@@ -2138,7 +2137,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_event_progress</span><span class="p">(</span><span class="n">hooks</span><span class="p">:</span> <span class="n">_RoleHooks</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the counters of ``position`` when its role call runs.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the counters of ``position`` when its role call runs."""</span>
     <span class="k">if</span> <span class="n">hooks</span><span class="o">.</span><span class="n">progress_at</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">position</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
@@ -2148,7 +2147,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_active_sequence</span><span class="p">(</span><span class="n">hooks</span><span class="p">:</span> <span class="n">_RoleHooks</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the sequence of the call of ``hooks`` that is running now.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the sequence of the call of ``hooks`` that is running now."""</span>
     <span class="n">invocation</span> <span class="o">=</span> <span class="n">_ACTIVE_INVOCATION</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">invocation</span><span class="o">.</span><span class="n">sequence</span>
@@ -2175,7 +2174,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">args</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the arguments of the call by parameter name, without the receiver.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the arguments of the call by parameter name, without the receiver."""</span>
     <span class="n">actual_args</span><span class="p">,</span> <span class="n">actual_kwargs</span> <span class="o">=</span> <span class="n">_actual_call_arguments</span><span class="p">(</span><span class="n">contract</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
     <span class="n">bound</span> <span class="o">=</span> <span class="n">contract</span><span class="o">.</span><span class="n">signature</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="o">*</span><span class="n">actual_args</span><span class="p">,</span> <span class="o">**</span><span class="n">actual_kwargs</span><span class="p">)</span>
     <span class="n">bound</span><span class="o">.</span><span class="n">apply_defaults</span><span class="p">()</span>
@@ -2221,7 +2220,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_event_inputs</span><span class="p">(</span>
     <span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the declared arguments with their first-level arrays protected.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the declared arguments with their first-level arrays protected."""</span>
     <span class="n">parameters</span> <span class="o">=</span> <span class="n">contract</span><span class="o">.</span><span class="n">signature</span><span class="o">.</span><span class="n">parameters</span>
     <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">arguments</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -2240,7 +2239,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_protected</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return an array value as a read-only view and any other value as it is.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return an array value as a read-only view and any other value as it is."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
         <span class="n">view</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">view</span><span class="p">()</span>
         <span class="n">view</span><span class="o">.</span><span class="n">setflags</span><span class="p">(</span><span class="n">write</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -2249,12 +2248,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_event_output</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the output value with its top-level arrays protected.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the output value with its top-level arrays protected."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
         <span class="n">items</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_protected</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="p">)</span>
         <span class="n">kind</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-        <span class="n">factory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="s2">&quot;_make&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="s2">&quot;_fields&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">callable</span><span class="p">(</span><span class="n">factory</span><span class="p">):</span>
+        <span class="n">factory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="s2">"_make"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="s2">"_fields"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">callable</span><span class="p">(</span><span class="n">factory</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">factory</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">items</span>
     <span class="k">return</span> <span class="n">_protected</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
@@ -2263,7 +2262,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_input_facts</span><span class="p">(</span>
     <span class="n">contract</span><span class="p">:</span> <span class="n">_Contract</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one fact per declared argument for the run trace.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return one fact per declared argument for the run trace."""</span>
     <span class="n">parameters</span> <span class="o">=</span> <span class="n">contract</span><span class="o">.</span><span class="n">signature</span><span class="o">.</span><span class="n">parameters</span>
     <span class="n">facts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">arguments</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -2278,20 +2277,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_output_facts</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a compact description of a returned value for the run trace.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a compact description of a returned value for the run trace."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_facts</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_facts</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_facts</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a compact description of one value for the run trace.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a compact description of one value for the run trace."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;array&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"array"</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Population</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"population"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
     <span class="k">return</span> <span class="kc">None</span>
 
 
@@ -2301,7 +2300,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">collect</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Assign candidate IDs to the populations the call returns.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Assign candidate IDs to the populations the call returns."""</span>
     <span class="n">populations</span> <span class="o">=</span> <span class="n">_populations</span><span class="p">(</span><span class="n">result</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="n">result</span><span class="p">,))</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">populations</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">()</span>
@@ -2309,13 +2308,13 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_populations</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Population</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the populations of one call that have an ID column.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the populations of one call that have an ID column."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
     <span class="k">return</span> <span class="p">[</span>
         <span class="n">value</span>
         <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Population</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">_data</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Population</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">_data</span>
     <span class="p">]</span>
 
 
@@ -2325,7 +2324,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">populations</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Population</span><span class="p">],</span>
     <span class="n">collect</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Scan, validate, reserve and assign candidate IDs in three phases.</span>
+<span class="w">    </span><span class="sd">"""Scan, validate, reserve and assign candidate IDs in three phases.</span>
 
 <span class="sd">    Phase one reads every ID column without side effects: it checks the column</span>
 <span class="sd">    dtype and shape, counts the unassigned rows of a column once even when</span>
@@ -2336,11 +2335,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    highest assigned ID and assigns each population after reading its</span>
 <span class="sd">    unassigned rows again, so a population sharing its column with an earlier</span>
 <span class="sd">    one in the same call is not assigned twice.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">problems</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ValidationError</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">population</span> <span class="ow">in</span> <span class="n">populations</span><span class="p">:</span>
-        <span class="n">column</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]</span>
+        <span class="n">column</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
         <span class="n">dtype</span> <span class="o">=</span> <span class="n">column</span><span class="o">.</span><span class="n">dtype</span>
         <span class="n">index</span> <span class="o">=</span> <span class="n">_shared_column</span><span class="p">(</span><span class="n">groups</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">index</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2348,12 +2347,12 @@ window.runMermaid = runMermaid;</script>
             <span class="n">index</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
         <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">groups</span><span class="p">[</span><span class="n">index</span><span class="p">][</span><span class="mi">2</span><span class="p">]:</span>
             <span class="n">groups</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">groups</span><span class="p">[</span><span class="n">index</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">&quot;i&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"i"</span><span class="p">:</span>
             <span class="n">problems</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
                 <span class="n">index</span><span class="p">,</span>
                 <span class="n">_id_error</span><span class="p">(</span>
                     <span class="n">where</span><span class="p">,</span>
-                    <span class="sa">f</span><span class="s2">&quot;has an id column of dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> that cannot hold candidate ids&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"has an id column of dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> that cannot hold candidate ids"</span><span class="p">,</span>
                 <span class="p">),</span>
             <span class="p">)</span>
         <span class="k">elif</span> <span class="n">column</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
@@ -2361,8 +2360,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">index</span><span class="p">,</span>
                 <span class="n">_id_error</span><span class="p">(</span>
                     <span class="n">where</span><span class="p">,</span>
-                    <span class="sa">f</span><span class="s2">&quot;has an id column with </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2"> dimensions; candidate ids &quot;</span>
-                    <span class="s2">&quot;are one-dimensional&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"has an id column with </span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2"> dimensions; candidate ids "</span>
+                    <span class="s2">"are one-dimensional"</span><span class="p">,</span>
                 <span class="p">),</span>
             <span class="p">)</span>
     <span class="n">highest</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
@@ -2381,14 +2380,14 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">index</span><span class="p">,</span>
                     <span class="n">_id_error</span><span class="p">(</span>
                         <span class="n">where</span><span class="p">,</span>
-                        <span class="s2">&quot;has a negative candidate id other than the unassigned marker&quot;</span><span class="p">,</span>
+                        <span class="s2">"has a negative candidate id other than the unassigned marker"</span><span class="p">,</span>
                     <span class="p">),</span>
                 <span class="p">)</span>
             <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">ids</span> <span class="o">!=</span> <span class="n">_UNASSIGNED_ID</span><span class="p">])</span><span class="o">.</span><span class="n">size</span> <span class="o">+</span> <span class="n">count</span><span class="p">:</span>
                 <span class="n">problems</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
                     <span class="n">index</span><span class="p">,</span>
                     <span class="n">_id_error</span><span class="p">(</span>
-                        <span class="n">where</span><span class="p">,</span> <span class="s2">&quot;has duplicate assigned before candidate ids are added&quot;</span>
+                        <span class="n">where</span><span class="p">,</span> <span class="s2">"has duplicate assigned before candidate ids are added"</span>
                     <span class="p">),</span>
                 <span class="p">)</span>
         <span class="k">elif</span> <span class="n">ids</span><span class="o">.</span><span class="n">size</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">ids</span><span class="o">.</span><span class="n">min</span><span class="p">())</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
@@ -2396,7 +2395,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">index</span><span class="p">,</span>
                 <span class="n">_id_error</span><span class="p">(</span>
                     <span class="n">where</span><span class="p">,</span>
-                    <span class="s2">&quot;has a negative candidate id other than the unassigned marker&quot;</span><span class="p">,</span>
+                    <span class="s2">"has a negative candidate id other than the unassigned marker"</span><span class="p">,</span>
                 <span class="p">),</span>
             <span class="p">)</span>
         <span class="n">counts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">count</span><span class="p">)</span>
@@ -2408,21 +2407,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">total</span> <span class="ow">and</span> <span class="n">last</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">_id_error</span><span class="p">(</span>
             <span class="n">where</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">&quot;needs candidate ids up to </span><span class="si">{</span><span class="n">last</span><span class="si">}</span><span class="s2"> that do not fit the int64 range&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"needs candidate ids up to </span><span class="si">{</span><span class="n">last</span><span class="si">}</span><span class="s2"> that do not fit the int64 range"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">for</span> <span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">size</span><span class="p">),</span> <span class="n">count</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">groups</span><span class="p">,</span> <span class="n">counts</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">count</span> <span class="ow">and</span> <span class="n">cursor</span> <span class="o">+</span> <span class="n">count</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">_id_error</span><span class="p">(</span>
                 <span class="n">where</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;needs candidate ids up to </span><span class="si">{</span><span class="n">cursor</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> that do not fit &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;the id column dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"needs candidate ids up to </span><span class="si">{</span><span class="n">cursor</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> that do not fit "</span>
+                <span class="sa">f</span><span class="s2">"the id column dtype </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">cursor</span> <span class="o">+=</span> <span class="n">count</span>
     <span class="k">if</span> <span class="n">highest</span> <span class="o">&gt;=</span> <span class="n">hooks</span><span class="o">.</span><span class="n">allocator</span><span class="o">.</span><span class="n">next_value</span><span class="p">:</span>
         <span class="n">hooks</span><span class="o">.</span><span class="n">allocator</span><span class="o">.</span><span class="n">reserve</span><span class="p">(</span><span class="n">highest</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">population</span> <span class="ow">in</span> <span class="n">populations</span><span class="p">:</span>
         <span class="n">unassigned</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">][:</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)]</span> <span class="o">==</span> <span class="n">_UNASSIGNED_ID</span>
+            <span class="n">population</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"id"</span><span class="p">][:</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)]</span> <span class="o">==</span> <span class="n">_UNASSIGNED_ID</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">unassigned</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
             <span class="n">population</span><span class="o">.</span><span class="n">_assign_ids</span><span class="p">(</span>
@@ -2434,7 +2433,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_shared_column</span><span class="p">(</span><span class="n">groups</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="nb">int</span><span class="p">]],</span> <span class="n">column</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the group whose ID column shares memory with ``column``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the group whose ID column shares memory with ``column``."""</span>
     <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">groups</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">other</span> <span class="ow">is</span> <span class="n">column</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">shares_memory</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">column</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">index</span>
@@ -2444,15 +2443,15 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_id_error</span><span class="p">(</span><span class="n">where</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationError</span><span class="p">:</span>
     <span class="n">position</span><span class="p">,</span> <span class="n">role</span><span class="p">,</span> <span class="n">method</span> <span class="o">=</span> <span class="n">where</span>
     <span class="n">place</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">&quot;the root component&quot;</span>
+        <span class="s2">"the root component"</span>
         <span class="k">if</span> <span class="n">position</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span>
-        <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;the component at </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="k">else</span> <span class="sa">f</span><span class="s2">"the component at </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2"> from role </span><span class="si">{</span><span class="n">role</span><span class="si">!r}</span><span class="s2"> method </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2"> from role </span><span class="si">{</span><span class="n">role</span><span class="si">!r}</span><span class="s2"> method </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_id_snapshot</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="n">snapshot</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">][:</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">snapshot</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"id"</span><span class="p">][:</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="n">snapshot</span><span class="o">.</span><span class="n">setflags</span><span class="p">(</span><span class="n">write</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">snapshot</span>
 </pre></div>
@@ -2505,7 +2504,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

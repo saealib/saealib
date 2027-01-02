@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -693,8 +693,8 @@ branchごとに独立したストリームが必要なら、コンポーネン�
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="n">sl</span><span class="o">.</span><span class="n">SetParameter</span><span class="p">(</span>
-                <span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;eps_cv&quot;</span><span class="p">,</span>
+                <span class="s2">"comparator.constraint_rule"</span><span class="p">,</span>
+                <span class="s2">"eps_cv"</span><span class="p">,</span>
                 <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)),</span>
             <span class="p">),</span>
         <span class="p">)</span>
@@ -753,11 +753,11 @@ branchごとに独立したストリームが必要なら、コンポーネン�
     <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
     <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_gen</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span>
 <span class="p">)</span>
-<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">on_rejection</span><span class="o">=</span><span class="s2">&quot;stop&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">on_rejection</span><span class="o">=</span><span class="s2">"stop"</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">SetParameter</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="s2">&quot;n_offspring&quot;</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">SetParameter</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">,</span> <span class="s2">"n_offspring"</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span>
-        <span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm.parent_selection&quot;</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">())</span>
+        <span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">"strategy.algorithm.parent_selection"</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">())</span>
     <span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
@@ -916,7 +916,7 @@ branchごとに独立したストリームが必要なら、コンポーネン�
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

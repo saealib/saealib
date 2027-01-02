@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition._smsego &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.acquisition._smsego &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.acquisition._smsego のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;SMS-EGO acquisition function module.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""SMS-EGO acquisition function module."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1028,7 +1028,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SMSEGO">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.SMSEGO.html#saealib.acquisition.SMSEGO">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SMSEGO</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    SMS-EGO acquisition function for multi-objective Bayesian optimisation.</span>
 
 <span class="sd">    Scores each candidate by the hypervolume improvement (HVI) of its</span>
@@ -1056,9 +1056,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the same convention as ``problem.direction``, not necessarily</span>
 <span class="sd">        minimisation).  If None, auto-computed from the archive nadir with</span>
 <span class="sd">        a 10 % margin.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">_compares_with_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1085,7 +1085,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Extract the Pareto front and (if needed) compute the reference point.</span>
 
 <span class="sd">        Parameters</span>
@@ -1098,7 +1098,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        tuple</span>
 <span class="sd">            ``(pareto_f, ref_point, base_hv)`` — non-dominated objective</span>
 <span class="sd">            matrix, hypervolume reference point, and current hypervolume.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">s</span> <span class="o">=</span> <span class="n">direction_to_minimize_sign</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">_finite_in_bounds_objectives</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">*</span> <span class="n">s</span>
@@ -1126,7 +1126,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute hypervolume improvement of the LCB-predicted candidates.</span>
 
 <span class="sd">        Parameters</span>
@@ -1145,12 +1145,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If prediction does not contain uncertainty estimates.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.SMSEGO requires uncertainty estimates &quot;</span>
-                <span class="s2">&quot;(prediction.std must not be None).&quot;</span>
+                <span class="s2">"acquisition.SMSEGO requires uncertainty estimates "</span>
+                <span class="s2">"(prediction.std must not be None)."</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_scores_without_reference</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
@@ -1225,7 +1225,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

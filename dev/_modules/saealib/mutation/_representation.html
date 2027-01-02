@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.mutation._representation &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.mutation._representation &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.mutation._representation</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Mutation operators for permutation and variable-length representations.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Mutation operators for permutation and variable-length representations."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1021,28 +1021,28 @@ window.runMermaid = runMermaid;</script>
     <span class="n">RepresentationSpec</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Sequence&quot;</span><span class="p">,</span> <span class="s2">&quot;Swap&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Sequence"</span><span class="p">,</span> <span class="s2">"Swap"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="Swap">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Swap.html#saealib.mutation.Swap">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;mutation.Swap&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"mutation.Swap"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Swap</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mutation that swaps two positions in selected permutation rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Mutation that swaps two positions in selected permutation rows."""</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;permutation&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"permutation"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Swap.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Swap.html#saealib.mutation.Swap.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 <div class="viewcode-block" id="Swap.mutate_batch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Swap.html#saealib.mutation.Swap.mutate_batch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Mutate a batch of permutations by swapping positions.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Mutate a batch of permutations by swapping positions."""</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">as_batch</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">PermutationBatch</span><span class="p">)</span>
         <span class="n">values</span> <span class="o">=</span> <span class="p">(</span>
@@ -1051,7 +1051,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Swap candidates must have shape (n, length)&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Swap candidates must have shape (n, length)"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)):</span>
             <span class="k">if</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
                 <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -1069,7 +1069,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Swap.apply">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Swap.html#saealib.mutation.Swap.apply">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PermutationBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Mutate candidate genomes and return permutation sequences.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Mutate candidate genomes and return permutation sequences."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span></div>
 </div>
 
@@ -1077,13 +1077,13 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Sequence">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Sequence.html#saealib.mutation.Sequence">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;mutation.Sequence&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"mutation.Sequence"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Sequence</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Point, insertion, deletion, or swap mutation for finite sequences.</span>
+<span class="w">    </span><span class="sd">"""Point, insertion, deletion, or swap mutation for finite sequences.</span>
 
 <span class="sd">    ``alphabet`` enables point and insertion mutations.  Without it, the</span>
 <span class="sd">    operator still provides a useful order-preserving swap mutation.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Sequence.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Sequence.html#saealib.mutation.Sequence.__init__">[docs]</a>
@@ -1095,18 +1095,18 @@ window.runMermaid = runMermaid;</script>
         <span class="n">min_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">max_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">alphabet</span><span class="p">)</span> <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">min_length</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;min_length&quot;</span><span class="p">,</span> <span class="n">min_length</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">min_length</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"min_length"</span><span class="p">,</span> <span class="n">min_length</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_length</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">max_length</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">max_length</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"max_length"</span><span class="p">,</span> <span class="n">max_length</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">parameters</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ParameterSpec</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">parameters</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span>
-                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;alphabet&quot;</span><span class="p">,</span>
+                    <span class="n">name</span><span class="o">=</span><span class="s2">"alphabet"</span><span class="p">,</span>
                     <span class="n">value</span><span class="o">=</span><span class="n">Contained</span><span class="p">(</span><span class="n">values</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
@@ -1114,26 +1114,26 @@ window.runMermaid = runMermaid;</script>
             <span class="n">parameters</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
                 <span class="p">(</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span>
-                        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;min_length&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">min_length</span><span class="p">)</span>
+                        <span class="n">name</span><span class="o">=</span><span class="s2">"min_length"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">min_length</span><span class="p">)</span>
                     <span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span>
-                        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;max_length&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_length</span><span class="p">)</span>
+                        <span class="n">name</span><span class="o">=</span><span class="s2">"max_length"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">Fixed</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_length</span><span class="p">)</span>
                     <span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span>
-            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;sequence&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"sequence"</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Sequence.mutate_batch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Sequence.html#saealib.mutation.Sequence.mutate_batch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply a random sequence mutation to each selected row.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply a random sequence mutation to each selected row."""</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">as_batch</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">VariableLengthBatch</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">as_batch</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Sequence requires VariableLengthBatch&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Sequence requires VariableLengthBatch"</span><span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">sequences</span><span class="p">]</span>
         <span class="n">max_length</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_length</span>
         <span class="n">alphabet</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
@@ -1144,24 +1144,24 @@ window.runMermaid = runMermaid;</script>
             <span class="n">can_insert</span> <span class="o">=</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
                 <span class="n">max_length</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">max_length</span>
             <span class="p">)</span>
-            <span class="n">operations</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;swap&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="n">operations</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"swap"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">[]</span>
             <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span><span class="p">:</span>
-                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;replace&quot;</span><span class="p">)</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"replace"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">can_insert</span><span class="p">:</span>
-                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;insert&quot;</span><span class="p">)</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"insert"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">can_delete</span><span class="p">:</span>
-                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">)</span>
+                <span class="n">operations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">operations</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="n">operation</span> <span class="o">=</span> <span class="n">operations</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">operations</span><span class="p">)))]</span>
-            <span class="k">if</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">&quot;swap&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">"swap"</span><span class="p">:</span>
                 <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
                 <span class="n">row</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-            <span class="k">elif</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">&quot;replace&quot;</span><span class="p">:</span>
+            <span class="k">elif</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">"replace"</span><span class="p">:</span>
                 <span class="n">row</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)))]</span> <span class="o">=</span> <span class="n">alphabet</span><span class="p">[</span>
                     <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">alphabet</span><span class="p">)))</span>
                 <span class="p">]</span>
-            <span class="k">elif</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">&quot;insert&quot;</span><span class="p">:</span>
+            <span class="k">elif</span> <span class="n">operation</span> <span class="o">==</span> <span class="s2">"insert"</span><span class="p">:</span>
                 <span class="n">row</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span>
                     <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)),</span>
                     <span class="n">alphabet</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">alphabet</span><span class="p">)))],</span>
@@ -1174,7 +1174,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Sequence.apply">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Sequence.html#saealib.mutation.Sequence.apply">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">VariableLengthBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Mutate candidate genomes and return variable-length sequences.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Mutate candidate genomes and return variable-length sequences."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span></div>
 </div>
 
@@ -1228,7 +1228,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

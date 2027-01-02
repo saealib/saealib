@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate.manager のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Fit every target column and predict candidates for one model.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Fit every target column and predict candidates for one model."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1119,39 +1119,39 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_TARGETS</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_TargetSpec</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">_TargetSpec</span><span class="p">(</span>
-        <span class="s2">&quot;objective&quot;</span><span class="p">,</span>
+    <span class="s2">"f"</span><span class="p">:</span> <span class="n">_TargetSpec</span><span class="p">(</span>
+        <span class="s2">"objective"</span><span class="p">,</span>
         <span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span>
         <span class="n">F</span><span class="p">,</span>
         <span class="n">_objective_count</span><span class="p">,</span>
         <span class="n">_objective_indices</span><span class="p">,</span>
-        <span class="s2">&quot;f&quot;</span><span class="p">,</span>
+        <span class="s2">"f"</span><span class="p">,</span>
         <span class="kc">True</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">_TargetSpec</span><span class="p">(</span>
-        <span class="s2">&quot;constraint&quot;</span><span class="p">,</span>
+    <span class="s2">"g"</span><span class="p">:</span> <span class="n">_TargetSpec</span><span class="p">(</span>
+        <span class="s2">"constraint"</span><span class="p">,</span>
         <span class="n">_CONSTRAINT_TARGET</span><span class="p">,</span>
         <span class="n">G</span><span class="p">,</span>
         <span class="n">_constraint_count</span><span class="p">,</span>
         <span class="n">_learned_constraint_indices</span><span class="p">,</span>
-        <span class="s2">&quot;g&quot;</span><span class="p">,</span>
+        <span class="s2">"g"</span><span class="p">,</span>
         <span class="kc">False</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_fit_scope_of</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FitScope</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">&quot;shared&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">"shared"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Shared</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">&quot;candidate&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="o">==</span> <span class="s2">"candidate"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">PerCandidate</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">FitScope</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;fit_scope&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">FitScope</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"fit_scope"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_row_selector_of</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RowSelector</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">AllRows</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">RowSelector</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;row_selector&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">RowSelector</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"row_selector"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_configure_targeted</span><span class="p">(</span>
@@ -1164,42 +1164,42 @@ window.runMermaid = runMermaid;</script>
     <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
-        <span class="n">Surrogate</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">)</span>
+        <span class="n">Surrogate</span><span class="p">,</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">"surrogate"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_MANAGER_OWNER</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">targets</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> needs targets&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> needs targets"</span><span class="p">)</span>
     <span class="n">specs</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">spec</span> <span class="o">=</span> <span class="n">_TARGETS</span><span class="p">[</span><span class="n">target</span><span class="p">]</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;targets currently accepts &#39;f&#39; and &#39;g&#39;, got </span><span class="si">{</span><span class="n">target</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"targets currently accepts 'f' and 'g', got </span><span class="si">{</span><span class="n">target</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
         <span class="n">specs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">specs</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> needs at least one target&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> needs at least one target"</span><span class="p">)</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">targets</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">targets</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">targets</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">targets</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;targets must not repeat an entry, got </span><span class="si">{</span><span class="n">manager</span><span class="o">.</span><span class="n">targets</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"targets must not repeat an entry, got </span><span class="si">{</span><span class="n">manager</span><span class="o">.</span><span class="n">targets</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">_target_declarations</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">specs</span><span class="p">)</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">fit_scope</span> <span class="o">=</span> <span class="n">fit_scope</span>
     <span class="k">if</span> <span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">manager</span><span class="o">.</span><span class="n">fit_scope</span><span class="o">.</span><span class="n">one_fit</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">fit_scope</span><span class="p">)</span><span class="si">}</span><span class="s2"> does not have one_fit=True, so &quot;</span>
-            <span class="s2">&quot;accuracy_evaluator cannot be used with it; use a fit_scope with &quot;</span>
-            <span class="s2">&quot;one_fit=True or omit accuracy_evaluator&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">fit_scope</span><span class="p">)</span><span class="si">}</span><span class="s2"> does not have one_fit=True, so "</span>
+            <span class="s2">"accuracy_evaluator cannot be used with it; use a fit_scope with "</span>
+            <span class="s2">"one_fit=True or omit accuracy_evaluator"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">spec</span><span class="o">.</span><span class="n">quantity</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">accuracy_target</span> <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">specs</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot use accuracy_evaluator: &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;targets=</span><span class="si">{</span><span class="n">manager</span><span class="o">.</span><span class="n">targets</span><span class="si">!r}</span><span class="s2"> have no accuracy target; &quot;</span>
-            <span class="s2">&quot;include &#39;f&#39; or omit accuracy_evaluator&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot use accuracy_evaluator: "</span>
+            <span class="sa">f</span><span class="s2">"targets=</span><span class="si">{</span><span class="n">manager</span><span class="o">.</span><span class="n">targets</span><span class="si">!r}</span><span class="s2"> have no accuracy target; "</span>
+            <span class="s2">"include 'f' or omit accuracy_evaluator"</span>
         <span class="p">)</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="o">=</span> <span class="n">accuracy_evaluator</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">predicts</span> <span class="o">=</span> <span class="p">{</span>
@@ -1211,8 +1211,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">kinds</span> <span class="o">=</span> <span class="p">{</span><span class="n">spec</span><span class="o">.</span><span class="n">quantity_name</span><span class="p">:</span> <span class="n">spec</span><span class="o">.</span><span class="n">kind</span> <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">manager</span><span class="o">.</span><span class="n">_target_declarations</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">kinds</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">kinds</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;objective&quot;</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"objective"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="kc">None</span>
 
 
@@ -1222,7 +1222,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="n">problem</span><span class="p">):</span>
             <span class="n">columns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">_Column</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">column</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">]&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">column</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">]"</span><span class="p">,</span>
                     <span class="n">spec</span><span class="o">.</span><span class="n">quantity_name</span><span class="p">,</span>
                     <span class="n">spec</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
                     <span class="n">spec</span><span class="o">.</span><span class="n">quantity</span><span class="p">(</span><span class="n">index</span><span class="p">),</span>
@@ -1241,7 +1241,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="n">problem</span><span class="p">):</span>
             <span class="n">columns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">column</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">]&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">column</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">]"</span><span class="p">,</span>
                     <span class="n">spec</span><span class="o">.</span><span class="n">quantity_name</span><span class="p">,</span>
                     <span class="n">spec</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
                     <span class="nb">bool</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">quantity</span><span class="p">(</span><span class="n">index</span><span class="p">)</span><span class="o">.</span><span class="n">accuracy_target</span><span class="p">),</span>
@@ -1276,12 +1276,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_ConstraintShapeFallbackError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The default manager saw objective-only predictions for constrained targets.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The default manager saw objective-only predictions for constrained targets."""</span>
 
 
 <span class="n">_CONSTRAINT_FALLBACK_ADVICE</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">&quot;Use surrogate.manager.Local(model) to keep objective-only learning without the &quot;</span>
-    <span class="s2">&quot;warning, or surrogate.PerObjective([...]) to learn the constraints too.&quot;</span>
+    <span class="s2">"Use surrogate.manager.Local(model) to keep objective-only learning without the "</span>
+    <span class="s2">"warning, or surrogate.PerObjective([...]) to learn the constraints too."</span>
 <span class="p">)</span>
 
 
@@ -1302,11 +1302,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">answer</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">check_fit</span><span class="p">(</span><span class="n">Data</span><span class="p">(</span><span class="n">n_features</span><span class="o">=</span><span class="n">n_features</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">items</span><span class="p">)))</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">&quot;error&quot;</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">_accepted_fit_answer</span><span class="p">(</span><span class="n">answer</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">&quot;accepted&quot;</span><span class="p">,</span> <span class="n">answer</span><span class="o">=</span><span class="n">answer</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">"accepted"</span><span class="p">,</span> <span class="n">answer</span><span class="o">=</span><span class="n">answer</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_refused_fit_answer</span><span class="p">(</span><span class="n">answer</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">&quot;invalid&quot;</span><span class="p">,</span> <span class="n">answer</span><span class="o">=</span><span class="n">answer</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">"invalid"</span><span class="p">,</span> <span class="n">answer</span><span class="o">=</span><span class="n">answer</span><span class="p">)</span>
     <span class="n">fallback</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="n">allow_fallback</span> <span class="ow">and</span> <span class="n">objective_items</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
@@ -1317,11 +1317,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">objective_answer</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">fallback</span> <span class="o">=</span> <span class="n">_accepted_fit_answer</span><span class="p">(</span><span class="n">objective_answer</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">&quot;refused&quot;</span><span class="p">,</span> <span class="n">answer</span><span class="o">=</span><span class="n">answer</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="p">),</span> <span class="n">fallback</span><span class="o">=</span><span class="n">fallback</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span><span class="s2">"refused"</span><span class="p">,</span> <span class="n">answer</span><span class="o">=</span><span class="n">answer</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="p">),</span> <span class="n">fallback</span><span class="o">=</span><span class="n">fallback</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rows_fit_reason</span><span class="p">(</span><span class="n">surrogate</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_columns</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why ``surrogate`` cannot fit these rows, or None when it can.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return why ``surrogate`` cannot fit these rows, or None when it can."""</span>
     <span class="n">answer</span> <span class="o">=</span> <span class="n">surrogate</span><span class="o">.</span><span class="n">_check_training_rows</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">n_columns</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">answer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
@@ -1337,7 +1337,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">candidates</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">population_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Data</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the data a row selector sees on ``indexes``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the data a row selector sees on ``indexes``."""</span>
     <span class="n">here</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">indexes</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">distances_to</span><span class="p">(</span><span class="n">points</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -1355,12 +1355,12 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_fit_plan</span><span class="p">(</span>
     <span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="n">_Table</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">Any</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the output groups and the rows the model would fit for each.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the output groups and the rows the model would fit for each."""</span>
     <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">y</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">y</span>
     <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
     <span class="n">groups</span> <span class="o">=</span> <span class="n">_split</span><span class="p">(</span>
-        <span class="n">ok</span><span class="p">,</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">&quot;independent_outputs&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+        <span class="n">ok</span><span class="p">,</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">"independent_outputs"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
     <span class="p">)</span>
     <span class="n">planned</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">cols</span><span class="p">,</span> <span class="n">usable</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">:</span>
@@ -1378,7 +1378,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">plans</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why the constraint columns cannot be fitted from selected rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return why the constraint columns cannot be fitted from selected rows."""</span>
     <span class="n">constraint_positions</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">index</span>
         <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">column</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
@@ -1389,7 +1389,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
-    <span class="n">together</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">&quot;independent_outputs&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+    <span class="n">together</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">"independent_outputs"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
     <span class="n">no_finite_constraint</span> <span class="o">=</span> <span class="nb">all</span><span class="p">(</span>
         <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">ok</span><span class="p">[:,</span> <span class="n">index</span><span class="p">]))</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">constraint_positions</span>
     <span class="p">)</span>
@@ -1401,11 +1401,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">usable</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">no_finite_constraint</span><span class="p">:</span>
-                <span class="k">return</span> <span class="s2">&quot;the constraint targets contain no finite values&quot;</span>
+                <span class="k">return</span> <span class="s2">"the constraint targets contain no finite values"</span>
             <span class="k">if</span> <span class="n">together</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">constraint_positions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="k">return</span> <span class="s2">&quot;no rows have finite values in every learned target column&quot;</span>
-            <span class="n">names</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">)</span>
-            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;no finite rows are available for </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="k">return</span> <span class="s2">"no rows have finite values in every learned target column"</span>
+            <span class="n">names</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">)</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"no finite rows are available for </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">for</span> <span class="n">planned</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">cols</span><span class="p">,</span> <span class="n">_at</span><span class="p">,</span> <span class="n">pick</span> <span class="ow">in</span> <span class="n">planned</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
@@ -1427,7 +1427,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">allow_fallback</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_FitDecision</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Decide whether the target columns can be fitted by shape and kind.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Decide whether the target columns can be fitted by shape and kind."""</span>
     <span class="n">items</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_TargetInfo</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span>
     <span class="n">objective_columns</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span> <span class="k">if</span> <span class="n">column</span><span class="o">.</span><span class="n">quantity_name</span> <span class="o">==</span> <span class="n">_OBJECTIVE_TARGET</span>
@@ -1443,9 +1443,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_features</span><span class="p">,</span>
         <span class="n">allow_fallback</span><span class="o">=</span><span class="n">allow_fallback</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;error&quot;</span><span class="p">,</span> <span class="s2">&quot;invalid&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"invalid"</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">decision</span>
-    <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;refused&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"refused"</span><span class="p">:</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">allow_fallback</span>
             <span class="ow">and</span> <span class="n">decision</span><span class="o">.</span><span class="n">fallback</span>
@@ -1453,41 +1453,41 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">and</span> <span class="n">constraint_columns</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span>
-                <span class="s2">&quot;fallback&quot;</span><span class="p">,</span>
+                <span class="s2">"fallback"</span><span class="p">,</span>
                 <span class="n">answer</span><span class="o">=</span><span class="n">decision</span><span class="o">.</span><span class="n">answer</span><span class="p">,</span>
                 <span class="n">reason</span><span class="o">=</span><span class="n">decision</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span>
                 <span class="n">fallback</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_fallback</span> <span class="ow">and</span> <span class="n">objective_items</span> <span class="ow">and</span> <span class="n">constraint_columns</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_FitDecision</span><span class="p">(</span>
-                <span class="s2">&quot;refused&quot;</span><span class="p">,</span>
+                <span class="s2">"refused"</span><span class="p">,</span>
                 <span class="n">answer</span><span class="o">=</span><span class="n">decision</span><span class="o">.</span><span class="n">answer</span><span class="p">,</span>
-                <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">decision</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">decision</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">decision</span>
     <span class="k">return</span> <span class="n">decision</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_warn_constraint_fallback</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">memory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;_constraint_fallback_warning_memory&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">memory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_constraint_fallback_warning_memory"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">memory</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">memory</span><span class="o">.</span><span class="n">matches</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">):</span>
         <span class="k">return</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">_constraint_fallback_warning_memory</span> <span class="o">=</span> <span class="n">_FallbackModelMemory</span><span class="p">(</span>
         <span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span>
     <span class="p">)</span>
     <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot learn the problem&#39;s constraints with &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">; learning objective values &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;only. </span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot learn the problem's constraints with "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">; learning objective values "</span>
+        <span class="sa">f</span><span class="s2">"only. </span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="ne">RuntimeWarning</span><span class="p">,</span>
         <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_FallbackModelMemory</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Identify the surrogate a default manager stopped fitting constraints for.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Identify the surrogate a default manager stopped fitting constraints for."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_identifier&quot;</span><span class="p">,</span> <span class="s2">&quot;_reference&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_identifier"</span><span class="p">,</span> <span class="s2">"_reference"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_identifier</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
@@ -1517,21 +1517,21 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_warn_constraint_fit_failure</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">Warning</span><span class="p">):</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> could not fit the problem&#39;s constraints with &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">; &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="si">}</span><span class="s2"> could not fit the problem's constraints with "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">; "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="ne">RuntimeWarning</span><span class="p">,</span>
             <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rows_objectives</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="n">getter</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">&quot;get_array&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">getter</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"get_array"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">getter</span><span class="p">):</span>
-        <span class="n">schema</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">&quot;schema&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;f&quot;</span> <span class="ow">in</span> <span class="n">schema</span><span class="p">:</span>
+        <span class="n">schema</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"schema"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">schema</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"f"</span> <span class="ow">in</span> <span class="n">schema</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">getter</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+                <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">getter</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
                 <span class="n">values</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1544,7 +1544,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_objective_only_prediction_reason</span><span class="p">(</span>
     <span class="n">columns</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_Column</span><span class="p">],</span> <span class="n">cols</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">error</span><span class="p">:</span> <span class="n">_PredictionShapeError</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why ``error`` means the model returned only the objective columns.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return why ``error`` means the model returned only the objective columns."""</span>
     <span class="n">requested</span> <span class="o">=</span> <span class="p">[</span><span class="n">columns</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">]</span>
     <span class="n">objective_count</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
         <span class="n">column</span><span class="o">.</span><span class="n">quantity_name</span> <span class="o">==</span> <span class="n">_OBJECTIVE_TARGET</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">requested</span>
@@ -1561,19 +1561,19 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">and</span> <span class="n">got</span> <span class="o">!=</span> <span class="n">expected</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">model_name</span><span class="si">}</span><span class="s2">.predict returned </span><span class="si">{</span><span class="n">got</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> objective columns &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;although </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">requested</span><span class="p">)</span><span class="si">}</span><span class="s2"> objective and constraint columns were &quot;</span>
-            <span class="s2">&quot;requested&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">model_name</span><span class="si">}</span><span class="s2">.predict returned </span><span class="si">{</span><span class="n">got</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> objective columns "</span>
+            <span class="sa">f</span><span class="s2">"although </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">requested</span><span class="p">)</span><span class="si">}</span><span class="s2"> objective and constraint columns were "</span>
+            <span class="s2">"requested"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_shape_error_with_advice</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="n">_PredictionShapeError</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationError</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_CONSTRAINT_FALLBACK_ADVICE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_without_constraints</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="n">_Table</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Table</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``table`` with its constraint target columns removed.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return ``table`` with its constraint target columns removed."""</span>
     <span class="n">keep</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">index</span>
         <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">column</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
@@ -1628,11 +1628,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">allow_fallback</span><span class="o">=</span><span class="n">_allows_constraint_fallback</span><span class="p">(</span><span class="n">manager</span><span class="p">),</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;error&quot;</span> <span class="ow">and</span> <span class="n">decision</span><span class="o">.</span><span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"error"</span> <span class="ow">and</span> <span class="n">decision</span><span class="o">.</span><span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">decision</span><span class="o">.</span><span class="n">error</span>
         <span class="k">if</span> <span class="n">decision</span><span class="o">.</span><span class="n">fallback</span><span class="p">:</span>
             <span class="n">_warn_constraint_fallback</span><span class="p">(</span>
-                <span class="n">manager</span><span class="p">,</span> <span class="n">decision</span><span class="o">.</span><span class="n">reason</span> <span class="ow">or</span> <span class="s2">&quot;the constraints cannot be fitted&quot;</span>
+                <span class="n">manager</span><span class="p">,</span> <span class="n">decision</span><span class="o">.</span><span class="n">reason</span> <span class="ow">or</span> <span class="s2">"the constraints cannot be fitted"</span>
             <span class="p">)</span>
             <span class="n">keep</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">index</span>
@@ -1680,7 +1680,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">columns</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">_Column</span><span class="p">],</span>
     <span class="n">n_features</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``surrogate`` accepts the objective-only target columns.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether ``surrogate`` accepts the objective-only target columns."""</span>
     <span class="n">objectives</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
         <span class="n">_TargetInfo</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span>
@@ -1700,7 +1700,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">table</span><span class="p">:</span> <span class="n">_Table</span><span class="p">,</span>
     <span class="n">candidate_batches</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">_Table</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fall back to objective-only learning when selected rows cannot fit them.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Fall back to objective-only learning when selected rows cannot fit them."""</span>
     <span class="n">has_constraints</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">column</span><span class="o">.</span><span class="n">quantity_name</span> <span class="o">==</span> <span class="n">_CONSTRAINT_TARGET</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">columns</span>
     <span class="p">)</span>
@@ -1714,7 +1714,7 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">and</span> <span class="n">_allows_constraint_fallback</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">table</span><span class="p">,</span> <span class="kc">None</span>
-    <span class="n">memory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;_constraint_fallback_memory&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">memory</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_constraint_fallback_memory"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">memory</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">memory</span><span class="o">.</span><span class="n">matches</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">_without_constraints</span><span class="p">(</span><span class="n">table</span><span class="p">),</span> <span class="kc">None</span>
     <span class="n">plans</span> <span class="o">=</span> <span class="p">[</span><span class="n">_fit_plan</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">candidates</span><span class="p">)</span> <span class="k">for</span> <span class="n">candidates</span> <span class="ow">in</span> <span class="n">candidate_batches</span><span class="p">]</span>
@@ -1756,7 +1756,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">count</span>
             <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">constraint_values</span><span class="p">))</span>
-            <span class="ow">and</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;_constraint_rows_warned&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_constraint_rows_warned"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
         <span class="p">):</span>
             <span class="n">manager</span><span class="o">.</span><span class="n">_constraint_rows_warned</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="n">_warn_excluded_target_rows</span><span class="p">(</span><span class="n">count</span><span class="p">)</span>
@@ -1766,7 +1766,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">manager</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">()</span>
             <span class="k">return</span> <span class="n">_Learned</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">query</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidate learning needs rows to predict&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate learning needs rows to predict"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">query</span><span class="p">),</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
     <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
     <span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1774,7 +1774,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">joints</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">keep</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">query</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;candidate learning needs rows to predict&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate learning needs rows to predict"</span><span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">query</span><span class="p">),</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">source</span><span class="p">,</span> <span class="n">_scale</span> <span class="o">=</span> <span class="n">_search_transform</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">rows</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 
@@ -1833,10 +1833,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">std</span><span class="p">[:,</span> <span class="n">cols</span><span class="p">]</span> <span class="o">=</span> <span class="n">one_std</span><span class="p">[:,</span> <span class="n">cols</span><span class="p">]</span>
             <span class="n">joints</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">one_joint</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
-        <span class="n">columns</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">missing</span><span class="p">)))</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">missing</span><span class="p">)))</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;target columns </span><span class="si">{</span><span class="n">columns</span><span class="si">}</span><span class="s2"> cannot be predicted because the row &quot;</span>
-            <span class="s2">&quot;selector returned no rows&quot;</span>
+            <span class="sa">f</span><span class="s2">"target columns </span><span class="si">{</span><span class="n">columns</span><span class="si">}</span><span class="s2"> cannot be predicted because the row "</span>
+            <span class="s2">"selector returned no rows"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">keep</span><span class="p">:</span>
         <span class="n">learned</span> <span class="o">=</span> <span class="n">_Learned</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">parts</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
@@ -1864,8 +1864,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span>
     <span class="k">if</span> <span class="n">manager</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">needs_candidates</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2"> needs candidates; give &quot;</span>
-            <span class="s1">&#39;fit_scope=&quot;candidate&quot;&#39;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">rows</span><span class="p">)</span><span class="si">}</span><span class="s2"> needs candidates; give "</span>
+            <span class="s1">'fit_scope="candidate"'</span>
         <span class="p">)</span>
     <span class="n">table</span> <span class="o">=</span> <span class="n">_table_of</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
     <span class="n">table</span><span class="p">,</span> <span class="n">plans</span> <span class="o">=</span> <span class="n">_apply_row_constraint_fallback</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">])</span>
@@ -1919,7 +1919,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">covariance</span> <span class="o">=</span> <span class="n">samples</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">quantity_std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">for</span> <span class="n">target</span><span class="p">,</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span> <span class="ow">or</span> <span class="p">()):</span>
-                    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="s2">&quot;computed&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="s2">"computed"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
                         <span class="n">quantity_std</span><span class="p">[:,</span> <span class="n">target</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="n">quantities</span><span class="p">[</span><span class="n">quantity_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">PredictedQuantity</span><span class="p">(</span>
                 <span class="n">value</span><span class="o">=</span><span class="n">quantity_value</span><span class="p">,</span>
@@ -1948,7 +1948,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">):</span>
     <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">manager</span><span class="o">.</span><span class="n">fit_scope</span><span class="o">.</span><span class="n">one_fit</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">refit</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;_learned&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">refit</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_learned"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_fit_targeted</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
         <span class="n">specs</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">_fit_specs</span>
         <span class="n">names</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">_names</span>
@@ -1956,7 +1956,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">value</span><span class="p">,</span> <span class="n">std</span><span class="p">,</span> <span class="n">found</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">_learned</span><span class="p">(</span><span class="n">q</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">_PredictionShapeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-            <span class="n">columns</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;_fit_columns&quot;</span><span class="p">,</span> <span class="p">())</span>
+            <span class="n">columns</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_fit_columns"</span><span class="p">,</span> <span class="p">())</span>
             <span class="n">reason</span> <span class="o">=</span> <span class="n">_objective_only_prediction_reason</span><span class="p">(</span>
                 <span class="n">columns</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">))),</span> <span class="n">error</span>
             <span class="p">)</span>
@@ -2011,20 +2011,20 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Single">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.manager.Single.html#saealib.surrogate.manager.Single">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.manager.Single&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.manager.Single"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Single</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit one model on full ``&quot;f&quot;`` and ``&quot;g&quot;`` targets and predict quantities.</span>
+<span class="w">    </span><span class="sd">"""Fit one model on full ``"f"`` and ``"g"`` targets and predict quantities.</span>
 
-<span class="sd">    ``rows`` selects the learning rows and ``fit_scope`` sets ``&quot;shared&quot;`` or</span>
-<span class="sd">    ``&quot;candidate&quot;`` learning. Custom ``RowSelector``, ``FitScope``, and</span>
+<span class="sd">    ``rows`` selects the learning rows and ``fit_scope`` sets ``"shared"`` or</span>
+<span class="sd">    ``"candidate"`` learning. Custom ``RowSelector``, ``FitScope``, and</span>
 <span class="sd">    ``check_fit`` models are accepted; custom target types and nesting in</span>
 <span class="sd">    another manager are not supported yet.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_child_roles</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;surrogate&quot;</span><span class="p">:</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;rows&quot;</span><span class="p">:</span> <span class="s2">&quot;row_selector&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;fit_scope&quot;</span><span class="p">:</span> <span class="s2">&quot;fit_scope&quot;</span><span class="p">,</span>
+        <span class="s2">"surrogate"</span><span class="p">:</span> <span class="s2">"surrogate"</span><span class="p">,</span>
+        <span class="s2">"rows"</span><span class="p">:</span> <span class="s2">"row_selector"</span><span class="p">,</span>
+        <span class="s2">"fit_scope"</span><span class="p">:</span> <span class="s2">"fit_scope"</span><span class="p">,</span>
     <span class="p">}</span>
 
 <div class="viewcode-block" id="Single.__init__">
@@ -2035,7 +2035,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">targets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
         <span class="n">rows</span><span class="p">:</span> <span class="n">RowSelector</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">fit_scope</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">&quot;shared&quot;</span><span class="p">,</span>
+        <span class="n">fit_scope</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"shared"</span><span class="p">,</span>
         <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">_configure_targeted</span><span class="p">(</span>
@@ -2062,19 +2062,19 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Composite&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Global&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Local&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Pairwise&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Single&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SurrogateManager&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;product_combine&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;rank_weighted_combine&quot;</span><span class="p">,</span>
+    <span class="s2">"Composite"</span><span class="p">,</span>
+    <span class="s2">"Global"</span><span class="p">,</span>
+    <span class="s2">"Local"</span><span class="p">,</span>
+    <span class="s2">"Pairwise"</span><span class="p">,</span>
+    <span class="s2">"Single"</span><span class="p">,</span>
+    <span class="s2">"SurrogateManager"</span><span class="p">,</span>
+    <span class="s2">"product_combine"</span><span class="p">,</span>
+    <span class="s2">"rank_weighted_combine"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"__path__"</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
 
@@ -2129,7 +2129,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

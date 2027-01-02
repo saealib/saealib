@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategy &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.strategy &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.strategy</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Values passed between a strategy, an optimizer, and the runtime.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Values passed between a strategy, an optimizer, and the runtime."""</span>
 
 <span class="c1"># ruff: noqa: E402</span>
 
@@ -1013,7 +1013,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.strategy.Proposal.html#saealib.strategy.Proposal">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Proposal</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The work one step asks the runtime to do.</span>
+<span class="w">    </span><span class="sd">"""The work one step asks the runtime to do.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1031,9 +1031,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        that runs ``gen_ctrl`` surrogate generations and one true generation</span>
 <span class="sd">        per step returns ``gen_ctrl + 1``.  Step 0 counts nothing.</span>
 <span class="sd">    scores : object</span>
-<span class="sd">        Acquisition scores the proposal&#39;s candidates were ranked by, or</span>
+<span class="sd">        Acquisition scores the proposal's candidates were ranked by, or</span>
 <span class="sd">        ``None`` when no acquisition scored them.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span>
     <span class="n">plan</span><span class="p">:</span> <span class="n">EvaluationPlan</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">EvaluationPlan</span><span class="p">)</span>
@@ -1046,14 +1046,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generations</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">numbers</span><span class="o">.</span><span class="n">Integral</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;the proposal&#39;s generations must be a non-negative integer, not &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"the proposal's generations must be a non-negative integer, not "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;the proposal&#39;s generations must be non-negative, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"the proposal's generations must be non-negative, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;generations&quot;</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">))</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"generations"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">))</span></div>
 
 
 
@@ -1061,7 +1061,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.strategy.Progress.html#saealib.strategy.Progress">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Progress</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Counters of an optimization.</span>
+<span class="w">    </span><span class="sd">"""Counters of an optimization.</span>
 
 <span class="sd">    ``Component.progress`` builds a fresh value on every read, with the</span>
 <span class="sd">    counters as they stand at that moment.</span>
@@ -1069,7 +1069,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    step : int</span>
-<span class="sd">        Step number; step 0 runs the optimizer&#39;s ``initialize``.</span>
+<span class="sd">        Step number; step 0 runs the optimizer's ``initialize``.</span>
 <span class="sd">    fe : int</span>
 <span class="sd">        Rows charged for submitted evaluations, including rows still in flight</span>
 <span class="sd">        with asynchronous evaluation and rows that arrived earlier in the same</span>
@@ -1085,7 +1085,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ratio : float</span>
 <span class="sd">        ``min(1, fe / max_fe)``, or ``1`` when ``max_fe`` is 0.  Reading it</span>
 <span class="sd">        raises ``unknown_max_fe`` when the bound is unknown.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">step</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">fe</span><span class="p">:</span> <span class="nb">int</span>
@@ -1096,7 +1096,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__getstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
         <span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">)</span>
-        <span class="n">state</span><span class="p">[</span><span class="s2">&quot;_access_component&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">state</span><span class="p">[</span><span class="s2">"_access_component"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">state</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__setstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1104,14 +1104,14 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="s2">&quot;step&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;fe&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;gen&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;decision_count&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;max_fe&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;ratio&quot;</span><span class="p">,</span>
+            <span class="s2">"step"</span><span class="p">,</span>
+            <span class="s2">"fe"</span><span class="p">,</span>
+            <span class="s2">"gen"</span><span class="p">,</span>
+            <span class="s2">"decision_count"</span><span class="p">,</span>
+            <span class="s2">"max_fe"</span><span class="p">,</span>
+            <span class="s2">"ratio"</span><span class="p">,</span>
         <span class="p">):</span>
-            <span class="n">component</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_access_component&quot;</span><span class="p">)</span>
+            <span class="n">component</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_access_component"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_ACTIVE_ROLE</span>
 
@@ -1119,38 +1119,38 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">owns</span><span class="p">(</span><span class="n">component</span><span class="p">):</span>
                     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">require_read</span>
 
-                    <span class="n">require_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;progress.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="n">require_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"progress.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">max_fe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the known evaluation bound, or refuse an unknown one.&quot;&quot;&quot;</span>
-        <span class="n">value</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_max_fe&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return the known evaluation bound, or refuse an unknown one."""</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_max_fe"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;max_fe is unknown: add max_fe(...) to the termination, set &quot;</span>
-                <span class="s2">&quot;hard_max_fe on the problem, or pass max_fe= to standalone(...); &quot;</span>
-                <span class="s2">&quot;declare reads = (&#39;progress.max_fe&#39;,) on the component to have &quot;</span>
-                <span class="s2">&quot;this checked before the run&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
+                <span class="s2">"max_fe is unknown: add max_fe(...) to the termination, set "</span>
+                <span class="s2">"hard_max_fe on the problem, or pass max_fe= to standalone(...); "</span>
+                <span class="s2">"declare reads = ('progress.max_fe',) on the component to have "</span>
+                <span class="s2">"this checked before the run"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"unknown_max_fe"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">value</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the share of the evaluation bound already charged.&quot;&quot;&quot;</span>
-        <span class="n">total</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_max_fe&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return the share of the evaluation bound already charged."""</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_max_fe"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">total</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;max_fe is unknown: add max_fe(...) to the termination, set &quot;</span>
-                <span class="s2">&quot;hard_max_fe on the problem, or pass max_fe= to standalone(...); &quot;</span>
-                <span class="s2">&quot;declare reads = (&#39;progress.max_fe&#39;,) on the component to have &quot;</span>
-                <span class="s2">&quot;this checked before the run&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
+                <span class="s2">"max_fe is unknown: add max_fe(...) to the termination, set "</span>
+                <span class="s2">"hard_max_fe on the problem, or pass max_fe= to standalone(...); "</span>
+                <span class="s2">"declare reads = ('progress.max_fe',) on the component to have "</span>
+                <span class="s2">"this checked before the run"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"unknown_max_fe"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">total</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="mf">1.0</span>
-        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;fe&quot;</span><span class="p">)</span> <span class="o">/</span> <span class="n">total</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"fe"</span><span class="p">)</span> <span class="o">/</span> <span class="n">total</span><span class="p">)</span></div>
 
 
 
@@ -1158,12 +1158,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.strategy.ProposalResults.html#saealib.strategy.ProposalResults">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProposalResults</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;What the runtime delivers to ``apply_results``.</span>
+<span class="w">    </span><span class="sd">"""What the runtime delivers to ``apply_results``.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    candidates : Population</span>
-<span class="sd">        The proposal&#39;s population with the true values that arrived written</span>
+<span class="sd">        The proposal's population with the true values that arrived written</span>
 <span class="sd">        into its rows.</span>
 <span class="sd">    predictions : object</span>
 <span class="sd">        Predictions the proposal carried.</span>
@@ -1172,11 +1172,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    evaluated : numpy.ndarray</span>
 <span class="sd">        One bool per candidate row, true when the row holds a valid true value.</span>
 <span class="sd">    arrived : numpy.ndarray</span>
-<span class="sd">        One bool per candidate row, true when the row&#39;s value came in this</span>
+<span class="sd">        One bool per candidate row, true when the row's value came in this</span>
 <span class="sd">        delivery.</span>
 <span class="sd">    final : bool</span>
 <span class="sd">        Whether this delivery is the last one of the plan.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span>
     <span class="n">predictions</span><span class="p">:</span> <span class="n">Any</span>
@@ -1197,15 +1197,15 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategy.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationStrategy</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Direct&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;GenerationBased&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;IndividualBased&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;OptimizationStrategy&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PreSelection&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Progress&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Proposal&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ProposalResults&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SteadyState&quot;</span><span class="p">,</span>
+    <span class="s2">"Direct"</span><span class="p">,</span>
+    <span class="s2">"GenerationBased"</span><span class="p">,</span>
+    <span class="s2">"IndividualBased"</span><span class="p">,</span>
+    <span class="s2">"OptimizationStrategy"</span><span class="p">,</span>
+    <span class="s2">"PreSelection"</span><span class="p">,</span>
+    <span class="s2">"Progress"</span><span class="p">,</span>
+    <span class="s2">"Proposal"</span><span class="p">,</span>
+    <span class="s2">"ProposalResults"</span><span class="p">,</span>
+    <span class="s2">"SteadyState"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>
 
@@ -1257,7 +1257,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

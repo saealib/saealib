@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.repair._repair &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.repair._repair &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.repair._repair のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Candidate repair parts and the shared repair function.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Candidate repair parts and the shared repair function."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1023,11 +1023,11 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;BoundReflect&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;BoundReinit&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Gradient&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Repair&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;repair_clipping&quot;</span><span class="p">,</span>
+    <span class="s2">"BoundReflect"</span><span class="p">,</span>
+    <span class="s2">"BoundReinit"</span><span class="p">,</span>
+    <span class="s2">"Gradient"</span><span class="p">,</span>
+    <span class="s2">"Repair"</span><span class="p">,</span>
+    <span class="s2">"repair_clipping"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
@@ -1037,7 +1037,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">candidates</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Repair operator that clips candidates to the given bounds.</span>
 
 <span class="sd">    Parameters</span>
@@ -1051,7 +1051,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Repaired candidates.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span></div>
 
@@ -1060,13 +1060,13 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Repair">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.Repair.html#saealib.repair.Repair">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Repair</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One repair step for a single candidate solution.</span>
+<span class="w">    </span><span class="sd">"""One repair step for a single candidate solution.</span>
 
 <span class="sd">    A repair receives one solution and returns the repaired one.  Parts placed</span>
 <span class="sd">    on an :class:`~saealib.execution.optimizer.Optimizer` run in order, and the</span>
 <span class="sd">    runtime then always clips the result to the bounds and rounds integer and</span>
 <span class="sd">    categorical variables.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Repair.repair">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.Repair.html#saealib.repair.Repair.repair">[ドキュメント]</a>
@@ -1079,14 +1079,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the repaired solution for ``x``.</span>
+<span class="w">        </span><span class="sd">"""Return the repaired solution for ``x``.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        x : np.ndarray</span>
 <span class="sd">            One solution, shape ``(dim,)``.</span>
 <span class="sd">        constraints : sequence of InequalityConstraint</span>
-<span class="sd">            The problem&#39;s constraints.</span>
+<span class="sd">            The problem's constraints.</span>
 <span class="sd">        lb : np.ndarray</span>
 <span class="sd">            Lower bounds, shape ``(dim,)``.</span>
 <span class="sd">        ub : np.ndarray</span>
@@ -1096,7 +1096,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            The repaired solution, shape ``(dim,)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 </div>
 
 
@@ -1104,17 +1104,17 @@ window.runMermaid = runMermaid;</script>
 <span class="n">register_role</span><span class="p">(</span>
     <span class="n">Repair</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;repair&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"repair"</span><span class="p">,</span>
         <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;repair&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"repair"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;lb&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;ub&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"x"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"constraints"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"lb"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"ub"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the repaired solution&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"the repaired solution"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>
@@ -1123,9 +1123,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="BoundReflect">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.BoundReflect.html#saealib.repair.BoundReflect">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;repair.BoundReflect&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"repair.BoundReflect"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundReflect</span><span class="p">(</span><span class="n">Repair</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Reflect out-of-bounds values back into the bounds.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Reflect out-of-bounds values back into the bounds."""</span>
 
 <div class="viewcode-block" id="BoundReflect.repair">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.BoundReflect.html#saealib.repair.BoundReflect.repair">[ドキュメント]</a>
@@ -1137,7 +1137,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Reflect each out-of-bounds value across its nearest bound.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Reflect each out-of-bounds value across its nearest bound."""</span>
         <span class="k">del</span> <span class="n">constraints</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">low</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1151,7 +1151,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">result</span>
         <span class="n">span</span> <span class="o">=</span> <span class="n">high_b</span> <span class="o">-</span> <span class="n">low_b</span>
         <span class="n">finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">low_b</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">high_b</span><span class="p">)</span>
-        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">over</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">over</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
             <span class="n">folded</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mod</span><span class="p">(</span><span class="n">values</span> <span class="o">-</span> <span class="n">low_b</span><span class="p">,</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">span</span><span class="p">)</span>
             <span class="n">reflected</span> <span class="o">=</span> <span class="n">low_b</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">folded</span> <span class="o">&lt;=</span> <span class="n">span</span><span class="p">,</span> <span class="n">folded</span><span class="p">,</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">span</span> <span class="o">-</span> <span class="n">folded</span><span class="p">)</span>
         <span class="n">result</span><span class="p">[</span><span class="n">out</span> <span class="o">&amp;</span> <span class="n">finite</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">span</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)]</span> <span class="o">=</span> <span class="n">reflected</span><span class="p">[</span><span class="n">out</span> <span class="o">&amp;</span> <span class="n">finite</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">span</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)]</span>
@@ -1169,9 +1169,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="BoundReinit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.BoundReinit.html#saealib.repair.BoundReinit">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;repair.BoundReinit&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"repair.BoundReinit"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundReinit</span><span class="p">(</span><span class="n">Repair</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace out-of-bounds values by uniform draws inside the bounds.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Replace out-of-bounds values by uniform draws inside the bounds."""</span>
 
 <div class="viewcode-block" id="BoundReinit.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.BoundReinit.html#saealib.repair.BoundReinit.__init__">[ドキュメント]</a>
@@ -1183,13 +1183,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
         <span class="k">except</span> <span class="n">ConfigurationError</span><span class="p">:</span>
-            <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_standalone_generator&quot;</span><span class="p">)</span>
-            <span class="n">seed</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_standalone_generator"</span><span class="p">)</span>
+            <span class="n">seed</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">state</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">seed</span><span class="p">:</span>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_standalone_generator</span>
 
                 <span class="n">generator</span> <span class="o">=</span> <span class="n">_standalone_generator</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;_standalone_generator&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">generator</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">"_standalone_generator"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">generator</span><span class="p">)</span>
                 <span class="k">return</span> <span class="n">generator</span>
             <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
@@ -1203,7 +1203,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Draw each out-of-bounds coordinate uniformly within its bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Draw each out-of-bounds coordinate uniformly within its bounds."""</span>
         <span class="k">del</span> <span class="n">constraints</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">low</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1216,9 +1216,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">result</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">low_b</span><span class="p">)</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">high_b</span><span class="p">))[</span><span class="n">outside</span><span class="p">]</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;repair.BoundReinit &quot;</span>
-                <span class="s2">&quot;cannot draw an out-of-bounds value into an infinite &quot;</span>
-                <span class="s2">&quot;bound; use finite bounds or repair.BoundReflect&quot;</span>
+                <span class="s2">"repair.BoundReinit "</span>
+                <span class="s2">"cannot draw an out-of-bounds value into an infinite "</span>
+                <span class="s2">"bound; use finite bounds or repair.BoundReflect"</span>
             <span class="p">)</span>
         <span class="n">draws</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="p">()</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">low_b</span><span class="p">[</span><span class="n">outside</span><span class="p">],</span> <span class="n">high_b</span><span class="p">[</span><span class="n">outside</span><span class="p">])</span>
         <span class="n">result</span><span class="p">[</span><span class="n">outside</span><span class="p">]</span> <span class="o">=</span> <span class="n">draws</span>
@@ -1228,7 +1228,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_numerical_gradient</span><span class="p">(</span><span class="n">constraint</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a forward-difference approximation of a constraint gradient.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a forward-difference approximation of a constraint gradient."""</span>
     <span class="n">step_scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
     <span class="n">gradient</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
@@ -1241,9 +1241,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Gradient">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.Gradient.html#saealib.repair.Gradient">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;repair.Gradient&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"repair.Gradient"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Gradient</span><span class="p">(</span><span class="n">Repair</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Repair a solution by simultaneous pseudoinverse updates toward feasibility.</span>
+<span class="w">    </span><span class="sd">"""Repair a solution by simultaneous pseudoinverse updates toward feasibility.</span>
 
 <span class="sd">    Implements the repair procedure of Chootinan &amp; Chen (2006): each iteration</span>
 <span class="sd">    collects the violated constraints, their raw values, and their gradients</span>
@@ -1260,18 +1260,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Maximum number of outer iterations per call. Default: 1.</span>
 <span class="sd">    epsilon : float, optional</span>
 <span class="sd">        Iteration stops early once ``max(abs(Δx)) &lt; epsilon``. Default: 1e-6.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Gradient.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.Gradient.html#saealib.repair.Gradient.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">epsilon</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">max_iter</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;max_iter&quot;</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_iter</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"max_iter"</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">epsilon</span> <span class="o">=</span> <span class="n">epsilon</span></div>
 
 
-    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;max_iter&quot;</span><span class="p">)</span>
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">"max_iter"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_change_max_iter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">max_iter</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;max_iter&quot;</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_iter</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"max_iter"</span><span class="p">,</span> <span class="n">max_iter</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Gradient.repair">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.repair.Gradient.html#saealib.repair.Gradient.repair">[ドキュメント]</a>
@@ -1283,7 +1283,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ub</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply simultaneous pseudoinverse updates toward feasibility.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply simultaneous pseudoinverse updates toward feasibility."""</span>
         <span class="k">del</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">_integer_only_problem</span>
@@ -1291,10 +1291,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_integer_only_problem</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">problem</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;repair.Gradient cannot repair an integer-only problem: constraint &quot;</span>
-                <span class="s2">&quot;functions receive integer arrays and finite-difference gradients &quot;</span>
-                <span class="s2">&quot;need fractional perturbations; drop repair.Gradient or use &quot;</span>
-                <span class="s2">&quot;continuous variables&quot;</span>
+                <span class="s2">"repair.Gradient cannot repair an integer-only problem: constraint "</span>
+                <span class="s2">"functions receive integer arrays and finite-difference gradients "</span>
+                <span class="s2">"need fractional perturbations; drop repair.Gradient or use "</span>
+                <span class="s2">"continuous variables"</span>
             <span class="p">)</span>
         <span class="n">checked</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">_feasible_intervals</span><span class="p">(</span><span class="n">constraint</span><span class="p">))</span> <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">constraints</span>
@@ -1358,13 +1358,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">Repair</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;repair parts must be repair.Repair components, not &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="s2">"repair parts must be repair.Repair components, not "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
         <span class="k">return</span> <span class="n">parts</span>
     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;repair must be a repair.Repair component or a sequence of them, not &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">repair</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">"repair must be a repair.Repair component or a sequence of them, not "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">repair</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
 
 
@@ -1374,7 +1374,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
     <span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run repair parts in order, then clip and round through the problem.</span>
+<span class="w">    </span><span class="sd">"""Run repair parts in order, then clip and round through the problem.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1390,17 +1390,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Repaired values with the input shape.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">parts</span> <span class="o">=</span> <span class="n">_repair_parts</span><span class="p">(</span><span class="n">repair</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">Gradient</span><span class="p">)</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">):</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">_integer_only_problem</span>
 
         <span class="k">if</span> <span class="n">_integer_only_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;repair.Gradient cannot repair an integer-only problem: constraint &quot;</span>
-                <span class="s2">&quot;functions receive integer arrays and finite-difference gradients &quot;</span>
-                <span class="s2">&quot;need fractional perturbations; drop repair.Gradient or use &quot;</span>
-                <span class="s2">&quot;continuous variables&quot;</span>
+                <span class="s2">"repair.Gradient cannot repair an integer-only problem: constraint "</span>
+                <span class="s2">"functions receive integer arrays and finite-difference gradients "</span>
+                <span class="s2">"need fractional perturbations; drop repair.Gradient or use "</span>
+                <span class="s2">"continuous variables"</span>
             <span class="p">)</span>
     <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">scalar</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span>
@@ -1408,7 +1408,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">problem</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">array</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">scalar</span> <span class="k">else</span> <span class="n">array</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">rows</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;repair expects one solution or a batch of solutions&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"repair expects one solution or a batch of solutions"</span><span class="p">)</span>
     <span class="n">constraints</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">constraints</span>
     <span class="n">lb</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">lb</span>
     <span class="n">ub</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">ub</span>
@@ -1422,16 +1422,16 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">repaired</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.repair() must return a numeric array of shape &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">,)&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.repair() must return a numeric array of shape "</span>
+                    <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">,)"</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
             <span class="k">if</span> <span class="n">repaired</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.repair() returned shape </span><span class="si">{</span><span class="n">repaired</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">; expected &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">,)&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.repair() returned shape </span><span class="si">{</span><span class="n">repaired</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">; expected "</span>
+                    <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">rows</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">,)"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">repaired</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.repair() returned NaN for one solution&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.repair() returned NaN for one solution"</span><span class="p">)</span>
             <span class="n">rows</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">repaired</span>
     <span class="n">projected</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">repair</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">projected</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">scalar</span> <span class="k">else</span> <span class="n">projected</span>
@@ -1485,7 +1485,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

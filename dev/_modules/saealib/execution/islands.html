@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.execution.islands</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Optimization component that runs several optimizations as islands.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Optimization component that runs several optimizations as islands."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1031,7 +1031,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proposal</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Islands&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Islands"</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_optimization</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1040,13 +1040,13 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Islands">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Islands.html#saealib.Islands">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;execution.Islands&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"execution.Islands"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Islands</span><span class="p">(</span><span class="n">Optimizer</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run several optimizations as islands and migrate rows between them.</span>
+<span class="w">    </span><span class="sd">"""Run several optimizations as islands and migrate rows between them.</span>
 
 <span class="sd">    Each island advances with its own ``step_once()`` in island order, one</span>
 <span class="sd">    generation per island in a round. Migration selects the best rows of a</span>
-<span class="sd">    source by that island&#39;s comparator and overwrites the worst rows of a</span>
+<span class="sd">    source by that island's comparator and overwrites the worst rows of a</span>
 <span class="sd">    target by its own comparator with rows carrying the source candidate IDs.</span>
 <span class="sd">    When the target already holds the same point, its row is kept and the</span>
 <span class="sd">    source ID is recorded as an alias of it.</span>
@@ -1055,7 +1055,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    constraints, direction, kind of space, number of variables, and number of</span>
 <span class="sd">    objectives. Bounds may differ when either problem</span>
 <span class="sd">    was derived with other bounds; a moved row may then lie outside the target</span>
-<span class="sd">    island&#39;s range.</span>
+<span class="sd">    island's range.</span>
 
 <span class="sd">    The component has no strategy, initializer, or comparator of its own and</span>
 <span class="sd">    publishes empty collections. Its own ``termination`` condition stops the</span>
@@ -1068,7 +1068,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    optimizers : iterable of Optimizer, optional</span>
 <span class="sd">        Configured optimizations, one per island.</span>
-<span class="sd">    topology : {&quot;ring&quot;, &quot;fully_connected&quot;} or array-like, optional</span>
+<span class="sd">    topology : {"ring", "fully_connected"} or array-like, optional</span>
 <span class="sd">        Directed migration topology. An array-like value is an explicit</span>
 <span class="sd">        adjacency matrix, where a true entry ``[source, target]`` enables</span>
 <span class="sd">        migration in that direction.</span>
@@ -1089,20 +1089,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
 <span class="sd">    Migration is checked after every single advance of an island.  The events of</span>
-<span class="sd">    an island&#39;s generation show its population as that generation left it, also</span>
+<span class="sd">    an island's generation show its population as that generation left it, also</span>
 <span class="sd">    when rows move into it later in the same round; its ``observation`` shows</span>
 <span class="sd">    the rows that arrived.  A column of the target that the source does</span>
 <span class="sd">    not have returns to its declared default.  A true evaluation row that</span>
-<span class="sd">    moves enters the target&#39;s main archive, and its Pareto archive only when</span>
-<span class="sd">    the row lies inside the target&#39;s bounds; a predicted row stays in the</span>
+<span class="sd">    moves enters the target's main archive, and its Pareto archive only when</span>
+<span class="sd">    the row lies inside the target's bounds; a predicted row stays in the</span>
 <span class="sd">    population.  A round proposes no candidates, so ``apply_results`` is not</span>
 <span class="sd">    called.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_required_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">_assumptions</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;population.accepts_injected_rows&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="s2">&quot;archive.accepts_injected_rows&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"population.accepts_injected_rows"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"archive.accepts_injected_rows"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">}</span>
 
 <div class="viewcode-block" id="Islands.__init__">
@@ -1110,7 +1110,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">optimizers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Optimizer</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-        <span class="n">topology</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="s2">&quot;ring&quot;</span><span class="p">,</span>
+        <span class="n">topology</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="s2">"ring"</span><span class="p">,</span>
         <span class="n">migration_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">migration_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
@@ -1121,23 +1121,23 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">island</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">islands</span><span class="p">):</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_optimization</span><span class="p">(</span><span class="n">island</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;island </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> must carry the optimization role, not &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">island</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"island </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> must carry the optimization role, not "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">island</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">migration_interval</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span>
             <span class="n">migration_interval</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;migration_interval must be an integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"migration_interval must be an integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="n">migration_size</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">))</span>
             <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">migration_size</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
             <span class="ow">or</span> <span class="n">migration_size</span> <span class="o">&lt;=</span> <span class="mi">0</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;migration_size must be a positive integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"migration_size must be a positive integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">adjacency</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-            <span class="nb">isinstance</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">topology</span> <span class="o">==</span> <span class="s2">&quot;ring&quot;</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">topology</span> <span class="o">==</span> <span class="s2">"ring"</span>
         <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;specify either topology or adjacency, not both&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"specify either topology or adjacency, not both"</span><span class="p">)</span>
         <span class="n">topology_value</span> <span class="o">=</span> <span class="n">adjacency</span> <span class="k">if</span> <span class="n">adjacency</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">topology</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">initializer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">islands</span> <span class="o">=</span> <span class="n">islands</span>
@@ -1155,16 +1155,16 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_registry_spec</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a serializable spec holding the islands and migration settings.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a serializable spec holding the islands and migration settings."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_find_registered_name</span>
 
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="n">_find_registered_name</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
-            <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span>
-                <span class="s2">&quot;optimizers&quot;</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">),</span>
-                <span class="s2">&quot;topology&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">topology</span><span class="p">,</span>
-                <span class="s2">&quot;migration_interval&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">migration_interval</span><span class="p">,</span>
-                <span class="s2">&quot;migration_size&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">migration_size</span><span class="p">,</span>
+            <span class="s2">"type"</span><span class="p">:</span> <span class="n">_find_registered_name</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+            <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"optimizers"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">),</span>
+                <span class="s2">"topology"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">topology</span><span class="p">,</span>
+                <span class="s2">"migration_interval"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">migration_interval</span><span class="p">,</span>
+                <span class="s2">"migration_size"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">migration_size</span><span class="p">,</span>
             <span class="p">},</span>
         <span class="p">}</span>
 
@@ -1173,9 +1173,9 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">n_islands</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">topology</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">topology</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;ring&quot;</span><span class="p">,</span> <span class="s2">&quot;fully_connected&quot;</span><span class="p">}:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;invalid island topology: </span><span class="si">{</span><span class="n">topology</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">topology</span> <span class="o">==</span> <span class="s2">&quot;ring&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">topology</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"ring"</span><span class="p">,</span> <span class="s2">"fully_connected"</span><span class="p">}:</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"invalid island topology: </span><span class="si">{</span><span class="n">topology</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">topology</span> <span class="o">==</span> <span class="s2">"ring"</span><span class="p">:</span>
                 <span class="n">adjacency</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_islands</span><span class="p">,</span> <span class="n">n_islands</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">n_islands</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
                     <span class="n">adjacency</span><span class="p">[</span>
@@ -1190,18 +1190,18 @@ window.runMermaid = runMermaid;</script>
             <span class="n">adjacency</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">topology</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;explicit topology must be a square adjacency matrix&quot;</span>
+                <span class="s2">"explicit topology must be a square adjacency matrix"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n_islands</span><span class="p">,</span> <span class="n">n_islands</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;explicit topology shape must match the number of optimizers&quot;</span>
+                <span class="s2">"explicit topology shape must match the number of optimizers"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">&quot;biuf&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">"biuf"</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;explicit topology must contain numeric or boolean values&quot;</span>
+                <span class="s2">"explicit topology must contain numeric or boolean values"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">adjacency</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;explicit topology cannot contain non-finite values&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"explicit topology cannot contain non-finite values"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">adjacency</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Islands.initialize">
@@ -1214,7 +1214,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance every island to its initial population without migration.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance every island to its initial population without migration."""</span>
         <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">limit</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">migration_events</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_migrations</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1233,7 +1233,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance each live island once and check migration after each advance.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance each live island once and check migration after each advance."""</span>
         <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">limit</span>
         <span class="k">for</span> <span class="n">island</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">island</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">finish_reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1253,7 +1253,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Consume nothing and keep the population; the islands own their results.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Consume nothing and keep the population; the islands own their results."""</span>
         <span class="k">del</span> <span class="n">results</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span>
         <span class="k">return</span> <span class="n">population</span></div>
 
@@ -1261,12 +1261,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Islands.should_stop">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Islands.html#saealib.Islands.should_stop">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">should_stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observation</span><span class="p">:</span> <span class="n">OptimizationState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the islands&#39; own stop condition holds.</span>
+<span class="w">        </span><span class="sd">"""Return whether the islands' own stop condition holds.</span>
 
 <span class="sd">        An islands root with no islands has nothing left to advance.  Otherwise</span>
 <span class="sd">        its termination condition decides, and the runtime ends it with</span>
 <span class="sd">        ``children_finished`` once every island has finished.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">should_stop</span><span class="p">(</span><span class="n">observation</span><span class="p">)</span></div>
@@ -1277,7 +1277,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the diagnostics of the islands and their migration.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the diagnostics of the islands and their migration."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._optimization_parts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">_explicit_problem</span><span class="p">,</span>
             <span class="n">_optimization_parts</span><span class="p">,</span>
@@ -1323,15 +1323,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
                 <span class="n">component</span> <span class="o">=</span> <span class="n">tree</span><span class="p">[</span><span class="n">refusal_path</span><span class="p">]</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">refusal_path</span><span class="si">}</span><span class="s2"> declares &quot;</span>
-                    <span class="s2">&quot;population.accepts_injected_rows=False or &quot;</span>
-                    <span class="s2">&quot;accepts_population_change=False, so the optimization &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;at </span><span class="si">{</span><span class="n">island_position</span><span class="si">}</span><span class="s2"> cannot take rows from outside&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">refusal_path</span><span class="si">}</span><span class="s2"> declares "</span>
+                    <span class="s2">"population.accepts_injected_rows=False or "</span>
+                    <span class="s2">"accepts_population_change=False, so the optimization "</span>
+                    <span class="sa">f</span><span class="s2">"at </span><span class="si">{</span><span class="n">island_position</span><span class="si">}</span><span class="s2"> cannot take rows from outside"</span>
                 <span class="p">)</span>
                 <span class="n">diagnostics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="n">Diagnostic</span><span class="p">(</span>
                         <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
-                        <span class="n">code</span><span class="o">=</span><span class="s2">&quot;optimization_takes_no_rows&quot;</span><span class="p">,</span>
+                        <span class="n">code</span><span class="o">=</span><span class="s2">"optimization_takes_no_rows"</span><span class="p">,</span>
                         <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
                         <span class="n">path</span><span class="o">=</span><span class="n">refusal_path</span><span class="p">,</span>
                     <span class="p">)</span>
@@ -1344,15 +1344,15 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">same_evaluated_problem</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;migration edge (</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">) joins islands whose &quot;</span>
-                <span class="s2">&quot;problems differ in their objective function, evaluation &quot;</span>
-                <span class="s2">&quot;adapter, constraints, direction, space, dimension, or number &quot;</span>
-                <span class="s2">&quot;of objectives&quot;</span>
+                <span class="sa">f</span><span class="s2">"migration edge (</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">) joins islands whose "</span>
+                <span class="s2">"problems differ in their objective function, evaluation "</span>
+                <span class="s2">"adapter, constraints, direction, space, dimension, or number "</span>
+                <span class="s2">"of objectives"</span>
             <span class="p">)</span>
             <span class="n">diagnostics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">Diagnostic</span><span class="p">(</span>
                     <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
-                    <span class="n">code</span><span class="o">=</span><span class="s2">&quot;island_problem_mismatch&quot;</span><span class="p">,</span>
+                    <span class="n">code</span><span class="o">=</span><span class="s2">"island_problem_mismatch"</span><span class="p">,</span>
                     <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
                     <span class="n">path</span><span class="o">=</span><span class="n">right_position</span><span class="p">,</span>
                 <span class="p">)</span>
@@ -1361,7 +1361,7 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_migrate_ready</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Collect every ready edge without overwriting earlier picks, then apply.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Collect every ready edge without overwriting earlier picks, then apply."""</span>
         <span class="n">observations</span> <span class="o">=</span> <span class="p">[</span><span class="n">island</span><span class="o">.</span><span class="n">observation</span> <span class="k">for</span> <span class="n">island</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">]</span>
         <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="n">observation</span><span class="o">.</span><span class="n">finish_reason</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">observation</span> <span class="ow">in</span> <span class="n">observations</span><span class="p">]</span>
         <span class="n">migrations</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ReplaceInPopulation</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -1381,7 +1381,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">source_population</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handed_over_population</span><span class="p">(</span><span class="n">source_index</span><span class="p">)</span>
                 <span class="n">target_population</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handed_over_population</span><span class="p">(</span><span class="n">target_index</span><span class="p">)</span>
                 <span class="n">target_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                    <span class="n">target_population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span>
+                    <span class="n">target_population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span>
                 <span class="p">)</span>
                 <span class="n">used</span> <span class="o">=</span> <span class="n">used_ids_by_target</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">target_index</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
                 <span class="n">ranked_target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">target_index</span><span class="p">]</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span>
@@ -1417,7 +1417,7 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">target_index</span><span class="p">]</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_handed_over_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an island&#39;s rows, those without a value as their personal best.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return an island's rows, those without a value as their personal best."""</span>
         <span class="n">population</span> <span class="o">=</span> <span class="n">_copy_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">population</span><span class="p">)</span>
         <span class="n">hand_over_personal_bests</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">handover_columns</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">population</span></div>
@@ -1425,7 +1425,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_copy_population</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a detached copy of a published population view.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a detached copy of a published population view."""</span>
     <span class="k">return</span> <span class="n">population</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">))</span>
 </pre></div>
 
@@ -1477,7 +1477,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

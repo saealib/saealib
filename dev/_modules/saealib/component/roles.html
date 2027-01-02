@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.component.roles &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.component.roles &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.component.roles</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;The role table: library-owned method contracts carried by base classes.</span>
+<span></span><span class="sd">"""The role table: library-owned method contracts carried by base classes.</span>
 
 <span class="sd">A role names a base class, the methods that base class contributes, and for each</span>
 <span class="sd">method the parameters a caller may pass and a short description of the return</span>
@@ -1041,7 +1041,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">author to declare the method in the component and call ``super()``.  Wrappers</span>
 <span class="sd">are installed when a class is created and when a role is registered; a</span>
 <span class="sd">registration is refused once the base has subclasses.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1054,25 +1054,26 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">cast</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;NO_DEFAULT&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ParameterKind&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ParameterSpec&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Role&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RoleMethod&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;register_role&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;role_method&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;roles_of&quot;</span><span class="p">,</span>
+    <span class="s2">"NO_DEFAULT"</span><span class="p">,</span>
+    <span class="s2">"ParameterKind"</span><span class="p">,</span>
+    <span class="s2">"ParameterSpec"</span><span class="p">,</span>
+    <span class="s2">"Role"</span><span class="p">,</span>
+    <span class="s2">"RoleMethod"</span><span class="p">,</span>
+    <span class="s2">"register_role"</span><span class="p">,</span>
+    <span class="s2">"role_method"</span><span class="p">,</span>
+    <span class="s2">"roles_of"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <div class="viewcode-block" id="ParameterKind">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.ParameterKind.html#saealib.component.ParameterKind">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParameterKind</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Kind of a parameter or of an override parameter.</span>
+<span class="w">    </span><span class="sd">"""Kind of a parameter or of an override parameter.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1086,23 +1087,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Passed by name only.</span>
 <span class="sd">    VAR_KEYWORD : str</span>
 <span class="sd">        Accepts any number of extra named arguments; not a role-table kind.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">POSITIONAL_ONLY</span> <span class="o">=</span> <span class="s2">&quot;positional_only&quot;</span>
-    <span class="n">POSITIONAL_OR_KEYWORD</span> <span class="o">=</span> <span class="s2">&quot;positional_or_keyword&quot;</span>
-    <span class="n">VAR_POSITIONAL</span> <span class="o">=</span> <span class="s2">&quot;var_positional&quot;</span>
-    <span class="n">KEYWORD_ONLY</span> <span class="o">=</span> <span class="s2">&quot;keyword_only&quot;</span>
-    <span class="n">VAR_KEYWORD</span> <span class="o">=</span> <span class="s2">&quot;var_keyword&quot;</span></div>
+    <span class="n">POSITIONAL_ONLY</span> <span class="o">=</span> <span class="s2">"positional_only"</span>
+    <span class="n">POSITIONAL_OR_KEYWORD</span> <span class="o">=</span> <span class="s2">"positional_or_keyword"</span>
+    <span class="n">VAR_POSITIONAL</span> <span class="o">=</span> <span class="s2">"var_positional"</span>
+    <span class="n">KEYWORD_ONLY</span> <span class="o">=</span> <span class="s2">"keyword_only"</span>
+    <span class="n">VAR_KEYWORD</span> <span class="o">=</span> <span class="s2">"var_keyword"</span></div>
 
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_NoDefault</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Marker of a parameter without a default.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Marker of a parameter without a default."""</span>
 
     <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;NO_DEFAULT&quot;</span>
+        <span class="k">return</span> <span class="s2">"NO_DEFAULT"</span>
 
 
 <span class="n">NO_DEFAULT</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">_NoDefault</span><span class="p">()</span>
@@ -1121,46 +1122,46 @@ window.runMermaid = runMermaid;</script>
     <span class="p">(</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">VAR_POSITIONAL</span><span class="p">,</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">VAR_KEYWORD</span><span class="p">)</span>
 <span class="p">)</span>
 <span class="n">_LITERAL_TYPES</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">((</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">))</span>
-<span class="n">_UNKNOWN_ROLE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;unknown_role&quot;</span>
-<span class="n">_ROLE_SIGNATURE_MISMATCH</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_signature_mismatch&quot;</span>
-<span class="n">_ROLE_CONFLICT</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_conflict&quot;</span>
-<span class="n">_ROLE_BASE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_base_not_component&quot;</span>
-<span class="n">_ROLE_DESCENDANTS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_has_descendants&quot;</span>
-<span class="n">_ROLE_DEFINITION_LOCATION</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_definition_location&quot;</span>
-<span class="n">_ROLE_METHOD_KIND</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_method_kind&quot;</span>
-<span class="n">_ROLE_DEFAULT_POPULATION</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;role_default_population&quot;</span>
+<span class="n">_UNKNOWN_ROLE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"unknown_role"</span>
+<span class="n">_ROLE_SIGNATURE_MISMATCH</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_signature_mismatch"</span>
+<span class="n">_ROLE_CONFLICT</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_conflict"</span>
+<span class="n">_ROLE_BASE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_base_not_component"</span>
+<span class="n">_ROLE_DESCENDANTS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_has_descendants"</span>
+<span class="n">_ROLE_DEFINITION_LOCATION</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_definition_location"</span>
+<span class="n">_ROLE_METHOD_KIND</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_method_kind"</span>
+<span class="n">_ROLE_DEFAULT_POPULATION</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"role_default_population"</span>
 <span class="n">_REMOVED_ROLE_PARAMETERS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;progress&quot;</span><span class="p">:</span> <span class="p">(</span>
-        <span class="s2">&quot;adds parameter &#39;progress&#39;; the role no longer passes it, &quot;</span>
-        <span class="s2">&quot;read self.progress instead&quot;</span>
+    <span class="s2">"progress"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"adds parameter 'progress'; the role no longer passes it, "</span>
+        <span class="s2">"read self.progress instead"</span>
     <span class="p">),</span>
 <span class="p">}</span>
 
-<span class="n">_CLASS_DICT_DESCRIPTOR</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;__dict__&quot;</span><span class="p">]</span>
-<span class="n">_MRO_DESCRIPTOR</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;__mro__&quot;</span><span class="p">]</span>
+<span class="n">_CLASS_DICT_DESCRIPTOR</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">"__dict__"</span><span class="p">]</span>
+<span class="n">_MRO_DESCRIPTOR</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">"__mro__"</span><span class="p">]</span>
 <span class="n">_COMPONENT_BASE</span><span class="p">:</span> <span class="nb">type</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="n">_ROLE_LOCK</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
 <span class="n">_CREATED_CLASSES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">[</span><span class="nb">type</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_bind_component_base</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record the component base whose subclasses carry role contracts.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Record the component base whose subclasses carry role contracts."""</span>
     <span class="k">global</span> <span class="n">_COMPONENT_BASE</span>
     <span class="n">_COMPONENT_BASE</span> <span class="o">=</span> <span class="n">base</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_mro</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the real method resolution order without a metaclass attribute.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the real method resolution order without a metaclass attribute."""</span>
     <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">_MRO_DESCRIPTOR</span><span class="o">.</span><span class="fm">__get__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="nb">type</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_class_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a class namespace without a metaclass attribute.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a class namespace without a metaclass attribute."""</span>
     <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">_CLASS_DICT_DESCRIPTOR</span><span class="o">.</span><span class="fm">__get__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="nb">type</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the user-facing class name without a metaclass attribute.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the user-facing class name without a metaclass attribute."""</span>
     <span class="k">return</span> <span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
 
 
@@ -1170,7 +1171,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_dunder</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">4</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">4</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"__"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"__"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_role_default</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1185,7 +1186,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.ParameterSpec.html#saealib.component.ParameterSpec">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParameterSpec</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One parameter of a role method.</span>
+<span class="w">    </span><span class="sd">"""One parameter of a role method.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1199,7 +1200,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Default value, or `NO_DEFAULT` when the parameter is required.  A</span>
 <span class="sd">        default is ``None``, ``bool``, ``int``, ``float``, ``str``, or a tuple</span>
 <span class="sd">        of those values; the table never holds a class through a default.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">kind</span><span class="p">:</span> <span class="n">ParameterKind</span> <span class="o">=</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">POSITIONAL_OR_KEYWORD</span>
@@ -1207,23 +1208,23 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role parameter name must be a Python identifier&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role parameter name must be a Python identifier"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">ParameterKind</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role parameter kind must be a ParameterKind&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role parameter kind must be a ParameterKind"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_VARIADIC_KINDS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;A role table takes fixed-length parameters; *args and **kwargs &quot;</span>
-                <span class="s2">&quot;belong to an override&quot;</span>
+                <span class="s2">"A role table takes fixed-length parameters; *args and **kwargs "</span>
+                <span class="s2">"belong to an override"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">default</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">NO_DEFAULT</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_role_default</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">default</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;A role parameter default must be None, bool, int, float, str, &quot;</span>
-                <span class="s2">&quot;or a tuple of those values&quot;</span>
+                <span class="s2">"A role parameter default must be None, bool, int, float, str, "</span>
+                <span class="s2">"or a tuple of those values"</span>
             <span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">has_default</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a caller may omit the parameter.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether a caller may omit the parameter."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">default</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">NO_DEFAULT</span></div>
 
 
@@ -1232,7 +1233,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.RoleMethod.html#saealib.component.RoleMethod">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RoleMethod</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One method a role contributes.</span>
+<span class="w">    </span><span class="sd">"""One method a role contributes.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1242,7 +1243,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Fixed-length parameters after the receiver, in call order.</span>
 <span class="sd">    returns : str</span>
 <span class="sd">        Short description of the return value.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">parameters</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ParameterSpec</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
@@ -1250,10 +1251,10 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role method name must be a Python identifier&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role method name must be a Python identifier"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">_is_dunder</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is a dunder method, so it is not a role method&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is a dunder method, so it is not a role method"</span>
             <span class="p">)</span>
         <span class="n">parameters</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
         <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
@@ -1262,17 +1263,17 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameter</span><span class="p">,</span> <span class="n">ParameterSpec</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;Role method parameters must be ParameterSpec values&quot;</span>
+                    <span class="s2">"Role method parameters must be ParameterSpec values"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Role method </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> repeats parameter </span><span class="si">{</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Role method </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> repeats parameter </span><span class="si">{</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="n">names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
             <span class="n">order</span> <span class="o">=</span> <span class="n">_ORDER</span><span class="p">[</span><span class="n">parameter</span><span class="o">.</span><span class="n">kind</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">order</span> <span class="o">&lt;</span> <span class="n">last_order</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Role method </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> does not order its parameters&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Role method </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> does not order its parameters"</span>
                 <span class="p">)</span>
             <span class="n">last_order</span> <span class="o">=</span> <span class="n">order</span>
             <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_POSITIONAL_KINDS</span><span class="p">:</span>
@@ -1280,18 +1281,18 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">default_seen</span> <span class="o">=</span> <span class="kc">True</span>
                 <span class="k">elif</span> <span class="n">default_seen</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;Role method </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> puts a required positional &quot;</span>
-                        <span class="s2">&quot;parameter after one with a default&quot;</span>
+                        <span class="sa">f</span><span class="s2">"Role method </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> puts a required positional "</span>
+                        <span class="s2">"parameter after one with a default"</span>
                     <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">default_seen</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">returns</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">returns</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role method needs a short return description&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;parameters&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role method needs a short return description"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"parameters"</span><span class="p">,</span> <span class="n">parameters</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parameter_names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the parameter names in call order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the parameter names in call order."""</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span></div>
 
 
@@ -1300,7 +1301,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.Role.html#saealib.component.Role">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Role</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A library-owned role carried by a component class.</span>
+<span class="w">    </span><span class="sd">"""A library-owned role carried by a component class.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1308,35 +1309,35 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Role name.</span>
 <span class="sd">    methods : tuple of RoleMethod</span>
 <span class="sd">        Methods the role contributes.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">methods</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RoleMethod</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role name must be a Python identifier&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role name must be a Python identifier"</span><span class="p">)</span>
         <span class="n">methods</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">methods</span><span class="p">)</span>
         <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="n">methods</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">RoleMethod</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Role methods must be RoleMethod values&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Role methods must be RoleMethod values"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">method</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Role </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> repeats method </span><span class="si">{</span><span class="n">method</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Role </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> repeats method </span><span class="si">{</span><span class="n">method</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="n">names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">method</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;methods&quot;</span><span class="p">,</span> <span class="n">methods</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"methods"</span><span class="p">,</span> <span class="n">methods</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">method_names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the method names the role contributes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the method names the role contributes."""</span>
         <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">method</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">methods</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Role.method">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.Role.html#saealib.component.Role.method">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">method</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RoleMethod</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the method named ``name``, or ``None`` when the role has none.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the method named ``name``, or ``None`` when the role has none."""</span>
         <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">methods</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">method</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">method</span>
@@ -1346,14 +1347,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Registration</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The role bound to one class, with a weak reference to that class.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""The role bound to one class, with a weak reference to that class."""</span>
 
     <span class="n">base_ref</span><span class="p">:</span> <span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">[</span><span class="nb">type</span><span class="p">]</span>
     <span class="n">role</span><span class="p">:</span> <span class="n">Role</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_ActualParameter</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One parameter of the function that overrides a role method.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""One parameter of the function that overrides a role method."""</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">kind</span><span class="p">:</span> <span class="n">ParameterKind</span>
@@ -1405,12 +1406,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_mark_class_created</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record that the creation of ``cls`` completed.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Record that the creation of ``cls`` completed."""</span>
     <span class="n">_CREATED_CLASSES</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="bp">cls</span><span class="p">)]</span> <span class="o">=</span> <span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">_forget_created</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="bp">cls</span><span class="p">)))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_created</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether the creation of ``cls`` completed.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether the creation of ``cls`` completed."""</span>
     <span class="n">reference</span> <span class="o">=</span> <span class="n">_CREATED_CLASSES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="bp">cls</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
@@ -1435,8 +1436,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_function_parameters</span><span class="p">(</span>
     <span class="n">function</span><span class="p">:</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">_ActualParameter</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-    <span class="k">if</span> <span class="s2">&quot;__signature__&quot;</span> <span class="ow">in</span> <span class="n">function</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;has an explicit __signature__&quot;</span>
+    <span class="k">if</span> <span class="s2">"__signature__"</span> <span class="ow">in</span> <span class="n">function</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"has an explicit __signature__"</span>
     <span class="n">code</span> <span class="o">=</span> <span class="n">function</span><span class="o">.</span><span class="vm">__code__</span>
     <span class="n">names</span> <span class="o">=</span> <span class="n">code</span><span class="o">.</span><span class="n">co_varnames</span>
     <span class="n">positional_count</span> <span class="o">=</span> <span class="n">code</span><span class="o">.</span><span class="n">co_argcount</span>
@@ -1446,12 +1447,12 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">defaults</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">defaults</span> <span class="o">=</span> <span class="p">()</span>
     <span class="k">elif</span> <span class="nb">type</span><span class="p">(</span><span class="n">defaults</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">tuple</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;has a non-plain __defaults__&quot;</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"has a non-plain __defaults__"</span>
     <span class="n">keyword_defaults</span> <span class="o">=</span> <span class="n">function</span><span class="o">.</span><span class="vm">__kwdefaults__</span>
     <span class="k">if</span> <span class="n">keyword_defaults</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">keyword_defaults</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">elif</span> <span class="nb">type</span><span class="p">(</span><span class="n">keyword_defaults</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">dict</span><span class="p">:</span>
-        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;has a non-plain __kwdefaults__&quot;</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"has a non-plain __kwdefaults__"</span>
     <span class="n">first_default</span> <span class="o">=</span> <span class="n">positional_count</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">defaults</span><span class="p">)</span>
     <span class="n">parameters</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_ActualParameter</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">positional_count</span><span class="p">):</span>
@@ -1493,7 +1494,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Resolution</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;How one role method name resolves for a class.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""How one role method name resolves for a class."""</span>
 
     <span class="n">definer</span><span class="p">:</span> <span class="nb">type</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">parameters</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">_ActualParameter</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1514,9 +1515,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
                     <span class="n">definer</span><span class="p">,</span>
                     <span class="kc">None</span><span class="p">,</span>
-                    <span class="sa">f</span><span class="s2">&quot;is the boundary wrapper of role </span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">role</span><span class="si">!r}</span><span class="s2"> method &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">!r}</span><span class="s2">; declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> in </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                    <span class="s2">&quot;and call super()&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"is the boundary wrapper of role </span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">role</span><span class="si">!r}</span><span class="s2"> method "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">contract</span><span class="o">.</span><span class="n">method</span><span class="si">!r}</span><span class="s2">; declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> in </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="s2">"and call super()"</span><span class="p">,</span>
                     <span class="n">_ROLE_DEFINITION_LOCATION</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="n">function</span> <span class="o">=</span> <span class="n">contract</span><span class="o">.</span><span class="n">function</span>
@@ -1524,9 +1525,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
                 <span class="n">definer</span><span class="p">,</span>
                 <span class="kc">None</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;is declared by </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">definer</span><span class="p">)</span><span class="si">}</span><span class="s2">, which does not carry &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;the role; declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> in </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> and call &quot;</span>
-                <span class="s2">&quot;super()&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"is declared by </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">definer</span><span class="p">)</span><span class="si">}</span><span class="s2">, which does not carry "</span>
+                <span class="sa">f</span><span class="s2">"the role; declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> in </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> and call "</span>
+                <span class="s2">"super()"</span><span class="p">,</span>
                 <span class="n">_ROLE_DEFINITION_LOCATION</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1538,7 +1539,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
                 <span class="n">definer</span><span class="p">,</span>
                 <span class="kc">None</span><span class="p">,</span>
-                <span class="s2">&quot;does not hold a Python function&quot;</span><span class="p">,</span>
+                <span class="s2">"does not hold a Python function"</span><span class="p">,</span>
                 <span class="n">_ROLE_METHOD_KIND</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="n">_deferred_body</span><span class="p">(</span><span class="n">function</span><span class="p">)</span>
@@ -1549,8 +1550,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
                 <span class="n">definer</span><span class="p">,</span>
                 <span class="kc">None</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;defaults parameter </span><span class="si">{</span><span class="n">default</span><span class="si">!r}</span><span class="s2"> to a Population; pass the &quot;</span>
-                <span class="s2">&quot;population as an argument instead&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"defaults parameter </span><span class="si">{</span><span class="n">default</span><span class="si">!r}</span><span class="s2"> to a Population; pass the "</span>
+                <span class="s2">"population as an argument instead"</span><span class="p">,</span>
                 <span class="n">_ROLE_DEFAULT_POPULATION</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">parameters</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_function_parameters</span><span class="p">(</span><span class="n">function</span><span class="p">)</span>
@@ -1561,7 +1562,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
                 <span class="n">definer</span><span class="p">,</span>
                 <span class="kc">None</span><span class="p">,</span>
-                <span class="s2">&quot;does not accept a receiver&quot;</span><span class="p">,</span>
+                <span class="s2">"does not accept a receiver"</span><span class="p">,</span>
                 <span class="n">_ROLE_SIGNATURE_MISMATCH</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">first</span> <span class="o">=</span> <span class="n">parameters</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -1572,49 +1573,49 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
                 <span class="n">definer</span><span class="p">,</span>
                 <span class="kc">None</span><span class="p">,</span>
-                <span class="s2">&quot;does not accept a receiver by position&quot;</span><span class="p">,</span>
+                <span class="s2">"does not accept a receiver by position"</span><span class="p">,</span>
                 <span class="n">_ROLE_SIGNATURE_MISMATCH</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span><span class="n">definer</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">_ROLE_SIGNATURE_MISMATCH</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_Resolution</span><span class="p">(</span>
         <span class="kc">None</span><span class="p">,</span>
         <span class="kc">None</span><span class="p">,</span>
-        <span class="s2">&quot;is not defined by the class or its bases&quot;</span><span class="p">,</span>
+        <span class="s2">"is not defined by the class or its bases"</span><span class="p">,</span>
         <span class="n">_ROLE_SIGNATURE_MISMATCH</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_role_wrapper_contract</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the contract of a role boundary wrapper, if ``raw`` is one.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the contract of a role boundary wrapper, if ``raw`` is one."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.boundary</span><span class="w"> </span><span class="kn">import</span> <span class="n">_role_wrapper_contract</span> <span class="k">as</span> <span class="n">contract_of</span>
 
     <span class="k">return</span> <span class="n">contract_of</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_kind_problem</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why a class attribute is not a plain instance method.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return why a class attribute is not a plain instance method."""</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="ow">is</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">staticmethod</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;is a static method; a role method is an instance method&quot;</span>
+        <span class="k">return</span> <span class="s2">"is a static method; a role method is an instance method"</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">classmethod</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;is a class method; a role method is an instance method&quot;</span>
+        <span class="k">return</span> <span class="s2">"is a class method; a role method is an instance method"</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">property</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;is a property; a role method is an instance method&quot;</span>
-    <span class="k">return</span> <span class="s2">&quot;is not a plain Python function; a role method is an instance method&quot;</span>
+        <span class="k">return</span> <span class="s2">"is a property; a role method is an instance method"</span>
+    <span class="k">return</span> <span class="s2">"is not a plain Python function; a role method is an instance method"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_deferred_body</span><span class="p">(</span><span class="n">function</span><span class="p">:</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why a deferred role body is refused, if it is one.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return why a deferred role body is refused, if it is one."""</span>
     <span class="k">if</span> <span class="n">inspect</span><span class="o">.</span><span class="n">iscoroutinefunction</span><span class="p">(</span><span class="n">function</span><span class="p">)</span> <span class="ow">or</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isasyncgenfunction</span><span class="p">(</span><span class="n">function</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;is a coroutine function, and a role method runs synchronously&quot;</span>
+        <span class="k">return</span> <span class="s2">"is a coroutine function, and a role method runs synchronously"</span>
     <span class="k">if</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isgeneratorfunction</span><span class="p">(</span><span class="n">function</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;is a generator function, and a role method runs synchronously&quot;</span>
+        <span class="k">return</span> <span class="s2">"is a generator function, and a role method runs synchronously"</span>
     <span class="k">return</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_population_default</span><span class="p">(</span><span class="n">function</span><span class="p">:</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the parameter a role method defaults to a population, if any.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the parameter a role method defaults to a population, if any."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
     <span class="n">defaults</span> <span class="o">=</span> <span class="n">function</span><span class="o">.</span><span class="vm">__defaults__</span>
@@ -1662,9 +1663,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">and</span> <span class="n">receiver</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span>
             <span class="p">):</span>
                 <span class="k">return</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> through &quot;</span>
-                    <span class="s2">&quot;**kwargs; the receiver is named the same, so the keyword &quot;</span>
-                    <span class="s2">&quot;would pass it twice&quot;</span>
+                    <span class="sa">f</span><span class="s2">"does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> through "</span>
+                    <span class="s2">"**kwargs; the receiver is named the same, so the keyword "</span>
+                    <span class="s2">"would pass it twice"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">role_parameter</span><span class="o">.</span><span class="n">has_default</span><span class="p">:</span>
                 <span class="k">continue</span>
@@ -1675,24 +1676,24 @@ window.runMermaid = runMermaid;</script>
             <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="k">return</span> <span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; a role &quot;</span>
-                <span class="s2">&quot;parameter is not renamed or removed, and only a keyword-only &quot;</span>
-                <span class="s2">&quot;parameter with a default is absorbed by **kwargs&quot;</span>
+                <span class="sa">f</span><span class="s2">"does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; a role "</span>
+                <span class="s2">"parameter is not renamed or removed, and only a keyword-only "</span>
+                <span class="s2">"parameter with a default is absorbed by **kwargs"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_VARIADIC_KINDS</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by itself; &quot;</span>
-                <span class="s2">&quot;only a keyword-only parameter with a default is absorbed by &quot;</span>
-                <span class="s2">&quot;**kwargs&quot;</span>
+                <span class="sa">f</span><span class="s2">"does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by itself; "</span>
+                <span class="s2">"only a keyword-only parameter with a default is absorbed by "</span>
+                <span class="s2">"**kwargs"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">role_parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">POSITIONAL_ONLY</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_POSITIONAL_KINDS</span><span class="p">:</span>
-                <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by position&quot;</span>
+                <span class="k">return</span> <span class="sa">f</span><span class="s2">"does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by position"</span>
         <span class="k">elif</span> <span class="n">role_parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">POSITIONAL_OR_KEYWORD</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">POSITIONAL_OR_KEYWORD</span><span class="p">:</span>
                 <span class="k">return</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by name and &quot;</span>
-                    <span class="s2">&quot;position&quot;</span>
+                    <span class="sa">f</span><span class="s2">"does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by name and "</span>
+                    <span class="s2">"position"</span>
                 <span class="p">)</span>
         <span class="k">elif</span> <span class="p">(</span>
             <span class="n">role_parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span>
@@ -1702,9 +1703,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">ParameterKind</span><span class="o">.</span><span class="n">POSITIONAL_OR_KEYWORD</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">):</span>
-            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by name&quot;</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"does not accept parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> by name"</span>
         <span class="k">if</span> <span class="n">role_parameter</span><span class="o">.</span><span class="n">has_default</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">parameter</span><span class="o">.</span><span class="n">has_default</span><span class="p">:</span>
-            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;makes optional parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> required&quot;</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"makes optional parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> required"</span>
     <span class="n">role_positional</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">parameter</span>
         <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">role_method_definition</span><span class="o">.</span><span class="n">parameters</span>
@@ -1717,7 +1718,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">parameter</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">actual</span> <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_POSITIONAL_KINDS</span>
     <span class="p">]</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">actual_positional</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">required_positional</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;accepts fewer positional parameters than the role&quot;</span>
+        <span class="k">return</span> <span class="s2">"accepts fewer positional parameters than the role"</span>
     <span class="n">actual_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">actual</span><span class="p">}</span>
     <span class="n">retained_positional</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">parameter</span> <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">role_positional</span> <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">actual_names</span>
@@ -1726,13 +1727,13 @@ window.runMermaid = runMermaid;</script>
         <span class="nb">zip</span><span class="p">(</span><span class="n">retained_positional</span><span class="p">,</span> <span class="n">actual_positional</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;moves parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> away from position </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"moves parameter </span><span class="si">{</span><span class="n">role_parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> away from position </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">actual</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">role_names</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_VARIADIC_KINDS</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;adds parameter </span><span class="si">{</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> that the role does not take&quot;</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"adds parameter </span><span class="si">{</span><span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> that the role does not take"</span>
     <span class="k">return</span> <span class="kc">None</span>
 
 
@@ -1740,8 +1741,8 @@ window.runMermaid = runMermaid;</script>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">role</span><span class="p">:</span> <span class="n">Role</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="n">RoleMethod</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">str</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">method</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> does not satisfy role </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;the role method </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">method</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> does not satisfy role </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: "</span>
+        <span class="sa">f</span><span class="s2">"the role method </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">code</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -1749,15 +1750,15 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_conflict_message</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">role</span><span class="p">:</span> <span class="n">Role</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">Role</span><span class="p">,</span> <span class="n">other_base</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">role</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">other</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> would carry role </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> together with &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;the role of the same name registered for </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">other_base</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> would carry role </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> together with "</span>
+            <span class="sa">f</span><span class="s2">"the role of the same name registered for </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">other_base</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">shared</span> <span class="o">=</span> <span class="n">role</span><span class="o">.</span><span class="n">method_names</span> <span class="o">&amp;</span> <span class="n">other</span><span class="o">.</span><span class="n">method_names</span>
     <span class="n">name</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">shared</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> would carry role </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> and role &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> registered for </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">other_base</span><span class="p">)</span><span class="si">}</span><span class="s2">, which both &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;define </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> would carry role </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> and role "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> registered for </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">other_base</span><span class="p">)</span><span class="si">}</span><span class="s2">, which both "</span>
+        <span class="sa">f</span><span class="s2">"define </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
     <span class="p">)</span>
 
 
@@ -1775,7 +1776,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">assert</span> <span class="n">left_base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">right_base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                     <span class="n">_conflict_message</span><span class="p">(</span><span class="n">left_base</span><span class="p">,</span> <span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">,</span> <span class="n">right_base</span><span class="p">)</span>
-                    <span class="o">+</span> <span class="sa">f</span><span class="s2">&quot;, which both reach </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="o">+</span> <span class="sa">f</span><span class="s2">", which both reach </span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                     <span class="n">code</span><span class="o">=</span><span class="n">_ROLE_CONFLICT</span><span class="p">,</span>
                 <span class="p">)</span>
     <span class="k">for</span> <span class="n">registration</span> <span class="ow">in</span> <span class="n">registrations</span><span class="p">:</span>
@@ -1794,7 +1795,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">register_role</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">definition</span><span class="p">:</span> <span class="n">Role</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Role</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Register ``definition`` as the role carried by ``base``.</span>
+<span class="w">    </span><span class="sd">"""Register ``definition`` as the role carried by ``base``.</span>
 
 <span class="sd">    ``base`` must be a `Component` subclass other than the component base, and</span>
 <span class="sd">    it must not have a subclass yet, so the role is registered before the</span>
@@ -1830,18 +1831,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        or the wrappers cannot be installed (``role_install_failed``).</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        ``base`` is not a class or ``definition`` is not a `Role`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">with</span> <span class="n">_ROLE_LOCK</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_register_role</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">definition</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_base_optionals</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">definition</span><span class="p">:</span> <span class="n">Role</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Role</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the optional parameters the role base method declares.</span>
+<span class="w">    </span><span class="sd">"""Add the optional parameters the role base method declares.</span>
 
 <span class="sd">    A library role method may later add an optional argument.  The role table</span>
 <span class="sd">    keeps it so a caller may pass it, while an override that does not name it</span>
 <span class="sd">    is still accepted and called without it.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">methods</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">RoleMethod</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="n">definition</span><span class="o">.</span><span class="n">methods</span><span class="p">:</span>
@@ -1850,7 +1851,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">methods</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">method</span><span class="p">)</span>
             <span class="k">continue</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">parameters</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">follow_wrapped</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span>
+            <span class="n">parameters</span> <span class="o">=</span> <span class="n">signature</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">follow_wrapped</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
             <span class="n">methods</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">method</span><span class="p">)</span>
             <span class="k">continue</span>
@@ -1891,9 +1892,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_register_role</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">definition</span><span class="p">:</span> <span class="n">Role</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Role</span><span class="p">:</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role is registered for a class&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role is registered for a class"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">definition</span><span class="p">,</span> <span class="n">Role</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A registered role must be a Role value&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A registered role must be a Role value"</span><span class="p">)</span>
     <span class="n">definition</span> <span class="o">=</span> <span class="n">_base_optionals</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">definition</span><span class="p">)</span>
     <span class="n">existing</span> <span class="o">=</span> <span class="n">_registrations_for</span><span class="p">(</span><span class="n">_REGISTRATIONS</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">registration</span> <span class="ow">in</span> <span class="n">existing</span><span class="p">:</span>
@@ -1912,47 +1913,47 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_registration_base</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a base that cannot carry a role, or that already has subclasses.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Refuse a base that cannot carry a role, or that already has subclasses."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="ow">or</span> <span class="n">base</span> <span class="ow">is</span> <span class="n">_COMPONENT_BASE</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot carry a role; register the role for a &quot;</span>
-            <span class="s2">&quot;component.Component subclass, not for the component base or another &quot;</span>
-            <span class="s2">&quot;class&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot carry a role; register the role for a "</span>
+            <span class="s2">"component.Component subclass, not for the component base or another "</span>
+            <span class="s2">"class"</span><span class="p">,</span>
             <span class="n">code</span><span class="o">=</span><span class="n">_ROLE_BASE</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="n">descendants</span> <span class="o">=</span> <span class="p">[</span><span class="bp">cls</span> <span class="k">for</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="n">_descendants</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="k">if</span> <span class="n">_is_created</span><span class="p">(</span><span class="bp">cls</span><span class="p">)]</span>
     <span class="k">if</span> <span class="n">descendants</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> already has a subclass &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">descendants</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2">); register the role before any &quot;</span>
-            <span class="s2">&quot;subclass of the base is created&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="si">}</span><span class="s2"> already has a subclass "</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="n">descendants</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2">); register the role before any "</span>
+            <span class="s2">"subclass of the base is created"</span><span class="p">,</span>
             <span class="n">code</span><span class="o">=</span><span class="n">_ROLE_DESCENDANTS</span><span class="p">,</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_role_wrappers</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">role</span><span class="p">:</span> <span class="n">Role</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the wrappers of one role for the methods ``cls`` declares.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepare the wrappers of one role for the methods ``cls`` declares."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.boundary</span><span class="w"> </span><span class="kn">import</span> <span class="n">_prepare_role_wrappers</span> <span class="k">as</span> <span class="n">prepare</span>
 
     <span class="k">return</span> <span class="n">prepare</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">role</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_class_wrappers</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the wrappers of every role method ``cls`` declares.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepare the wrappers of every role method ``cls`` declares."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.boundary</span><span class="w"> </span><span class="kn">import</span> <span class="n">_prepare_class_wrappers</span> <span class="k">as</span> <span class="n">prepare</span>
 
     <span class="k">return</span> <span class="n">prepare</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_install_role_wrappers</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Install prepared role-call wrappers, restoring the class on failure.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Install prepared role-call wrappers, restoring the class on failure."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.boundary</span><span class="w"> </span><span class="kn">import</span> <span class="n">_install_wrappers</span>
 
     <span class="n">_install_wrappers</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">roles_of</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Role</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the roles carried by ``cls``, nearest base first.</span>
+<span class="w">    </span><span class="sd">"""Return the roles carried by ``cls``, nearest base first.</span>
 
 <span class="sd">    A class that does not inherit `Component` carries no contract.</span>
 
@@ -1966,9 +1967,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    tuple of Role</span>
 <span class="sd">        Registered roles in method resolution order; empty when the class</span>
 <span class="sd">        carries none.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Roles are looked up for a class&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Roles are looked up for a class"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">()</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
@@ -1978,14 +1979,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unknown_role</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> carries no registered role; a class without a role is an &quot;</span>
-        <span class="s2">&quot;ordinary object with no role method contract&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> carries no registered role; a class without a role is an "</span>
+        <span class="s2">"ordinary object with no role method contract"</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">_UNKNOWN_ROLE</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_role_and_method</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Role</span><span class="p">,</span> <span class="n">RoleMethod</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the role and its method named ``name`` in one search.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the role and its method named ``name`` in one search."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">with</span> <span class="n">_ROLE_LOCK</span><span class="p">:</span>
@@ -1997,7 +1998,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">role_method</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RoleMethod</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the role method named ``name`` for ``cls``.</span>
+<span class="w">    </span><span class="sd">"""Return the role method named ``name`` for ``cls``.</span>
 
 <span class="sd">    A class that does not inherit `Component` carries no contract and returns</span>
 <span class="sd">    ``None``.  A component class that carries no registered role raises</span>
@@ -2021,11 +2022,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        The class inherits `Component` but carries no registered role; the code</span>
 <span class="sd">        is ``unknown_role``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Role methods are looked up for a class&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Role methods are looked up for a class"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A role method lookup needs a method name&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A role method lookup needs a method name"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">pair</span> <span class="o">=</span> <span class="n">_role_and_method</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
@@ -2092,7 +2093,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -671,6 +671,7 @@ The request carries a request ID, candidate IDs, a payload (<code class="docutil
 <p>Using <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Joblib</span></code> requires the <code class="docutils literal notranslate"><span class="pre">parallel</span></code> extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">saealib[parallel]</span></code>); if not installed, it raises <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> at construction time.
 Besides its default <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code> (a process pool serializing with cloudpickle), <code class="docutils literal notranslate"><span class="pre">backend</span></code> accepts <code class="docutils literal notranslate"><span class="pre">&quot;threading&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code>, and the name of a third-party backend registered with joblib, such as <code class="docutils literal notranslate"><span class="pre">&quot;dask&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code>. saealib is tested with the first three only.
 With more than one worker, <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code> needs a problem that <code class="docutils literal notranslate"><span class="pre">pickle</span></code> can serialize, so define its functions at module level; any other problem is refused with a <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.
+On Linux with Python 3.14 or newer, scripts that use several processes need an <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code> guard, and custom components must be registered at module level.
 An exception that cannot be sent back from a worker process fails its row as an <code class="docutils literal notranslate"><span class="pre">EvaluationError</span></code> holding the type name and message.
 With <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code>, a worker process that dies fails every row of its request, because the row that caused it is unknown; a retry runs in a new worker. <code class="docutils literal notranslate"><span class="pre">&quot;multiprocessing&quot;</span></code> does not notice a dead worker, and the request never ends, so use <code class="docutils literal notranslate"><span class="pre">&quot;loky&quot;</span></code> when the evaluation can crash.
 In configurations using multiple <code class="docutils literal notranslate"><span class="pre">sl.evaluator.Joblib</span></code>s at once, such as an island model, CPU cores can end up over-reserved.
@@ -720,7 +721,7 @@ The same candidate ID cannot appear in two requests of one plan.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">plan</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span>
-    <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">],</span> <span class="n">replicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;source&quot;</span><span class="p">:</span> <span class="s2">&quot;docs&quot;</span><span class="p">}</span>
+    <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">],</span> <span class="n">replicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"docs"</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">candidate_ids</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">replicates</span><span class="p">)</span>
 </pre></div>
@@ -736,7 +737,7 @@ For non-vector <a class="reference internal" href="../../glossary.html#term-geno
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ReversedOrderEvaluator</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">evaluator</span><span class="o">.</span><span class="n">Evaluator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;An Evaluator that evaluates candidates in reverse order, from the end.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""An Evaluator that evaluates candidates in reverse order, from the end."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">problem</span><span class="p">):</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
@@ -890,7 +891,7 @@ For non-vector <a class="reference internal" href="../../glossary.html#term-geno
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

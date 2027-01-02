@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithm._deap_algorithm &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.algorithm._deap_algorithm &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.algorithm._deap_algorithm</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Adapter exposing a DEAP generate/update strategy as an Algorithm.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Adapter exposing a DEAP generate/update strategy as an Algorithm."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1025,17 +1025,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">ind_init</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="n">_DeapIndividual</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_DeapIndividual</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate individuals using ``ind_init``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Generate individuals using ``ind_init``."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_DeapIndividual</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Update strategy state from evaluated individuals.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Update strategy state from evaluated individuals."""</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_DeapIndividual</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
     <span class="n">fitness</span><span class="p">:</span> <span class="n">Any</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__array_finalize__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">fitness</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">&quot;fitness&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fitness</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"fitness"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_DeapIndividual</span><span class="p">:</span>
         <span class="n">copied</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -1049,11 +1049,11 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="n">ProblemView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;algorithm.DeapGenerateUpdate supports unconstrained problems only&quot;</span>
+            <span class="s2">"algorithm.DeapGenerateUpdate supports unconstrained problems only"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;algorithm.DeapGenerateUpdate supports single-objective problems only&quot;</span>
+            <span class="s2">"algorithm.DeapGenerateUpdate supports single-objective problems only"</span>
         <span class="p">)</span>
 
 
@@ -1061,9 +1061,9 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">deap</span><span class="w"> </span><span class="kn">import</span> <span class="n">base</span>
 
     <span class="k">return</span> <span class="nb">type</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;_SaealibDeapFitness_</span><span class="si">{</span><span class="nb">id</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"_SaealibDeapFitness_</span><span class="si">{</span><span class="nb">id</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">Fitness</span><span class="p">,),</span>
-        <span class="p">{</span><span class="s2">&quot;weights&quot;</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)},</span>
+        <span class="p">{</span><span class="s2">"weights"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)},</span>
     <span class="p">)</span>
 
 
@@ -1078,16 +1078,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">individuals</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_DeapIndividual</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">individuals</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;The DEAP strategy generated no individuals&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"The DEAP strategy generated no individuals"</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ind</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="k">for</span> <span class="n">ind</span> <span class="ow">in</span> <span class="n">individuals</span><span class="p">])</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;The DEAP strategy generated invalid individuals&quot;</span>
+            <span class="s2">"The DEAP strategy generated invalid individuals"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
     <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;The DEAP strategy generated shape </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">; expected (n, </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="si">}</span><span class="s2">)&quot;</span>
+            <span class="sa">f</span><span class="s2">"The DEAP strategy generated shape </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">; expected (n, </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="si">}</span><span class="s2">)"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">x</span>
 
@@ -1106,19 +1106,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
     <span class="n">allow_partial_tell</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_DeapIndividual</span><span class="p">]:</span>
-    <span class="n">idx</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;deap_idx&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">idx</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"deap_idx"</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">idx</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">idx</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">idx</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">last_individuals</span><span class="p">)):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;deap_idx is outside the generated population&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"deap_idx is outside the generated population"</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">idx</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;deap_idx contains duplicate positions&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"deap_idx contains duplicate positions"</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">last_individuals</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">allow_partial_tell</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;algorithm.DeapGenerateUpdate.tell() received </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span><span class="si">}</span><span class="s2"> of &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">last_individuals</span><span class="p">)</span><span class="si">}</span><span class="s2"> generated candidates&quot;</span>
+            <span class="sa">f</span><span class="s2">"algorithm.DeapGenerateUpdate.tell() received </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span><span class="si">}</span><span class="s2"> of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">last_individuals</span><span class="p">)</span><span class="si">}</span><span class="s2"> generated candidates"</span>
         <span class="p">)</span>
-    <span class="n">f</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
     <span class="n">told</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_DeapIndividual</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="n">x</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">idx</span><span class="p">):</span>
         <span class="n">individual</span> <span class="o">=</span> <span class="n">last_individuals</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">position</span><span class="p">)]</span>
         <span class="n">individual</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">row</span><span class="p">]</span>
@@ -1143,12 +1143,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DeapGenerateUpdate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.DeapGenerateUpdate.html#saealib.algorithm.DeapGenerateUpdate">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">DeapGenerateUpdate</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Wrap a DEAP ``generate``/``update`` strategy.</span>
+<span class="w">    </span><span class="sd">"""Wrap a DEAP ``generate``/``update`` strategy.</span>
 
 <span class="sd">    The wrapped strategy owns its evolving state; this adapter does not mirror</span>
 <span class="sd">    a strategy population. Generated individuals become candidates, the run</span>
 <span class="sd">    repairs them once at the ask exit before evaluation, and the told offspring</span>
-<span class="sd">    with their repaired values becomes saealib&#39;s main population.</span>
+<span class="sd">    with their repaired values becomes saealib's main population.</span>
 
 <span class="sd">    Supported: synchronous and asynchronous flows.  An instance that has</span>
 <span class="sd">    already run is rebuilt from a copy taken when it was constructed whenever</span>
@@ -1163,19 +1163,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -----</span>
 <span class="sd">    Tested with DEAP 1.4.x. The wrapped strategy cannot be written to a</span>
 <span class="sd">    component spec. The adapter supports unconstrained single-objective</span>
-<span class="sd">    continuous vectors only. It seeds Python&#39;s ``random`` and NumPy&#39;s legacy</span>
-<span class="sd">    process-global generators from the component&#39;s stream around ``generate``</span>
+<span class="sd">    continuous vectors only. It seeds Python's ``random`` and NumPy's legacy</span>
+<span class="sd">    process-global generators from the component's stream around ``generate``</span>
 <span class="sd">    (including iteration) and ``update``, restoring both even when the strategy</span>
 <span class="sd">    raises; this process-global patching is not safe for concurrent use. There</span>
-<span class="sd">    is no population-size contract: the strategy&#39;s generated count does not</span>
+<span class="sd">    is no population-size contract: the strategy's generated count does not</span>
 <span class="sd">    have to match the running population.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_allows_concurrent_asks</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
     <span class="n">_assumptions</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;state.checkpointable&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="s2">&quot;population.accepts_injected_rows&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"state.checkpointable"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"population.accepts_injected_rows"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">}</span>
 
 <div class="viewcode-block" id="DeapGenerateUpdate.__init__">
@@ -1190,8 +1190,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">deap</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;algorithm.DeapGenerateUpdate requires DEAP; install it with &quot;</span>
-                <span class="s2">&quot;pip install &#39;saealib[deap]&#39;&quot;</span>
+                <span class="s2">"algorithm.DeapGenerateUpdate requires DEAP; install it with "</span>
+                <span class="s2">"pip install 'saealib[deap]'"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span> <span class="o">=</span> <span class="n">strategy</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">allow_partial_tell</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">allow_partial_tell</span><span class="p">)</span>
@@ -1201,11 +1201,11 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_fixed_candidate_count</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the size of every proposal when the strategy fixes it.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the size of every proposal when the strategy fixes it."""</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">deap</span><span class="w"> </span><span class="kn">import</span> <span class="n">cma</span>
 
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">cma</span><span class="o">.</span><span class="n">Strategy</span><span class="p">,</span> <span class="n">cma</span><span class="o">.</span><span class="n">StrategyOnePlusLambda</span><span class="p">):</span>
-            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span> <span class="s2">&quot;lambda_&quot;</span><span class="p">))</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span> <span class="s2">"lambda_"</span><span class="p">))</span>
         <span class="k">return</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="DeapGenerateUpdate.check_problem">
@@ -1213,16 +1213,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse an unsupported problem or a strategy that cannot be copied.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Refuse an unsupported problem or a strategy that cannot be copied."""</span>
         <span class="k">del</span> <span class="n">population_size</span>
         <span class="n">_check_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">_deepcopy_or_none</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">(</span>
                 <span class="n">_pristine_copy_diagnostic</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot keep a private working &quot;</span>
-                    <span class="s2">&quot;copy of its strategy because the strategy cannot be &quot;</span>
-                    <span class="s2">&quot;deep-copied.&quot;</span><span class="p">,</span>
-                    <span class="p">(</span><span class="s2">&quot;Construct the adapter with a strategy that can be copied.&quot;</span><span class="p">,),</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot keep a private working "</span>
+                    <span class="s2">"copy of its strategy because the strategy cannot be "</span>
+                    <span class="s2">"deep-copied."</span><span class="p">,</span>
+                    <span class="p">(</span><span class="s2">"Construct the adapter with a strategy that can be copied."</span><span class="p">,),</span>
                 <span class="p">),</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="p">()</span></div>
@@ -1230,18 +1230,18 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_external_configuration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;strategy&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"strategy"</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">_external_settings</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_restore_construction_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Drop the working strategy and run-derived state on reinsertion.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Drop the working strategy and run-derived state on reinsertion."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_working_strategy</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_fitness_class</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_individuals</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_working_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_DeapGenerateUpdateLike</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a fresh working copy of the current strategy.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a fresh working copy of the current strategy."""</span>
         <span class="n">source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_working_strategy</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_strategy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1254,9 +1254,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DeapGenerateUpdate.get_required_attrs">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.DeapGenerateUpdate.html#saealib.algorithm.DeapGenerateUpdate.get_required_attrs">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the generation-order column this component consumes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the generation-order column this component consumes."""</span>
         <span class="k">del</span> <span class="n">problem</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;deap_idx&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=-</span><span class="mi">1</span><span class="p">)]</span></div>
+        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"deap_idx"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=-</span><span class="mi">1</span><span class="p">)]</span></div>
 
 
 <div class="viewcode-block" id="DeapGenerateUpdate.ask">
@@ -1269,7 +1269,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the strategy&#39;s next generated individuals as candidates.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the strategy's next generated individuals as candidates."""</span>
         <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="p">,</span> <span class="n">comparator</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fitness_class</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1283,7 +1283,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_individuals</span> <span class="o">=</span> <span class="n">individuals</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">_prepared_individuals</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">individuals</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
-        <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">&quot;deap_idx&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)})</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">"deap_idx"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
 
 
@@ -1297,11 +1297,11 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Set fitness by generation index, update the strategy, adopt offspring.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Set fitness by generation index, update the strategy, adopt offspring."""</span>
         <span class="k">del</span> <span class="n">feedback</span><span class="p">,</span> <span class="n">comparator</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_individuals</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;algorithm.DeapGenerateUpdate.tell() called before ask()&quot;</span>
+                <span class="s2">"algorithm.DeapGenerateUpdate.tell() called before ask()"</span>
             <span class="p">)</span>
         <span class="n">source</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_working_strategy</span>
@@ -1371,7 +1371,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

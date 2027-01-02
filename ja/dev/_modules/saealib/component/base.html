@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.component.base &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.component.base &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.component.base のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;The plain component base class.</span>
+<span></span><span class="sd">"""The plain component base class.</span>
 
 <span class="sd">A component is an ordinary Python object: a subclass writes an ordinary</span>
 <span class="sd">``__init__``, keeps configuration and state in plain attributes, and does not</span>
@@ -1007,7 +1007,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    owns.  Reading them on a component that no run has bound raises</span>
 <span class="sd">    :class:`~saealib.exceptions.ConfigurationError`.  Assigning or deleting them</span>
 <span class="sd">    is rejected, and so is declaring them in a component class.  While the run</span>
-<span class="sd">    reads a component&#39;s column declaration, reading either name raises the same</span>
+<span class="sd">    reads a component's column declaration, reading either name raises the same</span>
 <span class="sd">    error: a declaration reads the configuration and receives the problem as its</span>
 <span class="sd">    argument.</span>
 <span class="sd">``progress``</span>
@@ -1024,7 +1024,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    component reads and writes only the names it declares as dotted entries in</span>
 <span class="sd">    ``reads`` and ``writes``; arrays are handed out read-only.  Writes are kept</span>
 <span class="sd">    for the trial and restored when it fails, and they are refused outside the</span>
-<span class="sd">    component&#39;s own methods or outside a step.  Assigning, deleting, or</span>
+<span class="sd">    component's own methods or outside a step.  Assigning, deleting, or</span>
 <span class="sd">    declaring ``shared`` is rejected like the other reserved names.</span>
 <span class="sd">``archives``</span>
 <span class="sd">    The named archives of the optimization the component belongs to.  A</span>
@@ -1036,7 +1036,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Assigning, deleting, or declaring ``archives`` is rejected like the other</span>
 <span class="sd">    reserved names.</span>
 <span class="sd">``pending``</span>
-<span class="sd">    The view that holds a change for the run&#39;s next commit point.  On a</span>
+<span class="sd">    The view that holds a change for the run's next commit point.  On a</span>
 <span class="sd">    component a running tree binds, ``component.pending.name = value`` and</span>
 <span class="sd">    ``del component.pending.name`` change or cancel that name; reading it</span>
 <span class="sd">    returns the held change or the current value.  On a component no running</span>
@@ -1047,7 +1047,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``seed``</span>
 <span class="sd">    The explicit seed an author may set; the class default is ``None``.</span>
 
-<span class="sd">A write that reaches a bound component from outside the component&#39;s own role</span>
+<span class="sd">A write that reaches a bound component from outside the component's own role</span>
 <span class="sd">execution is refused.  For the root the message names the pending view; for a</span>
 <span class="sd">descendant it names a positioned ``SetParameter`` or ``ReplaceComponent``</span>
 <span class="sd">request.  The run applies the change at the next commit point.  These hooks are</span>
@@ -1062,7 +1062,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">component.  The entry is written without passing through ``__setattr__``, so a</span>
 <span class="sd">run never observes it as an external write.  The name is reserved like ``rng``</span>
 <span class="sd">and ``problem``: a class cannot declare or assign it, and an instance accepts an</span>
-<span class="sd">assignment of a record only, which a component&#39;s ``__setstate__`` may make.  Tree</span>
+<span class="sd">assignment of a record only, which a component's ``__setstate__`` may make.  Tree</span>
 <span class="sd">inference ignores the name.  A ``vars()`` call shows the entry.</span>
 
 <span class="sd">The binding store, the external write, and the role context are internal to the</span>
@@ -1076,7 +1076,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">inside that trial, so it can put them back when the trial is rolled back.  The</span>
 <span class="sd">hooks of the run hold the journal, which is ``None`` while no trial is open, so</span>
 <span class="sd">a write pays the lookups and nothing else outside a trial.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1085,12 +1085,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABCMeta</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached_property</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameter</span><span class="p">,</span> <span class="n">Signature</span><span class="p">,</span> <span class="n">getattr_static</span><span class="p">,</span> <span class="n">signature</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameter</span><span class="p">,</span> <span class="n">Signature</span><span class="p">,</span> <span class="n">getattr_static</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MethodType</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">NoReturn</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">NoReturn</span><span class="p">,</span> <span class="n">Self</span><span class="p">,</span> <span class="n">cast</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Self</span>
-
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">namespace_annotations</span><span class="p">,</span> <span class="n">signature</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_RENAMED_MEMBER_NAMES</span><span class="p">,</span>
@@ -1143,38 +1142,38 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Component&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Component"</span><span class="p">]</span>
 
 
 <span class="n">_MISSING</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
-<span class="n">_RESERVED_ATTRIBUTE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;reserved_attribute&quot;</span>
+<span class="n">_RESERVED_ATTRIBUTE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"reserved_attribute"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refuse_reserved</span><span class="p">(</span><span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot </span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: a run binds the &quot;</span>
-        <span class="s2">&quot;reserved attribute and it is read-only&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot </span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: a run binds the "</span>
+        <span class="s2">"reserved attribute and it is read-only"</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refuse_construction</span><span class="p">(</span><span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot </span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2">: the &quot;</span>
-        <span class="s2">&quot;name holds the arguments recorded for its construction&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot </span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2">: the "</span>
+        <span class="s2">"name holds the arguments recorded for its construction"</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refuse_construction_declaration</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="n">message</span> <span class="o">+</span> <span class="s2">&quot;; the base records the arguments of a construction there&quot;</span><span class="p">,</span>
+        <span class="n">message</span> <span class="o">+</span> <span class="s2">"; the base records the arguments of a construction there"</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_retired_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse retired declarations with their current spelling.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Refuse retired declarations with their current spelling."""</span>
     <span class="n">_check_inherited_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
 
 
@@ -1194,7 +1193,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_access_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_MISSING</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a ``reads`` or ``writes`` value that is not dotted names.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Refuse a ``reads`` or ``writes`` value that is not dotted names."""</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="n">_MISSING</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">base</span><span class="p">):</span>
@@ -1204,23 +1203,23 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">property</span><span class="p">):</span>
         <span class="k">return</span>
-    <span class="n">validate_access_names</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">validate_access_names</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_class_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_access_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check both dotted access declarations of a completed class.&quot;&quot;&quot;</span>
-    <span class="n">_check_access_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;reads&quot;</span><span class="p">)</span>
-    <span class="n">_check_access_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;writes&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Check both dotted access declarations of a completed class."""</span>
+    <span class="n">_check_access_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">"reads"</span><span class="p">)</span>
+    <span class="n">_check_access_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">"writes"</span><span class="p">)</span>
 
 
 <span class="n">_DECLARING</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">contextvars</span><span class="o">.</span><span class="n">ContextVar</span><span class="p">[</span><span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="n">contextvars</span><span class="o">.</span><span class="n">ContextVar</span><span class="p">(</span>
-    <span class="s2">&quot;saealib_component_declaration&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+    <span class="s2">"saealib_component_declaration"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
 <span class="p">)</span>
 
 
 <span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_declaration_at</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Declare the position whose column declaration is running.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Declare the position whose column declaration is running."""</span>
     <span class="n">token</span> <span class="o">=</span> <span class="n">_DECLARING</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">yield</span>
@@ -1229,26 +1228,26 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse reading a reserved name while its columns are declared.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Refuse reading a reserved name while its columns are declared."""</span>
     <span class="n">position</span> <span class="o">=</span> <span class="n">_DECLARING</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">position</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> reads </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> while it declares its &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;columns at </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">; a declaration reads the configuration and &quot;</span>
-            <span class="s2">&quot;receives the problem as its argument, so use that argument&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;declaration_reads_bound_name&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> reads </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> while it declares its "</span>
+            <span class="sa">f</span><span class="s2">"columns at </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">; a declaration reads the configuration and "</span>
+            <span class="s2">"receives the problem as its argument, so use that argument"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"declaration_reads_bound_name"</span><span class="p">,</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_bound_component</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the binding of ``component``, or refuse an unbound read.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the binding of ``component``, or refuse an unbound read."""</span>
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not bound to a run, so </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is &quot;</span>
-            <span class="s2">&quot;unavailable; a standalone call binds rng and problem for the &quot;</span>
-            <span class="s2">&quot;duration of the call&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not bound to a run, so </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is "</span>
+            <span class="s2">"unavailable; a standalone call binds rng and problem for the "</span>
+            <span class="s2">"duration of the call"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">binding</span>
 
@@ -1256,56 +1255,56 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_reserved_value</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
     <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;problem&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"problem"</span><span class="p">:</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="n">declaration_problem_value</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">problem</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">problem</span>
     <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">_bound_component</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
     <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">binding</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;problem&quot;</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"problem"</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without a problem; pass &quot;</span>
-            <span class="s2">&quot;problem= to standalone(...)&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without a problem; pass "</span>
+            <span class="s2">"problem= to standalone(...)"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">value</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_reserved_property</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">doc</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">property</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the read-only property of one reserved name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the read-only property of one reserved name."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_reserved_value</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set_</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">property</span><span class="p">(</span><span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="n">doc</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_progress_property</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">property</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the read-only property of the optimization counters.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the read-only property of the optimization counters."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-        <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;progress&quot;</span><span class="p">)</span>
+        <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"progress"</span><span class="p">)</span>
         <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not bound to a run, so progress is &quot;</span>
-                <span class="s2">&quot;unavailable; read self.progress inside a run or standalone(component, &quot;</span>
-                <span class="s2">&quot;...)&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not bound to a run, so progress is "</span>
+                <span class="s2">"unavailable; read self.progress inside a run or standalone(component, "</span>
+                <span class="s2">"...)"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">read</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span><span class="o">.</span><span class="n">progress_at</span>
         <span class="k">if</span> <span class="n">read</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without progress; use &quot;</span>
-                <span class="s2">&quot;standalone(component, ...)&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without progress; use "</span>
+                <span class="s2">"standalone(component, ...)"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">progress</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">position</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
@@ -1316,123 +1315,123 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">progress</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set_</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;progress&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"progress"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;progress&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"progress"</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="nb">property</span><span class="p">(</span><span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">&quot;Counters of the optimization.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">property</span><span class="p">(</span><span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">"Counters of the optimization."</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_shared_property</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">property</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the read-only property of the optimization&#39;s shared values.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the read-only property of the optimization's shared values."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-        <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">)</span>
-        <span class="n">binding</span> <span class="o">=</span> <span class="n">_bound_component</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">)</span>
+        <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"shared"</span><span class="p">)</span>
+        <span class="n">binding</span> <span class="o">=</span> <span class="n">_bound_component</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"shared"</span><span class="p">)</span>
         <span class="n">read</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span><span class="o">.</span><span class="n">shared_at</span>
         <span class="k">if</span> <span class="n">read</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without shared values; use &quot;</span>
-                <span class="s2">&quot;standalone(component, ...)&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without shared values; use "</span>
+                <span class="s2">"standalone(component, ...)"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">read</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">component</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set_</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"shared"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"shared"</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">property</span><span class="p">(</span>
-        <span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">&quot;Values the optimization shares among its components.&quot;</span>
+        <span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">"Values the optimization shares among its components."</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_archives_property</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">property</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the read-only property of the optimization&#39;s named archives.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the read-only property of the optimization's named archives."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-        <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;archives&quot;</span><span class="p">)</span>
-        <span class="n">binding</span> <span class="o">=</span> <span class="n">_bound_component</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;archives&quot;</span><span class="p">)</span>
+        <span class="n">_declared_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"archives"</span><span class="p">)</span>
+        <span class="n">binding</span> <span class="o">=</span> <span class="n">_bound_component</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"archives"</span><span class="p">)</span>
         <span class="n">read</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span><span class="o">.</span><span class="n">archives_at</span>
         <span class="k">if</span> <span class="n">read</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without named archives; &quot;</span>
-                <span class="s2">&quot;use named archives inside a run&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> is bound without named archives; "</span>
+                <span class="s2">"use named archives inside a run"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">read</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">component</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set_</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;archives&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"archives"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;archives&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"archives"</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="nb">property</span><span class="p">(</span><span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">&quot;Named archives of the optimization.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">property</span><span class="p">(</span><span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">"Named archives of the optimization."</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pending_property</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">property</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the read-only property of the pending view.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the read-only property of the pending view."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_PendingView</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set_</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;pending&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"pending"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoReturn</span><span class="p">:</span>
-        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">&quot;pending&quot;</span><span class="p">)</span>
+        <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="s2">"pending"</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">property</span><span class="p">(</span>
-        <span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">&quot;View of the changes held for the next commit point.&quot;</span>
+        <span class="n">get</span><span class="p">,</span> <span class="n">set_</span><span class="p">,</span> <span class="n">delete</span><span class="p">,</span> <span class="n">doc</span><span class="o">=</span><span class="s2">"View of the changes held for the next commit point."</span>
     <span class="p">)</span>
 
 
 <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;problem&quot;</span><span class="p">:</span> <span class="n">_reserved_property</span><span class="p">(</span>
-        <span class="s2">&quot;problem&quot;</span><span class="p">,</span> <span class="s2">&quot;Read-only view of the problem the run evaluates.&quot;</span>
+    <span class="s2">"problem"</span><span class="p">:</span> <span class="n">_reserved_property</span><span class="p">(</span>
+        <span class="s2">"problem"</span><span class="p">,</span> <span class="s2">"Read-only view of the problem the run evaluates."</span>
     <span class="p">),</span>
-    <span class="s2">&quot;rng&quot;</span><span class="p">:</span> <span class="n">_reserved_property</span><span class="p">(</span><span class="s2">&quot;rng&quot;</span><span class="p">,</span> <span class="s2">&quot;Random stream the run bound to this component.&quot;</span><span class="p">),</span>
-    <span class="s2">&quot;pending&quot;</span><span class="p">:</span> <span class="n">_pending_property</span><span class="p">(),</span>
-    <span class="s2">&quot;progress&quot;</span><span class="p">:</span> <span class="n">_progress_property</span><span class="p">(),</span>
-    <span class="s2">&quot;shared&quot;</span><span class="p">:</span> <span class="n">_shared_property</span><span class="p">(),</span>
-    <span class="s2">&quot;archives&quot;</span><span class="p">:</span> <span class="n">_archives_property</span><span class="p">(),</span>
+    <span class="s2">"rng"</span><span class="p">:</span> <span class="n">_reserved_property</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="s2">"Random stream the run bound to this component."</span><span class="p">),</span>
+    <span class="s2">"pending"</span><span class="p">:</span> <span class="n">_pending_property</span><span class="p">(),</span>
+    <span class="s2">"progress"</span><span class="p">:</span> <span class="n">_progress_property</span><span class="p">(),</span>
+    <span class="s2">"shared"</span><span class="p">:</span> <span class="n">_shared_property</span><span class="p">(),</span>
+    <span class="s2">"archives"</span><span class="p">:</span> <span class="n">_archives_property</span><span class="p">(),</span>
 <span class="p">}</span>
 <span class="n">_RESERVED_NAMES</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">_RESERVED_DESCRIPTORS</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refuse_declaration</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">namespace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Reject a reserved name in a class body, as a value or an annotation.</span>
+<span class="w">    </span><span class="sd">"""Reject a reserved name in a class body, as a value or an annotation.</span>
 
 <span class="sd">    Only the base class that declares the reserved properties may name them.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">annotations</span> <span class="o">=</span> <span class="n">namespace</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;__annotations__&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+<span class="sd">    """</span>
+    <span class="n">annotations</span> <span class="o">=</span> <span class="n">namespace_annotations</span><span class="p">(</span><span class="n">namespace</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">reserved</span><span class="p">,</span> <span class="n">descriptor</span> <span class="ow">in</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">declared</span> <span class="o">=</span> <span class="n">namespace</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">reserved</span><span class="p">,</span> <span class="n">_MISSING</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">base</span> <span class="ow">and</span> <span class="n">declared</span> <span class="ow">is</span> <span class="n">descriptor</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">reserved</span> <span class="ow">in</span> <span class="n">annotations</span> <span class="ow">or</span> <span class="n">declared</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_MISSING</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> declares the reserved attribute </span><span class="si">{</span><span class="n">reserved</span><span class="si">!r}</span><span class="s2">; a run &quot;</span>
-                <span class="s2">&quot;binds it, so a component cannot define it&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> declares the reserved attribute </span><span class="si">{</span><span class="n">reserved</span><span class="si">!r}</span><span class="s2">; a run "</span>
+                <span class="s2">"binds it, so a component cannot define it"</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
             <span class="p">)</span>
     <span class="k">if</span> <span class="n">_CONSTRUCTION_KEY</span> <span class="ow">in</span> <span class="n">annotations</span> <span class="ow">or</span> <span class="n">_CONSTRUCTION_KEY</span> <span class="ow">in</span> <span class="n">namespace</span><span class="p">:</span>
         <span class="n">_refuse_construction_declaration</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> declares the reserved name </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> declares the reserved name </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_refuse_reserved_in_mro</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Reject a reserved name that any class of the completed MRO declares.</span>
+<span class="w">    </span><span class="sd">"""Reject a reserved name that any class of the completed MRO declares.</span>
 
 <span class="sd">    A mixin, an ``__init_subclass__`` hook that runs after ``super()``, a</span>
-<span class="sd">    generated slot, or a class that names the base&#39;s own descriptor can put the</span>
+<span class="sd">    generated slot, or a class that names the base's own descriptor can put the</span>
 <span class="sd">    attribute into a class, where it shadows the property the base binds.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">for</span> <span class="n">declared_in</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">reserved</span><span class="p">,</span> <span class="n">descriptor</span> <span class="ow">in</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">declared</span> <span class="o">=</span> <span class="n">declared_in</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">reserved</span><span class="p">,</span> <span class="n">_MISSING</span><span class="p">)</span>
@@ -1442,35 +1441,35 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="n">declared_in</span> <span class="ow">is</span> <span class="bp">cls</span><span class="p">:</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;declares the reserved attribute </span><span class="si">{</span><span class="n">reserved</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"declares the reserved attribute </span><span class="si">{</span><span class="n">reserved</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> takes the reserved attribute </span><span class="si">{</span><span class="n">reserved</span><span class="si">!r}</span><span class="s2"> &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;from </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> takes the reserved attribute </span><span class="si">{</span><span class="n">reserved</span><span class="si">!r}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"from </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="n">message</span> <span class="o">+</span> <span class="s2">&quot;; a run binds it, so a component cannot define it&quot;</span><span class="p">,</span>
+                <span class="n">message</span> <span class="o">+</span> <span class="s2">"; a run binds it, so a component cannot define it"</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">_CONSTRUCTION_KEY</span> <span class="ow">in</span> <span class="n">declared_in</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">declared_in</span> <span class="ow">is</span> <span class="bp">cls</span><span class="p">:</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;declares the reserved name </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"declares the reserved name </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;takes the reserved name </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2"> &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;from </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"takes the reserved name </span><span class="si">{</span><span class="n">_CONSTRUCTION_KEY</span><span class="si">!r}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"from </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="n">_refuse_construction_declaration</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_HandlerDeclaration</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A method decorated with ``updates`` before its class exists.</span>
+<span class="w">    </span><span class="sd">"""A method decorated with ``updates`` before its class exists.</span>
 
 <span class="sd">    The method decorator runs while the class body executes, so it cannot</span>
 <span class="sd">    record a declaration yet.  `ComponentMeta` replaces this object with the</span>
@@ -1479,9 +1478,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    component metaclass creates keeps this object, and its ``__set_name__`` hook</span>
 <span class="sd">    rejects the placement, so ``@updates`` is accepted only in a class body the</span>
 <span class="sd">    component metaclass processes.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;function&quot;</span><span class="p">,</span> <span class="s2">&quot;names&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"function"</span><span class="p">,</span> <span class="s2">"names"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">function</span> <span class="o">=</span> <span class="n">function</span>
@@ -1489,14 +1488,14 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__set_name__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> declares runtime parameter updates, but &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span><span class="si">}</span><span class="s2"> was not created by ComponentMeta; declare the &quot;</span>
-            <span class="s2">&quot;handler in a component.Component subclass body&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> declares runtime parameter updates, but "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span><span class="si">}</span><span class="s2"> was not created by ComponentMeta; declare the "</span>
+            <span class="s2">"handler in a component.Component subclass body"</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_handler_marker</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_HandlerDeclaration</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the declaration a class body value carries, directly or wrapped.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the declaration a class body value carries, directly or wrapped."""</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="n">_HandlerDeclaration</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">value</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">staticmethod</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">classmethod</span><span class="p">:</span>
@@ -1517,7 +1516,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_ConstructorSignature</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Signature of the call that constructs a component class.</span>
+<span class="w">    </span><span class="sd">"""Signature of the call that constructs a component class.</span>
 
 <span class="sd">    A non-data descriptor, so a class that carries its own ``__signature__``</span>
 <span class="sd">    shadows it, and one may be assigned after the class is created.  It reports</span>
@@ -1525,22 +1524,22 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``__call__`` reports that call bound to the class, so the signature is the</span>
 <span class="sd">    same on every supported Python version.  A static or class constructor is</span>
 <span class="sd">    read as the class supplies it; an ordinary one is bound to the class, so the</span>
-<span class="sd">    receiver drops out whatever its name.  A class that keeps ``object``&#39;s</span>
+<span class="sd">    receiver drops out whatever its name.  A class that keeps ``object``'s</span>
 <span class="sd">    constructor declares its arguments on ``__new__``, a class that keeps both</span>
 <span class="sd">    reports an empty signature, and a constructor that cannot be read reports</span>
 <span class="sd">    nothing either.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__get__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">type</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Signature</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">metaclass</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
-        <span class="n">declared_call</span> <span class="o">=</span> <span class="n">getattr_static</span><span class="p">(</span><span class="n">metaclass</span><span class="p">,</span> <span class="s2">&quot;__call__&quot;</span><span class="p">)</span>
+        <span class="n">declared_call</span> <span class="o">=</span> <span class="n">getattr_static</span><span class="p">(</span><span class="n">metaclass</span><span class="p">,</span> <span class="s2">"__call__"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">declared_call</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">ComponentMeta</span><span class="o">.</span><span class="fm">__call__</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">metaclass</span><span class="p">,</span> <span class="n">ComponentMeta</span><span class="p">):</span>
                 <span class="k">return</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">declared_call</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-                <span class="n">descriptor_get</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">declared_call</span><span class="p">),</span> <span class="s2">&quot;__get__&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">descriptor_get</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">declared_call</span><span class="p">),</span> <span class="s2">"__get__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">descriptor_get</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">declared_call</span> <span class="o">=</span> <span class="n">descriptor_get</span><span class="p">(</span><span class="n">declared_call</span><span class="p">,</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">metaclass</span><span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
@@ -1549,7 +1548,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="kc">None</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">constructor</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="fm">__init__</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">getattr_static</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;__init__&quot;</span><span class="p">),</span> <span class="p">(</span><span class="nb">staticmethod</span><span class="p">,</span> <span class="nb">classmethod</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">getattr_static</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">"__init__"</span><span class="p">),</span> <span class="p">(</span><span class="nb">staticmethod</span><span class="p">,</span> <span class="nb">classmethod</span><span class="p">)):</span>
                 <span class="k">return</span> <span class="n">signature</span><span class="p">(</span><span class="n">constructor</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">constructor</span> <span class="ow">is</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__init__</span><span class="p">:</span>
                 <span class="n">constructor</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="fm">__new__</span>
@@ -1561,18 +1560,18 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ComponentMeta</span><span class="p">(</span><span class="n">ABCMeta</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Metaclass of a component: no class may declare a reserved name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Metaclass of a component: no class may declare a reserved name."""</span>
 
     <span class="n">__signature__</span> <span class="o">=</span> <span class="n">_ConstructorSignature</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construct a component and record the arguments of its construction.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Construct a component and record the arguments of its construction."""</span>
         <span class="bp">cls</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RENAMED_MEMBER_NAMES</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_constructor_accepts_keyword</span><span class="p">(</span>
                 <span class="bp">cls</span><span class="p">,</span> <span class="n">name</span>
             <span class="p">):</span>
-                <span class="n">_check_member</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">&quot;keyword&quot;</span><span class="p">)</span>
+                <span class="n">_check_member</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"keyword"</span><span class="p">)</span>
         <span class="n">given</span><span class="p">,</span> <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_drop_unset_direction</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="fm">__init__</span><span class="p">,</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">kwargs</span><span class="p">)</span>
         <span class="n">arguments</span> <span class="o">=</span> <span class="n">_snapshot_arguments</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">given</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">,</span> <span class="n">Component</span><span class="p">)</span>
         <span class="n">instance</span> <span class="o">=</span> <span class="n">ABCMeta</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="n">given</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
@@ -1587,7 +1586,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ComponentMeta</span><span class="p">:</span>
         <span class="n">base</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">ComponentMeta</span><span class="p">)</span> <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">bases</span><span class="p">)</span>
-        <span class="n">annotations</span> <span class="o">=</span> <span class="n">namespace</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;__annotations__&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">annotations</span> <span class="o">=</span> <span class="n">namespace_annotations</span><span class="p">(</span><span class="n">namespace</span><span class="p">)</span>
         <span class="n">_check_declared_members</span><span class="p">(</span>
             <span class="n">_creation_member_scopes</span><span class="p">(</span><span class="n">bases</span><span class="p">,</span> <span class="n">namespace</span><span class="p">),</span>
             <span class="p">(</span><span class="o">*</span><span class="n">namespace</span><span class="p">,</span> <span class="o">*</span><span class="n">annotations</span><span class="p">),</span>
@@ -1601,14 +1600,14 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">declared</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_HandlerDeclaration</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">declared_name</span><span class="si">}</span><span class="s2"> wraps a runtime parameter handler in &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared</span><span class="p">)</span><span class="si">}</span><span class="s2">; declare @updates on the method &quot;</span>
-                    <span class="s2">&quot;itself&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">declared_name</span><span class="si">}</span><span class="s2"> wraps a runtime parameter handler in "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared</span><span class="p">)</span><span class="si">}</span><span class="s2">; declare @updates on the method "</span>
+                    <span class="s2">"itself"</span>
                 <span class="p">)</span>
             <span class="n">declarations</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">declared_name</span><span class="p">,</span> <span class="n">marker</span><span class="p">))</span>
         <span class="k">for</span> <span class="n">declared_name</span><span class="p">,</span> <span class="n">declared</span> <span class="ow">in</span> <span class="n">declarations</span><span class="p">:</span>
             <span class="n">namespace</span><span class="p">[</span><span class="n">declared_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">declared</span><span class="o">.</span><span class="n">function</span>
-        <span class="n">scope</span> <span class="o">=</span> <span class="n">namespace</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_saealib_member_scope&quot;</span><span class="p">)</span>
+        <span class="n">scope</span> <span class="o">=</span> <span class="n">namespace</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_saealib_member_scope"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">for</span> <span class="n">old</span><span class="p">,</span> <span class="n">descriptor</span> <span class="ow">in</span> <span class="n">_retired_member_descriptors</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">namespace</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="n">descriptor</span><span class="p">)</span>
@@ -1636,20 +1635,20 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_NAMES</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;cannot assign the reserved attribute </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; &quot;</span>
-                <span class="s2">&quot;a run binds it, so it is not a class attribute&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"cannot assign the reserved attribute </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; "</span>
+                <span class="s2">"a run binds it, so it is not a class attribute"</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RENAMED_MEMBER_NAMES</span><span class="p">:</span>
-            <span class="n">_check_member</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">&quot;write&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;reads&quot;</span><span class="p">,</span> <span class="s2">&quot;writes&quot;</span><span class="p">):</span>
+            <span class="n">_check_member</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"write"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"reads"</span><span class="p">,</span> <span class="s2">"writes"</span><span class="p">):</span>
             <span class="n">_check_access_declaration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
             <span class="n">clear_access_cache</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="s2">&quot;quantities&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;accepts&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;requires_uncertainty&quot;</span><span class="p">,</span>
+            <span class="s2">"quantities"</span><span class="p">,</span>
+            <span class="s2">"accepts"</span><span class="p">,</span>
+            <span class="s2">"requires_uncertainty"</span><span class="p">,</span>
         <span class="p">):</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
                 <span class="n">AcquisitionFunction</span><span class="p">,</span>
@@ -1660,23 +1659,23 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">_validate_declaration_assignment</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">_CONSTRUCTION_KEY</span><span class="p">:</span>
             <span class="n">_refuse_construction_declaration</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot assign the reserved name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot assign the reserved name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__delattr__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_NAMES</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;cannot delete the reserved attribute </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; &quot;</span>
-                <span class="s2">&quot;a run binds it, so it is not a class attribute&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"cannot delete the reserved attribute </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; "</span>
+                <span class="s2">"a run binds it, so it is not a class attribute"</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="n">_RESERVED_ATTRIBUTE</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">_CONSTRUCTION_KEY</span><span class="p">:</span>
             <span class="n">_refuse_construction_declaration</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot delete the reserved name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot delete the reserved name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;reads&quot;</span><span class="p">,</span> <span class="s2">&quot;writes&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"reads"</span><span class="p">,</span> <span class="s2">"writes"</span><span class="p">):</span>
             <span class="n">clear_access_cache</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__delattr__</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 
@@ -1684,7 +1683,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Component">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.Component.html#saealib.component.Component">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Component</span><span class="p">(</span><span class="n">metaclass</span><span class="o">=</span><span class="n">ComponentMeta</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class of a component.</span>
+<span class="w">    </span><span class="sd">"""Base class of a component.</span>
 
 <span class="sd">    A subclass holds its children in plain attributes and may define any</span>
 <span class="sd">    attribute except ``rng``, ``problem``, ``pending``, ``progress``,</span>
@@ -1697,7 +1696,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Explicit seed of the component, ``None`` until the author sets one.</span>
 <span class="sd">    reads : tuple of str</span>
 <span class="sd">        Dotted names of outside values the component reads, such as</span>
-<span class="sd">        ``&quot;progress.max_fe&quot;``, ``&quot;shared.stall&quot;``, or ``&quot;archives.main&quot;``;</span>
+<span class="sd">        ``"progress.max_fe"``, ``"shared.stall"``, or ``"archives.main"``;</span>
 <span class="sd">        empty by default.  A property may compute it, and it may read</span>
 <span class="sd">        ``self.problem``; its names are fixed once before the run.</span>
 <span class="sd">    writes : tuple of str</span>
@@ -1705,31 +1704,31 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        empty by default.  A property may compute it.</span>
 <span class="sd">    default_transform : dict</span>
 <span class="sd">        What :meth:`with_transform` is taken to say when neither the component nor</span>
-<span class="sd">        anything above it says something, such as ``{&quot;f&quot;: StandardScaling()}``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        anything above it says something, such as ``{"f": StandardScaling()}``.</span>
+<span class="sd">    """</span>
 
-    <span class="n">rng</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">&quot;rng&quot;</span><span class="p">]</span>
-    <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">&quot;problem&quot;</span><span class="p">]</span>
+    <span class="n">rng</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">"rng"</span><span class="p">]</span>
+    <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">"problem"</span><span class="p">]</span>
 
     <span class="n">seed</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">pending</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">&quot;pending&quot;</span><span class="p">]</span>
-    <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">&quot;progress&quot;</span><span class="p">]</span>
-    <span class="n">shared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">&quot;shared&quot;</span><span class="p">]</span>
-    <span class="n">archives</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">&quot;archives&quot;</span><span class="p">]</span>
+    <span class="n">pending</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">"pending"</span><span class="p">]</span>
+    <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">"progress"</span><span class="p">]</span>
+    <span class="n">shared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">"shared"</span><span class="p">]</span>
+    <span class="n">archives</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_RESERVED_DESCRIPTORS</span><span class="p">[</span><span class="s2">"archives"</span><span class="p">]</span>
     <span class="n">reads</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="nb">property</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">writes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="nb">property</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="n">default_transform</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">&quot;component&quot;</span>
+    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">"component"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__dir__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
         <span class="k">return</span> <span class="n">_visible_instance_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_NAMES</span><span class="p">:</span>
-            <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="n">_invalidate_default_owner</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;quantities&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"quantities"</span><span class="p">:</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
                 <span class="n">AcquisitionFunction</span><span class="p">,</span>
                 <span class="n">_validate_declaration_assignment</span><span class="p">,</span>
@@ -1739,10 +1738,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">_validate_declaration_assignment</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">_CONSTRUCTION_KEY</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_ConstructionRecord</span><span class="p">:</span>
-                <span class="n">_refuse_construction</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
+                <span class="n">_refuse_construction</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
             <span class="n">instance_dictionary</span> <span class="o">=</span> <span class="n">_instance_dictionary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">instance_dictionary</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">_refuse_construction</span><span class="p">(</span><span class="s2">&quot;assign&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
+                <span class="n">_refuse_construction</span><span class="p">(</span><span class="s2">"assign"</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
             <span class="n">instance_dictionary</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
             <span class="k">return</span>
         <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
@@ -1754,16 +1753,16 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_deliver</span><span class="p">(</span><span class="n">binding</span><span class="p">,</span> <span class="n">_ExternalWrite</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">binding</span><span class="o">.</span><span class="n">generation</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_finished_call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``result`` of a finished role-method call to its caller.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return ``result`` of a finished role-method call to its caller."""</span>
         <span class="k">del</span> <span class="n">method</span>
         <span class="k">return</span> <span class="n">result</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__delattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_NAMES</span><span class="p">:</span>
-            <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="n">_refuse_reserved</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="n">_invalidate_default_owner</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">_CONSTRUCTION_KEY</span><span class="p">:</span>
-            <span class="n">_refuse_construction</span><span class="p">(</span><span class="s2">&quot;delete&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
+            <span class="n">_refuse_construction</span><span class="p">(</span><span class="s2">"delete"</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
         <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_write_is_internal</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
             <span class="n">observed</span> <span class="o">=</span> <span class="n">_journal_begin</span><span class="p">(</span><span class="n">binding</span><span class="p">,</span> <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
@@ -1785,7 +1784,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">shared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a copy of an inner optimization to advance in this step.</span>
+<span class="w">        </span><span class="sd">"""Return a copy of an inner optimization to advance in this step.</span>
 
 <span class="sd">        The copy is advanced with its ``step_once()`` and read through its</span>
 <span class="sd">        ``observation``.  It lives until the step of the optimization that calls</span>
@@ -1798,7 +1797,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        A nested optimization copy made by ``branch`` or ``solve`` takes no pending</span>
 <span class="sd">        change; a</span>
 <span class="sd">        component keeps what it adapts in its own attributes.  Every</span>
-<span class="sd">        ``Problem`` reachable from the template, the caller&#39;s tree, or the</span>
+<span class="sd">        ``Problem`` reachable from the template, the caller's tree, or the</span>
 <span class="sd">        given problem, together with its ``source`` chain, is shared with the</span>
 <span class="sd">        copy rather than copied, so evaluations count against the same problem</span>
 <span class="sd">        and its budgets.  Functions and what a closure refers to are shared</span>
@@ -1815,47 +1814,47 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        key : str or int</span>
 <span class="sd">            Name of the copy among those of the same template in one step.</span>
 <span class="sd">        problem : Problem or None, optional</span>
-<span class="sd">            Problem to solve.  ``None`` takes the template&#39;s own problem, else</span>
+<span class="sd">            Problem to solve.  ``None`` takes the template's own problem, else</span>
 <span class="sd">            the one of the calling optimization.  Evaluations are counted per</span>
 <span class="sd">            ``Problem`` object for as long as the run uses it, so a problem kept</span>
 <span class="sd">            over several steps keeps its count: give ``max_fe`` a new problem,</span>
 <span class="sd">            or one from ``derive()``, each time.  A template that carries</span>
-<span class="sd">            ``max_fe`` cannot solve the calling optimization&#39;s problem; give</span>
+<span class="sd">            ``max_fe`` cannot solve the calling optimization's problem; give</span>
 <span class="sd">            the copy a problem from ``derive()`` instead.</span>
 <span class="sd">        evaluator : Evaluator or None, optional</span>
-<span class="sd">            ``None`` evaluates with the run&#39;s evaluator through the run&#39;s evaluation</span>
+<span class="sd">            ``None`` evaluates with the run's evaluator through the run's evaluation</span>
 <span class="sd">            record</span>
 <span class="sd">            and counts in the evaluation count of the problem.  An evaluator</span>
 <span class="sd">            passed here computes at once, in this call; one that overrides</span>
 <span class="sd">            ``submit`` is refused, and its evaluations are not counted in the</span>
-<span class="sd">            run&#39;s evaluation record.  A Problem and its sources are counted by the</span>
+<span class="sd">            run's evaluation record.  A Problem and its sources are counted by the</span>
 <span class="sd">            run or</span>
 <span class="sd">            by given evaluators, never both.</span>
 <span class="sd">        common : str, int, or None, optional</span>
 <span class="sd">            Copies made by one optimization in one step with the same value draw</span>
 <span class="sd">            the same random numbers, whatever their template and key.</span>
 <span class="sd">        population : Population or None, optional</span>
-<span class="sd">            Rows the copy starts from, such as the caller&#39;s own population; the</span>
-<span class="sd">            template&#39;s initializer is not asked.  All rows are copied in their</span>
+<span class="sd">            Rows the copy starts from, such as the caller's own population; the</span>
+<span class="sd">            template's initializer is not asked.  All rows are copied in their</span>
 <span class="sd">            order with their identifiers, values, and every column both</span>
 <span class="sd">            populations declare; a row without an identifier gets a new one.</span>
 <span class="sd">            They are not evaluated or counted, also when</span>
-<span class="sd">            the copy solves another problem, and they do not enter the copy&#39;s</span>
+<span class="sd">            the copy solves another problem, and they do not enter the copy's</span>
 <span class="sd">            archives, which start empty.  A surrogate that trains on the archive</span>
-<span class="sd">            needs rows given with the copy&#39;s ``receive()``.  A particle</span>
+<span class="sd">            needs rows given with the copy's ``receive()``.  A particle</span>
 <span class="sd">            without a value starts from its personal best, or as it is when the</span>
 <span class="sd">            copy runs a swarm too.  Any other row without a</span>
 <span class="sd">            value is refused: hand rows that are to be evaluated to</span>
 <span class="sd">            ``receive()`` too.  A</span>
 <span class="sd">            template that keeps its population elsewhere is refused.</span>
 <span class="sd">        shared : dict or None, optional</span>
-<span class="sd">            Start values of the copy, replacing the template&#39;s start value for</span>
-<span class="sd">            each name given.  A name not given keeps the template&#39;s start</span>
+<span class="sd">            Start values of the copy, replacing the template's start value for</span>
+<span class="sd">            each name given.  A name not given keeps the template's start</span>
 <span class="sd">            value, and a name the template has no start value for is refused</span>
 <span class="sd">            with ``unknown_shared_value``.  The values follow the rules of</span>
 <span class="sd">            ``Optimizer(shared=)``: checked, arrays copied and read-only.  The</span>
-<span class="sd">            calling optimization&#39;s shared values are not inherited, and the</span>
-<span class="sd">            template&#39;s own start values never change, also when the call</span>
+<span class="sd">            calling optimization's shared values are not inherited, and the</span>
+<span class="sd">            template's own start values never change, also when the call</span>
 <span class="sd">            fails.  A key repeated in a later step makes a new copy from the</span>
 <span class="sd">            template; every argument comes from that call, including</span>
 <span class="sd">            ``shared``, and running values of an earlier copy are not carried</span>
@@ -1865,7 +1864,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Optimizer</span>
 <span class="sd">            The copy.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._nested_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_branch_from_component</span>
 
         <span class="k">return</span> <span class="n">_branch_from_component</span><span class="p">(</span>
@@ -1893,7 +1892,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">shared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run a copy of an inner optimization to its end.</span>
+<span class="w">        </span><span class="sd">"""Run a copy of an inner optimization to its end.</span>
 
 <span class="sd">        See :meth:`branch` for the rules, for what the copy shares with the</span>
 <span class="sd">        template, and for the meaning of the parameters.</span>
@@ -1907,7 +1906,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        problem : Problem or None, optional</span>
 <span class="sd">            Problem to solve.</span>
 <span class="sd">        evaluator : Evaluator or None, optional</span>
-<span class="sd">            ``None`` uses the run&#39;s evaluator; otherwise an evaluator that</span>
+<span class="sd">            ``None`` uses the run's evaluator; otherwise an evaluator that</span>
 <span class="sd">            computes at once.</span>
 <span class="sd">        common : str, int, or None, optional</span>
 <span class="sd">            Value that makes copies draw the same random numbers.</span>
@@ -1927,7 +1926,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            If the copy has no termination condition to stop it, such as an</span>
 <span class="sd">            explicit ``termination=None`` on the template; give the template a</span>
 <span class="sd">            termination or step the copy with :meth:`branch`.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._nested_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_branch_from_component</span>
 
         <span class="k">return</span> <span class="n">_branch_from_component</span><span class="p">(</span>
@@ -1946,7 +1945,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Component.with_transform">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.Component.html#saealib.component.Component.with_transform">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">with_transform</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Set how values are transformed right before a component reads them.</span>
+<span class="w">        </span><span class="sd">"""Set how values are transformed right before a component reads them.</span>
 
 <span class="sd">        The setting counts for this component and everything below it that has no</span>
 <span class="sd">        setting of its own; on an ``Optimizer`` it counts for the whole run.</span>
@@ -1954,11 +1953,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        x : None, step, or list of steps, optional</span>
+<span class="sd">        x : None, :class:`step &lt;saealib.transform._Step&gt;`, or list of steps, optional</span>
 <span class="sd">            Steps for the variables, applied in order, such as</span>
 <span class="sd">            ``[Log(columns=[0]), BoundsScaling()]``. ``None`` keeps the</span>
 <span class="sd">            units of the problem.</span>
-<span class="sd">        f : None, step, or list of steps, optional</span>
+<span class="sd">        f : None, :class:`step &lt;saealib.transform._Step&gt;`, or list of steps, optional</span>
 <span class="sd">            Steps for the objectives. Only steps that subtract and divide are</span>
 <span class="sd">            possible.</span>
 
@@ -1972,31 +1971,31 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ConfigurationError</span>
 <span class="sd">            If a run holds the component.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">binding</span><span class="o">.</span><span class="n">problem</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.with_transform() &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;cannot be called while a run &quot;</span>
-                <span class="s2">&quot;holds the component. Build a new component, call with_transform() on &quot;</span>
-                <span class="s2">&quot;it, and hand it over with ReplaceComponent.&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;transform_during_run&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.with_transform() "</span>
+                <span class="sa">f</span><span class="s2">"cannot be called while a run "</span>
+                <span class="s2">"holds the component. Build a new component, call with_transform() on "</span>
+                <span class="s2">"it, and hand it over with ReplaceComponent."</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"transform_during_run"</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">_set_transform</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">f</span><span class="p">})</span>
+        <span class="n">_set_transform</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="p">{</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">"f"</span><span class="p">:</span> <span class="n">f</span><span class="p">})</span>
         <span class="k">return</span> <span class="bp">self</span></div>
 
 
 <div class="viewcode-block" id="Component.set_params">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.Component.html#saealib.component.Component.set_params">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">set_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Change the values the component declares as settable during a run.</span>
+<span class="w">        </span><span class="sd">"""Change the values the component declares as settable during a run.</span>
 
 <span class="sd">        A value declared with ``runtime_parameters`` is assigned, and a value</span>
 <span class="sd">        declared by an ``updates`` handler is passed to that handler.  A handler</span>
 <span class="sd">        receives every name it declared; a name the call did not change is read</span>
 <span class="sd">        from the current attribute immediately before that handler runs, so the</span>
 <span class="sd">        handlers run in declaration order and each sees the writes of the ones</span>
-<span class="sd">        before it.  The writes count as the component&#39;s own, so a bound run does</span>
+<span class="sd">        before it.  The writes count as the component's own, so a bound run does</span>
 <span class="sd">        not report them as external writes.</span>
 
 <span class="sd">        Parameters</span>
@@ -2009,7 +2008,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ConfigurationError</span>
 <span class="sd">            If a name is not declared as settable during a run.  No value is</span>
 <span class="sd">            written in that case.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">_set_parameters</span>
 
         <span class="n">_set_parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">changes</span><span class="p">)</span></div>
@@ -2018,12 +2017,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Component.take">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.component.Component.html#saealib.component.Component.take">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Take the evaluated rows of an inner optimization into this one.</span>
+<span class="w">        </span><span class="sd">"""Take the evaluated rows of an inner optimization into this one.</span>
 
 <span class="sd">        Each row of ``result.archive`` is offered to the archive and the Pareto</span>
 <span class="sd">        archive of the optimization this component belongs to, in order and with</span>
 <span class="sd">        its identifier.  A row whose identifier the archive already holds is</span>
-<span class="sd">        skipped; a genome the archive already holds follows the archive&#39;s</span>
+<span class="sd">        skipped; a genome the archive already holds follows the archive's</span>
 <span class="sd">        duplicate policy.  Under ``keep_first`` a point the archive already</span>
 <span class="sd">        holds adds no row to either archive.  The population does not change:</span>
 <span class="sd">        whether a row belongs there is for the strategy to decide.  ``fe`` does</span>
@@ -2051,10 +2050,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        --------</span>
 <span class="sd">        Inside ``propose``::</span>
 
-<span class="sd">            result = self.solve(self.local_search, key=&quot;local&quot;)</span>
+<span class="sd">            result = self.solve(self.local_search, key="local")</span>
 <span class="sd">            self.take(result)</span>
 <span class="sd">            self.surrogate_manager.fit(archive, population=population)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_take_from_component</span>
 
         <span class="n">_take_from_component</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span></div>
@@ -2065,7 +2064,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the problem this component is used with before it enters.</span>
+<span class="w">        </span><span class="sd">"""Check the problem this component is used with before it enters.</span>
 
 <span class="sd">        The runtime and the preparation check call this method during</span>
 <span class="sd">        preparation, before step 0, and when the component enters a running</span>
@@ -2086,7 +2085,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        tuple of Diagnostic</span>
-<span class="sd">            Diagnostics to report at the component&#39;s position.  An ERROR</span>
+<span class="sd">            Diagnostics to report at the component's position.  An ERROR</span>
 <span class="sd">            diagnostic refuses the configuration; WARNING and INFO are</span>
 <span class="sd">            reported without refusing.</span>
 
@@ -2094,10 +2093,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ConfigurationError</span>
 <span class="sd">            To refuse the problem when no diagnostic is needed; the refusal is</span>
-<span class="sd">            reported as an ERROR diagnostic at the component&#39;s position.</span>
+<span class="sd">            reported as an ERROR diagnostic at the component's position.</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            To refuse the problem in the same way.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">del</span> <span class="n">problem</span><span class="p">,</span> <span class="n">population_size</span>
         <span class="k">return</span> <span class="p">()</span></div>
 </div>
@@ -2108,25 +2107,25 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_RoleFrame</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One role execution of one component.</span>
+<span class="w">    </span><span class="sd">"""One role execution of one component.</span>
 
 <span class="sd">    A frame is the role context of the component it belongs to.  When it also</span>
 <span class="sd">    names a role and method it lets the boundary recognize a call of the same</span>
 <span class="sd">    role method of the same component that is still running and mark calls of</span>
 <span class="sd">    the same role method of another component as nested.  The frame closes on</span>
 <span class="sd">    exit, so a context copied while the role ran keeps no live invocation.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">&quot;_open&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;arguments&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;component&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;method&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;optimization&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;parent&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;role&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;source&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;token&quot;</span><span class="p">,</span>
+        <span class="s2">"_open"</span><span class="p">,</span>
+        <span class="s2">"arguments"</span><span class="p">,</span>
+        <span class="s2">"component"</span><span class="p">,</span>
+        <span class="s2">"method"</span><span class="p">,</span>
+        <span class="s2">"optimization"</span><span class="p">,</span>
+        <span class="s2">"parent"</span><span class="p">,</span>
+        <span class="s2">"role"</span><span class="p">,</span>
+        <span class="s2">"source"</span><span class="p">,</span>
+        <span class="s2">"token"</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -2160,11 +2159,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_ACTIVE_ROLE</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">owns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether ``component`` owns this still running role.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether ``component`` owns this still running role."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">component</span> <span class="ow">is</span> <span class="n">component</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;End the role, so the writes that follow count as external.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""End the role, so the writes that follow count as external."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_open</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">arguments</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="kc">None</span>
@@ -2174,19 +2173,19 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_ACTIVE_ROLE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">contextvars</span><span class="o">.</span><span class="n">ContextVar</span><span class="p">[</span><span class="n">_RoleFrame</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="n">contextvars</span><span class="o">.</span><span class="n">ContextVar</span><span class="p">(</span>
-    <span class="s2">&quot;saealib_component_role&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+    <span class="s2">"saealib_component_role"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
 <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_role_context</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_RoleFrame</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run a role method of ``component``: its own writes are internal.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Run a role method of ``component``: its own writes are internal."""</span>
     <span class="k">return</span> <span class="n">_RoleFrame</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_SuspendedRoleContext</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A block whose writes count as external, outside every role.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A block whose writes count as external, outside every role."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;token&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"token"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">token</span><span class="p">:</span> <span class="n">contextvars</span><span class="o">.</span><span class="n">Token</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -2201,17 +2200,17 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_suspended_role_context</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">_SuspendedRoleContext</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Suspend the role context, so the writes inside it count as external.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Suspend the role context, so the writes inside it count as external."""</span>
     <span class="k">return</span> <span class="n">_SuspendedRoleContext</span><span class="p">()</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_write_is_internal</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether the write must not reach the notifier.</span>
+<span class="w">    </span><span class="sd">"""Return whether the write must not reach the notifier.</span>
 
-<span class="sd">    A write is internal when it comes from the component&#39;s own running role, or</span>
+<span class="sd">    A write is internal when it comes from the component's own running role, or</span>
 <span class="sd">    when it happens while an operation on the same component executes.  The</span>
 <span class="sd">    writes a component makes to another component are reported.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">frame</span> <span class="o">=</span> <span class="n">_ACTIVE_ROLE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">owns</span><span class="p">(</span><span class="n">component</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span>
@@ -2220,7 +2219,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_journal_begin</span><span class="p">(</span><span class="n">binding</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read the value a write to ``name`` replaces, when a trial is open.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Read the value a write to ``name`` replaces, when a trial is open."""</span>
     <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">hooks</span> <span class="o">=</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span>
@@ -2233,7 +2232,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_journal_commit</span><span class="p">(</span>
     <span class="n">binding</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">observed</span><span class="p">:</span> <span class="n">Any</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record the replaced value once the write to ``name`` succeeded.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Record the replaced value once the write to ``name`` succeeded."""</span>
     <span class="k">if</span> <span class="n">observed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="n">hooks</span> <span class="o">=</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span>
@@ -2292,7 +2291,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

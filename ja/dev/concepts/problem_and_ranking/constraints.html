@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -653,9 +653,9 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstraintFeasibilitySet</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">TrainingSet</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Label one constraint&#39;s feasible rows as 1 and the rest as 0.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Label one constraint's feasible rows as 1 and the rest as 0."""</span>
 
-    <span class="n">target_kind</span> <span class="o">=</span> <span class="s2">&quot;score&quot;</span>
+    <span class="n">target_kind</span> <span class="o">=</span> <span class="s2">"score"</span>
     <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
@@ -671,13 +671,13 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
         <span class="n">feature_encoder</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">del</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">)[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
         <span class="n">constraint</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
         <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
             <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">constraint</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="p">]</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">training_set</span><span class="o">.</span><span class="n">TrainingData</span><span class="p">(</span>
-            <span class="n">train_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">),</span>
+            <span class="n">train_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">),</span>
             <span class="n">train_y</span><span class="o">=</span><span class="n">labels</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span>
         <span class="p">)</span>
 
@@ -756,7 +756,7 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 <span class="p">)</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">state</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">))</span>
 </pre></div>
 </div>
 <p>部品として書く場合は<code class="docutils literal notranslate"><span class="pre">sl.problem.ViolationAggregator</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">aggregate(self,</span> <span class="pre">violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>をオーバーライドします。
@@ -905,11 +905,11 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ViolationAsObjective</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">ConstraintRule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the constraint violation as a smaller-better value column.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Add the constraint violation as a smaller-better value column."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">):</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cv</span><span class="p">)),</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">f</span><span class="p">,</span> <span class="n">cv</span><span class="p">])</span>
 
 
@@ -946,15 +946,15 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 <span class="p">)</span>
 
 
-<span class="nd">@sl</span><span class="o">.</span><span class="n">component</span><span class="o">.</span><span class="n">runtime_parameters</span><span class="p">(</span><span class="s2">&quot;lam&quot;</span><span class="p">,</span> <span class="s2">&quot;mu&quot;</span><span class="p">)</span>
+<span class="nd">@sl</span><span class="o">.</span><span class="n">component</span><span class="o">.</span><span class="n">runtime_parameters</span><span class="p">(</span><span class="s2">"lam"</span><span class="p">,</span> <span class="s2">"mu"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AugmentedLagrangian</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">ConstraintRule</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lam</span><span class="p">,</span> <span class="n">mu</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lam</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">mu</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">):</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">thresholds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">c</span><span class="o">.</span><span class="n">threshold</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">])</span>
         <span class="n">c</span> <span class="o">=</span> <span class="n">g</span> <span class="o">-</span> <span class="n">thresholds</span>
         <span class="n">term</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu</span> <span class="o">*</span> <span class="n">c</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
@@ -969,13 +969,13 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">every</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">()</span>
-        <span class="n">rule</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Position</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">)]</span>
+        <span class="n">rule</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Position</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">"comparator.constraint_rule"</span><span class="p">)]</span>
         <span class="n">archive</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">archive</span><span class="p">)))</span>
         <span class="n">best</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">best</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">)[</span><span class="n">best</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">thresholds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">c</span><span class="o">.</span><span class="n">threshold</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span><span class="p">])</span>
         <span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">rule</span><span class="o">.</span><span class="n">lam</span> <span class="o">+</span> <span class="n">rule</span><span class="o">.</span><span class="n">mu</span> <span class="o">*</span> <span class="p">(</span><span class="n">g</span> <span class="o">-</span> <span class="n">thresholds</span><span class="p">))</span>
-        <span class="k">return</span> <span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">SetParameter</span><span class="p">(</span><span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">,</span> <span class="s2">&quot;lam&quot;</span><span class="p">,</span> <span class="n">lam</span><span class="p">),)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">SetParameter</span><span class="p">(</span><span class="s2">"comparator.constraint_rule"</span><span class="p">,</span> <span class="s2">"lam"</span><span class="p">,</span> <span class="n">lam</span><span class="p">),)</span>
 
 
 <span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
@@ -1131,7 +1131,7 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

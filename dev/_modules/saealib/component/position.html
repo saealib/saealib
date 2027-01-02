@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.component.position &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.component.position &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,20 +994,20 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.component.position</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Positions of components inside a component tree.</span>
+<span></span><span class="sd">"""Positions of components inside a component tree.</span>
 
 <span class="sd">A position is an ordered path of typed segments.  An attribute segment names a</span>
 <span class="sd">Python attribute, a container index names an element of a built-in ``list`` or</span>
 <span class="sd">``tuple``, and a dictionary key names an entry of a built-in ``dict``.  The</span>
 <span class="sd">segment kinds stay distinct, so the index ``1``, the integer key ``1``, and the</span>
-<span class="sd">string key ``&quot;1&quot;`` never compare equal and can be keys of the same dictionary</span>
+<span class="sd">string key ``"1"`` never compare equal and can be keys of the same dictionary</span>
 <span class="sd">without one replacing another.</span>
 
 <span class="sd">The text form is dotted attribute names with container items in brackets: a</span>
 <span class="sd">non-negative index ``[0]``, an integer key ``[int:1]`` or ``[int:-1]``, or a</span>
-<span class="sd">string key ``[&quot;key&quot;]``, for example ``strategy.algorithm.crossover`` or</span>
+<span class="sd">string key ``["key"]``, for example ``strategy.algorithm.crossover`` or</span>
 <span class="sd">``surrogate_manager.surrogates[0]``.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1019,29 +1019,29 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Attribute&quot;</span><span class="p">,</span> <span class="s2">&quot;Index&quot;</span><span class="p">,</span> <span class="s2">&quot;Key&quot;</span><span class="p">,</span> <span class="s2">&quot;Position&quot;</span><span class="p">,</span> <span class="s2">&quot;PositionSegment&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Attribute"</span><span class="p">,</span> <span class="s2">"Index"</span><span class="p">,</span> <span class="s2">"Key"</span><span class="p">,</span> <span class="s2">"Position"</span><span class="p">,</span> <span class="s2">"PositionSegment"</span><span class="p">]</span>
 
 
-<span class="n">_SIGNED_DECIMAL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;[+-]?[0-9]+&quot;</span><span class="p">)</span>
-<span class="n">_INTEGER_KEY_PREFIX</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;int:&quot;</span>
+<span class="n">_SIGNED_DECIMAL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[+-]?[0-9]+"</span><span class="p">)</span>
+<span class="n">_INTEGER_KEY_PREFIX</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"int:"</span>
 <span class="n">_CHUNK_DIGITS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">9</span>
 <span class="n">_CHUNK_BASE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="n">_CHUNK_DIGITS</span>
 <span class="n">_ESCAPES</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s1">&#39;&quot;&#39;</span><span class="p">:</span> <span class="s1">&#39;&quot;&#39;</span><span class="p">,</span>
-    <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;/&quot;</span><span class="p">:</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;b&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\b</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\f</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;n&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;r&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\r</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;t&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\t</span><span class="s2">&quot;</span><span class="p">,</span>
+    <span class="s1">'"'</span><span class="p">:</span> <span class="s1">'"'</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"/"</span><span class="p">:</span> <span class="s2">"/"</span><span class="p">,</span>
+    <span class="s2">"b"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\b</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"f"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\f</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"n"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"r"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s2">"t"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">_SHORT_ESCAPES</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;</span><span class="se">\b</span><span class="s2">&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">b&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;</span><span class="se">\f</span><span class="s2">&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">f&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">n&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;</span><span class="se">\r</span><span class="s2">&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">r&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;</span><span class="se">\t</span><span class="s2">&quot;</span><span class="p">:</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">t&quot;</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\b</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">b"</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\f</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">f"</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">n"</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">r"</span><span class="p">,</span>
+    <span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">t"</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -1050,26 +1050,26 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_decimal</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Render an integer in decimal without the interpreter&#39;s digit limit.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Render an integer in decimal without the interpreter's digit limit."""</span>
     <span class="k">if</span> <span class="o">-</span><span class="n">_CHUNK_BASE</span> <span class="o">&lt;</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="n">_CHUNK_BASE</span><span class="p">:</span>
         <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-    <span class="n">sign</span> <span class="o">=</span> <span class="s2">&quot;-&quot;</span> <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+    <span class="n">sign</span> <span class="o">=</span> <span class="s2">"-"</span> <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="n">remaining</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="n">chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">while</span> <span class="n">remaining</span><span class="p">:</span>
         <span class="n">remaining</span><span class="p">,</span> <span class="n">chunk</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">remaining</span><span class="p">,</span> <span class="n">_CHUNK_BASE</span><span class="p">)</span>
         <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
     <span class="n">head</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">chunks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-    <span class="n">tail</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">chunk</span><span class="si">:</span><span class="s2">0</span><span class="si">{</span><span class="n">_CHUNK_DIGITS</span><span class="si">}</span><span class="s2">d</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">sign</span><span class="si">}{</span><span class="n">head</span><span class="si">}{</span><span class="n">tail</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="n">tail</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">chunk</span><span class="si">:</span><span class="s2">0</span><span class="si">{</span><span class="n">_CHUNK_DIGITS</span><span class="si">}</span><span class="s2">d</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sign</span><span class="si">}{</span><span class="n">head</span><span class="si">}{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_decimal</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Parse a signed decimal without the interpreter&#39;s digit limit.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Parse a signed decimal without the interpreter's digit limit."""</span>
     <span class="n">sign</span> <span class="o">=</span> <span class="mi">1</span>
     <span class="n">digits</span> <span class="o">=</span> <span class="n">text</span>
-    <span class="k">if</span> <span class="n">digits</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;+&quot;</span><span class="p">,</span> <span class="s2">&quot;-&quot;</span><span class="p">}:</span>
-        <span class="k">if</span> <span class="n">digits</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;-&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">digits</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"+"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="n">digits</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
             <span class="n">sign</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
         <span class="n">digits</span> <span class="o">=</span> <span class="n">digits</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
     <span class="n">value</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1080,29 +1080,29 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_escape_string_key</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Render a string key between double quotes, escaping one code point at a time.&quot;&quot;&quot;</span>
-    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;&quot;&#39;</span><span class="p">]</span>
+<span class="w">    </span><span class="sd">"""Render a string key between double quotes, escaping one code point at a time."""</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'"'</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">character</span> <span class="ow">in</span> <span class="n">value</span><span class="p">:</span>
         <span class="n">code</span> <span class="o">=</span> <span class="nb">ord</span><span class="p">(</span><span class="n">character</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">character</span> <span class="o">==</span> <span class="s1">&#39;&quot;&#39;</span><span class="p">:</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s1">&#39;</span><span class="se">\\</span><span class="s1">&quot;&#39;</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">character</span> <span class="o">==</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">&quot;</span><span class="p">:</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\\\\</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">character</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s1">'</span><span class="se">\\</span><span class="s1">"'</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">character</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">character</span> <span class="ow">in</span> <span class="n">_SHORT_ESCAPES</span><span class="p">:</span>
             <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_SHORT_ESCAPES</span><span class="p">[</span><span class="n">character</span><span class="p">])</span>
         <span class="k">elif</span> <span class="n">code</span> <span class="o">&lt;</span> <span class="mh">0x20</span> <span class="ow">or</span> <span class="mh">0xD800</span> <span class="o">&lt;=</span> <span class="n">code</span> <span class="o">&lt;=</span> <span class="mh">0xDFFF</span><span class="p">:</span>
-            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\\</span><span class="s2">u</span><span class="si">{</span><span class="n">code</span><span class="si">:</span><span class="s2">04x</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\\</span><span class="s2">u</span><span class="si">{</span><span class="n">code</span><span class="si">:</span><span class="s2">04x</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">character</span><span class="p">)</span>
-    <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s1">&#39;&quot;&#39;</span><span class="p">)</span>
-    <span class="k">return</span> <span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
+    <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s1">'"'</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="Attribute">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Attribute.html#saealib.core.Attribute">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Attribute</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Position segment that names a component attribute.</span>
+<span class="w">    </span><span class="sd">"""Position segment that names a component attribute.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1113,12 +1113,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If ``name`` is not an identifier string or is a string subclass.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Attribute</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an attribute segment.</span>
+<span class="w">        </span><span class="sd">"""Create an attribute segment.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1134,23 +1134,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If ``name`` is not an identifier string or is a string subclass.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">segment</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">str</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;An attribute segment must be a Python identifier&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"An attribute segment must be a Python identifier"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">segment</span>
 
 <div class="viewcode-block" id="Attribute.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Attribute.html#saealib.core.Attribute.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the name the segment was created with.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Keep the name the segment was created with."""</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__getnewargs_ex__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
-        <span class="k">return</span> <span class="p">((),</span> <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">})</span>
+        <span class="k">return</span> <span class="p">((),</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">})</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span></div>
@@ -1161,7 +1161,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Index.html#saealib.core.Index">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Index</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Position segment that names an element of a list or tuple.</span>
+<span class="w">    </span><span class="sd">"""Position segment that names an element of a list or tuple.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1172,12 +1172,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If ``value`` is not a plain non-negative integer.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">value</span><span class="p">:</span> <span class="nb">int</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Index</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a container index segment.</span>
+<span class="w">        </span><span class="sd">"""Create a container index segment.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1193,28 +1193,28 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If ``value`` is not a plain non-negative integer.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">segment</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_int</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A container index segment must be an integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A container index segment must be an integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A container index segment must not be negative&quot;</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="s2">&quot;value&quot;</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A container index segment must not be negative"</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">segment</span>
 
 <div class="viewcode-block" id="Index.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Index.html#saealib.core.Index.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the index the segment was created with.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Keep the index the segment was created with."""</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__getnewargs_ex__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
-        <span class="k">return</span> <span class="p">((),</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">})</span>
+        <span class="k">return</span> <span class="p">((),</span> <span class="p">{</span><span class="s2">"value"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">})</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="n">_decimal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">]&quot;</span></div>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">_decimal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span></div>
 
 
 
@@ -1222,7 +1222,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Key.html#saealib.core.Key">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Key</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Position segment that names an entry of a dictionary.</span>
+<span class="w">    </span><span class="sd">"""Position segment that names an entry of a dictionary.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1234,12 +1234,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If ``value`` is neither a plain string nor a plain integer.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Key</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a dictionary key segment.</span>
+<span class="w">        </span><span class="sd">"""Create a dictionary key segment.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1255,28 +1255,28 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If ``value`` is neither a plain string nor a plain integer.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">segment</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">str</span> <span class="ow">or</span> <span class="n">_is_int</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="s2">&quot;value&quot;</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">segment</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A dictionary key segment must be a string or an integer&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A dictionary key segment must be a string or an integer"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Key.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Key.html#saealib.core.Key.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the key the segment was created with.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Keep the key the segment was created with."""</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__getnewargs_ex__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
-        <span class="k">return</span> <span class="p">((),</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">})</span>
+        <span class="k">return</span> <span class="p">((),</span> <span class="p">{</span><span class="s2">"value"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">})</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="n">_escape_string_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">]&quot;</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="n">_INTEGER_KEY_PREFIX</span><span class="si">}{</span><span class="n">_decimal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">]&quot;</span></div>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">_escape_string_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">_INTEGER_KEY_PREFIX</span><span class="si">}{</span><span class="n">_decimal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span></div>
 
 
 
@@ -1297,12 +1297,12 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_attribute</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Attribute</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
     <span class="n">end</span> <span class="o">=</span> <span class="n">start</span>
-    <span class="k">while</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">end</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">&quot;.[&quot;</span><span class="p">:</span>
+    <span class="k">while</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="n">end</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">".["</span><span class="p">:</span>
         <span class="n">end</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Expected an attribute name at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"Expected an attribute name at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">Attribute</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">),</span> <span class="n">end</span>
 
@@ -1312,30 +1312,30 @@ window.runMermaid = runMermaid;</script>
     <span class="n">position</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="mi">1</span>
     <span class="k">while</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
         <span class="n">character</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">character</span> <span class="o">==</span> <span class="s1">&#39;&quot;&#39;</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">characters</span><span class="p">),</span> <span class="n">position</span> <span class="o">+</span> <span class="mi">1</span>
-        <span class="k">if</span> <span class="n">character</span> <span class="o">!=</span> <span class="s2">&quot;</span><span class="se">\\</span><span class="s2">&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">character</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">characters</span><span class="p">),</span> <span class="n">position</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">character</span> <span class="o">!=</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">ord</span><span class="p">(</span><span class="n">character</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mh">0x20</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;A control character at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> must be escaped in &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"A control character at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> must be escaped in "</span>
+                    <span class="sa">f</span><span class="s2">"position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="n">characters</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">character</span><span class="p">)</span>
             <span class="n">position</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">position</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;An escape is not terminated at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"An escape is not terminated at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="n">escape</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">position</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">escape</span> <span class="o">==</span> <span class="s2">&quot;u&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">escape</span> <span class="o">==</span> <span class="s2">"u"</span><span class="p">:</span>
             <span class="n">digits</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">position</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:</span> <span class="n">position</span> <span class="o">+</span> <span class="mi">6</span><span class="p">]</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">digits</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">4</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
-                <span class="n">digit</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">&quot;0123456789abcdefABCDEF&quot;</span> <span class="k">for</span> <span class="n">digit</span> <span class="ow">in</span> <span class="n">digits</span>
+                <span class="n">digit</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">"0123456789abcdefABCDEF"</span> <span class="k">for</span> <span class="n">digit</span> <span class="ow">in</span> <span class="n">digits</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;A </span><span class="se">\\</span><span class="s2">u escape at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> is not four hexadecimal &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;digits in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"A </span><span class="se">\\</span><span class="s2">u escape at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> is not four hexadecimal "</span>
+                    <span class="sa">f</span><span class="s2">"digits in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="n">characters</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">chr</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">digits</span><span class="p">,</span> <span class="mi">16</span><span class="p">)))</span>
             <span class="n">position</span> <span class="o">+=</span> <span class="mi">6</span>
@@ -1343,25 +1343,25 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mapped</span> <span class="o">=</span> <span class="n">_ESCAPES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">escape</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">mapped</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;An escape &#39;</span><span class="se">\\</span><span class="si">{</span><span class="n">escape</span><span class="si">}</span><span class="s2">&#39; at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> is not supported in &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"An escape '</span><span class="se">\\</span><span class="si">{</span><span class="n">escape</span><span class="si">}</span><span class="s2">' at offset </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2"> is not supported in "</span>
+                <span class="sa">f</span><span class="s2">"position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="n">characters</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">mapped</span><span class="p">)</span>
         <span class="n">position</span> <span class="o">+=</span> <span class="mi">2</span>
     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;A quoted dictionary key at offset </span><span class="si">{</span><span class="n">bracket</span><span class="si">}</span><span class="s2"> is not closed in &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">"A quoted dictionary key at offset </span><span class="si">{</span><span class="n">bracket</span><span class="si">}</span><span class="s2"> is not closed in "</span>
+        <span class="sa">f</span><span class="s2">"position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parse_container</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PositionSegment</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
     <span class="n">body</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="mi">1</span>
-    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;&quot;&#39;</span><span class="p">,</span> <span class="n">body</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="n">body</span><span class="p">):</span>
         <span class="n">value</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">_parse_string_key</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">start</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;]&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"]"</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;A dictionary key at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> is not closed by &#39;]&#39; in &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"A dictionary key at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> is not closed by ']' in "</span>
+                <span class="sa">f</span><span class="s2">"position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">Key</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">),</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span>
     <span class="n">integer_key</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_INTEGER_KEY_PREFIX</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
@@ -1369,21 +1369,21 @@ window.runMermaid = runMermaid;</script>
     <span class="n">match</span> <span class="o">=</span> <span class="n">_SIGNED_DECIMAL</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">number_start</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Expected a container index, an integer key, or a quoted dictionary &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;key at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"Expected a container index, an integer key, or a quoted dictionary "</span>
+            <span class="sa">f</span><span class="s2">"key at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;]&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"]"</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;A container item at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> is not closed by &#39;]&#39; in &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"A container item at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> is not closed by ']' in "</span>
+            <span class="sa">f</span><span class="s2">"position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">value</span> <span class="o">=</span> <span class="n">_parse_decimal</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">integer_key</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Key</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span>
     <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;A container index must not be negative at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> in &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"A container index must not be negative at offset </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2"> in "</span>
+            <span class="sa">f</span><span class="s2">"position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">Index</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span>
 
@@ -1392,7 +1392,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position">[docs]</a>
 <span class="nd">@total_ordering</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Position</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;An immutable, hashable path of typed segments in a component tree.</span>
+<span class="w">    </span><span class="sd">"""An immutable, hashable path of typed segments in a component tree.</span>
 
 <span class="sd">    The root of a tree is the empty position.  Positions compare segment by</span>
 <span class="sd">    segment: attribute segments sort before index segments, index segments</span>
@@ -1403,17 +1403,17 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
-<span class="sd">    &gt;&gt;&gt; Position().child_attribute(&quot;strategy&quot;).child_index(0)</span>
-<span class="sd">    Position(&#39;strategy[0]&#39;)</span>
+<span class="sd">    &gt;&gt;&gt; Position().child_attribute("strategy").child_index(0)</span>
+<span class="sd">    Position('strategy[0]')</span>
 <span class="sd">    &gt;&gt;&gt; Position().child_key(1)</span>
-<span class="sd">    Position(&#39;[int:1]&#39;)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    Position('[int:1]')</span>
+<span class="sd">    """</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_segments&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_segments"</span><span class="p">,)</span>
     <span class="n">_segments</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PositionSegment</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="n">segments</span><span class="p">:</span> <span class="n">PositionSegment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a position from typed segments.</span>
+<span class="w">        </span><span class="sd">"""Create a position from typed segments.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1429,27 +1429,27 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If a segment is not exactly an Attribute, Index, or Key value.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">position</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">segments</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_SEGMENT_TYPES</span> <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Position segments must be Attribute, Index, or Key values&quot;</span>
+                <span class="s2">"Position segments must be Attribute, Index, or Key values"</span>
             <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="s2">&quot;_segments&quot;</span><span class="p">,</span> <span class="n">parts</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="s2">"_segments"</span><span class="p">,</span> <span class="n">parts</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">position</span>
 
 <div class="viewcode-block" id="Position.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">segments</span><span class="p">:</span> <span class="n">PositionSegment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the segments the position was created with.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Keep the segments the position was created with."""</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">&quot;Positions are immutable&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">"Positions are immutable"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__delattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">&quot;Positions are immutable&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">"Positions are immutable"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__reduce__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">Position</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PositionSegment</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
         <span class="k">return</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">)</span>
@@ -1458,7 +1458,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.root">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">root</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the empty position at the root of a component tree.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the empty position at the root of a component tree."""</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">()</span></div>
 
 
@@ -1466,7 +1466,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.from_segments">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_segments</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">segments</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">PositionSegment</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a position from an iterable of typed segments.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build a position from an iterable of typed segments."""</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">*</span><span class="nb">tuple</span><span class="p">(</span><span class="n">segments</span><span class="p">))</span></div>
 
 
@@ -1474,7 +1474,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.parse">[docs]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parse</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Parse a position written in the text syntax.</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""Parse a position written in the text syntax.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1497,31 +1497,31 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        An attribute name is a Python identifier.  A container item is a</span>
 <span class="sd">        non-negative index ``[0]``, an integer key ``[int:1]`` or ``[int:-1]``,</span>
 <span class="sd">        or a string key in double quotes.  A string key accepts the JSON</span>
-<span class="sd">        escapes ``\&quot;``, ``\\``, ``\/``, ``\b``, ``\f``, ``\n``, ``\r``,</span>
+<span class="sd">        escapes ``\"``, ``\\``, ``\/``, ``\b``, ``\f``, ``\n``, ``\r``,</span>
 <span class="sd">        ``\t``, and ``\uXXXX``; a raw control character must be escaped.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;A position must be parsed from a string&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="s2">&quot;&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"A position must be parsed from a string"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">cls</span><span class="p">()</span>
         <span class="n">segments</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">PositionSegment</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">index</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">first</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">while</span> <span class="n">index</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
             <span class="n">character</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">character</span> <span class="o">==</span> <span class="s2">&quot;[&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">character</span> <span class="o">==</span> <span class="s2">"["</span><span class="p">:</span>
                 <span class="n">segment</span><span class="p">,</span> <span class="n">index</span> <span class="o">=</span> <span class="n">_parse_container</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">character</span> <span class="o">==</span> <span class="s2">&quot;.&quot;</span><span class="p">:</span>
+            <span class="k">elif</span> <span class="n">character</span> <span class="o">==</span> <span class="s2">"."</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">first</span><span class="p">:</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;A position cannot start with &#39;.&#39; in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                        <span class="sa">f</span><span class="s2">"A position cannot start with '.' in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
                     <span class="p">)</span>
                 <span class="n">segment</span><span class="p">,</span> <span class="n">index</span> <span class="o">=</span> <span class="n">_parse_attribute</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
             <span class="k">elif</span> <span class="n">first</span><span class="p">:</span>
                 <span class="n">segment</span><span class="p">,</span> <span class="n">index</span> <span class="o">=</span> <span class="n">_parse_attribute</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Expected &#39;.&#39; or &#39;[&#39; at offset </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                    <span class="sa">f</span><span class="s2">"Expected '.' or '[' at offset </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2"> in position </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
                 <span class="p">)</span>
             <span class="n">segments</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
             <span class="n">first</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1530,12 +1530,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PositionSegment</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the typed segments of this position in order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the typed segments of this position in order."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segments</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parent</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the position one segment closer to the root, or ``None``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the position one segment closer to the root, or ``None``."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">Position</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
@@ -1543,37 +1543,37 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Position.child">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.child">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">child</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">segment</span><span class="p">:</span> <span class="n">PositionSegment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the position of a child reached through ``segment``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the position of a child reached through ``segment``."""</span>
         <span class="k">return</span> <span class="n">Position</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">,</span> <span class="n">segment</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Position.child_attribute">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.child_attribute">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">child_attribute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the position of a child held in attribute ``name``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the position of a child held in attribute ``name``."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child</span><span class="p">(</span><span class="n">Attribute</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Position.child_index">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.child_index">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">child_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the position of the element at ``value`` in a container.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the position of the element at ``value`` in a container."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child</span><span class="p">(</span><span class="n">Index</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Position.child_key">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.child_key">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">child_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the position of the entry ``value`` in a dictionary.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the position of the entry ``value`` in a dictionary."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child</span><span class="p">(</span><span class="n">Key</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Position.is_ancestor_of">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.Position.html#saealib.core.Position.is_ancestor_of">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_ancestor_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether this position is a strict ancestor of ``other``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether this position is a strict ancestor of ``other``."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Position</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Ancestry is defined between positions&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Ancestry is defined between positions"</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">_segments</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
             <span class="n">other</span><span class="o">.</span><span class="n">_segments</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">)]</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segments</span>
         <span class="p">)</span></div>
@@ -1583,16 +1583,16 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="n">rendered</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="n">rendered</span> <span class="o">=</span> <span class="s2">""</span>
         <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">segment</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_segments</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">segment</span><span class="p">,</span> <span class="n">Attribute</span><span class="p">):</span>
-                <span class="n">rendered</span> <span class="o">+=</span> <span class="n">segment</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="n">segment</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="n">rendered</span> <span class="o">+=</span> <span class="n">segment</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">segment</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">rendered</span> <span class="o">+=</span> <span class="nb">str</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">rendered</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;Position(</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">!r}</span><span class="s2">)&quot;</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Position(</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">!r}</span><span class="s2">)"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__eq__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Position</span><span class="p">):</span>
@@ -1659,7 +1659,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

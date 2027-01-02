@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.experiment._progress &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.experiment._progress &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.experiment._progress のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Progress reporters for experiment sweeps.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Progress reporters for experiment sweeps."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1008,27 +1008,27 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ProgressReporter">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ProgressReporter.html#saealib.experiment.ProgressReporter">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ProgressReporter</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Report the progress of an experiment sweep.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Report the progress of an experiment sweep."""</span>
 
 <div class="viewcode-block" id="ProgressReporter.start">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ProgressReporter.html#saealib.experiment.ProgressReporter.start">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Start reporting a sweep with *total* trials.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Start reporting a sweep with *total* trials."""</span></div>
 
 
 <div class="viewcode-block" id="ProgressReporter.advance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ProgressReporter.html#saealib.experiment.ProgressReporter.advance">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">RunResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Report one completed trial.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Report one completed trial."""</span></div>
 
 
 <div class="viewcode-block" id="ProgressReporter.finish">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ProgressReporter.html#saealib.experiment.ProgressReporter.finish">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">finish</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Finish reporting the sweep.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Finish reporting the sweep."""</span></div>
 </div>
 
 
@@ -1036,24 +1036,24 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SilentProgress">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.SilentProgress.html#saealib.experiment.SilentProgress">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SilentProgress</span><span class="p">(</span><span class="n">ProgressReporter</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Report no progress.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Report no progress."""</span>
 
 <div class="viewcode-block" id="SilentProgress.start">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.SilentProgress.html#saealib.experiment.SilentProgress.start">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Start without producing output.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Start without producing output."""</span></div>
 
 
 <div class="viewcode-block" id="SilentProgress.advance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.SilentProgress.html#saealib.experiment.SilentProgress.advance">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">RunResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ignore one completed trial.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Ignore one completed trial."""</span></div>
 
 
 <div class="viewcode-block" id="SilentProgress.finish">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.SilentProgress.html#saealib.experiment.SilentProgress.finish">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">finish</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Finish without producing output.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Finish without producing output."""</span></div>
 </div>
 
 
@@ -1063,7 +1063,7 @@ window.runMermaid = runMermaid;</script>
         <span class="kn">import</span><span class="w"> </span><span class="nn">tqdm</span>
     <span class="k">except</span> <span class="ne">ModuleNotFoundError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-            <span class="s2">&quot;Tqdm progress requires tqdm. Install it with `pip install saealib[tqdm]`.&quot;</span>
+            <span class="s2">"Tqdm progress requires tqdm. Install it with `pip install saealib[tqdm]`."</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
     <span class="k">return</span> <span class="n">tqdm</span>
 
@@ -1073,7 +1073,7 @@ window.runMermaid = runMermaid;</script>
         <span class="kn">import</span><span class="w"> </span><span class="nn">rich.progress</span>
     <span class="k">except</span> <span class="ne">ModuleNotFoundError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-            <span class="s2">&quot;Rich progress requires rich. Install it with `pip install saealib[rich]`.&quot;</span>
+            <span class="s2">"Rich progress requires rich. Install it with `pip install saealib[rich]`."</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
     <span class="k">return</span> <span class="n">rich</span><span class="o">.</span><span class="n">progress</span>
 
@@ -1081,7 +1081,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TqdmProgress">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.TqdmProgress.html#saealib.experiment.TqdmProgress">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TqdmProgress</span><span class="p">(</span><span class="n">ProgressReporter</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Report sweep progress with tqdm.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Report sweep progress with tqdm."""</span>
 
 <div class="viewcode-block" id="TqdmProgress.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.TqdmProgress.html#saealib.experiment.TqdmProgress.__init__">[ドキュメント]</a>
@@ -1093,14 +1093,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TqdmProgress.start">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.TqdmProgress.html#saealib.experiment.TqdmProgress.start">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Start a tqdm progress bar.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Start a tqdm progress bar."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_bar</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tqdm</span><span class="p">(</span><span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="TqdmProgress.advance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.TqdmProgress.html#saealib.experiment.TqdmProgress.advance">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">RunResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance the tqdm progress bar.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance the tqdm progress bar."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bar</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_bar</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
 
@@ -1108,7 +1108,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TqdmProgress.finish">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.TqdmProgress.html#saealib.experiment.TqdmProgress.finish">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">finish</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Close the tqdm progress bar.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Close the tqdm progress bar."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bar</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_bar</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
 </div>
@@ -1118,7 +1118,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RichProgress">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.RichProgress.html#saealib.experiment.RichProgress">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RichProgress</span><span class="p">(</span><span class="n">ProgressReporter</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Report sweep progress with rich.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Report sweep progress with rich."""</span>
 
 <div class="viewcode-block" id="RichProgress.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.RichProgress.html#saealib.experiment.RichProgress.__init__">[ドキュメント]</a>
@@ -1131,15 +1131,15 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RichProgress.start">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.RichProgress.html#saealib.experiment.RichProgress.start">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Start a rich progress bar.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Start a rich progress bar."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_progress</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_task_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_progress</span><span class="o">.</span><span class="n">add_task</span><span class="p">(</span><span class="s2">&quot;Experiment&quot;</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_task_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_progress</span><span class="o">.</span><span class="n">add_task</span><span class="p">(</span><span class="s2">"Experiment"</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="RichProgress.advance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.RichProgress.html#saealib.experiment.RichProgress.advance">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">RunResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance the rich progress bar.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance the rich progress bar."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_progress</span><span class="o">.</span><span class="n">advance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_task_id</span><span class="p">)</span></div>
 
@@ -1147,7 +1147,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RichProgress.finish">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.RichProgress.html#saealib.experiment.RichProgress.finish">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">finish</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Stop the rich progress bar.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Stop the rich progress bar."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_progress</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span></div>
 </div>
 
@@ -1201,7 +1201,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

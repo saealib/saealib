@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>Population &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -714,9 +714,9 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="n">attrs</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,)),</span>
-    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span>
-    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">()),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"x"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,)),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="p">()),</span>
 <span class="p">]</span>
 <span class="n">pop</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Population</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
 <span class="n">pop</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
@@ -747,7 +747,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code>はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。<a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">sl.surrogate.manager.Local</span></a>の既定<code class="docutils literal notranslate"><span class="pre">training_set</span></code>は、変数を<a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">変換しない</span></a>ときにこれを使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">arc</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+<span class="n">arc</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">"x"</span><span class="p">)</span>
 <span class="n">arc</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 <span class="n">arc</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
     <span class="n">x</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]),</span> <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]),</span> <span class="n">cv</span><span class="o">=</span><span class="mf">0.0</span>
@@ -904,7 +904,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

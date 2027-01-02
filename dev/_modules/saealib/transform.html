@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.transform &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.transform &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.transform</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Steps that change the values a component is given, right before it reads them.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Steps that change the values a component is given, right before it reads them."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1004,17 +1004,17 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;BoundsScaling&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Log&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RangeScaling&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Scaling&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;StandardScaling&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Transform&quot;</span><span class="p">,</span>
+    <span class="s2">"BoundsScaling"</span><span class="p">,</span>
+    <span class="s2">"Log"</span><span class="p">,</span>
+    <span class="s2">"RangeScaling"</span><span class="p">,</span>
+    <span class="s2">"Scaling"</span><span class="p">,</span>
+    <span class="s2">"StandardScaling"</span><span class="p">,</span>
+    <span class="s2">"Transform"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Step</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One step of a transform; ``columns`` selects the columns it changes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""One step of a transform; ``columns`` selects the columns it changes."""</span>
 
     <span class="n">columns</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
@@ -1022,14 +1022,14 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="n">shown</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;columns=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">columns</span><span class="si">}</span><span class="s2">&quot;</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">(</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="n">shown</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"columns=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">columns</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">(</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">)"</span>
 
 
 <div class="viewcode-block" id="Transform">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.Transform.html#saealib.transform.Transform">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Transform</span><span class="p">(</span><span class="n">_Step</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base of a step that applies one strictly monotone function to each value.</span>
+<span class="w">    </span><span class="sd">"""Base of a step that applies one strictly monotone function to each value.</span>
 
 <span class="sd">    Usable for variables only: a mean and a standard deviation cannot be</span>
 <span class="sd">    transformed back through a general function.</span>
@@ -1038,13 +1038,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    columns : iterable of int or None, optional</span>
 <span class="sd">        Columns the step changes; every column when omitted.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Transform.apply">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.Transform.html#saealib.transform.Transform.apply">[docs]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the transformed ``values``, shape ``(n, columns)``.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Return the transformed ``values``, shape ``(n, columns)``."""</span></div>
 </div>
 
 
@@ -1052,13 +1052,13 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Scaling">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.Scaling.html#saealib.transform.Scaling">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Scaling</span><span class="p">(</span><span class="n">_Step</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base of a step that subtracts a shift and divides by a width.</span>
+<span class="w">    </span><span class="sd">"""Base of a step that subtracts a shift and divides by a width.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    columns : iterable of int or None, optional</span>
 <span class="sd">        Columns the step changes; every column when omitted.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Scaling.fit">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.Scaling.html#saealib.transform.Scaling.fit">[docs]</a>
@@ -1066,7 +1066,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the shift and the width of each column.</span>
+<span class="w">        </span><span class="sd">"""Return the shift and the width of each column.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1080,7 +1080,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        tuple of np.ndarray</span>
 <span class="sd">            ``(shift, width)``. A width of 0 leaves the column undivided.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 </div>
 
 
@@ -1088,17 +1088,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="BoundsScaling">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.BoundsScaling.html#saealib.transform.BoundsScaling">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundsScaling</span><span class="p">(</span><span class="n">Scaling</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Scale variables so that their bounds become 0 and 1.</span>
+<span class="w">    </span><span class="sd">"""Scale variables so that their bounds become 0 and 1.</span>
 
 <span class="sd">    A column without two finite bounds is left as it is.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="BoundsScaling.fit">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.BoundsScaling.html#saealib.transform.BoundsScaling.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the lower bounds and the distances to the upper bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the lower bounds and the distances to the upper bounds."""</span>
         <span class="k">assert</span> <span class="n">bounds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="n">bounds</span>
         <span class="n">finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">lower</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">upper</span><span class="p">)</span>
@@ -1111,14 +1111,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RangeScaling">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.RangeScaling.html#saealib.transform.RangeScaling">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RangeScaling</span><span class="p">(</span><span class="n">Scaling</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Scale so that the smallest and the largest measured value become 0 and 1.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Scale so that the smallest and the largest measured value become 0 and 1."""</span>
 
 <div class="viewcode-block" id="RangeScaling.fit">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.RangeScaling.html#saealib.transform.RangeScaling.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the minimum and the range of each column.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the minimum and the range of each column."""</span>
         <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
 </div>
 
@@ -1127,14 +1127,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StandardScaling">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.StandardScaling.html#saealib.transform.StandardScaling">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StandardScaling</span><span class="p">(</span><span class="n">Scaling</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Scale to mean 0 and standard deviation 1 over the measured values.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Scale to mean 0 and standard deviation 1 over the measured values."""</span>
 
 <div class="viewcode-block" id="StandardScaling.fit">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.StandardScaling.html#saealib.transform.StandardScaling.fit">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the mean and the standard deviation of each column.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the mean and the standard deviation of each column."""</span>
         <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">values</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
 </div>
 
@@ -1143,13 +1143,13 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Log">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.Log.html#saealib.transform.Log">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Log</span><span class="p">(</span><span class="n">Transform</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Take the base-10 logarithm, so that one unit is a factor of ten.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Take the base-10 logarithm, so that one unit is a factor of ten."""</span>
 
 <div class="viewcode-block" id="Log.apply">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transform.Log.html#saealib.transform.Log.apply">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the base-10 logarithm of ``values``.&quot;&quot;&quot;</span>
-        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return the base-10 logarithm of ``values``."""</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">values</span><span class="p">)</span></div>
 </div>
 
@@ -1203,7 +1203,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

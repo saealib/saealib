@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -757,7 +757,7 @@
 <span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">12</span><span class="p">))</span>
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy.algorithm&quot;</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">()))</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">"strategy.algorithm"</span><span class="p">,</span> <span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">PSO</span><span class="p">()))</span>
     <span class="k">while</span> <span class="n">runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">sl</span><span class="o">.</span><span class="n">execution</span><span class="o">.</span><span class="n">step_status</span><span class="o">.</span><span class="n">StepStatus</span><span class="o">.</span><span class="n">FINISHED</span><span class="p">:</span>
         <span class="k">pass</span>
 </pre></div>
@@ -807,9 +807,9 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 <p>実験設定YAMLとHDF5試行のメタデータは、読み込み時に以前の<code class="docutils literal notranslate"><span class="pre">history_channels</span></code>キーを<code class="docutils literal notranslate"><span class="pre">record</span></code>に変換し、両方のキーを含む文書を拒否します。試行の<code class="docutils literal notranslate"><span class="pre">meta.json</span></code>には<code class="docutils literal notranslate"><span class="pre">record</span></code>を書きますが、ライブラリは読まず変換もしません。<code class="docutils literal notranslate"><span class="pre">Configuration.to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">registry.to_spec()</span></code>はスキーマバージョンを持たない単独の出力を作ります。<code class="docutils literal notranslate"><span class="pre">build_from_spec()</span></code>、<code class="docutils literal notranslate"><span class="pre">registry.build()</span></code>、<code class="docutils literal notranslate"><span class="pre">registry.get()</span></code>は以前の名前を変換せず、既知の以前の名前では移行の案内を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">obj</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
-<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
-<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {&quot;type&quot;: &quot;MyCustomSurrogate&quot;, &quot;params&quot;: {&quot;alpha&quot;: 2.0}}</span>
+<span class="n">obj</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">build</span><span class="p">({</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"MyCustomSurrogate"</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"alpha"</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>
+<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"MyCustomSurrogate"</span><span class="p">)</span>  <span class="c1"># -&gt; the MyCustomSurrogate class</span>
+<span class="n">sl</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">to_spec</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>  <span class="c1"># -&gt; {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}</span>
 </pre></div>
 </div>
 </section>
@@ -963,7 +963,7 @@ spec内の値が入れ子のspecなら再帰的に構築します。
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

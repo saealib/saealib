@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.component.parameters &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.component.parameters &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.component.parameters のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Declare the values a component may change during a run.</span>
+<span></span><span class="sd">"""Declare the values a component may change during a run.</span>
 
 <span class="sd">A component keeps its settings in plain attributes, and a run may change a</span>
 <span class="sd">setting while it runs only when the component says so.  ``runtime_parameters``</span>
@@ -1014,7 +1014,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">``Component.set_params`` applies the changes as one validated call: an unknown</span>
 <span class="sd">name rejects the call before anything is written, and the writes it makes count</span>
-<span class="sd">as the component&#39;s own, so a bound run does not report them as external writes.</span>
+<span class="sd">as the component's own, so a bound run does not report them as external writes.</span>
 <span class="sd">The new values of construction arguments are copied before any write, by the</span>
 <span class="sd">same rules as at construction, and the new record is attached only after every</span>
 <span class="sd">write and handler succeeded.  The captured configuration and its fingerprint</span>
@@ -1023,14 +1023,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Example</span>
 <span class="sd">-------</span>
 <span class="sd">&gt;&gt;&gt; from saealib.component import Component, runtime_parameters, updates</span>
-<span class="sd">&gt;&gt;&gt; @runtime_parameters(&quot;sigma&quot;)</span>
+<span class="sd">&gt;&gt;&gt; @runtime_parameters("sigma")</span>
 <span class="sd">... class CMAES(Component):</span>
 <span class="sd">...     def __init__(self, pop_size, sigma=0.3):</span>
 <span class="sd">...         self.pop_size = pop_size</span>
 <span class="sd">...         self.sigma = sigma</span>
 <span class="sd">...         self.weights = [1.0] * pop_size</span>
 <span class="sd">...</span>
-<span class="sd">...     @updates(&quot;pop_size&quot;)</span>
+<span class="sd">...     @updates("pop_size")</span>
 <span class="sd">...     def _resize(self, pop_size):</span>
 <span class="sd">...         self.pop_size = pop_size</span>
 <span class="sd">...         self.weights = [1.0] * pop_size</span>
@@ -1050,7 +1050,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">class alive.  A declaration adds neither a class attribute nor an instance</span>
 <span class="sd">attribute and leaves nothing for tree inference or configuration capture to</span>
 <span class="sd">read.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1066,6 +1066,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_base</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_diagnostics</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_RESTORING</span><span class="p">,</span>
@@ -1084,43 +1085,43 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;diagnostic_for&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;runtime_parameters&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;settable_parameters&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;updates&quot;</span><span class="p">,</span>
+    <span class="s2">"diagnostic_for"</span><span class="p">,</span>
+    <span class="s2">"runtime_parameters"</span><span class="p">,</span>
+    <span class="s2">"settable_parameters"</span><span class="p">,</span>
+    <span class="s2">"updates"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
-<span class="n">_NOT_SETTABLE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;parameter_not_settable&quot;</span>
+<span class="n">_NOT_SETTABLE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"parameter_not_settable"</span>
 <span class="n">_RESERVED_PARAMETER_NAMES</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">&quot;problem&quot;</span><span class="p">,</span> <span class="s2">&quot;rng&quot;</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="s2">&quot;pending&quot;</span><span class="p">,</span> <span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="s2">&quot;shared&quot;</span><span class="p">,</span> <span class="n">_CONSTRUCTION_KEY</span><span class="p">}</span>
+    <span class="p">{</span><span class="s2">"problem"</span><span class="p">,</span> <span class="s2">"rng"</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">,</span> <span class="s2">"pending"</span><span class="p">,</span> <span class="s2">"progress"</span><span class="p">,</span> <span class="s2">"shared"</span><span class="p">,</span> <span class="n">_CONSTRUCTION_KEY</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="n">_VARIADIC_KINDS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">VAR_POSITIONAL</span><span class="p">,</span>
     <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">VAR_KEYWORD</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="n">_F</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;_F&quot;</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span>
-<span class="n">_C</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;_C&quot;</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Component</span><span class="p">)</span>
+<span class="n">_F</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"_F"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span>
+<span class="n">_C</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"_C"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="n">Component</span><span class="p">)</span>
 
 <span class="n">_RUNTIME_CALL</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">ContextVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span>
-    <span class="s2">&quot;saealib_runtime_set_params&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="p">()</span>
+    <span class="s2">"saealib_runtime_set_params"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="p">()</span>
 <span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_SimpleDeclaration</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One name that a plain assignment changes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""One name that a plain assignment changes."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"name"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_HandlerEntry</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One handler, recorded by the method name and its declared names.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""One handler, recorded by the method name and its declared names."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;method_name&quot;</span><span class="p">,</span> <span class="s2">&quot;names&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"method_name"</span><span class="p">,</span> <span class="s2">"names"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">method_name</span> <span class="o">=</span> <span class="n">method_name</span>
@@ -1134,14 +1135,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_forget</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Drop the declarations of one class once the class is collected.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Drop the declarations of one class once the class is collected."""</span>
     <span class="n">current</span> <span class="o">=</span> <span class="n">_CLASS_DECLARATIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">current</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">is</span> <span class="n">token</span><span class="p">:</span>
         <span class="k">del</span> <span class="n">_CLASS_DECLARATIONS</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_remember</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span> <span class="n">declaration</span><span class="p">:</span> <span class="n">_Declaration</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record one declaration for the identity of ``cls``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Record one declaration for the identity of ``cls``."""</span>
     <span class="n">key</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
     <span class="n">current</span> <span class="o">=</span> <span class="n">_CLASS_DECLARATIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">current</span><span class="p">[</span><span class="mi">1</span><span class="p">]()</span> <span class="ow">is</span> <span class="bp">cls</span><span class="p">:</span>
@@ -1153,7 +1154,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_declarations_of</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">_Declaration</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the declarations one class makes, without any inherited name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the declarations one class makes, without any inherited name."""</span>
     <span class="n">current</span> <span class="o">=</span> <span class="n">_CLASS_DECLARATIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="bp">cls</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">current</span><span class="p">[</span><span class="mi">1</span><span class="p">]()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">cls</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">()</span>
@@ -1161,14 +1162,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_names_of</span><span class="p">(</span><span class="n">declaration</span><span class="p">:</span> <span class="n">_Declaration</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the names one declaration covers, in declaration order.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the names one declaration covers, in declaration order."""</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">declaration</span><span class="p">,</span> <span class="n">_HandlerEntry</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">declaration</span><span class="o">.</span><span class="n">names</span>
     <span class="k">return</span> <span class="p">(</span><span class="n">declaration</span><span class="o">.</span><span class="n">name</span><span class="p">,)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``cls`` is a component class, matched by identity.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether ``cls`` is a component class, matched by identity."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">base</span> <span class="ow">is</span> <span class="n">Component</span> <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">)</span>
@@ -1177,60 +1178,60 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_handler_function</span><span class="p">(</span>
     <span class="n">declared_in</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">declaration</span><span class="p">:</span> <span class="n">_HandlerEntry</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the handler a class namespace holds, without running its lookup.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the handler a class namespace holds, without running its lookup."""</span>
     <span class="n">namespace</span> <span class="o">=</span> <span class="n">_class_namespace</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span>
     <span class="n">function</span> <span class="o">=</span> <span class="n">_namespace_entry</span><span class="p">(</span><span class="n">namespace</span><span class="p">,</span> <span class="n">declaration</span><span class="o">.</span><span class="n">method_name</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">function</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">declaration</span><span class="o">.</span><span class="n">method_name</span><span class="si">}</span><span class="s2"> no longer holds &quot;</span>
-            <span class="s2">&quot;the function that declared its runtime parameter updates; declare &quot;</span>
-            <span class="s2">&quot;the method again in the class body&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">declared_in</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">declaration</span><span class="o">.</span><span class="n">method_name</span><span class="si">}</span><span class="s2"> no longer holds "</span>
+            <span class="s2">"the function that declared its runtime parameter updates; declare "</span>
+            <span class="s2">"the method again in the class body"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">function</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_checked_names</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">],</span> <span class="n">origin</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the names one declaration lists, each once and settable by name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the names one declaration lists, each once and settable by name."""</span>
     <span class="n">listed</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">listed</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> needs at least one runtime parameter name&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> needs at least one runtime parameter name"</span><span class="p">)</span>
     <span class="n">checked</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">:</span>
         <span class="n">reason</span> <span class="o">=</span> <span class="n">_declaration_reason</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">str</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_PARAMETER_NAMES</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> lists the reserved name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; the base class &quot;</span>
-                    <span class="s2">&quot;keeps it, so a component cannot make it a runtime parameter&quot;</span><span class="p">,</span>
-                    <span class="n">code</span><span class="o">=</span><span class="s2">&quot;reserved_attribute&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> lists the reserved name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; the base class "</span>
+                    <span class="s2">"keeps it, so a component cannot make it a runtime parameter"</span><span class="p">,</span>
+                    <span class="n">code</span><span class="o">=</span><span class="s2">"reserved_attribute"</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> cannot declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> because </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> cannot declare </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> because </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">checked</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> lists the runtime parameter </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> twice&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2"> lists the runtime parameter </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> twice"</span>
             <span class="p">)</span>
         <span class="n">checked</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">checked</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_declaration_reason</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return why ``name`` cannot be declared, or ``None`` when it can.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return why ``name`` cannot be declared, or ``None`` when it can."""</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">str</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;it is not a non-empty string&quot;</span>
+        <span class="k">return</span> <span class="s2">"it is not a non-empty string"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">()</span> <span class="ow">or</span> <span class="n">keyword</span><span class="o">.</span><span class="n">iskeyword</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;it is not a Python identifier&quot;</span>
+        <span class="k">return</span> <span class="s2">"it is not a Python identifier"</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_RESERVED_PARAMETER_NAMES</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;the component base reserves it&quot;</span>
+        <span class="k">return</span> <span class="s2">"the component base reserves it"</span>
     <span class="k">if</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">signature</span> <span class="o">=</span> <span class="n">_init_signature</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">signature</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">constructor_signature</span> <span class="o">=</span> <span class="n">_init_signature</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">constructor_signature</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">constructor_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
                 <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_VARIADIC_KINDS</span> <span class="ow">and</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
                     <span class="k">return</span> <span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> collects it in a variadic constructor &quot;</span>
-                        <span class="s2">&quot;parameter&quot;</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> collects it in a variadic constructor "</span>
+                        <span class="s2">"parameter"</span>
                     <span class="p">)</span>
     <span class="k">return</span> <span class="kc">None</span>
 
@@ -1238,13 +1239,13 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_handler_signature</span><span class="p">(</span>
     <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check the call a handler receives with the component and its names.</span>
+<span class="w">    </span><span class="sd">"""Check the call a handler receives with the component and its names.</span>
 
 <span class="sd">    The outer function is the one a handler call executes, so its own signature</span>
 <span class="sd">    is checked; a ``__wrapped__`` chain is inspected only for a function this</span>
 <span class="sd">    synchronous API cannot run.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">label</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">&quot;__name__&quot;</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="n">function</span><span class="p">))</span>
+<span class="sd">    """</span>
+    <span class="n">label</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="n">function</span><span class="p">))</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">current</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">function</span>
     <span class="k">while</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">current</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
@@ -1255,73 +1256,73 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">or</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isasyncgenfunction</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;updates needs a synchronous plain function, and </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> is or &quot;</span>
-                <span class="s2">&quot;wraps a coroutine, generator, or asynchronous generator function&quot;</span>
+                <span class="sa">f</span><span class="s2">"updates needs a synchronous plain function, and </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> is or "</span>
+                <span class="s2">"wraps a coroutine, generator, or asynchronous generator function"</span>
             <span class="p">)</span>
-        <span class="n">current</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">&quot;__wrapped__&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="s2">"__wrapped__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">signature</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">follow_wrapped</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">handler_signature</span> <span class="o">=</span> <span class="n">signature</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">follow_wrapped</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;updates needs the signature of </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> to check the names it declares&quot;</span>
+            <span class="sa">f</span><span class="s2">"updates needs the signature of </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> to check the names it declares"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="n">variadic</span> <span class="o">=</span> <span class="p">{</span>
         <span class="n">parameter</span><span class="o">.</span><span class="n">name</span>
-        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">handler_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_VARIADIC_KINDS</span>
     <span class="p">}</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">variadic</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;updates lists </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, which the handler </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> takes as a &quot;</span>
-                <span class="s2">&quot;variadic parameter; declare the individual values&quot;</span>
+                <span class="sa">f</span><span class="s2">"updates lists </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, which the handler </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> takes as a "</span>
+                <span class="s2">"variadic parameter; declare the individual values"</span>
             <span class="p">)</span>
     <span class="n">arguments</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="nb">object</span><span class="p">())</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">signature</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="nb">object</span><span class="p">(),</span> <span class="o">**</span><span class="n">arguments</span><span class="p">)</span>
+        <span class="n">handler_signature</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="nb">object</span><span class="p">(),</span> <span class="o">**</span><span class="n">arguments</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;updates on </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> declares </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s2">, but a call &quot;</span>
-            <span class="s2">&quot;with the component as the first argument and the declared names as &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;keywords does not fit its signature: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"updates on </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> declares </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s2">, but a call "</span>
+            <span class="s2">"with the component as the first argument and the declared names as "</span>
+            <span class="sa">f</span><span class="s2">"keywords does not fit its signature: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_constructor_names</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span> <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a name the constructor collects in a variadic parameter.&quot;&quot;&quot;</span>
-    <span class="n">signature</span> <span class="o">=</span> <span class="n">_init_signature</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">signature</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Refuse a name the constructor collects in a variadic parameter."""</span>
+    <span class="n">constructor_signature</span> <span class="o">=</span> <span class="n">_init_signature</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">constructor_signature</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="n">variadic</span> <span class="o">=</span> <span class="p">{</span>
         <span class="n">parameter</span><span class="o">.</span><span class="n">name</span>
-        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">constructor_signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">parameter</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">_VARIADIC_KINDS</span>
     <span class="p">}</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">variadic</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> collects </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> in a variadic constructor &quot;</span>
-                <span class="s2">&quot;parameter, so a run cannot set it by name&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> collects </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> in a variadic constructor "</span>
+                <span class="s2">"parameter, so a run cannot set it by name"</span>
             <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_existing_names</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span> <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a name the same class already declares.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Refuse a name the same class already declares."""</span>
     <span class="n">existing</span> <span class="o">=</span> <span class="p">{</span>
         <span class="n">name</span> <span class="k">for</span> <span class="n">declaration</span> <span class="ow">in</span> <span class="n">_declarations_of</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_names_of</span><span class="p">(</span><span class="n">declaration</span><span class="p">)</span>
     <span class="p">}</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">existing</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;declares the runtime parameter </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> more than once&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"declares the runtime parameter </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> more than once"</span>
             <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">runtime_parameters</span><span class="p">(</span>
     <span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">type</span><span class="p">[</span><span class="n">_C</span><span class="p">]],</span> <span class="nb">type</span><span class="p">[</span><span class="n">_C</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Declare the values a plain assignment may change during a run.</span>
+<span class="w">    </span><span class="sd">"""Declare the values a plain assignment may change during a run.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1342,13 +1343,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        class, is a variadic constructor parameter in the class or an ancestor,</span>
 <span class="sd">        or is declared twice in the same class.  The decorator raises when it is</span>
 <span class="sd">        called on a class that is not a component subclass.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">checked</span> <span class="o">=</span> <span class="n">_checked_names</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="s2">&quot;runtime_parameters&quot;</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="n">checked</span> <span class="o">=</span> <span class="n">_checked_names</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="s2">"runtime_parameters"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">decorate</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">_C</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">_C</span><span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;runtime_parameters is only valid on a component.Component subclass&quot;</span>
+                <span class="s2">"runtime_parameters is only valid on a component.Component subclass"</span>
             <span class="p">)</span>
         <span class="n">_check_existing_names</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">checked</span><span class="p">)</span>
         <span class="n">prospective</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_effective_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">))</span> <span class="o">+</span> <span class="n">checked</span>
@@ -1361,7 +1362,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">updates</span><span class="p">(</span><span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">_F</span><span class="p">],</span> <span class="n">_F</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Declare a method that applies the listed values during a run.</span>
+<span class="w">    </span><span class="sd">"""Declare a method that applies the listed values during a run.</span>
 
 <span class="sd">    The decorated method is an ordinary method: ``set_params`` calls it with the</span>
 <span class="sd">    declared names as keyword arguments.  The declaration is recorded when the</span>
@@ -1386,14 +1387,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        class, is declared twice, is the name of a variadic parameter, or the</span>
 <span class="sd">        call ``handler(component, **names)`` does not fit the handler signature.</span>
 <span class="sd">        A decorated object that is not a synchronous plain function is refused.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">checked</span> <span class="o">=</span> <span class="n">_checked_names</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="s2">&quot;updates&quot;</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="n">checked</span> <span class="o">=</span> <span class="n">_checked_names</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="s2">"updates"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">decorate</span><span class="p">(</span><span class="n">function</span><span class="p">:</span> <span class="n">_F</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_F</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">function</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;updates is only valid on a plain function defined in a &quot;</span>
-                <span class="s2">&quot;component class body&quot;</span>
+                <span class="s2">"updates is only valid on a plain function defined in a "</span>
+                <span class="s2">"component class body"</span>
             <span class="p">)</span>
         <span class="n">_check_handler_signature</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">checked</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="n">_F</span><span class="p">,</span> <span class="n">_HandlerDeclaration</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">checked</span><span class="p">))</span>
@@ -1405,7 +1406,7 @@ window.runMermaid = runMermaid;</script>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span>
     <span class="n">declarations</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_base</span><span class="o">.</span><span class="n">_HandlerDeclaration</span><span class="p">]],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate and record the handlers a class body declares.</span>
+<span class="w">    </span><span class="sd">"""Validate and record the handlers a class body declares.</span>
 
 <span class="sd">    ``ComponentMeta`` calls this after the class exists, having replaced each</span>
 <span class="sd">    decorated method with the plain function it wraps.  The handler is recorded</span>
@@ -1413,19 +1414,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    holds neither the function nor the class strongly.  Every declaration of the</span>
 <span class="sd">    class is checked before any is recorded, so a class creation that fails</span>
 <span class="sd">    leaves no declaration behind.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;updates is only valid on a plain function defined in a &quot;</span>
-            <span class="s2">&quot;component.Component subclass body&quot;</span>
+            <span class="s2">"updates is only valid on a plain function defined in a "</span>
+            <span class="s2">"component.Component subclass body"</span>
         <span class="p">)</span>
     <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">declaration</span> <span class="ow">in</span> <span class="n">declarations</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">declaration</span><span class="o">.</span><span class="n">names</span><span class="p">]</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;declares the runtime parameter </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> more than once&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"declares the runtime parameter </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> more than once"</span>
             <span class="p">)</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
     <span class="n">_check_existing_names</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">names</span><span class="p">)</span>
@@ -1433,13 +1434,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_check_constructor_names</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">prospective</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">attribute_name</span><span class="p">,</span> <span class="n">declaration</span> <span class="ow">in</span> <span class="n">declarations</span><span class="p">:</span>
         <span class="n">function</span> <span class="o">=</span> <span class="n">declaration</span><span class="o">.</span><span class="n">function</span>
-        <span class="n">qualname</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">&quot;__qualname__&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
-        <span class="n">module</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">&quot;__module__&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">qualname</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="ow">or</span> <span class="n">module</span> <span class="o">!=</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__module__</span><span class="p">:</span>
+        <span class="n">qualname</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">"__qualname__"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">module</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">"__module__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">qualname</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__qualname__</span> <span class="ow">or</span> <span class="n">module</span> <span class="o">!=</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__module__</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">attribute_name</span><span class="si">}</span><span class="s2"> assigns a function defined &quot;</span>
-                <span class="s2">&quot;outside the class body or in another module as a runtime &quot;</span>
-                <span class="s2">&quot;parameter handler; define the method in the class body&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">attribute_name</span><span class="si">}</span><span class="s2"> assigns a function defined "</span>
+                <span class="s2">"outside the class body or in another module as a runtime "</span>
+                <span class="s2">"parameter handler; define the method in the class body"</span>
             <span class="p">)</span>
         <span class="n">_remember</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">_HandlerEntry</span><span class="p">(</span><span class="n">attribute_name</span><span class="p">,</span> <span class="n">declaration</span><span class="o">.</span><span class="n">names</span><span class="p">))</span>
 
@@ -1447,7 +1448,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_effective_declarations</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="n">_Declaration</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the declaration nearest to ``cls`` for every declared name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the declaration nearest to ``cls`` for every declared name."""</span>
     <span class="n">effective</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="n">_Declaration</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">declared_in</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">declaration</span> <span class="ow">in</span> <span class="n">_declarations_of</span><span class="p">(</span><span class="n">declared_in</span><span class="p">):</span>
@@ -1457,7 +1458,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_validate_effective_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check the declarations a class inherits against its own constructor.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Check the declarations a class inherits against its own constructor."""</span>
     <span class="n">_check_constructor_names</span><span class="p">(</span>
         <span class="n">cast</span><span class="p">(</span><span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span> <span class="bp">cls</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_effective_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">))</span>
     <span class="p">)</span>
@@ -1468,7 +1469,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">settable_parameters</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the values ``cls`` declares settable during a run.</span>
+<span class="w">    </span><span class="sd">"""Return the values ``cls`` declares settable during a run.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1489,10 +1490,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        If ``cls`` is not a component class.</span>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        If a declaring class no longer holds the function of a handler.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;settable_parameters takes a component.Component subclass&quot;</span>
+            <span class="s2">"settable_parameters takes a component.Component subclass"</span>
         <span class="p">)</span>
     <span class="n">effective</span> <span class="o">=</span> <span class="n">_effective_declarations</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">MappingProxyType</span><span class="p">(</span>
@@ -1507,24 +1508,24 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parameter_text</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Render the names of one rejected write for a message.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Render the names of one rejected write for a message."""</span>
+    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_decorator_line</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Render the class decorator that would declare ``names``.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="s2">&quot;@runtime_parameters(&quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">&quot;&#39;</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;)&quot;</span>
+<span class="w">    </span><span class="sd">"""Render the class decorator that would declare ``names``."""</span>
+    <span class="k">return</span> <span class="s2">"@runtime_parameters("</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">"'</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="o">+</span> <span class="s2">")"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_updates_line</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Render the method decorator that would handle ``names``.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="s2">&quot;@updates(&quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">&quot;&#39;</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;)&quot;</span>
+<span class="w">    </span><span class="sd">"""Render the method decorator that would handle ``names``."""</span>
+    <span class="k">return</span> <span class="s2">"@updates("</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">"'</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="o">+</span> <span class="s2">")"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_split_declarable</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Split rejected names into the declarable ones and their reasons.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Split rejected names into the declarable ones and their reasons."""</span>
     <span class="n">declarable</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">blocked</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
@@ -1537,8 +1538,8 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parameter_advice</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the class&#39;s replacement advice for one undeclared parameter name.&quot;&quot;&quot;</span>
-    <span class="n">advice</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;_parameter_replacement_advice&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Return the class's replacement advice for one undeclared parameter name."""</span>
+    <span class="n">advice</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">"_parameter_replacement_advice"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">advice</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">hint</span> <span class="o">=</span> <span class="n">advice</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
@@ -1546,28 +1547,28 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_not_settable_message</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the message of a write that names undeclared values.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build the message of a write that names undeclared values."""</span>
     <span class="n">listed</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
     <span class="n">declarable</span><span class="p">,</span> <span class="n">blocked</span> <span class="o">=</span> <span class="n">_split_declarable</span><span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">listed</span> <span class="k">if</span> <span class="n">_parameter_advice</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
     <span class="p">)</span>
     <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;does not declare </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">listed</span><span class="p">)</span><span class="si">}</span><span class="s2"> as settable &quot;</span>
-        <span class="s2">&quot;during a run&quot;</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"does not declare </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">listed</span><span class="p">)</span><span class="si">}</span><span class="s2"> as settable "</span>
+        <span class="s2">"during a run"</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">declarable</span><span class="p">:</span>
         <span class="n">message</span> <span class="o">+=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;; declare </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> with &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_decorator_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">, or with &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_updates_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on a handler&quot;</span>
+            <span class="sa">f</span><span class="s2">"; declare </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> with "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_decorator_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2">, or with "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_updates_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on a handler"</span>
         <span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">reason</span> <span class="ow">in</span> <span class="n">blocked</span><span class="p">:</span>
-        <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;; </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> cannot be declared because </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> cannot be declared because </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">:</span>
         <span class="n">hint</span> <span class="o">=</span> <span class="n">_parameter_advice</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">hint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot;; </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="n">message</span>
 
 
@@ -1576,7 +1577,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">diagnostic_for</span><span class="p">(</span>
     <span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Component</span><span class="p">],</span> <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_diagnostics</span><span class="o">.</span><span class="n">Diagnostic</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build the diagnostic of a write that names undeclared values.</span>
+<span class="w">    </span><span class="sd">"""Build the diagnostic of a write that names undeclared values.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1585,7 +1586,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    names : iterable of str</span>
 <span class="sd">        Value names the write asked for and the class does not declare.</span>
 <span class="sd">    position : Position</span>
-<span class="sd">        Position of the component in the run&#39;s tree.</span>
+<span class="sd">        Position of the component in the run's tree.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1602,11 +1603,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If ``cls`` is not a component class or ``position`` is not a position.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_component_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;diagnostic_for takes a component.Component subclass&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"diagnostic_for takes a component.Component subclass"</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Position</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;diagnostic_for takes a component position&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"diagnostic_for takes a component position"</span><span class="p">)</span>
     <span class="n">listed</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
     <span class="n">declarable</span><span class="p">,</span> <span class="n">blocked</span> <span class="o">=</span> <span class="n">_split_declarable</span><span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">listed</span> <span class="k">if</span> <span class="n">_parameter_advice</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
@@ -1614,25 +1615,25 @@ window.runMermaid = runMermaid;</script>
     <span class="n">resolutions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">declarable</span><span class="p">:</span>
         <span class="n">resolutions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Declare </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> with &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_decorator_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> to assign it &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;directly, or with </span><span class="si">{</span><span class="n">_updates_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on a handler to keep &quot;</span>
-            <span class="s2">&quot;derived state consistent; declaring one name with both is not &quot;</span>
-            <span class="s2">&quot;allowed.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Declare </span><span class="si">{</span><span class="n">_parameter_text</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> with "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_decorator_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> to assign it "</span>
+            <span class="sa">f</span><span class="s2">"directly, or with </span><span class="si">{</span><span class="n">_updates_line</span><span class="p">(</span><span class="n">declarable</span><span class="p">)</span><span class="si">}</span><span class="s2"> on a handler to keep "</span>
+            <span class="s2">"derived state consistent; declaring one name with both is not "</span>
+            <span class="s2">"allowed."</span>
         <span class="p">)</span>
         <span class="n">resolutions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="s2">&quot;Replace the component with one built for the new value (ReplaceComponent).&quot;</span>
+            <span class="s2">"Replace the component with one built for the new value (ReplaceComponent)."</span>
         <span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">reason</span> <span class="ow">in</span> <span class="n">blocked</span><span class="p">:</span>
         <span class="n">resolutions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> cannot be declared as a runtime parameter because &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">; replace the component with one built for the new value &quot;</span>
-            <span class="s2">&quot;(ReplaceComponent).&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> cannot be declared as a runtime parameter because "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">; replace the component with one built for the new value "</span>
+            <span class="s2">"(ReplaceComponent)."</span>
         <span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">:</span>
         <span class="n">hint</span> <span class="o">=</span> <span class="n">_parameter_advice</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">hint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">resolutions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="n">resolutions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"For </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_diagnostics</span><span class="o">.</span><span class="n">Diagnostic</span><span class="p">(</span>
         <span class="n">severity</span><span class="o">=</span><span class="n">_diagnostics</span><span class="o">.</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
         <span class="n">code</span><span class="o">=</span><span class="n">_NOT_SETTABLE</span><span class="p">,</span>
@@ -1648,13 +1649,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">effective</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="n">_Declaration</span><span class="p">]],</span>
     <span class="n">changes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="n">_HandlerEntry</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the handlers to call, in declaration order.</span>
+<span class="w">    </span><span class="sd">"""Return the handlers to call, in declaration order.</span>
 
 <span class="sd">    A handler runs when the call changes a name whose nearest declaration is</span>
 <span class="sd">    that handler.  The returned entry names every value the handler declared, so</span>
 <span class="sd">    a name whose nearest declaration is elsewhere is still passed to the</span>
 <span class="sd">    handler that declares it.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">calls</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">,</span> <span class="n">_HandlerEntry</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">declared_in</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">):</span>
         <span class="k">for</span> <span class="n">declaration</span> <span class="ow">in</span> <span class="n">_declarations_of</span><span class="p">(</span><span class="n">declared_in</span><span class="p">):</span>
@@ -1673,13 +1674,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_runtime_set_params</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mark one ``set_params`` call the runtime itself makes on ``component``.</span>
+<span class="w">    </span><span class="sd">"""Mark one ``set_params`` call the runtime itself makes on ``component``.</span>
 
 <span class="sd">    The mark lives in the context and names the component, so an override of</span>
 <span class="sd">    ``set_params`` that reaches the base implementation through ``super()``</span>
 <span class="sd">    sees it as well, while a call the handler makes to another component is</span>
 <span class="sd">    still captured by the run.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">token</span> <span class="o">=</span> <span class="n">_RUNTIME_CALL</span><span class="o">.</span><span class="n">set</span><span class="p">((</span><span class="o">*</span><span class="n">_RUNTIME_CALL</span><span class="o">.</span><span class="n">get</span><span class="p">(),</span> <span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">)))</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">yield</span>
@@ -1688,14 +1689,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_set_parameters</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate one ``set_params`` call, apply it, and publish the new record.</span>
+<span class="w">    </span><span class="sd">"""Validate one ``set_params`` call, apply it, and publish the new record.</span>
 
 <span class="sd">    The construction record copies the passed values before the first write.</span>
 <span class="sd">    Each handler receives a name the call passed as that value, and a name the</span>
 <span class="sd">    call left out as the value the attribute holds immediately before that</span>
 <span class="sd">    handler runs.  A run that bound the component may capture the call before</span>
 <span class="sd">    anything is validated, and checks the call between its setters and handlers.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
     <span class="k">if</span> <span class="p">(</span>
         <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1706,7 +1707,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">check</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">on_set_params_check</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">checked</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the call between its call-outs, unless a rollback restores.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Check the call between its call-outs, unless a rollback restores."""</span>
         <span class="k">if</span> <span class="n">check</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_RESTORING</span><span class="o">.</span><span class="n">get</span><span class="p">():</span>
             <span class="n">check</span><span class="p">()</span>
 
@@ -1795,7 +1796,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>外部ライブラリの統合 &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>外部ライブラリの統合 &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -612,7 +612,7 @@ DEAPアダプターは<code class="docutils literal notranslate"><span class="pr
 <section id="id2">
 <h2>アダプター追加機能のインストール<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>各アダプタは、対応する<code class="docutils literal notranslate"><span class="pre">extra</span></code>を指定してインストールしたときだけ使えます。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib[sklearn]&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[sklearn]"</span>
 </pre></div>
 </div>
 <p>インストール方法とextra一覧の詳細は<a class="reference internal" href="../getting_started/installation.html"><span class="std std-doc">インストール</span></a>を参照してください。</p>
@@ -734,7 +734,7 @@ DEAPアダプターは<code class="docutils literal notranslate"><span class="pr
         <span class="n">parent_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">parent_selection</span><span class="o">.</span><span class="n">Tournament</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
         <span class="n">survivor_selection</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">survivor_selection</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(),</span>
     <span class="p">),</span>
-    <span class="n">surrogate</span><span class="o">=</span><span class="s2">&quot;rbf&quot;</span><span class="p">,</span>
+    <span class="n">surrogate</span><span class="o">=</span><span class="s2">"rbf"</span><span class="p">,</span>
     <span class="n">max_fe</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
 <span class="p">)</span>
@@ -745,7 +745,7 @@ DEAPアダプターは<code class="docutils literal notranslate"><span class="pr
 <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.problems</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_problem</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
-<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">PymooProblem</span><span class="p">(</span><span class="n">get_problem</span><span class="p">(</span><span class="s2">&quot;zdt1&quot;</span><span class="p">))</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">PymooProblem</span><span class="p">(</span><span class="n">get_problem</span><span class="p">(</span><span class="s2">"zdt1"</span><span class="p">))</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">minimize</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
     <span class="n">algorithm</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">Pymoo</span><span class="p">(</span><span class="n">NSGA2</span><span class="p">(</span><span class="n">pop_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)),</span>
@@ -883,7 +883,7 @@ DEAPアダプターは<code class="docutils literal notranslate"><span class="pr
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

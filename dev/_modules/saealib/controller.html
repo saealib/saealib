@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.controller &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.controller &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,21 +994,21 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.controller</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Decision rules consulted once per committed step.</span>
+<span></span><span class="sd">"""Decision rules consulted once per committed step.</span>
 
 <span class="sd">A controller returns :class:`~saealib.execution.commit.ReplaceComponent` and</span>
 <span class="sd">:class:`~saealib.execution.commit.SetParameter` commands.  The runtime applies</span>
 <span class="sd">them at the commit point of the step, in registration order, so a controller</span>
 <span class="sd">never touches the plan, the binding version, or the state counters itself.</span>
-<span class="sd">Command positions are the positions of the run&#39;s component tree, such as</span>
-<span class="sd">``&quot;strategy.algorithm&quot;``.</span>
+<span class="sd">Command positions are the positions of the run's component tree, such as</span>
+<span class="sd">``"strategy.algorithm"``.</span>
 
 <span class="sd">A controller keeps its own state in its attributes.  ``decide`` is called once</span>
 <span class="sd">per committed step, and a retried step does not call it again.  While ``decide``</span>
 <span class="sd">runs, and while the commands it returns are read, ``self.rng`` is the random</span>
-<span class="sd">generator the run derives from its seed and the controller&#39;s registration</span>
+<span class="sd">generator the run derives from its seed and the controller's registration</span>
 <span class="sd">position.  A surrogate accuracy reported by a component is read from</span>
-<span class="sd">``state.surrogate_accuracy``, a read-only mapping from the component&#39;s position</span>
+<span class="sd">``state.surrogate_accuracy``, a read-only mapping from the component's position</span>
 <span class="sd">to its last accuracy.</span>
 
 <span class="sd">Supported</span>
@@ -1034,7 +1034,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``Result`` treats as feasible, and a controller that requests an evaluation,</span>
 <span class="sd">a checkpoint, or termination: a controller changes components and parameter</span>
 <span class="sd">values only.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1059,23 +1059,23 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.observation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Controller&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EpsilonSchedule&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FixedSchedule&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ParameterSchedule&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Smoothed&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Stagnation&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Threshold&quot;</span><span class="p">,</span>
+    <span class="s2">"Controller"</span><span class="p">,</span>
+    <span class="s2">"EpsilonSchedule"</span><span class="p">,</span>
+    <span class="s2">"FixedSchedule"</span><span class="p">,</span>
+    <span class="s2">"ParameterSchedule"</span><span class="p">,</span>
+    <span class="s2">"Smoothed"</span><span class="p">,</span>
+    <span class="s2">"Stagnation"</span><span class="p">,</span>
+    <span class="s2">"Threshold"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="n">_MISSING</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
 
-<span class="n">_STREAM</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">&quot;saealib_controller_stream&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="n">_STREAM</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"saealib_controller_stream"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 
 
 <span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_drawing</span><span class="p">(</span><span class="n">stream</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Give controllers the stream of the run that consults them.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Give controllers the stream of the run that consults them."""</span>
     <span class="n">token</span> <span class="o">=</span> <span class="n">_STREAM</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">yield</span>
@@ -1086,7 +1086,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Controller">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Controller.html#saealib.controller.Controller">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Controller</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One decision rule a run consults at every committed step.</span>
+<span class="w">    </span><span class="sd">"""One decision rule a run consults at every committed step.</span>
 
 <span class="sd">    A controller is called once per committed step at the commit point, before</span>
 <span class="sd">    the binding difference is read, and returns the commands the runtime</span>
@@ -1104,52 +1104,52 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    stated in the module documentation.</span>
 
 <span class="sd">    ``self.rng`` is available inside ``decide`` and while the returned commands</span>
-<span class="sd">    are read; reading it outside a run&#39;s call of ``decide`` raises</span>
+<span class="sd">    are read; reading it outside a run's call of ``decide`` raises</span>
 <span class="sd">    ``ConfigurationError`` with the code ``component_unbound``, and assigning or</span>
 <span class="sd">    defining ``rng`` raises ``ConfigurationError`` with the code</span>
-<span class="sd">    ``reserved_attribute``.  The stream belongs to the run&#39;s call of ``decide``,</span>
+<span class="sd">    ``reserved_attribute``.  The stream belongs to the run's call of ``decide``,</span>
 <span class="sd">    not to the controller object, so a controller that calls the ``decide`` of</span>
 <span class="sd">    another controller shares its stream with it.  The run derives one stream</span>
-<span class="sd">    per controller from its seed and the controller&#39;s registration position and</span>
+<span class="sd">    per controller from its seed and the controller's registration position and</span>
 <span class="sd">    keeps the generator, so the controller does not store it and adding a</span>
 <span class="sd">    controller does not change component streams.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__init_subclass__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__init_subclass__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">cls</span><span class="o">.</span><span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Controller</span><span class="o">.</span><span class="n">rng</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> defines rng; a run provides every controller &quot;</span>
-                <span class="s2">&quot;its random stream inside decide()&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;reserved_attribute&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span><span class="si">}</span><span class="s2"> defines rng; a run provides every controller "</span>
+                <span class="s2">"its random stream inside decide()"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"reserved_attribute"</span><span class="p">,</span>
             <span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the generator of the run consulting this controller.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the generator of the run consulting this controller."""</span>
         <span class="n">stream</span> <span class="o">=</span> <span class="n">_STREAM</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">stream</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.rng is available only while a run &quot;</span>
-                <span class="s2">&quot;calls decide()&quot;</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.rng is available only while a run "</span>
+                <span class="s2">"calls decide()"</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">stream</span>
 
     <span class="nd">@rng</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot assign &#39;rng&#39;: a run gives every &quot;</span>
-            <span class="s2">&quot;controller its random stream&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;reserved_attribute&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot assign 'rng': a run gives every "</span>
+            <span class="s2">"controller its random stream"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"reserved_attribute"</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="nd">@rng</span><span class="o">.</span><span class="n">deleter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">rng</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot delete &#39;rng&#39;: a run gives every &quot;</span>
-            <span class="s2">&quot;controller its random stream&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;reserved_attribute&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot delete 'rng': a run gives every "</span>
+            <span class="s2">"controller its random stream"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"reserved_attribute"</span><span class="p">,</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="Controller.decide">
@@ -1158,7 +1158,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the commands this step applies.</span>
+<span class="w">        </span><span class="sd">"""Return the commands this step applies.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1169,16 +1169,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Sequence[SetParameter | ReplaceComponent]</span>
 <span class="sd">            Replacements and parameter writes to apply at this commit point.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 </div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_metric_from_accuracy</span><span class="p">(</span><span class="n">accuracy</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one accuracy metric from a reported accuracy, or ``nan``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return one accuracy metric from a reported accuracy, or ``nan``."""</span>
     <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span>
-    <span class="n">metrics</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="s2">&quot;metrics&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">metrics</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="s2">"metrics"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
         <span class="n">metrics</span> <span class="o">=</span> <span class="n">accuracy</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
@@ -1193,18 +1193,18 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_known_metric</span><span class="p">(</span><span class="n">accuracy</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a metric name that a reported accuracy does not hold.&quot;&quot;&quot;</span>
-    <span class="n">metrics</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="s2">&quot;metrics&quot;</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Refuse a metric name that a reported accuracy does not hold."""</span>
+    <span class="n">metrics</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="s2">"metrics"</span><span class="p">,</span> <span class="n">accuracy</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">metrics</span> <span class="ow">and</span> <span class="n">metric</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: the surrogate accuracy has no metric </span><span class="si">{</span><span class="n">metric</span><span class="si">!r}</span><span class="s2">; it reports &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">metrics</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: the surrogate accuracy has no metric </span><span class="si">{</span><span class="n">metric</span><span class="si">!r}</span><span class="s2">; it reports "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">metrics</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_error_from_metric</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Map an accuracy metric to an error in ``[0, 1]``.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">metric</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="s2">&quot;r2&quot;</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Map an accuracy metric to an error in ``[0, 1]``."""</span>
+    <span class="k">if</span> <span class="n">metric</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"spearman"</span><span class="p">,</span> <span class="s2">"r2"</span><span class="p">):</span>
         <span class="k">return</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
     <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">value</span><span class="p">)))</span>
 
@@ -1212,10 +1212,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EpsilonSchedule">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.EpsilonSchedule.html#saealib.controller.EpsilonSchedule">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EpsilonSchedule</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write the comparator&#39;s constraint relaxation from a generation schedule.</span>
+<span class="w">    </span><span class="sd">"""Write the comparator's constraint relaxation from a generation schedule.</span>
 
 <span class="sd">    The controller returns</span>
-<span class="sd">    ``SetParameter(&quot;comparator.constraint_rule&quot;, &quot;eps_cv&quot;, schedule(gen))`` at</span>
+<span class="sd">    ``SetParameter("comparator.constraint_rule", "eps_cv", schedule(gen))`` at</span>
 <span class="sd">    every commit point, where ``gen`` is the generation in the observation</span>
 <span class="sd">    published before the step, so the selection of a step uses ``schedule(gen)``.</span>
 <span class="sd">    A generation-based strategy advances ``gen`` by more than one per step, and</span>
@@ -1232,17 +1232,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    plan nor the binding version, and a pending asynchronous evaluation does</span>
 <span class="sd">    not delay it.</span>
 
-<span class="sd">    This controller moves the search-side relaxation of the comparator&#39;s</span>
-<span class="sd">    constraint rule only; the rule must declare ``eps_cv``.  The problem&#39;s</span>
+<span class="sd">    This controller moves the search-side relaxation of the comparator's</span>
+<span class="sd">    constraint rule only; the rule must declare ``eps_cv``.  The problem's</span>
 <span class="sd">    constraint definitions and the Pareto archive keep their own thresholds.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="EpsilonSchedule.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.EpsilonSchedule.html#saealib.controller.EpsilonSchedule.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">schedule</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">schedule</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;controller.EpsilonSchedule requires a callable schedule&quot;</span>
+                <span class="s2">"controller.EpsilonSchedule requires a callable schedule"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">schedule</span> <span class="o">=</span> <span class="n">schedule</span></div>
 
@@ -1252,11 +1252,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the relaxation the step starts with.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the relaxation the step starts with."""</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="n">SetParameter</span><span class="p">(</span>
-                <span class="n">position</span><span class="o">=</span><span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">,</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;eps_cv&quot;</span><span class="p">,</span>
+                <span class="n">position</span><span class="o">=</span><span class="s2">"comparator.constraint_rule"</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"eps_cv"</span><span class="p">,</span>
                 <span class="n">value</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">gen</span><span class="p">)),</span>
             <span class="p">),</span>
         <span class="p">)</span></div>
@@ -1267,7 +1267,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ParameterSchedule">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.ParameterSchedule.html#saealib.controller.ParameterSchedule">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParameterSchedule</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write a scheduled value to one runtime parameter at every commit point.</span>
+<span class="w">    </span><span class="sd">"""Write a scheduled value to one runtime parameter at every commit point.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1284,7 +1284,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        passes the state itself to ``schedule``.</span>
 <span class="sd">    value : callable or None, optional</span>
 <span class="sd">        Alias for ``schedule`` when it is passed by keyword.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ParameterSchedule.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.ParameterSchedule.html#saealib.controller.ParameterSchedule.__init__">[docs]</a>
@@ -1301,27 +1301,27 @@ window.runMermaid = runMermaid;</script>
             <span class="n">schedule</span> <span class="o">=</span> <span class="n">value</span>
         <span class="k">elif</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;controller.ParameterSchedule &quot;</span>
-                <span class="s2">&quot;takes one callable, not both schedule and value&quot;</span>
+                <span class="s2">"controller.ParameterSchedule "</span>
+                <span class="s2">"takes one callable, not both schedule and value"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">schedule</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;controller.ParameterSchedule requires a callable schedule&quot;</span>
+                <span class="s2">"controller.ParameterSchedule requires a callable schedule"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;controller.ParameterSchedule requires a non-empty name&quot;</span>
+                <span class="s2">"controller.ParameterSchedule requires a non-empty name"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">max_fe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_fe</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_fe</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;controller.ParameterSchedule &quot;</span>
-                    <span class="s2">&quot;max_fe must be a positive finite number&quot;</span>
+                    <span class="s2">"controller.ParameterSchedule "</span>
+                    <span class="s2">"max_fe must be a positive finite number"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">max_fe</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">float</span><span class="p">(</span><span class="n">max_fe</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;controller.ParameterSchedule &quot;</span>
-                    <span class="s2">&quot;max_fe must be a positive finite number&quot;</span>
+                    <span class="s2">"controller.ParameterSchedule "</span>
+                    <span class="s2">"max_fe must be a positive finite number"</span>
                 <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">position</span> <span class="o">=</span> <span class="n">position</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
@@ -1334,7 +1334,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the scheduled write for the current observation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the scheduled write for the current observation."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_fe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">written</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1348,34 +1348,34 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="FixedSchedule">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.FixedSchedule.html#saealib.controller.FixedSchedule">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">FixedSchedule</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Emit a fixed command sequence at chosen steps or generations.</span>
+<span class="w">    </span><span class="sd">"""Emit a fixed command sequence at chosen steps or generations.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    schedule : Mapping[int, Sequence[SetParameter | ReplaceComponent]]</span>
 <span class="sd">        Commands keyed by the step value (or by the generation when ``key`` is</span>
-<span class="sd">        ``&quot;gen&quot;``).  A value that has no entry emits nothing.</span>
-<span class="sd">    key : {&quot;step&quot;, &quot;gen&quot;}, optional</span>
-<span class="sd">        Counter the schedule is keyed by. Default: ``&quot;step&quot;``.  A</span>
+<span class="sd">        ``"gen"``).  A value that has no entry emits nothing.</span>
+<span class="sd">    key : {"step", "gen"}, optional</span>
+<span class="sd">        Counter the schedule is keyed by. Default: ``"step"``.  A</span>
 <span class="sd">        generation-based strategy advances ``gen`` by more than one per step,</span>
-<span class="sd">        so keying by ``&quot;gen&quot;`` skips entries in that flow.</span>
+<span class="sd">        so keying by ``"gen"`` skips entries in that flow.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
 <span class="sd">    ``decide`` never advances the counters it reads, so a schedule keyed by</span>
 <span class="sd">    ``gen`` in a flow that skips generations simply fires fewer times.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="FixedSchedule.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.FixedSchedule.html#saealib.controller.FixedSchedule.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">schedule</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]],</span>
-        <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;step&quot;</span><span class="p">,</span>
+        <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"step"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;step&quot;</span><span class="p">,</span> <span class="s2">&quot;gen&quot;</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"step"</span><span class="p">,</span> <span class="s2">"gen"</span><span class="p">}:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;controller.FixedSchedule key must be &#39;step&#39; or &#39;gen&#39;&quot;</span>
+                <span class="s2">"controller.FixedSchedule key must be 'step' or 'gen'"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">schedule</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">schedule</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">key</span> <span class="o">=</span> <span class="n">key</span></div>
@@ -1386,8 +1386,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the commands scheduled for the current counter value.&quot;&quot;&quot;</span>
-        <span class="n">index</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">step</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;step&quot;</span> <span class="k">else</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span>
+<span class="w">        </span><span class="sd">"""Return the commands scheduled for the current counter value."""</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">step</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"step"</span> <span class="k">else</span> <span class="n">state</span><span class="o">.</span><span class="n">gen</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="p">()))</span></div>
 </div>
 
@@ -1396,7 +1396,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Threshold">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Threshold.html#saealib.controller.Threshold">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Threshold</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace a component when an accuracy metric crosses a threshold.</span>
+<span class="w">    </span><span class="sd">"""Replace a component when an accuracy metric crosses a threshold.</span>
 
 <span class="sd">    The levels are ``(lower_bound, component)`` pairs in ascending order: the</span>
 <span class="sd">    component of the highest bound that does not exceed the metric is written</span>
@@ -1408,21 +1408,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    position : str</span>
 <span class="sd">        Position of the component to replace, for example</span>
-<span class="sd">        ``&quot;strategy.surrogate_manager&quot;`` or ``&quot;strategy&quot;``.</span>
+<span class="sd">        ``"strategy.surrogate_manager"`` or ``"strategy"``.</span>
 <span class="sd">    levels : Sequence[tuple[float, object]]</span>
 <span class="sd">        Ascending ``(lower_bound, component)`` pairs.</span>
 <span class="sd">    metric : str, optional</span>
-<span class="sd">        Metric key inside the reported accuracy. Default: ``&quot;spearman&quot;``.</span>
+<span class="sd">        Metric key inside the reported accuracy. Default: ``"spearman"``.</span>
 <span class="sd">    source : str, optional</span>
 <span class="sd">        Position of the component whose accuracy is read from</span>
-<span class="sd">        ``state.surrogate_accuracy``. Default: ``&quot;strategy.surrogate_manager&quot;``.</span>
+<span class="sd">        ``state.surrogate_accuracy``. Default: ``"strategy.surrogate_manager"``.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
 <span class="sd">    The accuracy the observation reports comes from the latest fit before the</span>
 <span class="sd">    step, so a threshold never sees the accuracy of the step it affects.</span>
 <span class="sd">    Selecting the component that is already bound publishes nothing.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Threshold.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Threshold.html#saealib.controller.Threshold.__init__">[docs]</a>
@@ -1430,15 +1430,15 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">position</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">levels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
-        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
-        <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">,</span>
+        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spearman"</span><span class="p">,</span>
+        <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"strategy.surrogate_manager"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">levels</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;controller.Threshold levels must not be empty&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"controller.Threshold levels must not be empty"</span><span class="p">)</span>
         <span class="n">bounds</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">bound</span><span class="p">)</span> <span class="k">for</span> <span class="n">bound</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">later</span> <span class="o">&lt;=</span> <span class="n">earlier</span> <span class="k">for</span> <span class="n">earlier</span><span class="p">,</span> <span class="n">later</span> <span class="ow">in</span> <span class="n">itertools</span><span class="o">.</span><span class="n">pairwise</span><span class="p">(</span><span class="n">bounds</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;controller.Threshold levels must be in ascending order&quot;</span>
+                <span class="s2">"controller.Threshold levels must be in ascending order"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">position</span> <span class="o">=</span> <span class="n">position</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">levels</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">((</span><span class="nb">float</span><span class="p">(</span><span class="n">bound</span><span class="p">),</span> <span class="n">component</span><span class="p">)</span> <span class="k">for</span> <span class="n">bound</span><span class="p">,</span> <span class="n">component</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">)</span>
@@ -1451,7 +1451,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the replacement the current accuracy selects.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the replacement the current accuracy selects."""</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">_metric_from_accuracy</span><span class="p">(</span>
             <span class="n">state</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric</span>
         <span class="p">)</span>
@@ -1468,7 +1468,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Smoothed">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Smoothed.html#saealib.controller.Smoothed">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Smoothed</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Smooth an accuracy metric and write it to an integer parameter.</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Smooth an accuracy metric and write it to an integer parameter.</span>
 
 <span class="sd">    The error is estimated from the metric, exponentially smoothed, and mapped</span>
 <span class="sd">    linearly to the parameter:</span>
@@ -1485,9 +1485,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    position : str, optional</span>
-<span class="sd">        Position of the component holding the parameter. Default: ``&quot;strategy&quot;``.</span>
+<span class="sd">        Position of the component holding the parameter. Default: ``"strategy"``.</span>
 <span class="sd">    name : str, optional</span>
-<span class="sd">        Parameter name on that component. Default: ``&quot;gen_ctrl&quot;``.</span>
+<span class="sd">        Parameter name on that component. Default: ``"gen_ctrl"``.</span>
 <span class="sd">    gm_max : int, optional</span>
 <span class="sd">        Upper bound of the written value. Default: ``5``.</span>
 <span class="sd">    gm_min : int, optional</span>
@@ -1495,12 +1495,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    update_rate : float, optional</span>
 <span class="sd">        Smoothing rate in ``(0, 1]``. Default: ``0.5``.</span>
 <span class="sd">    metric : str, optional</span>
-<span class="sd">        Metric key inside the reported accuracy. Default: ``&quot;spearman&quot;``.</span>
+<span class="sd">        Metric key inside the reported accuracy. Default: ``"spearman"``.</span>
 <span class="sd">    initial_error : float, optional</span>
 <span class="sd">        Smoothed error before the first observation. Default: ``0.5``.</span>
 <span class="sd">    source : str, optional</span>
 <span class="sd">        Position of the component whose accuracy is read from</span>
-<span class="sd">        ``state.surrogate_accuracy``. Default: ``&quot;strategy.surrogate_manager&quot;``.</span>
+<span class="sd">        ``state.surrogate_accuracy``. Default: ``"strategy.surrogate_manager"``.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -1512,29 +1512,29 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    A reported accuracy that does not hold ``metric`` raises</span>
 <span class="sd">    :class:`~saealib.exceptions.ValidationError`; an accuracy without any</span>
 <span class="sd">    metric, as a fit on too few rows reports, leaves the smoothed error as it is.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Smoothed.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Smoothed.html#saealib.controller.Smoothed.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">position</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;strategy&quot;</span><span class="p">,</span>
-        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;gen_ctrl&quot;</span><span class="p">,</span>
+        <span class="n">position</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"strategy"</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"gen_ctrl"</span><span class="p">,</span>
         <span class="n">gm_max</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
         <span class="n">gm_min</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">update_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
-        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;spearman&quot;</span><span class="p">,</span>
+        <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spearman"</span><span class="p">,</span>
         <span class="n">initial_error</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
-        <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">,</span>
+        <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"strategy.surrogate_manager"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">checked_max</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;gm_max&quot;</span><span class="p">,</span> <span class="n">gm_max</span><span class="p">)</span>
-        <span class="n">checked_min</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;gm_min&quot;</span><span class="p">,</span> <span class="n">gm_min</span><span class="p">)</span>
+        <span class="n">checked_max</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"gm_max"</span><span class="p">,</span> <span class="n">gm_max</span><span class="p">)</span>
+        <span class="n">checked_min</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"gm_min"</span><span class="p">,</span> <span class="n">gm_min</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">checked_max</span> <span class="o">&lt;</span> <span class="n">checked_min</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;gm_max must be &gt;= gm_min, got </span><span class="si">{</span><span class="n">gm_max</span><span class="si">!r}</span><span class="s2"> and </span><span class="si">{</span><span class="n">gm_min</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"gm_max must be &gt;= gm_min, got </span><span class="si">{</span><span class="n">gm_max</span><span class="si">!r}</span><span class="s2"> and </span><span class="si">{</span><span class="n">gm_min</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="n">checked_rate</span> <span class="o">=</span> <span class="n">_positive_probability</span><span class="p">(</span><span class="s2">&quot;update_rate&quot;</span><span class="p">,</span> <span class="n">update_rate</span><span class="p">)</span>
-        <span class="n">checked_error</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;initial_error&quot;</span><span class="p">,</span> <span class="n">initial_error</span><span class="p">)</span>
+        <span class="n">checked_rate</span> <span class="o">=</span> <span class="n">_positive_probability</span><span class="p">(</span><span class="s2">"update_rate"</span><span class="p">,</span> <span class="n">update_rate</span><span class="p">)</span>
+        <span class="n">checked_error</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"initial_error"</span><span class="p">,</span> <span class="n">initial_error</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">position</span> <span class="o">=</span> <span class="n">position</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gm_max</span> <span class="o">=</span> <span class="n">checked_max</span>
@@ -1551,7 +1551,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Update the smoothed error and write the mapped parameter value.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Update the smoothed error and write the mapped parameter value."""</span>
         <span class="n">accuracy</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">)</span>
         <span class="n">_require_known_metric</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric</span><span class="p">,</span> <span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">_metric_from_accuracy</span><span class="p">(</span><span class="n">accuracy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric</span><span class="p">)</span>
@@ -1572,7 +1572,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Stagnation">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Stagnation.html#saealib.controller.Stagnation">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Stagnation</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Emit a command sequence once per patience window without improvement.</span>
+<span class="w">    </span><span class="sd">"""Emit a command sequence once per patience window without improvement.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1593,7 +1593,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    current step, and a window of ``patience`` steps without improvement fires</span>
 <span class="sd">    the commands and starts a new window.  The progress record is kept on the</span>
 <span class="sd">    controller instance, so two instances do not share their state.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Stagnation.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.controller.Stagnation.html#saealib.controller.Stagnation.__init__">[docs]</a>
@@ -1604,9 +1604,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">measure</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">OptimizationState</span><span class="p">],</span> <span class="nb">float</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patience</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patience</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">patience</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;patience must be a positive integer&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"patience must be a positive integer"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">measure</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;measure must be callable&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"measure must be callable"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">patience</span> <span class="o">=</span> <span class="n">patience</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">commands</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">commands</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">measure</span> <span class="o">=</span> <span class="n">measure</span>
@@ -1619,7 +1619,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">OptimizationState</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SetParameter</span> <span class="o">|</span> <span class="n">ReplaceComponent</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the commands when the current window has run out.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the commands when the current window has run out."""</span>
         <span class="n">step</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">step</span>
         <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">measure</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">best</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">last_improvement_step</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1686,7 +1686,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

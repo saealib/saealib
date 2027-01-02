@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithm._genome_ga &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.algorithm._genome_ga &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.algorithm._genome_ga のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Representation-agnostic genetic algorithm profile.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Representation-agnostic genetic algorithm profile."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1025,9 +1025,9 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.survivor_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurvivorSelection</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;GenomeGA&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"GenomeGA"</span><span class="p">]</span>
 
-<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;algorithm.GenomeGA&quot;</span>
+<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">"algorithm.GenomeGA"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_crossover_genomes</span><span class="p">(</span>
@@ -1038,12 +1038,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">n_parents</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-    <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;crossover_genomes&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"crossover_genomes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">method</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;apply&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">method</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;crossover must provide crossover_genomes()&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;crossover_genomes&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"crossover must provide crossover_genomes()"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"crossover_genomes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">method</span><span class="p">(</span><span class="n">parents</span><span class="p">,</span> <span class="n">n_pair</span><span class="o">=</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="o">=</span><span class="n">n_parents</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">method</span><span class="p">(</span><span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
 
@@ -1055,12 +1055,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">space</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-    <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;mutate_genomes&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"mutate_genomes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">method</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;apply&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">method</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;mutation must provide mutate_genomes()&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;mutate_genomes&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"mutation must provide mutate_genomes()"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"mutate_genomes"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">method</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span> <span class="n">space</span><span class="o">=</span><span class="n">space</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">method</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
 
@@ -1080,11 +1080,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">space</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``target`` offspring genomes of ``population``.</span>
+<span class="w">    </span><span class="sd">"""Return ``target`` offspring genomes of ``population``.</span>
 
 <span class="sd">    Selects the parents, crosses them, mutates every row the crossover</span>
 <span class="sd">    produced, and keeps the first ``target`` rows.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">n_pair</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">target</span> <span class="o">/</span> <span class="n">n_children</span><span class="p">)</span>
     <span class="n">parent_indices</span> <span class="o">=</span> <span class="n">parent_selection</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
         <span class="n">population</span><span class="p">,</span>
@@ -1106,42 +1106,42 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate_rows</span><span class="p">(</span>
     <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a candidate population of ``genomes`` awaiting evaluation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a candidate population of ``genomes`` awaiting evaluation."""</span>
     <span class="n">count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span>
     <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
     <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
         <span class="p">{</span>
-            <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">count</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span>
-            <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">count</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
-            <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">count</span><span class="p">),</span>
-            <span class="s2">&quot;genome&quot;</span><span class="p">:</span> <span class="n">genomes</span><span class="p">,</span>
+            <span class="s2">"f"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">count</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span>
+            <span class="s2">"g"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">count</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">)),</span>
+            <span class="s2">"cv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">count</span><span class="p">),</span>
+            <span class="s2">"genome"</span><span class="p">:</span> <span class="n">genomes</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">candidates</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_genome_codec</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="n">ProblemView</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a bound problem whose search space has no usable genome codec.&quot;&quot;&quot;</span>
-    <span class="n">codec</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;GenomeCodec&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">codec</span><span class="p">,</span> <span class="s2">&quot;encode&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
+<span class="w">    </span><span class="sd">"""Refuse a bound problem whose search space has no usable genome codec."""</span>
+    <span class="n">codec</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">"GenomeCodec"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">codec</span><span class="p">,</span> <span class="s2">"encode"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;algorithm.GenomeGA reuses the rows of a retried plan, so the &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;GenomeCodec of the problem&#39;s search space must encode genomes, &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;and </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">codec</span><span class="p">)</span><span class="si">}</span><span class="s2"> offers no encode method&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;missing_genome_codec&quot;</span><span class="p">,</span>
+            <span class="s2">"algorithm.GenomeGA reuses the rows of a retried plan, so the "</span>
+            <span class="sa">f</span><span class="s2">"GenomeCodec of the problem's search space must encode genomes, "</span>
+            <span class="sa">f</span><span class="s2">"and </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">codec</span><span class="p">)</span><span class="si">}</span><span class="s2"> offers no encode method"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"missing_genome_codec"</span><span class="p">,</span>
         <span class="p">)</span>
 
 
 <div class="viewcode-block" id="GenomeGA">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.GenomeGA.html#saealib.algorithm.GenomeGA">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenomeGA</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A small ``ask``/``tell`` GA that only uses the GenomeBatch protocol.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A small ``ask``/``tell`` GA that only uses the GenomeBatch protocol."""</span>
 
     <span class="n">_child_roles</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;crossover&quot;</span><span class="p">:</span> <span class="s2">&quot;crossover&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;mutation&quot;</span><span class="p">:</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;parent_selection&quot;</span><span class="p">:</span> <span class="s2">&quot;parent_selection&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;survivor_selection&quot;</span><span class="p">:</span> <span class="s2">&quot;survivor_selection&quot;</span><span class="p">,</span>
+        <span class="s2">"crossover"</span><span class="p">:</span> <span class="s2">"crossover"</span><span class="p">,</span>
+        <span class="s2">"mutation"</span><span class="p">:</span> <span class="s2">"mutation"</span><span class="p">,</span>
+        <span class="s2">"parent_selection"</span><span class="p">:</span> <span class="s2">"parent_selection"</span><span class="p">,</span>
+        <span class="s2">"survivor_selection"</span><span class="p">:</span> <span class="s2">"survivor_selection"</span><span class="p">,</span>
     <span class="p">}</span>
 
 <div class="viewcode-block" id="GenomeGA.__init__">
@@ -1157,14 +1157,14 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span> <span class="o">=</span> <span class="n">mutation</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span> <span class="o">=</span> <span class="n">parent_selection</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">survivor_selection</span> <span class="o">=</span> <span class="n">survivor_selection</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">n_parents</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">&quot;n_parents&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">n_children</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">&quot;n_children&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_parents</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">"n_parents"</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_children</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">"n_children"</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_parents</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_children</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;crossover parent and child counts must be positive&quot;</span><span class="p">)</span>
-        <span class="n">_require_genome_operator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">&quot;crossover&quot;</span><span class="p">,</span> <span class="s2">&quot;crossover_genomes&quot;</span><span class="p">)</span>
-        <span class="n">_require_genome_operator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="p">,</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span> <span class="s2">&quot;mutate_genomes&quot;</span><span class="p">)</span>
-        <span class="n">_require_role</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span><span class="p">,</span> <span class="s2">&quot;parent_selection&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
-        <span class="n">_require_role</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">survivor_selection</span><span class="p">,</span> <span class="s2">&quot;survivor_selection&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"crossover parent and child counts must be positive"</span><span class="p">)</span>
+        <span class="n">_require_genome_operator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">"crossover"</span><span class="p">,</span> <span class="s2">"crossover_genomes"</span><span class="p">)</span>
+        <span class="n">_require_genome_operator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="p">,</span> <span class="s2">"mutation"</span><span class="p">,</span> <span class="s2">"mutate_genomes"</span><span class="p">)</span>
+        <span class="n">_require_role</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parent_selection</span><span class="p">,</span> <span class="s2">"parent_selection"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+        <span class="n">_require_role</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">survivor_selection</span><span class="p">,</span> <span class="s2">"survivor_selection"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="GenomeGA.check_problem">
@@ -1172,7 +1172,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a bound problem whose search space has no usable genome codec.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Refuse a bound problem whose search space has no usable genome codec."""</span>
         <span class="k">del</span> <span class="n">population_size</span>
         <span class="n">_require_genome_codec</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">()</span></div>
@@ -1188,12 +1188,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one generation of offspring for the working population.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return one generation of offspring for the working population."""</span>
         <span class="k">del</span> <span class="n">archive</span>
         <span class="n">n_parents</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_parents</span>
         <span class="n">n_children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span>
         <span class="k">if</span> <span class="n">n_parents</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">n_children</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;crossover parent and child counts must be positive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"crossover parent and child counts must be positive"</span><span class="p">)</span>
         <span class="n">target</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span> <span class="k">if</span> <span class="n">n_offspring</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n_offspring</span>
         <span class="n">genomes</span> <span class="o">=</span> <span class="n">_offspring_batch</span><span class="p">(</span>
             <span class="n">population</span><span class="p">,</span>
@@ -1212,8 +1212,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">validation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">validation</span><span class="o">.</span><span class="n">valid</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;the genome variation produced invalid genomes: &quot;</span>
-                <span class="o">+</span> <span class="s2">&quot;; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">validation</span><span class="o">.</span><span class="n">errors</span><span class="p">)</span>
+                <span class="s2">"the genome variation produced invalid genomes: "</span>
+                <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">validation</span><span class="o">.</span><span class="n">errors</span><span class="p">)</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">_candidate_rows</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">genomes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span></div>
 
@@ -1228,7 +1228,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the (mu+lambda) survivors, leaving the given population unchanged.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the (mu+lambda) survivors, leaving the given population unchanged."""</span>
         <span class="k">del</span> <span class="n">feedback</span>
         <span class="n">next_population</span> <span class="o">=</span> <span class="n">_copy_population_rows</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">_select_survivors</span><span class="p">(</span>
@@ -1246,22 +1246,22 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_genome_operator</span><span class="p">(</span>
     <span class="n">operator</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">role_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">genome_method</span><span class="p">:</span> <span class="nb">str</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse an operator GenomeGA cannot vary genomes with.</span>
+<span class="w">    </span><span class="sd">"""Refuse an operator GenomeGA cannot vary genomes with.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        If ``operator`` does not carry ``role_name``, or carries neither</span>
 <span class="sd">        ``genome_method`` nor ``apply``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">_require_role</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="n">role_name</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="n">genome_method</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">callable</span><span class="p">(</span>
-        <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">&quot;apply&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">operator</span><span class="p">,</span> <span class="s2">"apply"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">return</span>
     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;algorithm.GenomeGA varies genomes with </span><span class="si">{</span><span class="n">genome_method</span><span class="si">}</span><span class="s2">() or &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;apply(), and </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">operator</span><span class="p">)</span><span class="si">}</span><span class="s2"> offers neither&quot;</span>
+        <span class="sa">f</span><span class="s2">"algorithm.GenomeGA varies genomes with </span><span class="si">{</span><span class="n">genome_method</span><span class="si">}</span><span class="s2">() or "</span>
+        <span class="sa">f</span><span class="s2">"apply(), and </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">operator</span><span class="p">)</span><span class="si">}</span><span class="s2"> offers neither"</span>
     <span class="p">)</span>
 </pre></div>
 
@@ -1313,7 +1313,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

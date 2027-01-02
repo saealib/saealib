@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -737,7 +737,7 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
 <span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span>
         <span class="n">sl</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">Threshold</span><span class="p">(</span>
-            <span class="n">position</span><span class="o">=</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">,</span>
+            <span class="n">position</span><span class="o">=</span><span class="s2">"strategy.surrogate_manager"</span><span class="p">,</span>
             <span class="n">levels</span><span class="o">=</span><span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">fallback</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">primary</span><span class="p">)],</span>
         <span class="p">)</span>
     <span class="p">)</span>
@@ -788,7 +788,7 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SpearmanIntController</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">Controller</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace a component when Spearman correlation crosses a threshold.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Replace a component when Spearman correlation crosses a threshold."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">fallback</span><span class="p">,</span> <span class="n">primary</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.7</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">position</span> <span class="o">=</span> <span class="n">position</span>
@@ -797,8 +797,8 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
         <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">threshold</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">observation</span><span class="p">):</span>
-        <span class="n">accuracy</span> <span class="o">=</span> <span class="n">observation</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">)</span>
-        <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;spearman&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span> <span class="k">if</span> <span class="n">accuracy</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
+        <span class="n">accuracy</span> <span class="o">=</span> <span class="n">observation</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy.surrogate_manager"</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"spearman"</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)))</span> <span class="k">if</span> <span class="n">accuracy</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
         <span class="n">chosen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">primary</span> <span class="k">if</span> <span class="n">value</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span>
         <span class="k">return</span> <span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">chosen</span><span class="p">),)</span>
 </pre></div>
@@ -932,7 +932,7 @@ foldまたは抜いた行ごとの写しでは<code class="docutils literal notr
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

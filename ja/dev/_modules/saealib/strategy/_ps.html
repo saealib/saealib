@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategy._ps &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.strategy._ps &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -998,7 +998,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.strategy._ps のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Pre-selection surrogate-assisted optimization strategy.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Pre-selection surrogate-assisted optimization strategy."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1011,14 +1011,14 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategy._ib</span><span class="w"> </span><span class="kn">import</span> <span class="n">_ScoredStrategyComponent</span>
 
-<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;strategy.PreSelection&quot;</span>
+<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">"strategy.PreSelection"</span>
 
 
 <div class="viewcode-block" id="PreSelection">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.strategy.PreSelection.html#saealib.strategy.PreSelection">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;strategy.PreSelection&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"strategy.PreSelection"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PreSelection</span><span class="p">(</span><span class="n">_ScoredStrategyComponent</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a candidate pool and truly evaluate its top-scoring members.</span>
+<span class="w">    </span><span class="sd">"""Generate a candidate pool and truly evaluate its top-scoring members.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1026,12 +1026,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Number of candidates to generate and score with the surrogate.</span>
 <span class="sd">    n_select : int</span>
 <span class="sd">        Number of top-scoring candidates to evaluate with the true objective.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_owner</span> <span class="o">=</span> <span class="n">_OWNER</span>
     <span class="n">requires_surrogate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">_node_namespace</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.gen&quot;</span><span class="p">,)</span>
+    <span class="n">_node_namespace</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"progress.gen"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="PreSelection.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.strategy.PreSelection.html#saealib.strategy.PreSelection.__init__">[ドキュメント]</a>
@@ -1047,8 +1047,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">n_candidates</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;n_candidates&quot;</span><span class="p">,</span> <span class="n">n_candidates</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">n_select</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;n_select&quot;</span><span class="p">,</span> <span class="n">n_select</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_candidates</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">"n_candidates"</span><span class="p">,</span> <span class="n">n_candidates</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_select</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">"n_select"</span><span class="p">,</span> <span class="n">n_select</span><span class="p">)</span>
         <span class="n">provenance</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">_StrategyTopKPlanner</span><span class="p">(</span>
@@ -1056,10 +1056,10 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;evaluation_planner.TopK &quot;</span>
-                    <span class="s2">&quot;is the default evaluation planner for strategy.PreSelection.&quot;</span><span class="p">,</span>
+                    <span class="s2">"evaluation_planner"</span><span class="p">,</span>
+                    <span class="s2">"framework default"</span><span class="p">,</span>
+                    <span class="s2">"evaluation_planner.TopK "</span>
+                    <span class="s2">"is the default evaluation planner for strategy.PreSelection."</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
@@ -1067,10 +1067,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">feedback</span> <span class="o">=</span> <span class="n">TrueOnly</span><span class="p">()</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;feedback.TrueOnly &quot;</span>
-                    <span class="s2">&quot;is the default feedback builder for strategy.PreSelection.&quot;</span><span class="p">,</span>
+                    <span class="s2">"feedback"</span><span class="p">,</span>
+                    <span class="s2">"framework default"</span><span class="p">,</span>
+                    <span class="s2">"feedback.TrueOnly "</span>
+                    <span class="s2">"is the default feedback builder for strategy.PreSelection."</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">feedback</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
@@ -1086,10 +1086,10 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_default_component_provenance</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">provenance</span><span class="p">)</span></div>
 
 
-    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;n_candidates&quot;</span><span class="p">,</span> <span class="s2">&quot;n_select&quot;</span><span class="p">)</span>
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">"n_candidates"</span><span class="p">,</span> <span class="s2">"n_select"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_change_counts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_candidates</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_select</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">candidates</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;n_candidates&quot;</span><span class="p">,</span> <span class="n">n_candidates</span><span class="p">)</span>
-        <span class="n">selected</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;n_select&quot;</span><span class="p">,</span> <span class="n">n_select</span><span class="p">)</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">"n_candidates"</span><span class="p">,</span> <span class="n">n_candidates</span><span class="p">)</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">"n_select"</span><span class="p">,</span> <span class="n">n_select</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_candidates</span> <span class="o">=</span> <span class="n">candidates</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_select</span> <span class="o">=</span> <span class="n">selected</span>
 
@@ -1157,7 +1157,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

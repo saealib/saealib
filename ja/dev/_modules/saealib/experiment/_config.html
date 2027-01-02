@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.experiment._config &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.experiment._config &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.experiment._config のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Declarative configuration for a multi-trial experiment.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Declarative configuration for a multi-trial experiment."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1019,15 +1019,15 @@ window.runMermaid = runMermaid;</script>
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.optimizer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span>
 
-<span class="n">CONFIG_FILE</span> <span class="o">=</span> <span class="s2">&quot;config.yaml&quot;</span>
+<span class="n">CONFIG_FILE</span> <span class="o">=</span> <span class="s2">"config.yaml"</span>
 <span class="n">INDICATOR_SPECS</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;hypervolume&quot;</span><span class="p">:</span> <span class="s2">&quot;reference_point&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;spacing&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="s2">&quot;gd&quot;</span><span class="p">:</span> <span class="s2">&quot;reference_front&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;gd_plus&quot;</span><span class="p">:</span> <span class="s2">&quot;reference_front&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;igd&quot;</span><span class="p">:</span> <span class="s2">&quot;reference_front&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;igd_plus&quot;</span><span class="p">:</span> <span class="s2">&quot;reference_front&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;spread&quot;</span><span class="p">:</span> <span class="s2">&quot;reference_front&quot;</span><span class="p">,</span>
+    <span class="s2">"hypervolume"</span><span class="p">:</span> <span class="s2">"reference_point"</span><span class="p">,</span>
+    <span class="s2">"spacing"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="s2">"gd"</span><span class="p">:</span> <span class="s2">"reference_front"</span><span class="p">,</span>
+    <span class="s2">"gd_plus"</span><span class="p">:</span> <span class="s2">"reference_front"</span><span class="p">,</span>
+    <span class="s2">"igd"</span><span class="p">:</span> <span class="s2">"reference_front"</span><span class="p">,</span>
+    <span class="s2">"igd_plus"</span><span class="p">:</span> <span class="s2">"reference_front"</span><span class="p">,</span>
+    <span class="s2">"spread"</span><span class="p">:</span> <span class="s2">"reference_front"</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -1035,7 +1035,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.AlgorithmEntry.html#saealib.experiment.AlgorithmEntry">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AlgorithmEntry</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One algorithm to compare, named so results can be told apart.</span>
+<span class="w">    </span><span class="sd">"""One algorithm to compare, named so results can be told apart.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1044,15 +1044,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    preset : str, Path, dict, or None</span>
 <span class="sd">        Preset applied when building the optimizer, in any form</span>
 <span class="sd">        :func:`~saealib.load_preset` accepts. ``None`` leaves the</span>
-<span class="sd">        problem file&#39;s own components and saealib&#39;s defaults in place.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        problem file's own components and saealib's defaults in place.</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">preset</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">preset</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;preset&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">preset</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span></div>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"preset"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">preset</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span></div>
 
 
 
@@ -1060,7 +1060,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.TrialSpec.html#saealib.experiment.TrialSpec">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrialSpec</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One point of the sweep: a problem, an algorithm and a seed.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""One point of the sweep: a problem, an algorithm and a seed."""</span>
 
     <span class="n">problem</span><span class="p">:</span> <span class="n">Path</span>
     <span class="n">algorithm</span><span class="p">:</span> <span class="n">AlgorithmEntry</span>
@@ -1068,17 +1068,17 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">labels</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the sweep coordinates as string labels.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the sweep coordinates as string labels."""</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;problem&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span>
-            <span class="s2">&quot;algorithm&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-            <span class="s2">&quot;seed&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">),</span>
+            <span class="s2">"problem"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span>
+            <span class="s2">"algorithm"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="s2">"seed"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">),</span>
         <span class="p">}</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">relative_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return this trial&#39;s directory, relative to the experiment root.&quot;&quot;&quot;</span>
-        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">name</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;seed</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="si">}</span><span class="s2">&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Return this trial's directory, relative to the experiment root."""</span>
+        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">name</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"seed</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="si">}</span><span class="s2">"</span></div>
 
 
 
@@ -1086,7 +1086,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentConfig.html#saealib.experiment.ExperimentConfig">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExperimentConfig</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Everything needed to run and lay out a sweep.</span>
+<span class="w">    </span><span class="sd">"""Everything needed to run and lay out a sweep.</span>
 
 <span class="sd">    Objective and constraint functions are callables and cannot be written in</span>
 <span class="sd">    YAML, so a problem is named by the path of a ``.py`` file defining a</span>
@@ -1106,12 +1106,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Root directory results are written under.</span>
 <span class="sd">    termination : Mapping or None</span>
 <span class="sd">        Shared budget as ``{condition_name: value}``, for example</span>
-<span class="sd">        ``{&quot;max_fe&quot;: 500}``. Conditions are combined with OR, matching</span>
+<span class="sd">        ``{"max_fe": 500}``. Conditions are combined with OR, matching</span>
 <span class="sd">        :class:`~saealib.termination.Termination`. In the component form,</span>
 <span class="sd">        when given it replaces the termination a problem file or preset sets,</span>
 <span class="sd">        so every trial in the sweep runs on one budget. With an optimizer-form</span>
 <span class="sd">        preset it cannot be combined; specify the termination inside the</span>
-<span class="sd">        preset&#39;s ``optimizer.params`` instead.</span>
+<span class="sd">        preset's ``optimizer.params`` instead.</span>
 <span class="sd">    n_workers : int</span>
 <span class="sd">        Trials to run at once.</span>
 <span class="sd">    record : sequence of str</span>
@@ -1119,14 +1119,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    indicator : Mapping or None</span>
 <span class="sd">        Indicator selection and parameters used to aggregate a</span>
 <span class="sd">        multi-objective trial, for example</span>
-<span class="sd">        ``{&quot;type&quot;: &quot;hypervolume&quot;, &quot;params&quot;: {&quot;reference_point&quot;: [11.0, 11.0]}}``.</span>
+<span class="sd">        ``{"type": "hypervolume", "params": {"reference_point": [11.0, 11.0]}}``.</span>
 <span class="sd">        ``None`` leaves multi-objective runs without an aggregate column.</span>
 <span class="sd">    checkpoint_interval : int or None</span>
 <span class="sd">        Refused when not ``None``: saving and resuming a run is not supported</span>
 <span class="sd">        by the runtime in this version.</span>
 <span class="sd">    result_format : str</span>
-<span class="sd">        Result file format, either ``&quot;csv&quot;`` or ``&quot;hdf5&quot;``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        Result file format, either ``"csv"`` or ``"hdf5"``.</span>
+<span class="sd">    """</span>
 
     <span class="n">problems</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span>
     <span class="n">algorithms</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">AlgorithmEntry</span><span class="p">]</span>
@@ -1134,54 +1134,54 @@ window.runMermaid = runMermaid;</script>
     <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span>
     <span class="n">termination</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">n_workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
-    <span class="n">record</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">,)</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"summary"</span><span class="p">,)</span>
     <span class="n">indicator</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">checkpoint_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">result_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;csv&quot;</span>
+    <span class="n">result_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"csv"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__dir__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
         <span class="k">return</span> <span class="n">_visible_instance_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
-            <span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;problems&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span><span class="p">)</span>
+            <span class="bp">self</span><span class="p">,</span> <span class="s2">"problems"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;algorithms&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithms</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;seeds&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;output_dir&quot;</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">output_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;record&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"algorithms"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithms</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"seeds"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"output_dir"</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">output_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"record"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;An experiment needs at least one problem.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"An experiment needs at least one problem."</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithms</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;An experiment needs at least one algorithm.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"An experiment needs at least one algorithm."</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;An experiment needs at least one seed.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"An experiment needs at least one seed."</span><span class="p">)</span>
         <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithms</span><span class="p">]</span>
         <span class="n">duplicates</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">names</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">})</span>
         <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Algorithm names must be unique; repeated: </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">duplicates</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Algorithm names must be unique; repeated: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">duplicates</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="n">stems</span> <span class="o">=</span> <span class="p">[</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span><span class="p">]</span>
         <span class="n">repeated</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">stem</span> <span class="k">for</span> <span class="n">stem</span> <span class="ow">in</span> <span class="n">stems</span> <span class="k">if</span> <span class="n">stems</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">stem</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">})</span>
         <span class="k">if</span> <span class="n">repeated</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Problem file names must be unique, since they name the result &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;directories; repeated: </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">repeated</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="s2">"Problem file names must be unique, since they name the result "</span>
+                <span class="sa">f</span><span class="s2">"directories; repeated: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">repeated</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">)</span> <span class="o">-</span> <span class="n">SUPPORTED_HISTORY_TABLES</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-            <span class="n">accepted</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">SUPPORTED_HISTORY_TABLES</span><span class="p">))</span>
+            <span class="n">accepted</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">SUPPORTED_HISTORY_TABLES</span><span class="p">))</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Unknown history table(s): </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;Accepted history tables: </span><span class="si">{</span><span class="n">accepted</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Unknown history table(s): </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. "</span>
+                <span class="sa">f</span><span class="s2">"Accepted history tables: </span><span class="si">{</span><span class="n">accepted</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_workers</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_workers must be at least 1.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"n_workers must be at least 1."</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">checkpoint_interval</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">&quot;ExperimentConfig checkpoint_interval&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">result_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;csv&quot;</span><span class="p">,</span> <span class="s2">&quot;hdf5&quot;</span><span class="p">}:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;result_format must be &#39;csv&#39; or &#39;hdf5&#39;.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">"ExperimentConfig checkpoint_interval"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">result_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"csv"</span><span class="p">,</span> <span class="s2">"hdf5"</span><span class="p">}:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"result_format must be 'csv' or 'hdf5'."</span><span class="p">)</span>
         <span class="n">_validate_indicator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indicator</span><span class="p">)</span>
         <span class="n">_validate_trial_directories</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">output_dir</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">trials</span><span class="p">())</span>
 
@@ -1189,7 +1189,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentConfig.html#saealib.experiment.ExperimentConfig.from_yaml">[ドキュメント]</a>
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_yaml</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ExperimentConfig</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Read a configuration, resolving its paths against the file&#39;s own.</span>
+<span class="w">        </span><span class="sd">"""Read a configuration, resolving its paths against the file's own.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1200,14 +1200,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        ExperimentConfig</span>
 <span class="sd">            The parsed configuration.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">source</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">data</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
         <span class="k">except</span> <span class="n">yaml</span><span class="o">.</span><span class="n">YAMLError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> is not valid YAML: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> is not valid YAML: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> must hold a mapping at the top level.&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> must hold a mapping at the top level."</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_from_mapping</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">source</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span></div>
 
 
@@ -1215,55 +1215,55 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_from_mapping</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ExperimentConfig</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">_converted_saved_document</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
         <span class="n">known</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">&quot;problems&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;algorithms&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;seeds&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;output_dir&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;termination&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;n_workers&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;record&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;indicator&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;checkpoint_interval&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;result_format&quot;</span><span class="p">,</span>
+            <span class="s2">"problems"</span><span class="p">,</span>
+            <span class="s2">"algorithms"</span><span class="p">,</span>
+            <span class="s2">"seeds"</span><span class="p">,</span>
+            <span class="s2">"output_dir"</span><span class="p">,</span>
+            <span class="s2">"termination"</span><span class="p">,</span>
+            <span class="s2">"n_workers"</span><span class="p">,</span>
+            <span class="s2">"record"</span><span class="p">,</span>
+            <span class="s2">"indicator"</span><span class="p">,</span>
+            <span class="s2">"checkpoint_interval"</span><span class="p">,</span>
+            <span class="s2">"result_format"</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">-</span> <span class="n">known</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Unknown configuration key(s): </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;Known keys are </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">known</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Unknown configuration key(s): </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. "</span>
+                <span class="sa">f</span><span class="s2">"Known keys are </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">known</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
-        <span class="n">missing</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="s2">&quot;problems&quot;</span><span class="p">,</span> <span class="s2">&quot;algorithms&quot;</span><span class="p">,</span> <span class="s2">&quot;seeds&quot;</span><span class="p">,</span> <span class="s2">&quot;output_dir&quot;</span><span class="p">}</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="s2">"problems"</span><span class="p">,</span> <span class="s2">"algorithms"</span><span class="p">,</span> <span class="s2">"seeds"</span><span class="p">,</span> <span class="s2">"output_dir"</span><span class="p">}</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Missing required configuration key(s): </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="sa">f</span><span class="s2">"Missing required configuration key(s): </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">problems</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
                 <span class="n">_resolve</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_as_sequence</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;problems&quot;</span><span class="p">],</span> <span class="s2">&quot;problems&quot;</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_as_sequence</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">],</span> <span class="s2">"problems"</span><span class="p">)</span>
             <span class="p">),</span>
             <span class="n">algorithms</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
                 <span class="n">_algorithm_entry</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_as_sequence</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;algorithms&quot;</span><span class="p">],</span> <span class="s2">&quot;algorithms&quot;</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">_as_sequence</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"algorithms"</span><span class="p">],</span> <span class="s2">"algorithms"</span><span class="p">)</span>
             <span class="p">),</span>
-            <span class="n">seeds</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">_as_sequence</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;seeds&quot;</span><span class="p">],</span> <span class="s2">&quot;seeds&quot;</span><span class="p">)),</span>
-            <span class="n">output_dir</span><span class="o">=</span><span class="n">_resolve</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;output_dir&quot;</span><span class="p">]),</span>
-            <span class="n">termination</span><span class="o">=</span><span class="n">_as_mapping</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;termination&quot;</span><span class="p">),</span> <span class="s2">&quot;termination&quot;</span><span class="p">),</span>
-            <span class="n">n_workers</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;n_workers&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
-            <span class="n">record</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;record&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">,))),</span>
-            <span class="n">indicator</span><span class="o">=</span><span class="n">_as_mapping</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;indicator&quot;</span><span class="p">),</span> <span class="s2">&quot;indicator&quot;</span><span class="p">),</span>
+            <span class="n">seeds</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">_as_sequence</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"seeds"</span><span class="p">],</span> <span class="s2">"seeds"</span><span class="p">)),</span>
+            <span class="n">output_dir</span><span class="o">=</span><span class="n">_resolve</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">data</span><span class="p">[</span><span class="s2">"output_dir"</span><span class="p">]),</span>
+            <span class="n">termination</span><span class="o">=</span><span class="n">_as_mapping</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"termination"</span><span class="p">),</span> <span class="s2">"termination"</span><span class="p">),</span>
+            <span class="n">n_workers</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"n_workers"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
+            <span class="n">record</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"record"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"summary"</span><span class="p">,))),</span>
+            <span class="n">indicator</span><span class="o">=</span><span class="n">_as_mapping</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"indicator"</span><span class="p">),</span> <span class="s2">"indicator"</span><span class="p">),</span>
             <span class="n">checkpoint_interval</span><span class="o">=</span><span class="p">(</span>
                 <span class="kc">None</span>
-                <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;checkpoint_interval&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
-                <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;checkpoint_interval&quot;</span><span class="p">])</span>
+                <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"checkpoint_interval"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"checkpoint_interval"</span><span class="p">])</span>
             <span class="p">),</span>
-            <span class="n">result_format</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;result_format&quot;</span><span class="p">,</span> <span class="s2">&quot;csv&quot;</span><span class="p">)),</span>
+            <span class="n">result_format</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result_format"</span><span class="p">,</span> <span class="s2">"csv"</span><span class="p">)),</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="ExperimentConfig.to_yaml">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentConfig.html#saealib.experiment.ExperimentConfig.to_yaml">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_yaml</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the configuration out, with paths relative to the file.</span>
+<span class="w">        </span><span class="sd">"""Write the configuration out, with paths relative to the file.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1274,29 +1274,29 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Path</span>
 <span class="sd">            The path written to.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">destination</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">destination</span><span class="o">.</span><span class="n">suffix</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;.yaml&quot;</span><span class="p">,</span> <span class="s2">&quot;.yml&quot;</span><span class="p">}:</span>
-            <span class="n">destination</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">&quot;.yaml&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">destination</span><span class="o">.</span><span class="n">suffix</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">".yaml"</span><span class="p">,</span> <span class="s2">".yml"</span><span class="p">}:</span>
+            <span class="n">destination</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".yaml"</span><span class="p">)</span>
         <span class="n">destination</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">base</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">parent</span>
         <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">&quot;problems&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">_relative</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span><span class="p">],</span>
-            <span class="s2">&quot;algorithms&quot;</span><span class="p">:</span> <span class="p">[</span>
+            <span class="s2">"problems"</span><span class="p">:</span> <span class="p">[</span><span class="n">_relative</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span><span class="p">],</span>
+            <span class="s2">"algorithms"</span><span class="p">:</span> <span class="p">[</span>
                 <span class="n">_algorithm_data</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">)</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithms</span>
             <span class="p">],</span>
-            <span class="s2">&quot;seeds&quot;</span><span class="p">:</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">],</span>
-            <span class="s2">&quot;output_dir&quot;</span><span class="p">:</span> <span class="n">_relative</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">output_dir</span><span class="p">),</span>
-            <span class="s2">&quot;n_workers&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_workers</span><span class="p">,</span>
-            <span class="s2">&quot;record&quot;</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">),</span>
-            <span class="s2">&quot;result_format&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">result_format</span><span class="p">,</span>
+            <span class="s2">"seeds"</span><span class="p">:</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">],</span>
+            <span class="s2">"output_dir"</span><span class="p">:</span> <span class="n">_relative</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">output_dir</span><span class="p">),</span>
+            <span class="s2">"n_workers"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_workers</span><span class="p">,</span>
+            <span class="s2">"record"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">),</span>
+            <span class="s2">"result_format"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">result_format</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">termination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">data</span><span class="p">[</span><span class="s2">&quot;termination&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">termination</span><span class="p">)</span>
+            <span class="n">data</span><span class="p">[</span><span class="s2">"termination"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">termination</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">indicator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">data</span><span class="p">[</span><span class="s2">&quot;indicator&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indicator</span><span class="p">)</span>
+            <span class="n">data</span><span class="p">[</span><span class="s2">"indicator"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indicator</span><span class="p">)</span>
         <span class="n">destination</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
-            <span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">allow_unicode</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span>
+            <span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">allow_unicode</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">destination</span></div>
 
@@ -1304,14 +1304,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ExperimentConfig.trials">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentConfig.html#saealib.experiment.ExperimentConfig.trials">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">trials</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">TrialSpec</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Expand the sweep into one specification per trial.</span>
+<span class="w">        </span><span class="sd">"""Expand the sweep into one specification per trial.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        list of TrialSpec</span>
 <span class="sd">            The problem-algorithm-seed product, in problem-major order so a</span>
 <span class="sd">            partially finished sweep still covers whole problems.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="p">[</span>
             <span class="n">TrialSpec</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">algorithm</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">problem</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">problems</span>
@@ -1323,7 +1323,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ExperimentConfig.build_optimizer">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentConfig.html#saealib.experiment.ExperimentConfig.build_optimizer">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">build_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trial</span><span class="p">:</span> <span class="n">TrialSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optimizer</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build the optimizer one trial runs on.</span>
+<span class="w">        </span><span class="sd">"""Build the optimizer one trial runs on.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1334,7 +1334,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Optimizer</span>
 <span class="sd">            A configured, not-yet-run optimizer.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.optimizer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span>
 
         <span class="n">preset</span> <span class="o">=</span> <span class="n">trial</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">preset</span>
@@ -1352,7 +1352,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build_termination</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a Termination from ``{condition_name: value}`` entries.</span>
+<span class="w">    </span><span class="sd">"""Build a Termination from ``{condition_name: value}`` entries.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1364,27 +1364,27 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    Termination</span>
 <span class="sd">        The conditions combined with OR.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">spec</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;termination needs at least one condition.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"termination needs at least one condition."</span><span class="p">)</span>
     <span class="n">conditions</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">[</span><span class="n">value</span><span class="p">]</span>
         <span class="n">type_name</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;termination.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
-            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;max_fe&quot;</span><span class="p">,</span> <span class="s2">&quot;max_gen&quot;</span><span class="p">,</span> <span class="s2">&quot;max_steps&quot;</span><span class="p">,</span> <span class="s2">&quot;f_target&quot;</span><span class="p">,</span> <span class="s2">&quot;stalled&quot;</span><span class="p">}</span>
+            <span class="sa">f</span><span class="s2">"termination.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"max_fe"</span><span class="p">,</span> <span class="s2">"max_gen"</span><span class="p">,</span> <span class="s2">"max_steps"</span><span class="p">,</span> <span class="s2">"f_target"</span><span class="p">,</span> <span class="s2">"stalled"</span><span class="p">}</span>
             <span class="k">else</span> <span class="n">name</span>
         <span class="p">)</span>
-        <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="n">type_name</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">params</span><span class="p">}))</span>
+        <span class="n">conditions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">build</span><span class="p">({</span><span class="s2">"type"</span><span class="p">:</span> <span class="n">type_name</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">params</span><span class="p">}))</span>
     <span class="k">return</span> <span class="n">Termination</span><span class="p">(</span><span class="o">*</span><span class="n">conditions</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_as_sequence</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2"> must be a list.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2"> must be a list."</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">value</span>
 
 
@@ -1392,7 +1392,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2"> must be a mapping.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">field</span><span class="si">}</span><span class="s2"> must be a mapping."</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 
 
@@ -1400,16 +1400,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">indicator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">indicator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;indicator must be a mapping.&quot;</span><span class="p">)</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="n">indicator</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"indicator must be a mapping."</span><span class="p">)</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">indicator</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">INDICATOR_SPECS</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unknown indicator: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
-    <span class="n">params</span> <span class="o">=</span> <span class="n">indicator</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;params&quot;</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown indicator: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="n">indicator</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;indicator params must be a mapping.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"indicator params must be a mapping."</span><span class="p">)</span>
     <span class="n">required</span> <span class="o">=</span> <span class="n">INDICATOR_SPECS</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">required</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">required</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Indicator </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> requires parameter </span><span class="si">{</span><span class="n">required</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Indicator </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> requires parameter </span><span class="si">{</span><span class="n">required</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -1425,8 +1425,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">algorithm_directory</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">problem_root</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> has an algorithm path outside its problem &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;directory: </span><span class="si">{</span><span class="n">algorithm_directory</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> has an algorithm path outside its problem "</span>
+            <span class="sa">f</span><span class="s2">"directory: </span><span class="si">{</span><span class="n">algorithm_directory</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
 
     <span class="n">directory</span> <span class="o">=</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">trial</span><span class="o">.</span><span class="n">relative_dir</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
@@ -1434,7 +1434,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">directory</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> resolves outside experiment root: </span><span class="si">{</span><span class="n">directory</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> resolves outside experiment root: </span><span class="si">{</span><span class="n">directory</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
     <span class="k">return</span> <span class="n">directory</span>
 
@@ -1446,9 +1446,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">previous</span> <span class="o">=</span> <span class="n">directories</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">previous</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Trial directory collision: &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;trials </span><span class="si">{</span><span class="n">previous</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> and </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> both resolve &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;to </span><span class="si">{</span><span class="n">directory</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="s2">"Trial directory collision: "</span>
+                <span class="sa">f</span><span class="s2">"trials </span><span class="si">{</span><span class="n">previous</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> and </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">labels</span><span class="si">!r}</span><span class="s2"> both resolve "</span>
+                <span class="sa">f</span><span class="s2">"to </span><span class="si">{</span><span class="n">directory</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="n">directories</span><span class="p">[</span><span class="n">directory</span><span class="p">]</span> <span class="o">=</span> <span class="n">trial</span>
 
@@ -1464,43 +1464,43 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">AlgorithmEntry</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">item</span><span class="p">,</span> <span class="n">preset</span><span class="o">=</span><span class="n">item</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Each algorithm must be a name or a mapping.&quot;</span><span class="p">)</span>
-    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;preset&quot;</span><span class="p">})</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Each algorithm must be a name or a mapping."</span><span class="p">)</span>
+    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"preset"</span><span class="p">})</span>
     <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Unknown algorithm key(s): </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. Known keys are &quot;</span>
-            <span class="s2">&quot;[&#39;name&#39;, &#39;preset&#39;].&quot;</span>
+            <span class="sa">f</span><span class="s2">"Unknown algorithm key(s): </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. Known keys are "</span>
+            <span class="s2">"['name', 'preset']."</span>
         <span class="p">)</span>
-    <span class="n">preset</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;preset&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">preset</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">preset</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">&quot;.yaml&quot;</span><span class="p">,</span> <span class="s2">&quot;.yml&quot;</span><span class="p">)):</span>
+    <span class="n">preset</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"preset"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">preset</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">preset</span><span class="o">.</span><span class="n">endswith</span><span class="p">((</span><span class="s2">".yaml"</span><span class="p">,</span> <span class="s2">".yml"</span><span class="p">)):</span>
         <span class="n">preset</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">preset</span><span class="p">)</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">)</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">preset</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;An algorithm needs a name unless its preset is a bundled &quot;</span>
-                <span class="s2">&quot;preset name that can serve as one.&quot;</span>
+                <span class="s2">"An algorithm needs a name unless its preset is a bundled "</span>
+                <span class="s2">"preset name that can serve as one."</span>
             <span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">preset</span>
     <span class="k">return</span> <span class="n">AlgorithmEntry</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="n">preset</span><span class="o">=</span><span class="n">preset</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_algorithm_data</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">AlgorithmEntry</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-    <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
+    <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="p">}</span>
     <span class="n">preset</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">preset</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">preset</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
-        <span class="n">data</span><span class="p">[</span><span class="s2">&quot;preset&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_relative</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">preset</span><span class="p">)</span>
+        <span class="n">data</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_relative</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">preset</span><span class="p">)</span>
     <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">preset</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-        <span class="n">data</span><span class="p">[</span><span class="s2">&quot;preset&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">preset</span><span class="p">)</span>
+        <span class="n">data</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">preset</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">preset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">data</span><span class="p">[</span><span class="s2">&quot;preset&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">preset</span>
+        <span class="n">data</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]</span> <span class="o">=</span> <span class="n">preset</span>
     <span class="k">return</span> <span class="n">data</span>
 
 
 <span class="n">ExperimentConfig</span><span class="o">.</span><span class="fm">__init__</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
-    <span class="n">ExperimentConfig</span><span class="o">.</span><span class="fm">__init__</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;record_option&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;ExperimentConfig&quot;</span>
+    <span class="n">ExperimentConfig</span><span class="o">.</span><span class="fm">__init__</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"record_option"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">"ExperimentConfig"</span>
 <span class="p">)</span>
-<span class="n">_install_retired_member_descriptors</span><span class="p">(</span><span class="n">ExperimentConfig</span><span class="p">,</span> <span class="s2">&quot;record_option&quot;</span><span class="p">)</span>
+<span class="n">_install_retired_member_descriptors</span><span class="p">(</span><span class="n">ExperimentConfig</span><span class="p">,</span> <span class="s2">"record_option"</span><span class="p">)</span>
 </pre></div>
 
                 </article>
@@ -1551,7 +1551,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

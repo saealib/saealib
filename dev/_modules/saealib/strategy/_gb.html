@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategy._gb &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.strategy._gb &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -997,7 +997,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.strategy._gb</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Run surrogate-only generations followed by a true evaluation generation.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Run surrogate-only generations followed by a true evaluation generation."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1047,26 +1047,26 @@ window.runMermaid = runMermaid;</script>
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
 
-<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;strategy.GenerationBased&quot;</span>
+<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">"strategy.GenerationBased"</span>
 <span class="n">_EMPTY_IDS</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_measures_accuracy</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether fitting ``manager`` reports a surrogate accuracy.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether fitting ``manager`` reports a surrogate accuracy."""</span>
     <span class="k">if</span> <span class="n">manager</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;last_accuracy&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"last_accuracy"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;accuracy_evaluator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"accuracy_evaluator"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>
-    <span class="n">managers</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;managers&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">managers</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"managers"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">managers</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">_measures_accuracy</span><span class="p">(</span><span class="n">child</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">managers</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_finished_inner_generations</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Report the finished inner generations of one running trial.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Report the finished inner generations of one running trial."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
 
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
@@ -1079,9 +1079,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="GenerationBased">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.strategy.GenerationBased.html#saealib.strategy.GenerationBased">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;strategy.GenerationBased&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"strategy.GenerationBased"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenerationBased</span><span class="p">(</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generation-based strategy with surrogate inner generations.</span>
+<span class="w">    </span><span class="sd">"""Generation-based strategy with surrogate inner generations.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1096,21 +1096,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    needs predictions.  With ``gen_ctrl=0`` a surrogate manager that measures</span>
 <span class="sd">    its accuracy is still fitted every step, so a controller that lowered</span>
 <span class="sd">    ``gen_ctrl`` to 0 sees a current accuracy and can raise it again.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">&quot;strategy&quot;</span>
+    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">"strategy"</span>
     <span class="c1">#: The acquisition scores come from a prediction of the surrogate manager.</span>
     <span class="n">_scores_from_surrogate</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.gen&quot;</span><span class="p">,)</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"progress.gen"</span><span class="p">,)</span>
     <span class="n">_required_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
+        <span class="s2">"algorithm"</span><span class="p">,</span>
+        <span class="s2">"evaluation_planner"</span><span class="p">,</span>
+        <span class="s2">"feedback"</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">_single_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="o">*</span><span class="n">_required_children</span><span class="p">,</span>
-        <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;acquisition&quot;</span><span class="p">,</span>
+        <span class="s2">"surrogate_manager"</span><span class="p">,</span>
+        <span class="s2">"acquisition"</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span>
     <span class="n">surrogate_manager</span><span class="p">:</span> <span class="n">Any</span>
@@ -1132,53 +1132,53 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;gen_ctrl&quot;</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"gen_ctrl"</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">requires_surrogate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">"algorithm"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">,</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">,</span> <span class="s2">"surrogate_manager"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="s2">&quot;acquisition&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="s2">"acquisition"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">provenance</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">EvaluateAll</span><span class="p">()</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;evaluation_planner.EvaluateAll &quot;</span>
-                    <span class="s2">&quot;is the default evaluation planner for &quot;</span>
-                    <span class="s2">&quot;strategy.GenerationBased.&quot;</span><span class="p">,</span>
+                    <span class="s2">"evaluation_planner"</span><span class="p">,</span>
+                    <span class="s2">"framework default"</span><span class="p">,</span>
+                    <span class="s2">"evaluation_planner.EvaluateAll "</span>
+                    <span class="s2">"is the default evaluation planner for "</span>
+                    <span class="s2">"strategy.GenerationBased."</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span>
-                <span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span>
+                <span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">"evaluation_planner"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">feedback</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">feedback</span> <span class="o">=</span> <span class="n">TrueOnly</span><span class="p">()</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;feedback.TrueOnly &quot;</span>
-                    <span class="s2">&quot;is the default feedback builder for strategy.GenerationBased.&quot;</span><span class="p">,</span>
+                    <span class="s2">"feedback"</span><span class="p">,</span>
+                    <span class="s2">"framework default"</span><span class="p">,</span>
+                    <span class="s2">"feedback.TrueOnly "</span>
+                    <span class="s2">"is the default feedback builder for strategy.GenerationBased."</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">feedback</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">feedback</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
+            <span class="n">feedback</span> <span class="o">=</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="s2">"feedback"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">evaluation_planner</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span> <span class="o">=</span> <span class="n">feedback</span>
         <span class="k">if</span> <span class="n">provenance</span><span class="p">:</span>
@@ -1191,7 +1191,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the feature-encoder diagnostics for ``problem``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the feature-encoder diagnostics for ``problem``."""</span>
         <span class="k">del</span> <span class="n">population_size</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">()</span>
@@ -1200,27 +1200,27 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_needs_scores</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="n">planner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span>
-        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">planner</span><span class="p">,</span> <span class="s2">&quot;_requires_acquisition_scores&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">planner</span><span class="p">,</span> <span class="s2">"_requires_acquisition_scores"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_needs_predictions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_needs_scores</span><span class="p">()</span>
-            <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">,</span> <span class="s2">&quot;_requires_predictions&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+            <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">feedback</span><span class="p">,</span> <span class="s2">"_requires_predictions"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_require_surrogate_ready</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> with gen_ctrl &gt; 0 requires a surrogate_manager&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> with gen_ctrl &gt; 0 requires a surrogate_manager"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> with gen_ctrl &gt; 0 requires an acquisition&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> with gen_ctrl &gt; 0 requires an acquisition"</span>
             <span class="p">)</span>
 
-    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;gen_ctrl&quot;</span><span class="p">)</span>
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">"gen_ctrl"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_change_gen_ctrl</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">count</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;gen_ctrl&quot;</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">)</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"gen_ctrl"</span><span class="p">,</span> <span class="n">gen_ctrl</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_require_surrogate_ready</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">=</span> <span class="n">count</span>
@@ -1236,11 +1236,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the surrogate-only generations, then propose the true generation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Run the surrogate-only generations, then propose the true generation."""</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> ranks its survivors with the root&#39;s comparator, &quot;</span>
-                <span class="s2">&quot;and the run holds none&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> ranks its survivors with the root's comparator, "</span>
+                <span class="s2">"and the run holds none"</span>
             <span class="p">)</span>
         <span class="n">_finished_inner_generations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">full</span> <span class="o">=</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
@@ -1286,9 +1286,9 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">continue</span>
                 <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">):</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                        <span class="s2">&quot;an algorithm that updates every row of the working &quot;</span>
-                        <span class="s2">&quot;population needs one candidate per row, and its proposal &quot;</span>
-                        <span class="sa">f</span><span class="s2">&quot;carries </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+                        <span class="s2">"an algorithm that updates every row of the working "</span>
+                        <span class="s2">"population needs one candidate per row, and its proposal "</span>
+                        <span class="sa">f</span><span class="s2">"carries </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows"</span>
                     <span class="p">)</span>
                 <span class="n">inner_x</span> <span class="o">=</span> <span class="n">_encode_features</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">inner_candidates</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">feature_encoder</span>
@@ -1345,9 +1345,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;an algorithm that updates every row of the working population &quot;</span>
-                <span class="s2">&quot;needs one candidate per row, and its proposal carries &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+                <span class="s2">"an algorithm that updates every row of the working population "</span>
+                <span class="s2">"needs one candidate per row, and its proposal carries "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows"</span>
             <span class="p">)</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">scored</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">predicts</span><span class="p">:</span>
@@ -1378,10 +1378,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">scored</span><span class="p">)</span>
         <span class="n">_require_plan</span><span class="p">(</span>
             <span class="n">plan</span><span class="p">,</span>
-            <span class="n">ids</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">ids</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">_needs_every_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
             <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
             <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
@@ -1402,9 +1402,9 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Feed the final true-generation delivery back and close the generation.&quot;&quot;&quot;</span>
-        <span class="n">working</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_working_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="n">proposed_from</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_proposed_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Feed the final true-generation delivery back and close the generation."""</span>
+        <span class="n">working</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_working_population"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">proposed_from</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_proposed_population"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">base</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">working</span>
             <span class="k">if</span> <span class="n">working</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">population</span> <span class="ow">is</span> <span class="n">proposed_from</span>
@@ -1420,9 +1420,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">finally</span><span class="p">:</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_working_population&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_working_population"</span><span class="p">):</span>
                 <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_population</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_proposed_population&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_proposed_population"</span><span class="p">):</span>
                 <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_proposed_population</span>
         <span class="k">if</span> <span class="n">applied</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
@@ -1479,7 +1479,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.rbf_kernel &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.surrogate.rbf_kernel &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,21 +995,20 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate.rbf_kernel のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;RBF kernel classes.</span>
+<span></span><span class="sd">"""RBF kernel classes.</span>
 
 <span class="sd">Defines the ``RBFKernel`` extension point and the built-in kernel</span>
 <span class="sd">implementations used by :class:`~saealib.surrogate.RBF`.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClassVar</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Self</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy.spatial</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Self</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
@@ -1019,17 +1018,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">length_scale</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">length_scale</span><span class="p">)</span> <span class="ow">or</span> <span class="n">length_scale</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;length_scale must be finite and greater than 0&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"length_scale must be finite and greater than 0"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_length_scale</span><span class="p">(</span><span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
     <span class="n">distances</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">spatial</span><span class="o">.</span><span class="n">distance</span><span class="o">.</span><span class="n">pdist</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_x</span><span class="p">))</span>
-    <span class="n">scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">distances</span><span class="p">))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">distances</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">distances</span><span class="p">))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">distances</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="ow">or</span> <span class="n">scale</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;Unable to resolve a positive finite length_scale from training &quot;</span>
-            <span class="s2">&quot;data. Provide an explicit length_scale, or check for &quot;</span>
-            <span class="s2">&quot;duplicate/degenerate training points.&quot;</span>
+            <span class="s2">"Unable to resolve a positive finite length_scale from training "</span>
+            <span class="s2">"data. Provide an explicit length_scale, or check for "</span>
+            <span class="s2">"duplicate/degenerate training points."</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">scale</span>
 
@@ -1037,12 +1036,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RBFKernel">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.RBFKernel.html#saealib.surrogate.rbf_kernel.RBFKernel">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">RBFKernel</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract base for RBF kernel implementations.</span>
+<span class="w">    </span><span class="sd">"""Abstract base for RBF kernel implementations.</span>
 
 <span class="sd">    A subclass implements the radial profile ``phi(r)``; kernel-specific</span>
 <span class="sd">    parameters (e.g. ``length_scale``, ``nu``) are held as object state</span>
 <span class="sd">    rather than passed through a shared call signature.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">min_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">auto_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1054,26 +1053,26 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.RBFKernel.html#saealib.surrogate.rbf_kernel.RBFKernel.evaluate">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate ``phi(r)`` for a radial-distance matrix.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate ``phi(r)`` for a radial-distance matrix."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="RBFKernel.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.RBFKernel.html#saealib.surrogate.rbf_kernel.RBFKernel.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate static kernel configuration.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate static kernel configuration."""</span>
         <span class="k">return</span> <span class="kc">None</span></div>
 
 
 <div class="viewcode-block" id="RBFKernel.resolve">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.RBFKernel.html#saealib.surrogate.rbf_kernel.RBFKernel.resolve">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a kernel whose data-dependent parameters are resolved.</span>
+<span class="w">        </span><span class="sd">"""Return a kernel whose data-dependent parameters are resolved.</span>
 
 <span class="sd">        Calls :meth:`validate` before returning, so a custom subclass that</span>
 <span class="sd">        overrides ``validate()`` but not ``resolve()`` still gets its</span>
 <span class="sd">        configuration checked at resolve time.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
         <span class="k">return</span> <span class="bp">self</span></div>
 
@@ -1081,8 +1080,8 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="RBFKernel.pairwise">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.RBFKernel.html#saealib.surrogate.rbf_kernel.RBFKernel.pairwise">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pairwise</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x1</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">x2</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the kernel between every row of ``x1`` and ``x2``.&quot;&quot;&quot;</span>
-        <span class="n">r</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">spatial</span><span class="o">.</span><span class="n">distance</span><span class="o">.</span><span class="n">cdist</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="s2">&quot;euclidean&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Evaluate the kernel between every row of ``x1`` and ``x2``."""</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">spatial</span><span class="o">.</span><span class="n">distance</span><span class="o">.</span><span class="n">cdist</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="s2">"euclidean"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">r</span><span class="p">)</span></div>
 </div>
 
@@ -1090,13 +1089,13 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Gaussian">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Gaussian.html#saealib.surrogate.rbf_kernel.Gaussian">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.rbf_kernel.Gaussian&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.rbf_kernel.Gaussian"</span><span class="p">)</span>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Gaussian</span><span class="p">(</span><span class="n">RBFKernel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Gaussian radial basis function kernel.</span>
+<span class="w">    </span><span class="sd">"""Gaussian radial basis function kernel.</span>
 
 <span class="sd">    Uses the ``exp(-0.5 * (r / length_scale)^2)`` parameterization;</span>
-<span class="sd">    equivalent to the papers&#39; ``exp(-gamma * r^2)`` form with</span>
+<span class="sd">    equivalent to the papers' ``exp(-gamma * r^2)`` form with</span>
 <span class="sd">    ``gamma = 1 / (2 * length_scale^2)``. Based on</span>
 <span class="sd">    :cite:`gutmann2001rbf,regis2005cors`.</span>
 
@@ -1106,7 +1105,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Kernel width parameter, in the same distance units as the input</span>
 <span class="sd">        data. ``None`` resolves to the median pairwise training-point</span>
 <span class="sd">        distance at fit time.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">length_scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">min_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1115,14 +1114,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Gaussian.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Gaussian.html#saealib.surrogate.rbf_kernel.Gaussian.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate ``length_scale``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate ``length_scale``."""</span>
         <span class="n">_validate_length_scale</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Gaussian.resolve">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Gaussian.html#saealib.surrogate.rbf_kernel.Gaussian.resolve">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve ``length_scale`` from training data if unset.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Resolve ``length_scale`` from training data if unset."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="n">_resolve_length_scale</span><span class="p">(</span><span class="n">train_x</span><span class="p">))</span></div>
@@ -1131,11 +1130,11 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Gaussian.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Gaussian.html#saealib.surrogate.rbf_kernel.Gaussian.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the Gaussian kernel ``exp(-0.5 * (r / length_scale)**2)``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate the Gaussian kernel ``exp(-0.5 * (r / length_scale)**2)``."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;surrogate.rbf_kernel.Gaussian.length_scale is unresolved (None); call &quot;</span>
-                <span class="s2">&quot;resolve(train_x) first, or construct with an explicit length_scale.&quot;</span>
+                <span class="s2">"surrogate.rbf_kernel.Gaussian.length_scale is unresolved (None); call "</span>
+                <span class="s2">"resolve(train_x) first, or construct with an explicit length_scale."</span>
             <span class="p">)</span>
         <span class="n">q</span> <span class="o">=</span> <span class="n">r</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">q</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span></div>
@@ -1145,14 +1144,14 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ThinPlateSpline">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.ThinPlateSpline.html#saealib.surrogate.rbf_kernel.ThinPlateSpline">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.rbf_kernel.ThinPlateSpline&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.rbf_kernel.ThinPlateSpline"</span><span class="p">)</span>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ThinPlateSpline</span><span class="p">(</span><span class="n">RBFKernel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Thin-plate spline radial basis function kernel.</span>
+<span class="w">    </span><span class="sd">"""Thin-plate spline radial basis function kernel.</span>
 
 <span class="sd">    This conditionally positive definite kernel has order 1 and requires a</span>
 <span class="sd">    linear polynomial term for a well-posed system.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">min_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
     <span class="n">auto_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
@@ -1160,8 +1159,8 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ThinPlateSpline.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.ThinPlateSpline.html#saealib.surrogate.rbf_kernel.ThinPlateSpline.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the thin-plate spline kernel for a radial-distance matrix.&quot;&quot;&quot;</span>
-        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Evaluate the thin-plate spline kernel for a radial-distance matrix."""</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">r</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan_to_num</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">nan</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span></div>
 </div>
@@ -1170,15 +1169,15 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Linear">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Linear.html#saealib.surrogate.rbf_kernel.Linear">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.rbf_kernel.Linear&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.rbf_kernel.Linear"</span><span class="p">)</span>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Linear</span><span class="p">(</span><span class="n">RBFKernel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Linear radial basis function kernel.</span>
+<span class="w">    </span><span class="sd">"""Linear radial basis function kernel.</span>
 
 <span class="sd">    This conditionally positive definite kernel has order 0 and requires a</span>
 <span class="sd">    constant polynomial term for a well-posed system. Based on</span>
 <span class="sd">    :cite:`gutmann2001rbf`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">min_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">auto_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1186,7 +1185,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Linear.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Linear.html#saealib.surrogate.rbf_kernel.Linear.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the linear kernel for a radial-distance matrix.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate the linear kernel for a radial-distance matrix."""</span>
         <span class="k">return</span> <span class="n">r</span></div>
 </div>
 
@@ -1194,15 +1193,15 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Cubic">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Cubic.html#saealib.surrogate.rbf_kernel.Cubic">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.rbf_kernel.Cubic&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.rbf_kernel.Cubic"</span><span class="p">)</span>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Cubic</span><span class="p">(</span><span class="n">RBFKernel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Cubic radial basis function kernel.</span>
+<span class="w">    </span><span class="sd">"""Cubic radial basis function kernel.</span>
 
 <span class="sd">    This conditionally positive definite kernel has order 1 and requires a</span>
 <span class="sd">    linear polynomial term for a well-posed system. Based on</span>
 <span class="sd">    :cite:`gutmann2001rbf`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">min_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
     <span class="n">auto_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
@@ -1210,7 +1209,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Cubic.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Cubic.html#saealib.surrogate.rbf_kernel.Cubic.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the cubic kernel for a radial-distance matrix.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate the cubic kernel for a radial-distance matrix."""</span>
         <span class="k">return</span> <span class="n">r</span><span class="o">**</span><span class="mi">3</span></div>
 </div>
 
@@ -1218,10 +1217,10 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Multiquadric">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Multiquadric.html#saealib.surrogate.rbf_kernel.Multiquadric">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.rbf_kernel.Multiquadric&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.rbf_kernel.Multiquadric"</span><span class="p">)</span>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Multiquadric</span><span class="p">(</span><span class="n">RBFKernel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Multiquadric radial basis function kernel.</span>
+<span class="w">    </span><span class="sd">"""Multiquadric radial basis function kernel.</span>
 
 <span class="sd">    This conditionally positive definite kernel has order 0 and requires a</span>
 <span class="sd">    constant polynomial term for a well-posed system. Based on</span>
@@ -1233,7 +1232,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Shape parameter (denoted ``gamma`` in the paper), in the same</span>
 <span class="sd">        distance units as the input data. ``None`` resolves to the median</span>
 <span class="sd">        pairwise training-point distance at fit time.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">length_scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">min_polynomial_degree</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1242,14 +1241,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Multiquadric.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Multiquadric.html#saealib.surrogate.rbf_kernel.Multiquadric.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate ``length_scale``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate ``length_scale``."""</span>
         <span class="n">_validate_length_scale</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Multiquadric.resolve">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Multiquadric.html#saealib.surrogate.rbf_kernel.Multiquadric.resolve">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve ``length_scale`` from training data if unset.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Resolve ``length_scale`` from training data if unset."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="n">_resolve_length_scale</span><span class="p">(</span><span class="n">train_x</span><span class="p">))</span></div>
@@ -1258,12 +1257,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Multiquadric.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Multiquadric.html#saealib.surrogate.rbf_kernel.Multiquadric.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the multiquadric kernel ``sqrt(r**2 + length_scale**2)``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate the multiquadric kernel ``sqrt(r**2 + length_scale**2)``."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;surrogate.rbf_kernel.Multiquadric.length_scale &quot;</span>
-                <span class="s2">&quot;is unresolved (None); call &quot;</span>
-                <span class="s2">&quot;resolve(train_x) first, or construct with an explicit length_scale.&quot;</span>
+                <span class="s2">"surrogate.rbf_kernel.Multiquadric.length_scale "</span>
+                <span class="s2">"is unresolved (None); call "</span>
+                <span class="s2">"resolve(train_x) first, or construct with an explicit length_scale."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">r</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span></div>
 </div>
@@ -1272,10 +1271,10 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Matern">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Matern.html#saealib.surrogate.rbf_kernel.Matern">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.rbf_kernel.Matern&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.rbf_kernel.Matern"</span><span class="p">)</span>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Matern</span><span class="p">(</span><span class="n">RBFKernel</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Matérn radial basis function kernel.</span>
+<span class="w">    </span><span class="sd">"""Matérn radial basis function kernel.</span>
 
 <span class="sd">    Strictly positive definite; does not require a polynomial term. Based</span>
 <span class="sd">    on :cite:`rasmussen2006gpml`.</span>
@@ -1288,7 +1287,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        time.</span>
 <span class="sd">    nu : float</span>
 <span class="sd">        Smoothness parameter. Must be 0.5, 1.5, or 2.5.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">length_scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">nu</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.5</span>
@@ -1298,16 +1297,16 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Matern.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Matern.html#saealib.surrogate.rbf_kernel.Matern.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate ``length_scale`` and ``nu``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate ``length_scale`` and ``nu``."""</span>
         <span class="n">_validate_length_scale</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">nu</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;nu must be 0.5, 1.5, or 2.5&quot;</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"nu must be 0.5, 1.5, or 2.5"</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Matern.resolve">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Matern.html#saealib.surrogate.rbf_kernel.Matern.resolve">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve ``length_scale`` from training data if unset.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Resolve ``length_scale`` from training data if unset."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span>
         <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="n">_resolve_length_scale</span><span class="p">(</span><span class="n">train_x</span><span class="p">))</span></div>
@@ -1316,11 +1315,11 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Matern.evaluate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.rbf_kernel.Matern.html#saealib.surrogate.rbf_kernel.Matern.evaluate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Evaluate the Matérn kernel&#39;s nu-dependent radial profile.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Evaluate the Matérn kernel's nu-dependent radial profile."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;surrogate.rbf_kernel.Matern.length_scale is unresolved (None); call &quot;</span>
-                <span class="s2">&quot;resolve(train_x) first, or construct with an explicit length_scale.&quot;</span>
+                <span class="s2">"surrogate.rbf_kernel.Matern.length_scale is unresolved (None); call "</span>
+                <span class="s2">"resolve(train_x) first, or construct with an explicit length_scale."</span>
             <span class="p">)</span>
         <span class="n">length_scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">length_scale</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">nu</span> <span class="o">==</span> <span class="mf">0.5</span><span class="p">:</span>
@@ -1335,13 +1334,13 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Cubic&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Gaussian&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Linear&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Matern&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Multiquadric&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RBFKernel&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ThinPlateSpline&quot;</span><span class="p">,</span>
+    <span class="s2">"Cubic"</span><span class="p">,</span>
+    <span class="s2">"Gaussian"</span><span class="p">,</span>
+    <span class="s2">"Linear"</span><span class="p">,</span>
+    <span class="s2">"Matern"</span><span class="p">,</span>
+    <span class="s2">"Multiquadric"</span><span class="p">,</span>
+    <span class="s2">"RBFKernel"</span><span class="p">,</span>
+    <span class="s2">"ThinPlateSpline"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>
 
@@ -1393,7 +1392,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

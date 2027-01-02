@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.feedback &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.feedback &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -1036,14 +1036,14 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 
 <span class="n">_NO_DECLARATION</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
-<span class="n">_FILLED_ROWS_KEY</span> <span class="o">=</span> <span class="s2">&quot;_filled_rows&quot;</span>
+<span class="n">_FILLED_ROWS_KEY</span> <span class="o">=</span> <span class="s2">"_filled_rows"</span>
 
 
 <div class="viewcode-block" id="FeedbackResult">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.FeedbackResult.html#saealib.FeedbackResult">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeedbackResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validated values supplied to an algorithm tell operation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Validated values supplied to an algorithm tell operation."""</span>
 
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1054,32 +1054,32 @@ window.runMermaid = runMermaid;</script>
     <span class="n">artifacts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Normalize owned arrays.&quot;&quot;&quot;</span>
-        <span class="n">ids</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="s2">&quot;candidate_ids&quot;</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluated_mask</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="s2">&quot;evaluated_mask&quot;</span><span class="p">)</span>
-        <span class="n">source</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">,</span> <span class="s2">&quot;source&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Normalize owned arrays."""</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="s2">"candidate_ids"</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="s2">"f"</span><span class="p">)</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluated_mask</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="s2">"evaluated_mask"</span><span class="p">)</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ids</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">f</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback candidate_ids and f are misaligned&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback candidate_ids and f are misaligned"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">ids</span><span class="o">.</span><span class="n">shape</span> <span class="ow">or</span> <span class="n">source</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">ids</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback masks must align with candidate_ids&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback masks must align with candidate_ids"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback candidate_ids must be unique&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback candidate_ids must be unique"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">g</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">g</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">)</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">g</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">g</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">g</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback g has an invalid shape&quot;</span><span class="p">)</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="n">_readonly</span><span class="p">(</span><span class="n">g</span><span class="p">))</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback g has an invalid shape"</span><span class="p">)</span>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">,</span> <span class="n">_readonly</span><span class="p">(</span><span class="n">g</span><span class="p">))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">cv</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+            <span class="n">cv</span> <span class="o">=</span> <span class="n">_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="s2">"cv"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cv</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback cv has an invalid shape&quot;</span><span class="p">)</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">_readonly</span><span class="p">(</span><span class="n">cv</span><span class="p">))</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback cv has an invalid shape"</span><span class="p">)</span>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"cv"</span><span class="p">,</span> <span class="n">_readonly</span><span class="p">(</span><span class="n">cv</span><span class="p">))</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">arr</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="p">(</span><span class="s2">&quot;candidate_ids&quot;</span><span class="p">,</span> <span class="n">ids</span><span class="p">),</span>
-            <span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="n">f</span><span class="p">),</span>
-            <span class="p">(</span><span class="s2">&quot;evaluated_mask&quot;</span><span class="p">,</span> <span class="n">mask</span><span class="p">),</span>
-            <span class="p">(</span><span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="n">source</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"candidate_ids"</span><span class="p">,</span> <span class="n">ids</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">f</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"evaluated_mask"</span><span class="p">,</span> <span class="n">mask</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"source"</span><span class="p">,</span> <span class="n">source</span><span class="p">),</span>
         <span class="p">):</span>
             <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">_readonly</span><span class="p">(</span><span class="n">arr</span><span class="p">))</span>
         <span class="n">artifacts</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1087,12 +1087,12 @@ window.runMermaid = runMermaid;</script>
             <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="nb">object</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;feedback artifacts must have the candidate row count&quot;</span>
+                    <span class="s2">"feedback artifacts must have the candidate row count"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">arr</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">c_contiguous</span><span class="p">:</span>
                 <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span>
             <span class="n">artifacts</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">_readonly</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;artifacts&quot;</span><span class="p">,</span> <span class="n">artifacts</span><span class="p">)</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"artifacts"</span><span class="p">,</span> <span class="n">artifacts</span><span class="p">)</span></div>
 
 
 
@@ -1105,40 +1105,40 @@ window.runMermaid = runMermaid;</script>
     <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="n">expected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="nb">object</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">expected</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;feedback </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must have dtype </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">expected</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"feedback </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must have dtype </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">expected</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"C"</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="SelectionPolicy">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.SelectionPolicy">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SelectionPolicy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Named total ordering for records competing for one value.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Named total ordering for records competing for one value."""</span>
 
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;source-fidelity-sequence-status-batch-index&quot;</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"source-fidelity-sequence-status-batch-index"</span>
     <span class="c1"># Measured evidence precedes model output; human and simulator sources are</span>
     <span class="c1"># ordered before surrogate output.</span>
     <span class="n">source_priority</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">&quot;true&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;human&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;simulator&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;imputed&quot;</span><span class="p">,</span>
+        <span class="s2">"true"</span><span class="p">,</span>
+        <span class="s2">"human"</span><span class="p">,</span>
+        <span class="s2">"simulator"</span><span class="p">,</span>
+        <span class="s2">"surrogate"</span><span class="p">,</span>
+        <span class="s2">"imputed"</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="n">status_priority</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;ok&quot;</span><span class="p">,</span> <span class="s2">&quot;failed&quot;</span><span class="p">,</span> <span class="s2">&quot;timeout&quot;</span><span class="p">,</span> <span class="s2">&quot;cancelled&quot;</span><span class="p">)</span>
+    <span class="n">status_priority</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"cancelled"</span><span class="p">)</span>
     <span class="n">_source_rank_table</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">_status_rank_table</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Cache the tiny vocabulary rank tables for repeated hot-path calls.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Cache the tiny vocabulary rank tables for repeated hot-path calls."""</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
-            <span class="s2">&quot;_source_rank_table&quot;</span><span class="p">,</span>
+            <span class="s2">"_source_rank_table"</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_rank_table</span><span class="p">(</span><span class="n">OBSERVATION_SOURCES</span><span class="o">.</span><span class="n">names</span><span class="p">(),</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_priority</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
-            <span class="s2">&quot;_status_rank_table&quot;</span><span class="p">,</span>
+            <span class="s2">"_status_rank_table"</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_rank_table</span><span class="p">(</span><span class="n">OBSERVATION_STATUSES</span><span class="o">.</span><span class="n">names</span><span class="p">(),</span> <span class="bp">self</span><span class="o">.</span><span class="n">status_priority</span><span class="p">),</span>
         <span class="p">)</span>
 
@@ -1155,9 +1155,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SelectionPolicy.source_rank">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.SelectionPolicy.source_rank">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">source_rank</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return descending priority ranks for source vocabulary values.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return descending priority ranks for source vocabulary values."""</span>
         <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">&quot;iu&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"iu"</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_source_rank_table</span><span class="p">[</span><span class="n">array</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
         <span class="n">ranks</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">name</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source_priority</span><span class="p">)</span> <span class="o">-</span> <span class="n">i</span>
@@ -1171,9 +1171,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SelectionPolicy.status_rank">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.SelectionPolicy.html#saealib.SelectionPolicy.status_rank">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">status_rank</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return descending priority ranks for status vocabulary values.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return descending priority ranks for status vocabulary values."""</span>
         <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">&quot;iu&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"iu"</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_status_rank_table</span><span class="p">[</span><span class="n">array</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
         <span class="n">ranks</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">name</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">status_priority</span><span class="p">)</span> <span class="o">-</span> <span class="n">i</span>
@@ -1195,7 +1195,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">status</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">batch_index</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return local rows selected by the declared lexicographic order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return local rows selected by the declared lexicographic order."""</span>
         <span class="n">source_rank</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_rank</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
         <span class="n">status_rank</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">status_rank</span><span class="p">(</span><span class="n">status</span><span class="p">)</span>
         <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">(</span>
@@ -1222,17 +1222,17 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.FallbackPolicy.html#saealib.FallbackPolicy">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FallbackPolicy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Named policy for values which have no usable observation record.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Named policy for values which have no usable observation record."""</span>
 
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;missing-value-mark-unusable&quot;</span>
-    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;imputed&quot;</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"missing-value-mark-unusable"</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"imputed"</span>
 
 <div class="viewcode-block" id="FallbackPolicy.initialize">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.FallbackPolicy.html#saealib.FallbackPolicy.initialize">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create materialized missing values, source labels, and masks.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Create materialized missing values, source labels, and masks."""</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
             <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span>
@@ -1248,7 +1248,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_legacy_batch</span><span class="p">(</span><span class="n">evaluation</span><span class="p">:</span> <span class="n">EvaluationResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ObservationBatch</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;evaluation candidate IDs are required&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"evaluation candidate IDs are required"</span><span class="p">)</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="n">ObservationSchema</span><span class="p">(</span>
         <span class="n">objective_count</span><span class="o">=</span><span class="n">evaluation</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
         <span class="n">constraint_count</span><span class="o">=</span><span class="n">evaluation</span><span class="o">.</span><span class="n">g</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
@@ -1258,20 +1258,20 @@ window.runMermaid = runMermaid;</script>
         <span class="n">evaluation</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
         <span class="n">evaluation</span><span class="o">.</span><span class="n">f</span><span class="p">,</span>
         <span class="n">evaluation</span><span class="o">.</span><span class="n">g</span><span class="p">,</span>
-        <span class="n">source</span><span class="o">=</span><span class="s2">&quot;true&quot;</span><span class="p">,</span>
-        <span class="n">status</span><span class="o">=</span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
+        <span class="n">source</span><span class="o">=</span><span class="s2">"true"</span><span class="p">,</span>
+        <span class="n">status</span><span class="o">=</span><span class="s2">"ok"</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate_ids_and_positions</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
     <span class="n">ids</span> <span class="o">=</span> <span class="n">_ids</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
-    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">ids</span><span class="p">,</span> <span class="n">order</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_record_candidate_ids</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="n">ObservationRecords</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read single-candidate subjects without materializing record objects.&quot;&quot;&quot;</span>
-    <span class="n">payload</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;subject_payload&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Read single-candidate subjects without materializing record objects."""</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"subject_payload"</span><span class="p">)</span>
     <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
@@ -1279,7 +1279,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_optional_column</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="n">ObservationRecords</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read an optional column while keeping dense batches compatible.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Read an optional column while keeping dense batches compatible."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
@@ -1291,7 +1291,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_metadata_numbers</span><span class="p">(</span>
     <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Normalize optional numeric metadata without a hot-path object loop.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Normalize optional numeric metadata without a hot-path object loop."""</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="nb">object</span><span class="p">:</span>
@@ -1320,10 +1320,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">OBJECTIVE_SOURCE_CODES</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;true&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-    <span class="s2">&quot;surrogate&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-    <span class="s2">&quot;imputed&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-    <span class="s2">&quot;unknown&quot;</span><span class="p">:</span> <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
+    <span class="s2">"true"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+    <span class="s2">"surrogate"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="s2">"imputed"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+    <span class="s2">"unknown"</span><span class="p">:</span> <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -1333,10 +1333,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">codes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add per-row objective source codes to an ``update_rows`` value mapping.</span>
+<span class="w">    </span><span class="sd">"""Add per-row objective source codes to an ``update_rows`` value mapping.</span>
 
 <span class="sd">    Does nothing when the population schema has no objective source column.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="n">values</span><span class="p">[</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="p">(</span><span class="n">n_rows</span><span class="p">,))</span>
@@ -1346,8 +1346,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_set_objectives_true</span><span class="p">(</span>
     <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mark the rows of an ``update_rows`` mapping as truly evaluated.&quot;&quot;&quot;</span>
-    <span class="n">_set_objective_source</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Mark the rows of an ``update_rows`` mapping as truly evaluated."""</span>
+    <span class="n">_set_objective_source</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"true"</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_set_constraint_source</span><span class="p">(</span>
@@ -1356,7 +1356,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">codes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add per-row constraint source codes to an ``update_rows`` mapping.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Add per-row constraint source codes to an ``update_rows`` mapping."""</span>
     <span class="k">if</span> <span class="n">CONSTRAINT_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="n">values</span><span class="p">[</span><span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
             <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="p">(</span><span class="n">n_rows</span><span class="p">,))</span>
@@ -1366,8 +1366,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_set_constraints_true</span><span class="p">(</span>
     <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mark the constraint values of an ``update_rows`` mapping as evaluated.&quot;&quot;&quot;</span>
-    <span class="n">_set_constraint_source</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Mark the constraint values of an ``update_rows`` mapping as evaluated."""</span>
+    <span class="n">_set_constraint_source</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">[</span><span class="s2">"true"</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">)</span>
 
 
 <span class="nd">@cache</span>
@@ -1382,9 +1382,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">selection_policy</span><span class="p">:</span> <span class="n">SelectionPolicy</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Select all objective indices with one columnar quantity filter.&quot;&quot;&quot;</span>
-    <span class="n">objective_records</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">quantity_kind</span><span class="o">=</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
-    <span class="n">objective_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;quantity_kind&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Select all objective indices with one columnar quantity filter."""</span>
+    <span class="n">objective_records</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">quantity_kind</span><span class="o">=</span><span class="s2">"objective"</span><span class="p">)</span>
+    <span class="n">objective_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"quantity_kind"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"objective"</span><span class="p">)</span>
     <span class="n">objective_valid</span> <span class="o">=</span> <span class="n">valid_ids</span><span class="p">[</span><span class="n">objective_indices</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">objective_valid</span><span class="p">):</span>
         <span class="n">objective_records</span> <span class="o">=</span> <span class="n">objective_records</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">objective_valid</span><span class="p">))</span>
@@ -1392,15 +1392,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">objective_records</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
     <span class="n">quantity_index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-        <span class="n">objective_records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;quantity_index&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span>
+        <span class="n">objective_records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"quantity_index"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span>
     <span class="p">)</span>
     <span class="n">group</span> <span class="o">=</span> <span class="n">record_positions</span><span class="p">[</span><span class="n">objective_indices</span><span class="p">]</span> <span class="o">*</span> <span class="n">n_obj</span> <span class="o">+</span> <span class="n">quantity_index</span>
     <span class="n">chosen</span> <span class="o">=</span> <span class="n">selection_policy</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
         <span class="n">group</span><span class="p">,</span>
-        <span class="n">objective_records</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">],</span>
+        <span class="n">objective_records</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span>
         <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">objective_records</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
         <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">objective_records</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
-        <span class="n">objective_records</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">],</span>
+        <span class="n">objective_records</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span>
         <span class="n">objective_indices</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">objective_indices</span><span class="p">[</span><span class="n">chosen</span><span class="p">]</span>
@@ -1414,21 +1414,21 @@ window.runMermaid = runMermaid;</script>
     <span class="n">fallback_policy</span><span class="p">:</span> <span class="n">FallbackPolicy</span><span class="p">,</span>
     <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Materialize the legacy dense path without building a merged record set.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Materialize the legacy dense path without building a merged record set."""</span>
     <span class="n">ids</span><span class="p">,</span> <span class="n">id_order</span> <span class="o">=</span> <span class="n">_candidate_ids_and_positions</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
-        <span class="n">predicted_values</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>
+    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"objective"</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
+        <span class="n">predicted_values</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">"objective"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>
         <span class="k">if</span> <span class="n">predicted_values</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;prediction objective shape does not match candidates&quot;</span>
+                <span class="s2">"prediction objective shape does not match candidates"</span>
             <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">predicted_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">evaluation</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">evaluation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n_obj</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;evaluation objective shape does not match candidates&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"evaluation objective shape does not match candidates"</span><span class="p">)</span>
 
     <span class="n">candidate_positions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">n_obj</span><span class="p">)</span>
     <span class="n">quantity_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_obj</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">n</span><span class="p">)</span>
@@ -1446,13 +1446,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">evaluation</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
             <span class="n">evaluation</span><span class="o">.</span><span class="n">f</span><span class="p">,</span>
             <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">f</span><span class="p">),</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
-            <span class="n">source</span><span class="o">=</span><span class="s2">&quot;true&quot;</span><span class="p">,</span>
-            <span class="n">status</span><span class="o">=</span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
+            <span class="n">source</span><span class="o">=</span><span class="s2">"true"</span><span class="p">,</span>
+            <span class="n">status</span><span class="o">=</span><span class="s2">"ok"</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">true_records</span> <span class="o">=</span> <span class="n">true_batch</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">quantity_kind</span><span class="o">=</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+        <span class="n">true_records</span> <span class="o">=</span> <span class="n">true_batch</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">quantity_kind</span><span class="o">=</span><span class="s2">"objective"</span><span class="p">)</span>
         <span class="n">true_ids</span> <span class="o">=</span> <span class="n">_record_candidate_ids</span><span class="p">(</span><span class="n">true_records</span><span class="p">)</span>
-        <span class="n">true_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">true_records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="n">true_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">true_records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;quantity_index&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+        <span class="n">true_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">true_records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"value"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">true_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">true_records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"quantity_index"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
         <span class="n">true_sorted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">id_order</span><span class="p">],</span> <span class="n">true_ids</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
             <span class="n">true_valid</span> <span class="o">=</span> <span class="p">(</span><span class="n">true_sorted</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">&amp;</span> <span class="p">(</span>
@@ -1495,8 +1495,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">f</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span> <span class="n">selected_indices</span><span class="p">[</span><span class="n">usable</span><span class="p">]]</span> <span class="o">=</span> <span class="n">selected_values</span><span class="p">[</span><span class="n">usable</span><span class="p">]</span>
     <span class="n">selected_source</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">usable</span><span class="p">]]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
         <span class="n">sources</span><span class="p">[</span><span class="n">selected</span><span class="p">][</span><span class="n">usable</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span>
-        <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">],</span>
-        <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;surrogate&quot;</span><span class="p">],</span>
+        <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"true"</span><span class="p">],</span>
+        <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"surrogate"</span><span class="p">],</span>
     <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
     <span class="n">evaluated</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">usable</span><span class="p">]]</span> <span class="o">=</span> <span class="n">sources</span><span class="p">[</span><span class="n">selected</span><span class="p">][</span><span class="n">usable</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
     <span class="k">return</span> <span class="n">FeedbackResult</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">evaluated</span><span class="p">,</span> <span class="n">selected_source</span><span class="p">)</span>
@@ -1512,7 +1512,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">constraint_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">include_constraints</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Select and materialize dense feedback using columnar operations.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Select and materialize dense feedback using columnar operations."""</span>
     <span class="n">ids</span><span class="p">,</span> <span class="n">id_order</span> <span class="o">=</span> <span class="n">_candidate_ids_and_positions</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">include_constraints</span> <span class="ow">and</span> <span class="p">(</span>
         <span class="n">evaluation</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">EvaluationResult</span><span class="p">)</span>
@@ -1532,18 +1532,18 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">ObservationBatch</span><span class="p">)</span>
             <span class="k">else</span> <span class="n">_legacy_batch</span><span class="p">(</span><span class="n">evaluation</span><span class="p">)</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>
+    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"objective"</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">"objective"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>
         <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;prediction rows do not match candidates&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"prediction rows do not match candidates"</span><span class="p">)</span>
         <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">ObservationBatch</span><span class="o">.</span><span class="n">from_dense</span><span class="p">(</span>
                 <span class="n">ObservationSchema</span><span class="p">(</span><span class="n">objective_count</span><span class="o">=</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
                 <span class="n">ids</span><span class="p">,</span>
                 <span class="n">values</span><span class="p">,</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
-                <span class="n">source</span><span class="o">=</span><span class="s2">&quot;surrogate&quot;</span><span class="p">,</span>
-                <span class="n">status</span><span class="o">=</span><span class="s2">&quot;ok&quot;</span><span class="p">,</span>
+                <span class="n">source</span><span class="o">=</span><span class="s2">"surrogate"</span><span class="p">,</span>
+                <span class="n">status</span><span class="o">=</span><span class="s2">"ok"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">batches</span><span class="p">:</span>
@@ -1568,26 +1568,26 @@ window.runMermaid = runMermaid;</script>
         <span class="n">valid_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">record_ids</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
     <span class="n">positions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">record_ids</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
     <span class="n">positions</span><span class="p">[</span><span class="n">valid_ids</span><span class="p">]</span> <span class="o">=</span> <span class="n">id_order</span><span class="p">[</span><span class="n">sorted_positions</span><span class="p">[</span><span class="n">valid_ids</span><span class="p">]]</span>
-    <span class="n">all_kind</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;quantity_kind&quot;</span><span class="p">)</span>
-    <span class="n">all_index</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;quantity_index&quot;</span><span class="p">)</span>
-    <span class="n">all_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="n">all_source</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;source&quot;</span><span class="p">)</span>
-    <span class="n">all_status</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;status&quot;</span><span class="p">)</span>
+    <span class="n">all_kind</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"quantity_kind"</span><span class="p">)</span>
+    <span class="n">all_index</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"quantity_index"</span><span class="p">)</span>
+    <span class="n">all_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"value"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">all_source</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span>
+    <span class="n">all_status</span> <span class="o">=</span> <span class="n">records</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">include_constraints</span><span class="p">:</span>
         <span class="n">selected</span> <span class="o">=</span> <span class="n">_select_objective_records</span><span class="p">(</span>
             <span class="n">records</span><span class="p">,</span> <span class="n">positions</span><span class="p">,</span> <span class="n">valid_ids</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">,</span> <span class="n">selection_policy</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">quantity_keys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="p">[(</span><span class="s2">&quot;kind&quot;</span><span class="p">,</span> <span class="s2">&quot;U32&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;index&quot;</span><span class="p">,</span> <span class="s2">&quot;U64&quot;</span><span class="p">)]</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="p">[(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"U32"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"index"</span><span class="p">,</span> <span class="s2">"U64"</span><span class="p">)]</span>
         <span class="p">)</span>
-        <span class="n">quantity_keys</span><span class="p">[</span><span class="s2">&quot;kind&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">all_kind</span>
-        <span class="n">quantity_keys</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">all_index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
+        <span class="n">quantity_keys</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">=</span> <span class="n">all_kind</span>
+        <span class="n">quantity_keys</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">all_index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
         <span class="n">unique_keys</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">quantity_keys</span><span class="p">)</span>
         <span class="n">selected_parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">unique_keys</span><span class="p">:</span>
-            <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">[</span><span class="s2">&quot;kind&quot;</span><span class="p">])</span>
-            <span class="n">index_token</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">])</span>
+            <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">])</span>
+            <span class="n">index_token</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">[</span><span class="s2">"index"</span><span class="p">])</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">index_token</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
@@ -1613,17 +1613,17 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="n">subset_ids</span> <span class="o">=</span> <span class="n">positions</span><span class="p">[</span><span class="n">subset_indices</span><span class="p">]</span>
             <span class="n">fidelity</span> <span class="o">=</span> <span class="n">_metadata_numbers</span><span class="p">(</span>
-                <span class="n">_optional_column</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="s2">&quot;fidelity&quot;</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.0</span>
+                <span class="n">_optional_column</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="s2">"fidelity"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="mf">0.0</span>
             <span class="p">)</span>
             <span class="n">sequence</span> <span class="o">=</span> <span class="n">_metadata_numbers</span><span class="p">(</span>
-                <span class="n">_optional_column</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="s2">&quot;provenance&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">&quot;sequence&quot;</span><span class="p">,</span> <span class="mf">0.0</span>
+                <span class="n">_optional_column</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="s2">"provenance"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">"sequence"</span><span class="p">,</span> <span class="mf">0.0</span>
             <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
             <span class="n">chosen</span> <span class="o">=</span> <span class="n">selection_policy</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
                 <span class="n">subset_ids</span><span class="p">,</span>
-                <span class="n">subset</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">&quot;source&quot;</span><span class="p">],</span>
+                <span class="n">subset</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">"source"</span><span class="p">],</span>
                 <span class="n">fidelity</span><span class="p">,</span>
                 <span class="n">sequence</span><span class="p">,</span>
-                <span class="n">subset</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">],</span>
+                <span class="n">subset</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span>
                 <span class="n">subset_indices</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
             <span class="p">)</span>
             <span class="n">selected_parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">subset_indices</span><span class="p">[</span><span class="n">chosen</span><span class="p">])</span>
@@ -1640,7 +1640,7 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="n">cv</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">include_constraints</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">all_kind</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">include_constraints</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">all_kind</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cv"</span><span class="p">)</span>
         <span class="k">else</span> <span class="kc">None</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">selected</span><span class="p">):</span>
@@ -1648,16 +1648,16 @@ window.runMermaid = runMermaid;</script>
         <span class="n">selected_kind</span> <span class="o">=</span> <span class="n">all_kind</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span>
         <span class="n">selected_index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">all_index</span><span class="p">[</span><span class="n">selected</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
         <span class="n">selected_value</span> <span class="o">=</span> <span class="n">all_values</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span>
-        <span class="n">selected_ok</span> <span class="o">=</span> <span class="n">all_status</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;ok&quot;</span>
-        <span class="n">selected_is_true</span> <span class="o">=</span> <span class="n">all_source</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;true&quot;</span>
+        <span class="n">selected_ok</span> <span class="o">=</span> <span class="n">all_status</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ok"</span>
+        <span class="n">selected_is_true</span> <span class="o">=</span> <span class="n">all_source</span><span class="p">[</span><span class="n">selected</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"true"</span>
         <span class="n">usable</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">selected_ok</span>
             <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">selected_value</span><span class="p">)</span>
             <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_is_true</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">selected_value</span><span class="p">))</span>
         <span class="p">)</span>
-        <span class="n">objective</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+        <span class="n">objective</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="s2">"objective"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">selected_index</span><span class="p">[</span><span class="n">objective</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">n_obj</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback objective index exceeds n_obj&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback objective index exceeds n_obj"</span><span class="p">)</span>
         <span class="n">f</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">objective</span><span class="p">],</span> <span class="n">selected_index</span><span class="p">[</span><span class="n">objective</span><span class="p">]]</span> <span class="o">=</span> <span class="n">selected_value</span><span class="p">[</span>
             <span class="n">objective</span>
         <span class="p">]</span>
@@ -1666,41 +1666,41 @@ window.runMermaid = runMermaid;</script>
         <span class="n">fallback_code</span> <span class="o">=</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fallback_policy</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
         <span class="n">selected_codes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">objective_source</span><span class="p">),</span> <span class="n">fallback_code</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
         <span class="n">selected_codes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
-            <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">&quot;true&quot;</span><span class="p">,</span>
-            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">],</span>
+            <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">"true"</span><span class="p">,</span>
+            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"true"</span><span class="p">],</span>
             <span class="n">selected_codes</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">selected_codes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
-            <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span>
-            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;surrogate&quot;</span><span class="p">],</span>
+            <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">"surrogate"</span><span class="p">,</span>
+            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"surrogate"</span><span class="p">],</span>
             <span class="n">selected_codes</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">selected_codes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
-            <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">&quot;unknown&quot;</span><span class="p">,</span>
-            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;unknown&quot;</span><span class="p">],</span>
+            <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">"unknown"</span><span class="p">,</span>
+            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"unknown"</span><span class="p">],</span>
             <span class="n">selected_codes</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">selected_source</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">objective</span><span class="p">]]</span> <span class="o">=</span> <span class="n">selected_codes</span>
-        <span class="n">evaluated</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">objective</span><span class="p">]]</span> <span class="o">=</span> <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">&quot;true&quot;</span>
+        <span class="n">evaluated</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">objective</span><span class="p">]]</span> <span class="o">=</span> <span class="n">objective_source</span> <span class="o">==</span> <span class="s2">"true"</span>
         <span class="k">if</span> <span class="n">g</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">constraint</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="s2">&quot;constraint&quot;</span><span class="p">)</span>
+            <span class="n">constraint</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="s2">"constraint"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">selected_index</span><span class="p">[</span><span class="n">constraint</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">constraint_count</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;feedback constraint index exceeds constraint_count&quot;</span>
+                    <span class="s2">"feedback constraint index exceeds constraint_count"</span>
                 <span class="p">)</span>
             <span class="n">g</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">constraint</span><span class="p">],</span> <span class="n">selected_index</span><span class="p">[</span><span class="n">constraint</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">selected_value</span><span class="p">[</span><span class="n">constraint</span><span class="p">]</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">cv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">cv_mask</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="s2">&quot;cv&quot;</span><span class="p">)</span>
+            <span class="n">cv_mask</span> <span class="o">=</span> <span class="n">usable</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">selected_kind</span> <span class="o">==</span> <span class="s2">"cv"</span><span class="p">)</span>
             <span class="n">cv</span><span class="p">[</span><span class="n">selected_positions</span><span class="p">[</span><span class="n">cv_mask</span><span class="p">]]</span> <span class="o">=</span> <span class="n">selected_value</span><span class="p">[</span><span class="n">cv_mask</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">FeedbackResult</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">g</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="n">evaluated</span><span class="p">,</span> <span class="n">selected_source</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_ids</span><span class="p">(</span><span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+    <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_true_rows</span><span class="p">(</span>
@@ -1728,7 +1728,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="FeedbackBuilder">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.FeedbackBuilder.html#saealib.FeedbackBuilder">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeedbackBuilder</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build algorithm feedback from true and predicted values.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build algorithm feedback from true and predicted values."""</span>
 
     <span class="n">selection_policy</span> <span class="o">=</span> <span class="n">DEFAULT_SELECTION_POLICY</span>
     <span class="n">fallback_policy</span> <span class="o">=</span> <span class="n">MISSING_VALUE_FALLBACK_POLICY</span>
@@ -1747,7 +1747,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return feedback aligned to candidate IDs.&quot;&quot;&quot;</span></div>
+<span class="w">        </span><span class="sd">"""Return feedback aligned to candidate IDs."""</span></div>
 </div>
 
 
@@ -1755,20 +1755,20 @@ window.runMermaid = runMermaid;</script>
 <span class="n">register_role</span><span class="p">(</span>
     <span class="n">FeedbackBuilder</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"feedback"</span><span class="p">,</span>
         <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;build&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"build"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;candidates&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;prediction&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;evaluation&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;evaluated_indices&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;problem&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"candidates"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"prediction"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"evaluation"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"evaluated_indices"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"problem"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"population"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"comparator"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;feedback aligned to the candidate IDs&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"feedback aligned to the candidate IDs"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>
@@ -1776,7 +1776,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_builder_problem</span><span class="p">(</span><span class="n">builder</span><span class="p">:</span> <span class="n">FeedbackBuilder</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Problem</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the problem a builder call reads its objective count from.</span>
+<span class="w">    </span><span class="sd">"""Return the problem a builder call reads its objective count from.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1796,15 +1796,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        If no problem is passed and no run bound the builder; the code is</span>
 <span class="sd">        ``component_unbound``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">builder</span><span class="o">.</span><span class="n">problem</span> <span class="k">if</span> <span class="n">problem</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">problem</span>
 
 
 <div class="viewcode-block" id="TrueOnly">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.TrueOnly.html#saealib.TrueOnly">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;feedback.TrueOnly&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"feedback.TrueOnly"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrueOnly</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return completed true objective rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return completed true objective rows."""</span>
 
     <span class="n">_requires_predictions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
@@ -1827,14 +1827,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build true-only feedback.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build true-only feedback."""</span>
         <span class="n">n_obj</span> <span class="o">=</span> <span class="n">_builder_problem</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span><span class="o">.</span><span class="n">n_obj</span>
         <span class="k">if</span> <span class="n">evaluation</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_empty</span><span class="p">(</span><span class="n">n_obj</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">ObservationBatch</span><span class="p">):</span>
             <span class="n">evaluation</span> <span class="o">=</span> <span class="n">ObservationBatch</span><span class="p">(</span>
                 <span class="n">schema</span><span class="o">=</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="p">,</span>
-                <span class="n">records</span><span class="o">=</span><span class="n">evaluation</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s2">&quot;true&quot;</span><span class="p">),</span>
+                <span class="n">records</span><span class="o">=</span><span class="n">evaluation</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s2">"true"</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">_materialize_feedback</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span>
@@ -1846,14 +1846,14 @@ window.runMermaid = runMermaid;</script>
             <span class="n">constraint_count</span><span class="o">=</span><span class="p">(</span>
                 <span class="n">evaluation</span><span class="o">.</span><span class="n">g</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">EvaluationResult</span><span class="p">)</span>
-                <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="s2">&quot;constraint&quot;</span><span class="p">))</span>
+                <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="s2">"constraint"</span><span class="p">))</span>
             <span class="p">),</span>
             <span class="n">include_constraints</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">cv</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">cv</span>
-        <span class="k">if</span> <span class="n">cv</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">&quot;cv&quot;</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">cv</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"cv"</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">_ids</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
-            <span class="n">candidate_cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">candidate_cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
             <span class="n">lookup</span> <span class="o">=</span> <span class="p">{</span>
                 <span class="nb">int</span><span class="p">(</span><span class="n">candidate_id</span><span class="p">):</span> <span class="nb">float</span><span class="p">(</span><span class="n">candidate_cv</span><span class="p">[</span><span class="n">row</span><span class="p">])</span>
                 <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">candidate_id</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">)</span>
@@ -1877,9 +1877,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Predicted">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.Predicted.html#saealib.Predicted">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;feedback.Predicted&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"feedback.Predicted"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Predicted</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the objective prediction quantity with ``evaluated_mask`` false.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the objective prediction quantity with ``evaluated_mask`` false."""</span>
 
     <span class="n">_requires_predictions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1902,14 +1902,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build predicted feedback.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;feedback.Predicted requires an objective quantity&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Build predicted feedback."""</span>
+        <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"objective"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"feedback.Predicted requires an objective quantity"</span><span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">_ids</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">value</span>
         <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;prediction rows do not match candidates&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"prediction rows do not match candidates"</span><span class="p">)</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">FeedbackResult</span><span class="p">(</span>
             <span class="n">ids</span><span class="p">,</span>
@@ -1925,9 +1925,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Mixed">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.Mixed.html#saealib.Mixed">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;feedback.Mixed&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"feedback.Mixed"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Mixed</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prefer true rows and fill the remainder from objective predictions.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prefer true rows and fill the remainder from objective predictions."""</span>
 
     <span class="n">_requires_predictions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
@@ -1950,7 +1950,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build mixed feedback.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build mixed feedback."""</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">EvaluationResult</span><span class="p">)</span>
             <span class="ow">and</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">candidate_ids</span> <span class="ow">is</span> <span class="kc">None</span>
@@ -1959,11 +1959,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">_ids</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
         <span class="n">predicted</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"objective"</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">predicted</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">ObservationBatch</span><span class="p">):</span>
-                <span class="n">n_obj</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">))</span>
+                <span class="n">n_obj</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="s2">"objective"</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">n_obj</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="n">evaluation</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
@@ -1978,11 +1978,11 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">and</span> <span class="n">predicted</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">_builder_problem</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span><span class="o">.</span><span class="n">n_obj</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;prediction objective shape does not match candidates&quot;</span>
+                <span class="s2">"prediction objective shape does not match candidates"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">predicted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">predicted</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n_obj</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;prediction objective shape does not match candidates&quot;</span>
+                <span class="s2">"prediction objective shape does not match candidates"</span>
             <span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">_materialize_feedback</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span>
@@ -1994,7 +1994,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">constraint_count</span><span class="o">=</span><span class="p">(</span>
                 <span class="n">evaluation</span><span class="o">.</span><span class="n">g</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">EvaluationResult</span><span class="p">)</span>
-                <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="s2">&quot;constraint&quot;</span><span class="p">))</span>
+                <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="s2">"constraint"</span><span class="p">))</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">ObservationBatch</span><span class="p">)</span>
                 <span class="k">else</span> <span class="mi">0</span>
             <span class="p">),</span>
@@ -2018,9 +2018,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="NoFeedback">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.NoFeedback.html#saealib.NoFeedback">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;feedback.NoFeedback&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"feedback.NoFeedback"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NoFeedback</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return an empty feedback batch.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return an empty feedback batch."""</span>
 
     <span class="n">_requires_predictions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
@@ -2043,7 +2043,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build empty feedback.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build empty feedback."""</span>
         <span class="k">return</span> <span class="n">_empty</span><span class="p">(</span><span class="n">_builder_problem</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span><span class="o">.</span><span class="n">n_obj</span><span class="p">)</span></div>
 </div>
 
@@ -2051,15 +2051,15 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="ComparatorWorstFallback">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;feedback.ComparatorWorstFallback&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"feedback.ComparatorWorstFallback"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ComparatorWorstFallback</span><span class="p">(</span><span class="n">FeedbackBuilder</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill missing rows with the comparator&#39;s worst finite population objective.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Fill missing rows with the comparator's worst finite population objective."""</span>
 
 <div class="viewcode-block" id="ComparatorWorstFallback.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.feedback.ComparatorWorstFallback.html#saealib.ComparatorWorstFallback.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inner</span><span class="p">:</span> <span class="n">FeedbackBuilder</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">inner</span> <span class="o">=</span> <span class="n">inner</span> <span class="ow">or</span> <span class="n">Mixed</span><span class="p">()</span>
-        <span class="n">declaration</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="p">,</span> <span class="s2">&quot;_requires_predictions&quot;</span><span class="p">,</span> <span class="n">_NO_DECLARATION</span><span class="p">)</span>
+        <span class="n">declaration</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="p">,</span> <span class="s2">"_requires_predictions"</span><span class="p">,</span> <span class="n">_NO_DECLARATION</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">declaration</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_NO_DECLARATION</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_requires_predictions</span> <span class="o">=</span> <span class="n">declaration</span></div>
 
@@ -2077,7 +2077,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build feedback and replace missing rows.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Build feedback and replace missing rows."""</span>
         <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span>
             <span class="n">prediction</span><span class="p">,</span>
@@ -2096,20 +2096,20 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">result</span>
         <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
         <span class="n">finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span>
         <span class="p">)</span>
         <span class="n">order</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="n">finite</span><span class="p">[</span><span class="n">order</span><span class="p">]]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">result</span>
         <span class="n">fallback</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">order</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
+            <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[</span><span class="n">order</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span>
         <span class="p">)</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">f</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">f</span><span class="p">[</span><span class="n">missing</span><span class="p">]</span> <span class="o">=</span> <span class="n">fallback</span>
         <span class="n">source</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">source</span><span class="p">[</span><span class="n">missing</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">(</span>
-            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;unknown&quot;</span><span class="p">]</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">fallback_policy</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">&quot;unknown&quot;</span>
+            <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"unknown"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">fallback_policy</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">"unknown"</span>
             <span class="k">else</span> <span class="mi">2</span>
         <span class="p">)</span>
         <span class="n">artifacts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">artifacts</span><span class="p">)</span>
@@ -2149,15 +2149,15 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;ComparatorWorstFallback&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FallbackPolicy&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FeedbackBuilder&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FeedbackResult&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Mixed&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;NoFeedback&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Predicted&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SelectionPolicy&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;TrueOnly&quot;</span><span class="p">,</span>
+    <span class="s2">"ComparatorWorstFallback"</span><span class="p">,</span>
+    <span class="s2">"FallbackPolicy"</span><span class="p">,</span>
+    <span class="s2">"FeedbackBuilder"</span><span class="p">,</span>
+    <span class="s2">"FeedbackResult"</span><span class="p">,</span>
+    <span class="s2">"Mixed"</span><span class="p">,</span>
+    <span class="s2">"NoFeedback"</span><span class="p">,</span>
+    <span class="s2">"Predicted"</span><span class="p">,</span>
+    <span class="s2">"SelectionPolicy"</span><span class="p">,</span>
+    <span class="s2">"TrueOnly"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
@@ -2215,7 +2215,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

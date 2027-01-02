@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.experiment._trial &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.experiment._trial &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.experiment._trial のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Single-trial execution and the files it leaves on disk.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Single-trial execution and the files it leaves on disk."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1004,7 +1004,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
@@ -1019,16 +1019,16 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.optimizer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.result</span><span class="w"> </span><span class="kn">import</span> <span class="n">Result</span>
 
-<span class="n">ARCHIVE_FILE</span> <span class="o">=</span> <span class="s2">&quot;archive.csv&quot;</span>
-<span class="n">HISTORY_FILE</span> <span class="o">=</span> <span class="s2">&quot;history.csv&quot;</span>
-<span class="n">META_FILE</span> <span class="o">=</span> <span class="s2">&quot;meta.json&quot;</span>
+<span class="n">ARCHIVE_FILE</span> <span class="o">=</span> <span class="s2">"archive.csv"</span>
+<span class="n">HISTORY_FILE</span> <span class="o">=</span> <span class="s2">"history.csv"</span>
+<span class="n">META_FILE</span> <span class="o">=</span> <span class="s2">"meta.json"</span>
 
 
 <div class="viewcode-block" id="RunResult">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.RunResult.html#saealib.experiment.RunResult">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RunResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Outcome of one trial.</span>
+<span class="w">    </span><span class="sd">"""Outcome of one trial.</span>
 
 <span class="sd">    The dataclass deliberately holds no reference to the optimization state:</span>
 <span class="sd">    a sweep keeps one of these per trial, so a live archive or population in</span>
@@ -1050,7 +1050,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    wall_time : float</span>
 <span class="sd">        Seconds spent inside the optimization run.</span>
 <span class="sd">    output_dir : Path or None</span>
-<span class="sd">        Directory the trial&#39;s files were written to, or ``None`` when the</span>
+<span class="sd">        Directory the trial's files were written to, or ``None`` when the</span>
 <span class="sd">        trial was run without persistence.</span>
 <span class="sd">    labels : Mapping of str to str</span>
 <span class="sd">        Caller-supplied identifiers for the trial, such as the problem and</span>
@@ -1059,7 +1059,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Per-objective optimization direction of the problem that ran, kept so</span>
 <span class="sd">        an aggregate can tell a better score from a worse one without</span>
 <span class="sd">        reloading the problem.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">fe</span><span class="p">:</span> <span class="nb">int</span>
@@ -1081,9 +1081,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">labels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">record</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">checkpoint_interval</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">result_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;csv&quot;</span><span class="p">,</span>
+    <span class="n">result_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"csv"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run one optimization and record it.</span>
+<span class="w">    </span><span class="sd">"""Run one optimization and record it.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1100,13 +1100,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Identifiers to carry on the result and into ``meta.json``.</span>
 <span class="sd">    record : sequence of str or None, optional</span>
 <span class="sd">        History tables to record for the run, passed to</span>
-<span class="sd">        :meth:`Optimizer.create_runtime`. ``None`` records the runtime&#39;s</span>
-<span class="sd">        default ``&quot;summary&quot;`` table; an empty sequence records nothing.</span>
+<span class="sd">        :meth:`Optimizer.create_runtime`. ``None`` records the runtime's</span>
+<span class="sd">        default ``"summary"`` table; an empty sequence records nothing.</span>
 <span class="sd">    checkpoint_interval : int or None, optional</span>
 <span class="sd">        Refused when not ``None``: saving and resuming a run is not supported</span>
 <span class="sd">        by the runtime in this version.</span>
 <span class="sd">    result_format : str, optional</span>
-<span class="sd">        Result file format, either ``&quot;csv&quot;`` or ``&quot;hdf5&quot;``.</span>
+<span class="sd">        Result file format, either ``"csv"`` or ``"hdf5"``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1119,15 +1119,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``population`` tables record a variable-length block per generation,</span>
 <span class="sd">    which a flat CSV cannot represent; they are not written to CSV. The HDF5</span>
 <span class="sd">    writer records every enabled table, including those blocks.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">checkpoint_interval</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">&quot;run_trial checkpoint_interval&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">"run_trial checkpoint_interval"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;run_trial requires a seed; pass seed=&lt;int&gt; so the trial is reproducible.&quot;</span>
+            <span class="s2">"run_trial requires a seed; pass seed=&lt;int&gt; so the trial is reproducible."</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">result_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;csv&quot;</span><span class="p">,</span> <span class="s2">&quot;hdf5&quot;</span><span class="p">}:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;result_format must be &#39;csv&#39; or &#39;hdf5&#39;.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">result_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"csv"</span><span class="p">,</span> <span class="s2">"hdf5"</span><span class="p">}:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"result_format must be 'csv' or 'hdf5'."</span><span class="p">)</span>
     <span class="n">labels</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">labels</span> <span class="ow">or</span> <span class="p">{})</span>
 
     <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
@@ -1170,24 +1170,24 @@ window.runMermaid = runMermaid;</script>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">wall_time</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">labels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-    <span class="n">result_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;csv&quot;</span><span class="p">,</span>
+    <span class="n">result_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"csv"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">directory</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">result_format</span> <span class="o">==</span> <span class="s2">&quot;csv&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">result_format</span> <span class="o">==</span> <span class="s2">"csv"</span><span class="p">:</span>
         <span class="n">_write_archive</span><span class="p">(</span><span class="n">directory</span> <span class="o">/</span> <span class="n">ARCHIVE_FILE</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
         <span class="n">_write_history</span><span class="p">(</span><span class="n">directory</span> <span class="o">/</span> <span class="n">HISTORY_FILE</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">result_format</span> <span class="o">==</span> <span class="s2">&quot;hdf5&quot;</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">result_format</span> <span class="o">==</span> <span class="s2">"hdf5"</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.experiment._hdf5</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_trial</span>
 
         <span class="n">write_trial</span><span class="p">(</span>
-            <span class="n">directory</span> <span class="o">/</span> <span class="s2">&quot;trial.h5&quot;</span><span class="p">,</span>
+            <span class="n">directory</span> <span class="o">/</span> <span class="s2">"trial.h5"</span><span class="p">,</span>
             <span class="n">result</span><span class="p">,</span>
             <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
             <span class="n">wall_time</span><span class="o">=</span><span class="n">wall_time</span><span class="p">,</span>
             <span class="n">labels</span><span class="o">=</span><span class="n">labels</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;result_format must be &#39;csv&#39; or &#39;hdf5&#39;.&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"result_format must be 'csv' or 'hdf5'."</span><span class="p">)</span>
     <span class="n">_write_meta</span><span class="p">(</span>
         <span class="n">directory</span> <span class="o">/</span> <span class="n">META_FILE</span><span class="p">,</span>
         <span class="n">result</span><span class="p">,</span>
@@ -1198,10 +1198,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_archive_columns</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the archive&#39;s writable columns, skipping ones it does not hold.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the archive's writable columns, skipping ones it does not hold."""</span>
     <span class="n">archive</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">archive</span>
     <span class="n">columns</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="s2">&quot;in_bounds&quot;</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">,</span> <span class="s2">"f"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">,</span> <span class="s2">"cv"</span><span class="p">,</span> <span class="s2">"in_bounds"</span><span class="p">):</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
@@ -1213,10 +1213,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_expand</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one (header, column) pair per component of *array*.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return one (header, column) pair per component of *array*."""</span>
     <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">array</span><span class="p">)]</span>
-    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}{</span><span class="n">i</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">array</span><span class="p">[:,</span> <span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">array</span><span class="p">[:,</span> <span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_write_archive</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1226,7 +1226,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">columns</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="n">height</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
-    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;w&quot;</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"w"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
         <span class="n">writer</span> <span class="o">=</span> <span class="n">csv</span><span class="o">.</span><span class="n">writer</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
         <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">([</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">])</span>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">height</span><span class="p">):</span>
@@ -1235,14 +1235,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_write_history</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">history</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">history</span>
-    <span class="k">if</span> <span class="n">history</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">history</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">history</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">history</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">):</span>
         <span class="k">return</span>
-    <span class="n">table</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">)</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">history</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">)</span>
     <span class="n">columns</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">columns</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="n">height</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="n">columns</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
-    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;w&quot;</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"w"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
         <span class="n">writer</span> <span class="o">=</span> <span class="n">csv</span><span class="o">.</span><span class="n">writer</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
         <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">height</span><span class="p">):</span>
@@ -1258,7 +1258,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">labels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">meta</span> <span class="o">=</span> <span class="n">trial_metadata</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span> <span class="n">wall_time</span><span class="o">=</span><span class="n">wall_time</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">labels</span><span class="p">)</span>
-    <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">trial_metadata</span><span class="p">(</span>
@@ -1268,10 +1268,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">wall_time</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">labels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the metadata every result format records for one trial.</span>
+<span class="w">    </span><span class="sd">"""Return the metadata every result format records for one trial.</span>
 
 <span class="sd">    Both the CSV and the HDF5 writer call this, so the two formats cannot</span>
-<span class="sd">    drift apart on what a trial&#39;s index holds.</span>
+<span class="sd">    drift apart on what a trial's index holds.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1288,36 +1288,36 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    dict</span>
 <span class="sd">        JSON-serializable metadata.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span>
 
     <span class="n">history</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">history</span>
     <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">&quot;labels&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">labels</span><span class="p">),</span>
-        <span class="s2">&quot;seed&quot;</span><span class="p">:</span> <span class="n">seed</span><span class="p">,</span>
-        <span class="s2">&quot;fe&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">),</span>
-        <span class="s2">&quot;gen&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">gen</span><span class="p">),</span>
-        <span class="s2">&quot;decision_count&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">decision_count</span><span class="p">),</span>
-        <span class="s2">&quot;wall_time&quot;</span><span class="p">:</span> <span class="n">wall_time</span><span class="p">,</span>
-        <span class="s2">&quot;n_obj&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span>
-        <span class="s2">&quot;direction&quot;</span><span class="p">:</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)],</span>
-        <span class="s2">&quot;archive_size&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="p">),</span>
-        <span class="s2">&quot;pareto_size&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">pareto_archive</span><span class="p">),</span>
-        <span class="s2">&quot;record&quot;</span><span class="p">:</span> <span class="n">_enabled_tables</span><span class="p">(</span><span class="n">history</span><span class="p">),</span>
-        <span class="s2">&quot;saealib_version&quot;</span><span class="p">:</span> <span class="n">__version__</span><span class="p">,</span>
-        <span class="s2">&quot;finished_at&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+        <span class="s2">"labels"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">labels</span><span class="p">),</span>
+        <span class="s2">"seed"</span><span class="p">:</span> <span class="n">seed</span><span class="p">,</span>
+        <span class="s2">"fe"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fe</span><span class="p">),</span>
+        <span class="s2">"gen"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">gen</span><span class="p">),</span>
+        <span class="s2">"decision_count"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">decision_count</span><span class="p">),</span>
+        <span class="s2">"wall_time"</span><span class="p">:</span> <span class="n">wall_time</span><span class="p">,</span>
+        <span class="s2">"n_obj"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">),</span>
+        <span class="s2">"direction"</span><span class="p">:</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)],</span>
+        <span class="s2">"archive_size"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="p">),</span>
+        <span class="s2">"pareto_size"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">pareto_archive</span><span class="p">),</span>
+        <span class="s2">"record"</span><span class="p">:</span> <span class="n">_enabled_tables</span><span class="p">(</span><span class="n">history</span><span class="p">),</span>
+        <span class="s2">"saealib_version"</span><span class="p">:</span> <span class="n">__version__</span><span class="p">,</span>
+        <span class="s2">"finished_at"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
     <span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_enabled_tables</span><span class="p">(</span><span class="n">history</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return enabled table names without reaching into History internals.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return enabled table names without reaching into History internals."""</span>
     <span class="k">if</span> <span class="n">history</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">SUPPORTED_HISTORY_TABLES</span> <span class="k">if</span> <span class="n">history</span><span class="o">.</span><span class="n">is_enabled</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
 
 
 <span class="n">run_trial</span> <span class="o">=</span> <span class="n">_wrap_keyword_member_check</span><span class="p">(</span>
-    <span class="n">run_trial</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">&quot;record_option&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">&quot;run_trial&quot;</span>
+    <span class="n">run_trial</span><span class="p">,</span> <span class="n">scope</span><span class="o">=</span><span class="s2">"record_option"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="s2">"run_trial"</span>
 <span class="p">)</span>
 </pre></div>
 
@@ -1369,7 +1369,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

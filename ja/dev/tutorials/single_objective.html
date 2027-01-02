@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>単目的最適化 &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>単目的最適化 &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -673,7 +673,7 @@
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="s2">&quot;PSO&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="s2">"PSO"</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -695,7 +695,7 @@
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">surrogate</span><span class="o">=</span><span class="s2">&quot;rbf&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">surrogate</span><span class="o">=</span><span class="s2">"rbf"</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -725,7 +725,7 @@
 </tbody>
 </table>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;ib&quot;</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span><span class="n">expensive_func</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="n">DIM</span><span class="p">,</span> <span class="n">lb</span><span class="o">=</span><span class="n">LB</span><span class="p">,</span> <span class="n">ub</span><span class="o">=</span><span class="n">UB</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="s2">"ib"</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">minimize()</span></code> の既定構成では足りない場合は、各コンポーネントを個別に構成して <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> に登録できます。<a class="reference internal" href="lowlevel_api.html"><span class="std std-doc">Optimizerを低レベルAPIで組み立てる</span></a> では、Terminationの複数条件や <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> による世代ごとの進捗取得も扱います。</p>
@@ -843,7 +843,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

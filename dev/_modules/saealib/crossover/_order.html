@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.crossover._order &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.crossover._order &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.crossover._order</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Crossover operator for fixed-length permutation representations.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Crossover operator for fixed-length permutation representations."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1008,43 +1008,43 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space._representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">RepresentationSpec</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Order&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Order"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="Order">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.crossover.Order.html#saealib.crossover.Order">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;crossover.Order&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"crossover.Order"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Order</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Order crossover (OX) for fixed-length permutations.</span>
+<span class="w">    </span><span class="sd">"""Order crossover (OX) for fixed-length permutations.</span>
 
 <span class="sd">    ``crossover_batch`` accepts the usual NumPy shape ``(n, 2, length)`` and</span>
 <span class="sd">    returns that shape.  It also accepts a ``PermutationBatch`` containing</span>
 <span class="sd">    parent rows in consecutive pairs and returns a ``PermutationBatch``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;permutation&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"permutation"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Order.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.crossover.Order.html#saealib.crossover.Order.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Order.crossover_batch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.crossover.Order.html#saealib.crossover.Order.crossover_batch">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">crossover_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents_batch</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply order crossover to a batch of parent permutations.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply order crossover to a batch of parent permutations."""</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">as_batch</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parents_batch</span><span class="p">,</span> <span class="n">PermutationBatch</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">as_batch</span><span class="p">:</span>
             <span class="n">parents</span> <span class="o">=</span> <span class="n">parents_batch</span><span class="o">.</span><span class="n">array</span>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parents</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Order requires an even number of parent rows&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Order requires an even number of parent rows"</span><span class="p">)</span>
             <span class="n">parents</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">parents</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">parents</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">parents_batch</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">parents</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">parents</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Order parents must have shape (n, 2, length)&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Order parents must have shape (n, 2, length)"</span><span class="p">)</span>
         <span class="n">n_pairs</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">length</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">children</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">n_pairs</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">length</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">pair</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_pairs</span><span class="p">):</span>
@@ -1070,7 +1070,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Order.apply">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.crossover.Order.html#saealib.crossover.Order.apply">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parents</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PermutationBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply OX to consecutive parent pairs and return a permutation batch.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply OX to consecutive parent pairs and return a permutation batch."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">crossover_batch</span><span class="p">(</span><span class="n">parents</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span></div>
 </div>
 
@@ -1124,7 +1124,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

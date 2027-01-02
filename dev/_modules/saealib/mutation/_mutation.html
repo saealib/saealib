@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.mutation._mutation &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.mutation._mutation &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.mutation._mutation</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Mutation operators for evolutionary algorithms.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Mutation operators for evolutionary algorithms."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1002,10 +1002,9 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">abstractmethod</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">wraps</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Self</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Self</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._argument_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">_probability</span><span class="p">,</span> <span class="n">_variable_probability</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._component_names</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_name</span>
@@ -1038,7 +1037,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Mutation">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Mutation.html#saealib.mutation.Mutation">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Mutation</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for mutation operators.</span>
+<span class="w">    </span><span class="sd">"""Base class for mutation operators.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1048,7 +1047,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    prob_var : float or None</span>
 <span class="sd">        Per-variable mutation probability. ``None`` means the effective value</span>
 <span class="sd">        is resolved at call time as ``min(0.5, 1 / dim)``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
     <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1061,7 +1060,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute mutation for one candidate.</span>
 
 <span class="sd">        This method is derived from :meth:`mutate_batch` by passing a</span>
@@ -1070,10 +1069,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        Overriding only this method (not :meth:`mutate_batch`) has no effect</span>
-<span class="sd">        under GA&#39;s default ``variation_execution=&quot;batch&quot;``: the batch path</span>
+<span class="sd">        under GA's default ``variation_execution="batch"``: the batch path</span>
 <span class="sd">        calls :meth:`mutate_batch` directly and never calls ``mutate()``.</span>
 <span class="sd">        Such an override only takes effect under</span>
-<span class="sd">        ``variation_execution=&quot;sequential&quot;``. To customize behavior under</span>
+<span class="sd">        ``variation_execution="sequential"``. To customize behavior under</span>
 <span class="sd">        both modes, override :meth:`mutate_batch`.</span>
 
 <span class="sd">        Parameters</span>
@@ -1091,8 +1090,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Mutated individual. shape = (dim,). The result is always</span>
 <span class="sd">            ``float64`` because :meth:`mutate_batch` casts its input</span>
-<span class="sd">            internally; the result does not preserve the input&#39;s dtype.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">            internally; the result does not preserve the input's dtype.</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:],</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
@@ -1105,7 +1104,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute mutation on a batch of candidates at once.</span>
 
 <span class="sd">        This is the required primitive that every concrete mutation class</span>
@@ -1131,12 +1130,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        Unlike ``Crossover.crossover_batch``, ``prob`` gating is NOT the</span>
-<span class="sd">        caller&#39;s responsibility here — it must be applied by the overriding</span>
+<span class="sd">        caller's responsibility here — it must be applied by the overriding</span>
 <span class="sd">        implementation itself, per row. Implementations must draw one gate</span>
 <span class="sd">        value per row and leave ungated rows unchanged, rather than expecting</span>
 <span class="sd">        the caller to pre-filter ``candidates_batch``. This is a deliberate</span>
 <span class="sd">        asymmetry with ``Crossover.crossover_batch``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 
 
@@ -1149,7 +1148,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
         <span class="n">ctx</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Post-mutation lifecycle hook; override to inject custom processing.</span>
+<span class="w">        </span><span class="sd">"""Post-mutation lifecycle hook; override to inject custom processing.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1166,7 +1165,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Processed individual. shape = (dim,)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">offspring</span></div>
 
 
@@ -1179,7 +1178,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
         <span class="n">ctx</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the post-mutation lifecycle hook for a batch.</span>
+<span class="w">        </span><span class="sd">"""Run the post-mutation lifecycle hook for a batch.</span>
 
 <span class="sd">        The default implementation calls :meth:`post_mutation` once per</span>
 <span class="sd">        individual, in order. Override this method to provide genuinely</span>
@@ -1204,15 +1203,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        GA rejects configured hooks on operators without matching variables.</span>
-<span class="sd">        For mixed variables each hook receives only its operator&#39;s columns.</span>
+<span class="sd">        For mixed variables each hook receives only its operator's columns.</span>
 <span class="sd">        GA cannot check how a custom batch override delegates to scalar hooks.</span>
-<span class="sd">        :meth:`with_post` reassigns only the instance&#39;s</span>
+<span class="sd">        :meth:`with_post` reassigns only the instance's</span>
 <span class="sd">        :meth:`post_mutation` hook. A subclass override of this method is</span>
 <span class="sd">        responsible for composing that hook itself. If the override does not</span>
 <span class="sd">        call ``self.post_mutation``, a hook installed with :meth:`with_post`</span>
 <span class="sd">        will not run in GA batch mode. It still runs in GA sequential mode,</span>
 <span class="sd">        which calls :meth:`post_mutation` directly.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">offspring_batch</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">offspring_batch</span><span class="p">)):</span>
             <span class="n">result</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_mutation</span><span class="p">(</span><span class="n">offspring_batch</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
@@ -1228,7 +1227,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a copy of this operator with ``fn`` appended to the hook.</span>
+<span class="w">        </span><span class="sd">"""Return a copy of this operator with ``fn`` appended to the hook.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1239,7 +1238,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Mutation</span>
 <span class="sd">            Shallow copy with the hook registered.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_mutation</span>
         <span class="n">new</span><span class="o">.</span><span class="n">post_mutation</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">:</span> <span class="n">fn</span><span class="p">(</span>
@@ -1253,25 +1252,25 @@ window.runMermaid = runMermaid;</script>
 <span class="n">register_role</span><span class="p">(</span>
     <span class="n">Mutation</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;mutation&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"mutation"</span><span class="p">,</span>
         <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;mutate_batch&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"mutate_batch"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;candidates_batch&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;mutate_range&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;rng&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"candidates_batch"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"mutate_range"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the mutated candidates, one row per candidate&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"the mutated candidates, one row per candidate"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;mutate&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"mutate"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;p&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;mutate_range&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;rng&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"p"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"mutate_range"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the mutated candidate&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"the mutated candidate"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>
@@ -1279,14 +1278,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_keyword_only_prob_init</span><span class="p">(</span><span class="n">init</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Reject positional ``prob`` with advice naming both probability keywords.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Reject positional ``prob`` with advice naming both probability keywords."""</span>
 
     <span class="nd">@wraps</span><span class="p">(</span><span class="n">init</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">checked</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">args</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> takes prob= as the share of individuals &quot;</span>
-                <span class="s2">&quot;and prob_var= as the chance per variable; pass them by keyword&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> takes prob= as the share of individuals "</span>
+                <span class="s2">"and prob_var= as the chance per variable; pass them by keyword"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
@@ -1295,9 +1294,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Uniform">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Uniform.html#saealib.mutation.Uniform">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;mutation.Uniform&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"mutation.Uniform"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Uniform</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Uniform mutation operator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1307,9 +1306,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    prob_var : float or None</span>
 <span class="sd">        Per-variable mutation probability. Defaults to ``min(0.5, 1/dim)``</span>
 <span class="sd">        when ``None``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Uniform.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Uniform.html#saealib.mutation.Uniform.__init__">[docs]</a>
@@ -1317,7 +1316,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize uniform mutation operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1326,11 +1325,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level mutation probability, by default 1.0.</span>
 <span class="sd">        prob_var : float or None, optional</span>
 <span class="sd">            Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">"prob_var"</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -1342,7 +1341,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute uniform mutation on a batch of candidates at once.</span>
 
 <span class="sd">        Out-of-bounds candidates are safe: replaced dimensions are drawn</span>
@@ -1357,7 +1356,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        replaced with a value drawn ``Uniform(lb[i], ub[i])``. The</span>
 <span class="sd">        replacement is drawn only for the positions ``var_gate`` actually</span>
 <span class="sd">        selects (via boolean fancy-indexing into the broadcast ``lb``/``ub``</span>
-<span class="sd">        arrays, then ``Generator.uniform``&#39;s array-valued ``low``/``high``</span>
+<span class="sd">        arrays, then ``Generator.uniform``'s array-valued ``low``/``high``</span>
 <span class="sd">        form with no explicit ``size``), rather than for every ``(row, dim)``</span>
 <span class="sd">        position unconditionally -- this avoids drawing (and validating the</span>
 <span class="sd">        range of) a replacement for a dimension that ``var_gate`` will</span>
@@ -1367,7 +1366,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        gate on a selected row keep their original value exactly. If no row</span>
 <span class="sd">        passes the individual-level gate (``gate.sum() == 0``), no further</span>
 <span class="sd">        random draws happen at all and the input is returned unchanged,</span>
-<span class="sd">        mirroring ``Pymoo.mutate_batch``&#39;s empty-gate skip.</span>
+<span class="sd">        mirroring ``Pymoo.mutate_batch``'s empty-gate skip.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1389,7 +1388,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        For multiple rows, a loop of separate single-row ``mutate_batch``</span>
 <span class="sd">        calls (equivalently, separate :meth:`mutate` calls) does not</span>
 <span class="sd">        reproduce the same per-row results as one batched call with the same</span>
-<span class="sd">        seeded ``rng``. Separate calls interleave each row&#39;s individual</span>
+<span class="sd">        seeded ``rng``. Separate calls interleave each row's individual</span>
 <span class="sd">        gate, full per-dimension gate array, and replacement draws before</span>
 <span class="sd">        moving to the next row. The number of replacements is</span>
 <span class="sd">        data-dependent (``dim + m`` post-individual-gate draws, where ``m``</span>
@@ -1402,8 +1401,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        and distributional semantics are guaranteed to match.</span>
 
 <span class="sd">        The output is always ``float64`` (via the internal ``dtype=float``</span>
-<span class="sd">        cast), regardless of the input array&#39;s dtype.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        cast), regardless of the input array's dtype.</span>
+<span class="sd">        """</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
@@ -1438,7 +1437,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Polynomial">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Polynomial.html#saealib.mutation.Polynomial">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Polynomial</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Polynomial mutation operator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1456,12 +1455,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Originates from Deb &amp; Goyal (1996); the primary paper has not been</span>
 <span class="sd">    obtained (it is credited here by name only). The asymmetric</span>
 <span class="sd">    delta1/delta2 perturbation formula implemented in</span>
-<span class="sd">    :meth:`mutate_batch` has been verified against Deb&#39;s own official</span>
+<span class="sd">    :meth:`mutate_batch` has been verified against Deb's own official</span>
 <span class="sd">    NSGA-II reference implementation</span>
 <span class="sd">    (``nsga2-gnuplot-v1.1.6/mutation.c``, function ``real_mutate_ind``).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Polynomial.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Polynomial.html#saealib.mutation.Polynomial.__init__">[docs]</a>
@@ -1473,7 +1472,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
         <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize polynomial mutation operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1484,12 +1483,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Distribution index.</span>
 <span class="sd">        prob_var : float or None, optional</span>
 <span class="sd">            Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">=</span> <span class="n">eta</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">"prob_var"</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -1501,7 +1500,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute polynomial mutation on a batch of candidates at once.</span>
 
 <span class="sd">        Out-of-bounds inputs and fractional ``eta`` stay finite: the formula</span>
@@ -1523,15 +1522,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        computing both branches (``delta_q_lo``, ``delta_q_hi``) over the</span>
 <span class="sd">        full ``(k, dim)`` array unconditionally and selecting between them</span>
 <span class="sd">        with ``np.where(u &lt;= 0.5, delta_q_lo, delta_q_hi)`` -- the same</span>
-<span class="sd">        &quot;compute both sides, select after&quot; pattern already used by</span>
-<span class="sd">        :meth:`SBX.crossover_batch`&#39;s ``_beta_q`` helper. Rows that</span>
+<span class="sd">        "compute both sides, select after" pattern already used by</span>
+<span class="sd">        :meth:`SBX.crossover_batch`'s ``_beta_q`` helper. Rows that</span>
 <span class="sd">        fail the individual-level gate are returned byte-identical to the</span>
 <span class="sd">        input; dimensions failing the per-dimension gate on a selected row</span>
 <span class="sd">        keep their original value exactly (``np.where`` copies rather than</span>
 <span class="sd">        recomputes them). If no row passes the individual-level gate</span>
 <span class="sd">        (``gate.sum() == 0``), no further random draws happen at all and the</span>
 <span class="sd">        input is returned unchanged, mirroring</span>
-<span class="sd">        ``Uniform.mutate_batch``&#39;s empty-gate skip.</span>
+<span class="sd">        ``Uniform.mutate_batch``'s empty-gate skip.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1553,7 +1552,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        For multiple rows, a loop of separate single-row ``mutate_batch``</span>
 <span class="sd">        calls (equivalently, separate :meth:`mutate` calls) does not</span>
 <span class="sd">        reproduce the same per-row results as one batched call with the same</span>
-<span class="sd">        seeded ``rng``. Separate calls interleave each row&#39;s individual</span>
+<span class="sd">        seeded ``rng``. Separate calls interleave each row's individual</span>
 <span class="sd">        gate, full per-dimension gate array, and full ``u`` array before</span>
 <span class="sd">        moving to the next row. One batched call instead draws all</span>
 <span class="sd">        individual gates, then the variable-gate arrays for all gated rows,</span>
@@ -1563,8 +1562,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        match.</span>
 
 <span class="sd">        The output is always ``float64`` (via the internal ``dtype=float``</span>
-<span class="sd">        cast), regardless of the input array&#39;s dtype.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        cast), regardless of the input array's dtype.</span>
+<span class="sd">        """</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
@@ -1586,7 +1585,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">delta1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">bounded</span><span class="p">,</span> <span class="p">(</span><span class="n">base</span> <span class="o">-</span> <span class="n">lb_b</span><span class="p">)</span> <span class="o">/</span> <span class="n">safe_width</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">delta2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">bounded</span><span class="p">,</span> <span class="p">(</span><span class="n">ub_b</span> <span class="o">-</span> <span class="n">base</span><span class="p">)</span> <span class="o">/</span> <span class="n">safe_width</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">u</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">((</span><span class="n">k</span><span class="p">,</span> <span class="n">dim</span><span class="p">))</span>
-        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">over</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">over</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
             <span class="n">delta_q_lo</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="mf">2.0</span> <span class="o">*</span> <span class="n">u</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">u</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">delta1</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
             <span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">-</span> <span class="mf">1.0</span>
@@ -1609,7 +1608,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Gaussian">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Gaussian.html#saealib.mutation.Gaussian">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Gaussian</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Gaussian mutation operator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1626,7 +1625,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -----</span>
 <span class="sd">    Originates from Rechenberg (1973); the original (German-language)</span>
 <span class="sd">    monograph has not been obtained and is credited here by name only.</span>
-<span class="sd">    The survey below summarizes Rechenberg&#39;s (1+1)-ES with</span>
+<span class="sd">    The survey below summarizes Rechenberg's (1+1)-ES with</span>
 <span class="sd">    Gaussian mutation and its mutation-strength (standard deviation)</span>
 <span class="sd">    parameterization, consistent with this operator.</span>
 
@@ -1635,9 +1634,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`beyer2002essurvey`: Beyer, H.-G., &amp; Schwefel, H.-P. (2002).</span>
 <span class="sd">    Evolution strategies -- A comprehensive introduction. *Natural</span>
 <span class="sd">    Computing*, 1, 3-52.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Gaussian.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Gaussian.html#saealib.mutation.Gaussian.__init__">[docs]</a>
@@ -1649,7 +1648,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">sigma</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
         <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize Gaussian mutation operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1660,12 +1659,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Standard deviation of the Gaussian perturbation.</span>
 <span class="sd">        prob_var : float or None, optional</span>
 <span class="sd">            Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sigma</span> <span class="o">=</span> <span class="n">sigma</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">"prob_var"</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
         <span class="p">)</span></div>
 
 
@@ -1677,7 +1676,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute Gaussian mutation on a batch of candidates at once.</span>
 
 <span class="sd">        Out-of-bounds inputs stay finite: noise is added to the value as</span>
@@ -1700,7 +1699,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        recomputes them). If no row passes the individual-level gate</span>
 <span class="sd">        (``gate.sum() == 0``), no further random draws happen at all and the</span>
 <span class="sd">        input is returned unchanged, mirroring</span>
-<span class="sd">        ``Uniform.mutate_batch``&#39;s empty-gate skip.</span>
+<span class="sd">        ``Uniform.mutate_batch``'s empty-gate skip.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1725,7 +1724,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        For multiple rows, a loop of separate single-row ``mutate_batch``</span>
 <span class="sd">        calls (equivalently, separate :meth:`mutate` calls) does not</span>
 <span class="sd">        reproduce the same per-row results as one batched call with the same</span>
-<span class="sd">        seeded ``rng``. Separate calls interleave each row&#39;s individual</span>
+<span class="sd">        seeded ``rng``. Separate calls interleave each row's individual</span>
 <span class="sd">        gate, full per-dimension gate array, and full noise array before</span>
 <span class="sd">        moving to the next row. One batched call instead draws all</span>
 <span class="sd">        individual gates, then the variable-gate arrays for all gated rows,</span>
@@ -1735,8 +1734,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        match.</span>
 
 <span class="sd">        The output is always ``float64`` (via the internal ``dtype=float``</span>
-<span class="sd">        cast), regardless of the input array&#39;s dtype.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        cast), regardless of the input array's dtype.</span>
+<span class="sd">        """</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
@@ -1758,19 +1757,19 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_MutationDiscreteUniform</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Shared implementation for discrete uniform mutation.</span>
+<span class="w">    </span><span class="sd">"""Shared implementation for discrete uniform mutation.</span>
 
-<span class="sd">    Replaces each dimension&#39;s value with a uniform random integer draw</span>
+<span class="sd">    Replaces each dimension's value with a uniform random integer draw</span>
 <span class="sd">    from ``[lb[i], ub[i]]`` (both inclusive).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"prob"</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">"prob_var"</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span>
@@ -1779,7 +1778,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Execute discrete uniform mutation on a batch of candidates at once.</span>
 
 <span class="sd">        Replacements are drawn inside the integer or categorical range, and</span>
@@ -1792,7 +1791,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        rows, and only dimensions passing that gate are</span>
 <span class="sd">        replaced with a value drawn as a uniform random integer from</span>
 <span class="sd">        ``[lb[i], ub[i]]`` (both inclusive) via</span>
-<span class="sd">        ``rng.integers(lb, ub + 1, size=(k, dim))`` -- ``rng.integers``&#39;s</span>
+<span class="sd">        ``rng.integers(lb, ub + 1, size=(k, dim))`` -- ``rng.integers``'s</span>
 <span class="sd">        ``high`` argument is exclusive by default, so ``ub + 1`` makes the</span>
 <span class="sd">        upper bound inclusive. The integer draw is cast to ``float`` via</span>
 <span class="sd">        ``.astype(float)`` because the whole codebase represents integer and</span>
@@ -1803,7 +1802,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        recomputes them). If no row passes the individual-level gate</span>
 <span class="sd">        (``gate.sum() == 0``), no further random draws happen at all and the</span>
 <span class="sd">        input is returned unchanged, mirroring</span>
-<span class="sd">        ``Uniform.mutate_batch``&#39;s empty-gate skip.</span>
+<span class="sd">        ``Uniform.mutate_batch``'s empty-gate skip.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1825,7 +1824,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        For multiple rows, a loop of separate single-row ``mutate_batch``</span>
 <span class="sd">        calls (equivalently, separate :meth:`mutate` calls) does not</span>
 <span class="sd">        reproduce the same per-row results as one batched call with the same</span>
-<span class="sd">        seeded ``rng``. Separate calls interleave each row&#39;s individual</span>
+<span class="sd">        seeded ``rng``. Separate calls interleave each row's individual</span>
 <span class="sd">        gate, full per-dimension gate array, and full replacement array</span>
 <span class="sd">        before moving to the next row. One batched call instead draws all</span>
 <span class="sd">        individual gates, then the variable-gate arrays for all gated rows,</span>
@@ -1835,8 +1834,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        match.</span>
 
 <span class="sd">        The output is always ``float64`` (via the internal ``dtype=float``</span>
-<span class="sd">        cast), regardless of the input array&#39;s dtype.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        cast), regardless of the input array's dtype.</span>
+<span class="sd">        """</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
@@ -1860,10 +1859,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="IntegerUniform">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.IntegerUniform.html#saealib.mutation.IntegerUniform">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">IntegerUniform</span><span class="p">(</span><span class="n">_MutationDiscreteUniform</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Uniform integer mutation.</span>
 
-<span class="sd">    Replaces each dimension&#39;s value with a uniform random integer draw</span>
+<span class="sd">    Replaces each dimension's value with a uniform random integer draw</span>
 <span class="sd">    from ``[lb[i], ub[i]]`` (both inclusive).</span>
 
 <span class="sd">    Attributes</span>
@@ -1873,9 +1872,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    prob_var : float or None</span>
 <span class="sd">        Per-variable mutation probability. Defaults to ``min(0.5, 1/dim)``</span>
 <span class="sd">        when ``None``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="IntegerUniform.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.IntegerUniform.html#saealib.mutation.IntegerUniform.__init__">[docs]</a>
@@ -1883,7 +1882,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize integer uniform mutation operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1892,7 +1891,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level mutation probability, by default 1.0.</span>
 <span class="sd">        prob_var : float or None, optional</span>
 <span class="sd">            Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="n">prob</span><span class="p">,</span> <span class="n">prob_var</span><span class="o">=</span><span class="n">prob_var</span><span class="p">)</span></div>
 </div>
 
@@ -1901,10 +1900,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Categorical">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Categorical.html#saealib.mutation.Categorical">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Categorical</span><span class="p">(</span><span class="n">_MutationDiscreteUniform</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Uniform categorical mutation.</span>
 
-<span class="sd">    Replaces each dimension&#39;s category index with a uniform random draw</span>
+<span class="sd">    Replaces each dimension's category index with a uniform random draw</span>
 <span class="sd">    from ``{0, 1, ..., n_categories - 1}``.  The valid range is inferred</span>
 <span class="sd">    from ``mutate_range``, where ``ub[i] == n_categories - 1``.</span>
 
@@ -1915,9 +1914,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    prob_var : float or None</span>
 <span class="sd">        Per-variable mutation probability. Defaults to ``min(0.5, 1/dim)``</span>
 <span class="sd">        when ``None``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Categorical.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Categorical.html#saealib.mutation.Categorical.__init__">[docs]</a>
@@ -1925,7 +1924,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize categorical mutation operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1934,7 +1933,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level mutation probability, by default 1.0.</span>
 <span class="sd">        prob_var : float or None, optional</span>
 <span class="sd">            Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="n">prob</span><span class="p">,</span> <span class="n">prob_var</span><span class="o">=</span><span class="n">prob_var</span><span class="p">)</span></div>
 </div>
 
@@ -1943,7 +1942,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Post">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Post.html#saealib.mutation.Post">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Post</span><span class="p">(</span><span class="n">Mutation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mutation that applies hooks to each mutated individual.</span>
+<span class="w">    </span><span class="sd">"""Mutation that applies hooks to each mutated individual.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1952,9 +1951,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    hooks : sequence of callable, optional</span>
 <span class="sd">        ``fn(offspring, mutate_range, rng) -&gt; numpy.ndarray`` applied in order</span>
 <span class="sd">        to each individual.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_required_importable_parameters</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;hooks&quot;</span><span class="p">,)</span>
+    <span class="n">_required_importable_parameters</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"hooks"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="Post.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.mutation.Post.html#saealib.mutation.Post.__init__">[docs]</a>
@@ -1965,16 +1964,16 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithm.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_role</span>
 
-        <span class="k">if</span> <span class="s2">&quot;post_mutation&quot;</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">inner</span><span class="p">):</span>
+        <span class="k">if</span> <span class="s2">"post_mutation"</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">inner</span><span class="p">):</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
 
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="s2">&quot;Apply with_post to the wrapper, since the inner mutation &quot;</span>
-                <span class="s2">&quot;does not receive lifecycle hooks&quot;</span>
+                <span class="s2">"Apply with_post to the wrapper, since the inner mutation "</span>
+                <span class="s2">"does not receive lifecycle hooks"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">inner</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
             <span class="n">Mutation</span><span class="p">,</span>
-            <span class="n">_require_role</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="s2">&quot;mutation&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;a </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">),</span>
+            <span class="n">_require_role</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="s2">"mutation"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">"a </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">hooks</span><span class="p">)</span>
         <span class="n">_copy_declarations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inner</span><span class="p">)</span></div>
@@ -1982,12 +1981,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">prob</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the mutation probability of the wrapped mutation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the mutation probability of the wrapped mutation."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">prob</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">prob_var</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the per-variable mutation probability of the wrapped mutation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the per-variable mutation probability of the wrapped mutation."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">prob_var</span>
 
 <div class="viewcode-block" id="Post.mutate_batch">
@@ -1998,7 +1997,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped batch with hooks applied to each individual.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the wrapped batch with hooks applied to each individual."""</span>
         <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">mutate_batch</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">result</span>
@@ -2025,7 +2024,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mutate_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped mutant with hooks applied to one individual.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the wrapped mutant with hooks applied to one individual."""</span>
         <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">hooks</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">result</span>
@@ -2039,15 +2038,15 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__getstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the state pickle carries.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the state pickle carries."""</span>
         <span class="k">return</span> <span class="n">_wrapper_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__copy__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Post</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a shallow copy that keeps the hooks.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a shallow copy that keeps the hooks."""</span>
         <span class="k">return</span> <span class="n">_wrapper_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__deepcopy__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Post</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a deep copy that keeps the hooks.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a deep copy that keeps the hooks."""</span>
         <span class="k">return</span> <span class="n">_wrapper_deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span></div>
 
 </pre></div>
@@ -2100,7 +2099,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

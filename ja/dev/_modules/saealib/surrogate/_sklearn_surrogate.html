@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate._sklearn_surrogate &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.surrogate._sklearn_surrogate &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate._sklearn_surrogate のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Scikit-learn surrogate adapter and convenience classes.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Scikit-learn surrogate adapter and convenience classes."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1020,8 +1020,8 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_estimator_params</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">deep</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the parameters of a configurable object, or ``None``.&quot;&quot;&quot;</span>
-    <span class="n">get_params</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;get_params&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Return the parameters of a configurable object, or ``None``."""</span>
+    <span class="n">get_params</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"get_params"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">get_params</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1032,7 +1032,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unset_random_state_params</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return sorted unset ``random_state`` parameter names, including nested ones.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return sorted unset ``random_state`` parameter names, including nested ones."""</span>
     <span class="n">params</span> <span class="o">=</span> <span class="n">_estimator_params</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">deep</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">params</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">()</span>
@@ -1040,8 +1040,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="n">prefix</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">parameter</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">parameter</span> <span class="o">!=</span> <span class="s2">&quot;random_state&quot;</span><span class="p">:</span>
+        <span class="n">prefix</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">parameter</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"__"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">parameter</span> <span class="o">!=</span> <span class="s2">"random_state"</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="c1"># Deep parameters also include step names, including disabled steps.</span>
         <span class="n">owner</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="k">if</span> <span class="n">prefix</span> <span class="k">else</span> <span class="n">value</span>
@@ -1052,7 +1052,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_external_parts</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">active</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the comparison and rebuild values of one estimator parameter.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the comparison and rebuild values of one estimator parameter."""</span>
     <span class="n">identifier</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">identifier</span> <span class="ow">in</span> <span class="n">active</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">value</span><span class="p">,</span> <span class="n">value</span>
@@ -1102,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_describe_estimator</span><span class="p">(</span>
     <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">params</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">active</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">_ExternalRebuild</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the comparison and rebuild descriptor of one estimator.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the comparison and rebuild descriptor of one estimator."""</span>
     <span class="n">identity</span> <span class="o">=</span> <span class="n">_class_path</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
     <span class="n">comparison_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">rebuild_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1111,14 +1111,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">comparison_params</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">comparison</span>
         <span class="n">rebuild_params</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">rebuild</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="n">identity</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">comparison_params</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="n">identity</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="n">comparison_params</span><span class="p">},</span>
         <span class="n">_ExternalRebuild</span><span class="p">(</span><span class="n">identity</span><span class="p">,</span> <span class="n">rebuild_params</span><span class="p">),</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_external_configuration_of</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the comparison and rebuild pair of an estimator argument.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;estimator&quot;</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the comparison and rebuild pair of an estimator argument."""</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"estimator"</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">params</span> <span class="o">=</span> <span class="n">_estimator_params</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">deep</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">params</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1129,7 +1129,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSurrogate.html#saealib.surrogate.SklearnSurrogate">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnSurrogate</span><span class="p">(</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Surrogate adapter for scikit-learn compatible estimators.</span>
 
 <span class="sd">    Wraps any estimator that implements ``fit(X, y)`` and ``predict(X)``.</span>
@@ -1165,7 +1165,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If scikit-learn is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSurrogate.html#saealib.surrogate.SklearnSurrogate.__init__">[ドキュメント]</a>
@@ -1174,8 +1174,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">sklearn</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;scikit-learn is required for surrogate.SklearnSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[sklearn]&quot;</span>
+                <span class="s2">"scikit-learn is required for surrogate.SklearnSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[sklearn]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">estimator</span> <span class="o">=</span> <span class="n">estimator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1189,14 +1189,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSurrogate.check_fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSurrogate.html#saealib.surrogate.SklearnSurrogate.check_fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the target columns are all real-valued.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether the target columns are all real-valued."""</span>
         <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_regression_targets_check</span><span class="p">(</span><span class="n">data</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="SklearnSurrogate.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSurrogate.html#saealib.surrogate.SklearnSurrogate.fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fit the surrogate model.</span>
 
 <span class="sd">        Parameters</span>
@@ -1205,7 +1205,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Training input data. shape: (n_samples, n_features)</span>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Training output data. shape: (n_samples, n_obj) or (n_samples,).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">clone</span>
 
         <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1238,7 +1238,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSurrogate.predict">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSurrogate.html#saealib.surrogate.SklearnSurrogate.predict">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Predict using the surrogate model.</span>
 
 <span class="sd">        Parameters</span>
@@ -1251,7 +1251,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            prediction.value shape: (n_samples, n_obj)</span>
 <span class="sd">            prediction.std is None</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1266,7 +1266,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSVM">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSVM.html#saealib.surrogate.SklearnSVM">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnSVM</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Support Vector Regression surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1276,7 +1276,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to ``sklearn.svm.SVR``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnSVM.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSVM.html#saealib.surrogate.SklearnSVM.__init__">[ドキュメント]</a>
@@ -1292,7 +1292,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnNN">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnNN.html#saealib.surrogate.SklearnNN">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnNN</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Multi-layer Perceptron surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1302,7 +1302,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to ``sklearn.neural_network.MLPRegressor``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnNN.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnNN.html#saealib.surrogate.SklearnNN.__init__">[ドキュメント]</a>
@@ -1318,7 +1318,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnRFR">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnRFR.html#saealib.surrogate.SklearnRFR">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnRFR</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Random Forest Regressor surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1329,7 +1329,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to</span>
 <span class="sd">        ``sklearn.ensemble.RandomForestRegressor``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnRFR.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnRFR.html#saealib.surrogate.SklearnRFR.__init__">[ドキュメント]</a>
@@ -1345,7 +1345,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnGPR">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnGPR.html#saealib.surrogate.SklearnGPR">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnGPR</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Gaussian Process Regressor surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1353,6 +1353,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Provides uncertainty estimates via ``SurrogatePrediction.std``,</span>
 <span class="sd">    enabling compatibility with acquisition functions such as EI, LCB,</span>
 <span class="sd">    PoF, and MaxUncertainty.</span>
+
+<span class="sd">    When ``kernel`` is omitted, the default is the fixed kernel</span>
+<span class="sd">    ``ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")``.  The inputs are</span>
+<span class="sd">    scaled by the variable bounds, and training a free kernel on the few rows</span>
+<span class="sd">    of a typical start can collapse its length scale and make every prediction</span>
+<span class="sd">    the same value.  Pass a ``kernel`` with free bounds to train the kernel,</span>
+<span class="sd">    or ``kernel=None`` for scikit-learn's own default; an explicit kernel and</span>
+<span class="sd">    an explicit ``kernel=None`` pass through unchanged.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1369,25 +1377,29 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    :cite:`rasmussen2006gpml`: Rasmussen, C. E., &amp; Williams, C. K. I.</span>
 <span class="sd">    (2006). *Gaussian Processes for Machine Learning*. MIT Press.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">provides_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">independent_outputs</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">default_transform</span><span class="p">:</span> <span class="n">ClassVar</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">StandardScaling</span><span class="p">()}</span>
+    <span class="n">default_transform</span><span class="p">:</span> <span class="n">ClassVar</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"f"</span><span class="p">:</span> <span class="n">StandardScaling</span><span class="p">()}</span>
 
 <div class="viewcode-block" id="SklearnGPR.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnGPR.html#saealib.surrogate.SklearnGPR.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.gaussian_process</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianProcessRegressor</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.gaussian_process.kernels</span><span class="w"> </span><span class="kn">import</span> <span class="n">RBF</span><span class="p">,</span> <span class="n">ConstantKernel</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">kwargs</span> <span class="o">=</span> <span class="n">kwargs</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">GaussianProcessRegressor</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span></div>
+        <span class="n">options</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"kernel"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">options</span><span class="p">:</span>
+            <span class="n">options</span><span class="p">[</span><span class="s2">"kernel"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ConstantKernel</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="s2">"fixed"</span><span class="p">)</span> <span class="o">*</span> <span class="n">RBF</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="s2">"fixed"</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">GaussianProcessRegressor</span><span class="p">(</span><span class="o">**</span><span class="n">options</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="SklearnGPR.predict">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnGPR.html#saealib.surrogate.SklearnGPR.predict">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Predict mean and standard deviation using the GP models.</span>
 
 <span class="sd">        Parameters</span>
@@ -1400,7 +1412,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            prediction.value shape: (n_samples, n_obj)</span>
 <span class="sd">            prediction.std  shape: (n_samples, n_obj)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1420,7 +1432,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnXGB">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnXGB.html#saealib.surrogate.SklearnXGB">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnXGB</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    XGBoost surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1435,7 +1447,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If xgboost is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnXGB.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnXGB.html#saealib.surrogate.SklearnXGB.__init__">[ドキュメント]</a>
@@ -1444,8 +1456,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">from</span><span class="w"> </span><span class="nn">xgboost</span><span class="w"> </span><span class="kn">import</span> <span class="n">XGBRegressor</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;xgboost is required for surrogate.SklearnXGB. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[xgboost]&quot;</span>
+                <span class="s2">"xgboost is required for surrogate.SklearnXGB. "</span>
+                <span class="s2">"Install it with: pip install saealib[xgboost]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">kwargs</span> <span class="o">=</span> <span class="n">kwargs</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">XGBRegressor</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span></div>
@@ -1456,7 +1468,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnLGBM">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnLGBM.html#saealib.surrogate.SklearnLGBM">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnLGBM</span><span class="p">(</span><span class="n">SklearnSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    LightGBM surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnSurrogate`` using</span>
@@ -1471,7 +1483,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If lightgbm is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnLGBM.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnLGBM.html#saealib.surrogate.SklearnLGBM.__init__">[ドキュメント]</a>
@@ -1480,8 +1492,8 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">from</span><span class="w"> </span><span class="nn">lightgbm</span><span class="w"> </span><span class="kn">import</span> <span class="n">LGBMRegressor</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;lightgbm is required for surrogate.SklearnLGBM. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[lightgbm]&quot;</span>
+                <span class="s2">"lightgbm is required for surrogate.SklearnLGBM. "</span>
+                <span class="s2">"Install it with: pip install saealib[lightgbm]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">kwargs</span> <span class="o">=</span> <span class="n">kwargs</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">LGBMRegressor</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>  <span class="c1"># type: ignore  # LightGBM stubs mistype __init__ kwargs</span></div>
@@ -1490,10 +1502,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_training_rows</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_columns</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether there are enough rows for LightGBM to fit.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether there are enough rows for LightGBM to fit."""</span>
         <span class="k">del</span> <span class="n">n_columns</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;LGBMRegressor requires at least 2 training rows&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"LGBMRegressor requires at least 2 training rows"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span></div>
 
 
@@ -1501,7 +1513,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnClassificationSurrogate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnClassificationSurrogate.html#saealib.surrogate.SklearnClassificationSurrogate">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnClassificationSurrogate</span><span class="p">(</span><span class="n">ComparisonSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Surrogate adapter for scikit-learn compatible binary classifiers.</span>
 
 <span class="sd">    Wraps any estimator that implements ``fit(X, y)`` and</span>
@@ -1522,7 +1534,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    whose name is ``random_state`` or ends in ``__random_state`` and whose</span>
 <span class="sd">    template value is ``None`` in ``get_params(deep=True)``, drawing one seed</span>
 <span class="sd">    per unset parameter from the</span>
-<span class="sd">    component&#39;s position stream in sorted parameter-name order. Explicit values</span>
+<span class="sd">    component's position stream in sorted parameter-name order. Explicit values</span>
 <span class="sd">    are kept unchanged, and an estimator with no unset parameter draws nothing.</span>
 <span class="sd">    An unbound fit draws nothing.</span>
 
@@ -1530,7 +1542,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ImportError</span>
 <span class="sd">        If scikit-learn is not installed.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnClassificationSurrogate.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnClassificationSurrogate.html#saealib.surrogate.SklearnClassificationSurrogate.__init__">[ドキュメント]</a>
@@ -1539,9 +1551,9 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">sklearn</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;scikit-learn is required for &quot;</span>
-                <span class="s2">&quot;surrogate.SklearnClassificationSurrogate. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[sklearn]&quot;</span>
+                <span class="s2">"scikit-learn is required for "</span>
+                <span class="s2">"surrogate.SklearnClassificationSurrogate. "</span>
+                <span class="s2">"Install it with: pip install saealib[sklearn]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">estimator</span> <span class="o">=</span> <span class="n">estimator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1555,14 +1567,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnClassificationSurrogate.check_fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnClassificationSurrogate.html#saealib.surrogate.SklearnClassificationSurrogate.check_fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the target columns are one label column.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return whether the target columns are one label column."""</span>
         <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_label_column_check</span><span class="p">(</span><span class="n">data</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="SklearnClassificationSurrogate.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnClassificationSurrogate.html#saealib.surrogate.SklearnClassificationSurrogate.fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fit the classifier, or remember the label when there is only one.</span>
 
 <span class="sd">        Parameters</span>
@@ -1572,7 +1584,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Binary labels. shape: (n_samples,), values in ``{0, 1}``.</span>
 <span class="sd">            Labels with more levels, larger is better, are accepted too.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">clone</span>
 
         <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
@@ -1600,7 +1612,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnClassificationSurrogate.predict_proba">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnClassificationSurrogate.html#saealib.surrogate.SklearnClassificationSurrogate.predict_proba">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict_proba</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the probability of the larger of two labels.</span>
 
 <span class="sd">        After a fit on one label the value is that label for every row, and</span>
@@ -1616,7 +1628,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            ``value`` shape: ``(n_samples, 1)``, values in ``[0, 1]`` for</span>
 <span class="sd">            labels in ``{0, 1}``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">test</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">test</span> <span class="o">=</span> <span class="n">test</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1637,7 +1649,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnSVCClassification">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSVCClassification.html#saealib.surrogate.SklearnSVCClassification">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnSVCClassification</span><span class="p">(</span><span class="n">SklearnClassificationSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Support Vector Classification surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnClassificationSurrogate`` using</span>
@@ -1648,14 +1660,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to ``sklearn.svm.SVC``.</span>
 <span class="sd">        ``probability=True`` is always set.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnSVCClassification.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnSVCClassification.html#saealib.surrogate.SklearnSVCClassification.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.svm</span><span class="w"> </span><span class="kn">import</span> <span class="n">SVC</span>
 
-        <span class="n">kwargs</span><span class="p">[</span><span class="s2">&quot;probability&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"probability"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">kwargs</span> <span class="o">=</span> <span class="n">kwargs</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">SVC</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">))</span></div>
 </div>
@@ -1665,7 +1677,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SklearnRFCClassification">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnRFCClassification.html#saealib.surrogate.SklearnRFCClassification">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SklearnRFCClassification</span><span class="p">(</span><span class="n">SklearnClassificationSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Random Forest Classification surrogate.</span>
 
 <span class="sd">    Convenience wrapper around ``SklearnClassificationSurrogate`` using</span>
@@ -1676,7 +1688,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    **kwargs</span>
 <span class="sd">        Keyword arguments forwarded to</span>
 <span class="sd">        ``sklearn.ensemble.RandomForestClassifier``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="SklearnRFCClassification.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.SklearnRFCClassification.html#saealib.surrogate.SklearnRFCClassification.__init__">[ドキュメント]</a>
@@ -1737,7 +1749,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

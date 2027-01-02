@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.variables &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.variables &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.variables のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Variable type definitions for mixed-variable optimization.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Variable type definitions for mixed-variable optimization."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1007,34 +1007,34 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;CategoricalVariable&quot;</span><span class="p">,</span> <span class="s2">&quot;ContinuousVariable&quot;</span><span class="p">,</span> <span class="s2">&quot;IntegerVariable&quot;</span><span class="p">,</span> <span class="s2">&quot;Variable&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"CategoricalVariable"</span><span class="p">,</span> <span class="s2">"ContinuousVariable"</span><span class="p">,</span> <span class="s2">"IntegerVariable"</span><span class="p">,</span> <span class="s2">"Variable"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="Variable">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Variable.html#saealib.Variable">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Variable</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract base for a single design variable.</span>
+<span class="w">    </span><span class="sd">"""Abstract base for a single design variable.</span>
 
 <span class="sd">    Subclasses define the domain and how to project values back onto it.</span>
 <span class="sd">    All bounds are expressed in the encoded float representation used by</span>
 <span class="sd">    :class:`~saealib.Population` arrays.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="nd">@property</span>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">lb</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Lower bound in encoded (float) space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Lower bound in encoded (float) space."""</span>
 
     <span class="nd">@property</span>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ub</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Upper bound in encoded (float) space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Upper bound in encoded (float) space."""</span>
 
 <div class="viewcode-block" id="Variable.repair">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.Variable.html#saealib.Variable.repair">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">repair</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Project *x* onto the valid domain.</span>
+<span class="w">        </span><span class="sd">"""Project *x* onto the valid domain.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1045,13 +1045,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Repaired values, same shape as *x*.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_with_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Variable</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return this variable with new bounds, or refuse when unsupported.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return this variable with new bounds, or refuse when unsupported."""</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot rebuild itself with new bounds&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> cannot rebuild itself with new bounds"</span>
         <span class="p">)</span></div>
 
 
@@ -1059,45 +1059,45 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ContinuousVariable">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ContinuousVariable.html#saealib.ContinuousVariable">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ContinuousVariable</span><span class="p">(</span><span class="n">Variable</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Continuous real-valued variable on ``[lb, ub]``.</span>
+<span class="w">    </span><span class="sd">"""Continuous real-valued variable on ``[lb, ub]``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    lb, ub : float</span>
 <span class="sd">        Lower and upper bounds (inclusive).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ContinuousVariable.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ContinuousVariable.html#saealib.ContinuousVariable.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">lb</span> <span class="o">&gt;</span> <span class="n">ub</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;lb must be &lt;= ub, got lb=</span><span class="si">{</span><span class="n">lb</span><span class="si">}</span><span class="s2">, ub=</span><span class="si">{</span><span class="n">ub</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"lb must be &lt;= ub, got lb=</span><span class="si">{</span><span class="n">lb</span><span class="si">}</span><span class="s2">, ub=</span><span class="si">{</span><span class="n">ub</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lb</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ub</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">lb</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Lower bound.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Lower bound."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ub</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Upper bound.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Upper bound."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_with_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ContinuousVariable</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a continuous variable with the new bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a continuous variable with the new bounds."""</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">ContinuousVariable</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;a ContinuousVariable subclass must implement _with_bounds itself&quot;</span>
+                <span class="s2">"a ContinuousVariable subclass must implement _with_bounds itself"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">ContinuousVariable</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ContinuousVariable.repair">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ContinuousVariable.html#saealib.ContinuousVariable.repair">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">repair</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Clip *x* to ``[lb, ub]``.</span>
+<span class="w">        </span><span class="sd">"""Clip *x* to ``[lb, ub]``.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1108,7 +1108,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Clipped values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span><span class="p">)</span></div>
 </div>
 
@@ -1117,7 +1117,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="IntegerVariable">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.IntegerVariable.html#saealib.IntegerVariable">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">IntegerVariable</span><span class="p">(</span><span class="n">Variable</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Integer-valued variable on ``[lb, ub]`` (both inclusive).</span>
+<span class="w">    </span><span class="sd">"""Integer-valued variable on ``[lb, ub]`` (both inclusive).</span>
 
 <span class="sd">    Stored as ``float64`` in population arrays; rounded by :meth:`repair`.</span>
 
@@ -1125,39 +1125,39 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    lb, ub : int</span>
 <span class="sd">        Lower and upper bounds (inclusive).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="IntegerVariable.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.IntegerVariable.html#saealib.IntegerVariable.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">lb</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">ub</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;lb must be &lt;= ub, got lb=</span><span class="si">{</span><span class="n">lb</span><span class="si">}</span><span class="s2">, ub=</span><span class="si">{</span><span class="n">ub</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"lb must be &lt;= ub, got lb=</span><span class="si">{</span><span class="n">lb</span><span class="si">}</span><span class="s2">, ub=</span><span class="si">{</span><span class="n">ub</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">lb</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ub</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">lb</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Lower bound as float.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Lower bound as float."""</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_lb</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ub</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Upper bound as float.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Upper bound as float."""</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ub</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_with_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegerVariable</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an integer variable covering the integers inside the bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return an integer variable covering the integers inside the bounds."""</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">IntegerVariable</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;an IntegerVariable subclass must implement _with_bounds itself&quot;</span>
+                <span class="s2">"an IntegerVariable subclass must implement _with_bounds itself"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">IntegerVariable</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">lb</span><span class="p">),</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">ub</span><span class="p">))</span>
 
 <div class="viewcode-block" id="IntegerVariable.repair">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.IntegerVariable.html#saealib.IntegerVariable.repair">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">repair</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Round *x* to the nearest integer and clip to ``[lb, ub]``.</span>
+<span class="w">        </span><span class="sd">"""Round *x* to the nearest integer and clip to ``[lb, ub]``.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1168,7 +1168,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Rounded and clipped values.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ub</span><span class="p">)</span>  <span class="c1"># type: ignore  # np.round(ArrayLike) returns Any in NumPy stubs</span></div>
 </div>
 
@@ -1177,7 +1177,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CategoricalVariable">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CategoricalVariable.html#saealib.CategoricalVariable">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CategoricalVariable</span><span class="p">(</span><span class="n">Variable</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Categorical variable; stored internally as integer index.</span>
+<span class="w">    </span><span class="sd">"""Categorical variable; stored internally as integer index.</span>
 
 <span class="sd">    Values are encoded as indices in ``[0, n_categories - 1]`` and stored as</span>
 <span class="sd">    ``float64`` in population arrays.  Use :meth:`encode` / :meth:`decode` to</span>
@@ -1190,52 +1190,52 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
-<span class="sd">    &gt;&gt;&gt; v = CategoricalVariable([&quot;red&quot;, &quot;green&quot;, &quot;blue&quot;])</span>
-<span class="sd">    &gt;&gt;&gt; v.encode(&quot;green&quot;)</span>
+<span class="sd">    &gt;&gt;&gt; v = CategoricalVariable(["red", "green", "blue"])</span>
+<span class="sd">    &gt;&gt;&gt; v.encode("green")</span>
 <span class="sd">    1</span>
 <span class="sd">    &gt;&gt;&gt; v.decode(1)</span>
-<span class="sd">    &#39;green&#39;</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    'green'</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="CategoricalVariable.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CategoricalVariable.html#saealib.CategoricalVariable.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">categories</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">categories</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;categories must not be empty&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"categories must not be empty"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_categories</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">categories</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_categories</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">lb</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Lower bound (always ``0.0``).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Lower bound (always ``0.0``)."""</span>
         <span class="k">return</span> <span class="mf">0.0</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ub</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Upper bound (``n_categories - 1``).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Upper bound (``n_categories - 1``)."""</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">n_categories</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Number of categories.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Number of categories."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">categories</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ordered list of category values (copy).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Ordered list of category values (copy)."""</span>
         <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_categories</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_with_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">lb</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">ub</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CategoricalVariable</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return this variable only when the bounds equal its own.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return this variable only when the bounds equal its own."""</span>
         <span class="k">if</span> <span class="nb">float</span><span class="p">(</span><span class="n">lb</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lb</span> <span class="ow">or</span> <span class="nb">float</span><span class="p">(</span><span class="n">ub</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ub</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;cannot change the bounds of a categorical variable&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"cannot change the bounds of a categorical variable"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span>
 
 <div class="viewcode-block" id="CategoricalVariable.repair">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CategoricalVariable.html#saealib.CategoricalVariable.repair">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">repair</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Round *x* and clip to a valid category index.</span>
+<span class="w">        </span><span class="sd">"""Round *x* and clip to a valid category index.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1246,14 +1246,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Rounded and clipped values in ``[0, n_categories - 1]``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># type: ignore  # np.round(ArrayLike) returns Any in NumPy stubs</span></div>
 
 
 <div class="viewcode-block" id="CategoricalVariable.encode">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CategoricalVariable.html#saealib.CategoricalVariable.encode">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">category</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the integer index for *category*.</span>
+<span class="w">        </span><span class="sd">"""Return the integer index for *category*.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1263,19 +1263,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        int</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_categories</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">category</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">category</span><span class="si">!r}</span><span class="s2"> is not in categories </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_categories</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">category</span><span class="si">!r}</span><span class="s2"> is not in categories </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_categories</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CategoricalVariable.decode">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CategoricalVariable.html#saealib.CategoricalVariable.decode">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">decode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the category value for *index*.</span>
+<span class="w">        </span><span class="sd">"""Return the category value for *index*.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1285,10 +1285,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        category value</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">idx</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">index</span><span class="p">))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;index </span><span class="si">{</span><span class="n">idx</span><span class="si">}</span><span class="s2"> out of range [0, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">]&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"index </span><span class="si">{</span><span class="n">idx</span><span class="si">}</span><span class="s2"> out of range [0, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">]"</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_categories</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span></div>
 </div>
 
@@ -1342,7 +1342,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

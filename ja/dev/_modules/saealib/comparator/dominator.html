@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.comparator.dominator &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.comparator.dominator &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -1007,7 +1007,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Dominator">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.dominator.Dominator.html#saealib.comparator.dominator.Dominator">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Dominator</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Abstract base for dominance predicates.</span>
 
 <span class="sd">    A ``Dominator`` encapsulates the definition of dominance between</span>
@@ -1037,7 +1037,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    direction : np.ndarray or None</span>
 <span class="sd">        Per-objective optimization direction: +1 = maximize, -1 = minimize.</span>
 <span class="sd">        ``None`` defaults to minimization for all objectives.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Dominator.dominance_matrix">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.dominator.Dominator.html#saealib.comparator.dominator.Dominator.dominance_matrix">[ドキュメント]</a>
@@ -1047,7 +1047,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the NxN boolean dominance matrix.</span>
 
 <span class="sd">        ``D[i, j]`` is True if row i dominates row j.</span>
@@ -1064,7 +1064,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Boolean matrix of shape (n, n).</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 
 
 <div class="viewcode-block" id="Dominator.dominates">
@@ -1075,7 +1075,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">fb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return True if fa dominates fb.</span>
 
 <span class="sd">        Derived from ``dominates_many`` with a single-row objective matrix.</span>
@@ -1092,7 +1092,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        bool</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">fa</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">fb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fb</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">fa</span><span class="p">)):</span>
@@ -1112,8 +1112,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f_matrix</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        One-vs-many dominance check, batched over ``f_matrix``&#39;s rows.</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        One-vs-many dominance check, batched over ``f_matrix``'s rows.</span>
 
 <span class="sd">        Required primitive from which :meth:`dominates` is derived.</span>
 
@@ -1135,12 +1135,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            ``(fa_dominates, dominates_fa)``, each shape ``(n,)``:</span>
 <span class="sd">            ``fa_dominates[i]`` is True iff ``fa`` dominates ``f_matrix[i]``;</span>
 <span class="sd">            ``dominates_fa[i]`` is True iff ``f_matrix[i]`` dominates ``fa``.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Hashable key of the settings that affect this dominator&#39;s relation.</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Hashable key of the settings that affect this dominator's relation.</span>
 
 <span class="sd">        Comparator cache keys hold the dominator object itself together with</span>
 <span class="sd">        this value, so built-in dominators override it with their comparison</span>
@@ -1153,7 +1153,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        tuple</span>
 <span class="sd">            Hashable criterion, containing only value-based forms.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="p">()</span></div>
 
 
@@ -1161,7 +1161,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Pareto">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.dominator.Pareto.html#saealib.comparator.dominator.Pareto">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Pareto</span><span class="p">(</span><span class="n">Dominator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Pareto dominance predicate.</span>
 
 <span class="sd">    ``fa`` dominates ``fb`` iff ``fa`` is at most as large as ``fb`` in all</span>
@@ -1169,7 +1169,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    direction transform).</span>
 
 <span class="sd">    This is the default dominance relation used throughout the library.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Pareto.dominance_matrix">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.dominator.Pareto.html#saealib.comparator.dominator.Pareto.dominance_matrix">[ドキュメント]</a>
@@ -1178,7 +1178,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the NxN Pareto-dominance matrix.</span>
 
 <span class="sd">        Applies the ``f * (-direction)`` transform so that smaller is always</span>
@@ -1197,7 +1197,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Boolean matrix of shape (n, n).  ``D[i, j]`` = True iff row i</span>
 <span class="sd">            Pareto-dominates row j.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">g</span> <span class="o">=</span> <span class="n">g</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="n">direction</span><span class="p">)</span>
@@ -1224,7 +1224,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f_matrix</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute one-vs-many Pareto dominance via a single O(n) broadcast.</span>
 
 <span class="sd">        Parameters</span>
@@ -1240,7 +1240,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        tuple[np.ndarray, np.ndarray]</span>
 <span class="sd">            ``(fa_dominates, dominates_fa)``, each shape ``(n,)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">fa</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">f_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f_matrix</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1262,7 +1262,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Epsilon">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.dominator.Epsilon.html#saealib.comparator.dominator.Epsilon">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Epsilon</span><span class="p">(</span><span class="n">Dominator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    ε-dominance predicate (Laumanns et al., 2002).</span>
 
 <span class="sd">    Quantizes each objective into ε-boxes and applies ordinary Pareto</span>
@@ -1286,15 +1286,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Box width per objective.  A scalar applies the same width to every</span>
 <span class="sd">        objective; an array of shape ``(n_obj,)`` sets per-objective widths.</span>
 <span class="sd">        All values must be strictly positive (&gt; 0).</span>
-<span class="sd">    mode : {&quot;additive&quot;, &quot;multiplicative&quot;}</span>
-<span class="sd">        Quantization mode.  Default is ``&quot;additive&quot;``.</span>
+<span class="sd">    mode : {"additive", "multiplicative"}</span>
+<span class="sd">        Quantization mode.  Default is ``"additive"``.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
 <span class="sd">        If any element of ``eps`` is not strictly positive (≤ 0).</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If ``mode`` is not one of ``&quot;additive&quot;`` or ``&quot;multiplicative&quot;``.</span>
+<span class="sd">        If ``mode`` is not one of ``"additive"`` or ``"multiplicative"``.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -1318,23 +1318,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`laumanns2002epsilon`: Laumanns, M., Thiele, L., Deb, K., &amp;</span>
 <span class="sd">    Zitzler, E. (2002). Combining Convergence and Diversity in Evolutionary</span>
 <span class="sd">    Multiobjective Optimization. *Evolutionary Computation*, 10(3), 263-282.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Epsilon.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.dominator.Epsilon.html#saealib.comparator.dominator.Epsilon.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-        <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;additive&quot;</span><span class="p">,</span>
+        <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"additive"</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">eps_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">eps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">eps_arr</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;All eps values must be strictly positive (&gt; 0); got </span><span class="si">{</span><span class="n">eps_arr</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"All eps values must be strictly positive (&gt; 0); got </span><span class="si">{</span><span class="n">eps_arr</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;additive&quot;</span><span class="p">,</span> <span class="s2">&quot;multiplicative&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"additive"</span><span class="p">,</span> <span class="s2">"multiplicative"</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;mode must be &#39;additive&#39; or &#39;multiplicative&#39;; got </span><span class="si">{</span><span class="n">mode</span><span class="si">!r}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"mode must be 'additive' or 'multiplicative'; got </span><span class="si">{</span><span class="n">mode</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span> <span class="o">=</span> <span class="n">eps_arr</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span> <span class="o">=</span> <span class="n">mode</span>
@@ -1344,12 +1344,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">eps</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Box widths per objective.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Box widths per objective."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">mode</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Quantization mode (&#39;additive&#39; or &#39;multiplicative&#39;).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Quantization mode ('additive' or 'multiplicative')."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
@@ -1360,7 +1360,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_quantize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Map objective matrix *f* to integer ε-box coordinates.</span>
 
 <span class="sd">        Parameters</span>
@@ -1379,14 +1379,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
 <span class="sd">            In multiplicative mode, if any element of *f* is ≤ 0.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span> <span class="o">==</span> <span class="s2">&quot;additive&quot;</span><span class="p">:</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span> <span class="o">==</span> <span class="s2">"additive"</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">f</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eps</span><span class="p">)</span>
         <span class="c1"># multiplicative mode</span>
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">f</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Multiplicative ε-dominance requires all objective values to be &quot;</span>
-                <span class="s2">&quot;strictly positive (f &gt; 0).  Found non-positive values in f.&quot;</span>
+                <span class="s2">"Multiplicative ε-dominance requires all objective values to be "</span>
+                <span class="s2">"strictly positive (f &gt; 0).  Found non-positive values in f."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_eps</span><span class="p">))</span>
 
@@ -1397,7 +1397,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the NxN ε-dominance matrix.</span>
 
 <span class="sd">        Quantizes *f* into ε-box coordinates and delegates to</span>
@@ -1423,7 +1423,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
 <span class="sd">            In multiplicative mode, if any element of *f* is ≤ 0.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_quantize</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pareto</span><span class="o">.</span><span class="n">dominance_matrix</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">direction</span><span class="p">)</span></div>
 
@@ -1436,7 +1436,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">f_matrix</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Quantize both sides into eps-box coordinates, delegate to Pareto.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Quantize both sides into eps-box coordinates, delegate to Pareto."""</span>
         <span class="n">fa_q</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_quantize</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fa</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="n">f_q</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_quantize</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f_matrix</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pareto</span><span class="o">.</span><span class="n">dominates_many</span><span class="p">(</span><span class="n">fa_q</span><span class="p">,</span> <span class="n">f_q</span><span class="p">,</span> <span class="n">direction</span><span class="p">)</span></div>
@@ -1445,9 +1445,9 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Dominator&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Epsilon&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Pareto&quot;</span><span class="p">,</span>
+    <span class="s2">"Dominator"</span><span class="p">,</span>
+    <span class="s2">"Epsilon"</span><span class="p">,</span>
+    <span class="s2">"Pareto"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>
 
@@ -1499,7 +1499,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

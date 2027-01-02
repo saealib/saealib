@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,15 +42,15 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
     <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'concepts/surrogate_modeling/surrogate';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.20.0';
@@ -788,7 +788,8 @@
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>は<code class="docutils literal notranslate"><span class="pre">return_std=True</span></code>でGPカーネルから標準偏差を計算し、<code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>を返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">sl.surrogate.SklearnGPR</span></code>は<code class="docutils literal notranslate"><span class="pre">return_std=True</span></code>でGPカーネルから標準偏差を計算し、<code class="docutils literal notranslate"><span class="pre">provides_uncertainty=True</span></code>を返します。
+<code class="docutils literal notranslate"><span class="pre">kernel</span></code>を省略した場合は固定カーネル<code class="docutils literal notranslate"><span class="pre">ConstantKernel(1.0,</span> <span class="pre">&quot;fixed&quot;)</span> <span class="pre">*</span> <span class="pre">RBF(1.0,</span> <span class="pre">&quot;fixed&quot;)</span></code>を使い、少数のスケール済み行で学習が潰れないようにします。学習するには自由な境界を持つ<code class="docutils literal notranslate"><span class="pre">kernel</span></code>を渡し、scikit-learn自身の既定を使うには<code class="docutils literal notranslate"><span class="pre">kernel=None</span></code>を渡します。</p>
 <p>実行可能性予測向けの分類サロゲートには次のクラスがあります。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -828,7 +829,7 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">log_fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">,</span> <span class="n">ctx</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;fit on </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span><span class="si">}</span><span class="s2"> samples&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fit on </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span><span class="si">}</span><span class="s2"> samples"</span><span class="p">)</span>
 
 
 <span class="n">base</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">kernel</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">())</span>
@@ -849,7 +850,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">NearestNeighborSurrogate</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A simple surrogate that returns the nearest point&#39;s objective value directly as the prediction.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A simple surrogate that returns the nearest point's objective value directly as the prediction."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">train_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1032,7 +1033,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithm._pymoo_algorithm &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.algorithm._pymoo_algorithm &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.algorithm._pymoo_algorithm</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Adapter exposing an already-constructed pymoo Algorithm as saealib&#39;s Algorithm.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Adapter exposing an already-constructed pymoo Algorithm as saealib's Algorithm."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1040,11 +1040,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PymooPopulationLike</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Read one or more fields (e.g. &quot;X&quot;, &quot;F&quot;, &quot;G&quot;, &quot;H&quot;, &quot;CV&quot;).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Read one or more fields (e.g. "X", "F", "G", "H", "CV")."""</span>
         <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">set</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write one or more fields (e.g. &quot;X&quot;, &quot;F&quot;, &quot;G&quot;, &quot;H&quot;).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Write one or more fields (e.g. "X", "F", "G", "H")."""</span>
         <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span>
@@ -1053,26 +1053,26 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">_PymooAlgorithmLike</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_PymooPopulationLike</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Internal population; None before setup(). Read-only from here.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Internal population; None before setup(). Read-only from here."""</span>
         <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">PymooCoreProblem</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Bind the algorithm to a problem and initialize its internal state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Bind the algorithm to a problem and initialize its internal state."""</span>
         <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_PymooPopulationLike</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the next infill population, or None if exhausted.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the next infill population, or None if exhausted."""</span>
         <span class="o">...</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance internal state given evaluated infills.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance internal state given evaluated infills."""</span>
         <span class="o">...</span>
 
 
 <div class="viewcode-block" id="Pymoo">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.Pymoo.html#saealib.algorithm.Pymoo">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Pymoo</span><span class="p">(</span><span class="n">Algorithm</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The pymoo adapter as an algorithm component.</span>
+<span class="w">    </span><span class="sd">"""The pymoo adapter as an algorithm component.</span>
 
 <span class="sd">    Tested with pymoo 0.6.2 within the supported ``&gt;=0.6.2,&lt;0.7`` range.</span>
 <span class="sd">    The component keeps a private working copy of the passed engine and copies</span>
@@ -1080,7 +1080,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    copy, so the next use starts from the engine passed to the component. A</span>
 <span class="sd">    seed configured on the wrapped engine applies only when that engine is used</span>
 <span class="sd">    directly outside saealib; on the first ask, the setup of the working copy</span>
-<span class="sd">    receives one integer seed drawn from the component&#39;s position stream. The</span>
+<span class="sd">    receives one integer seed drawn from the component's position stream. The</span>
 <span class="sd">    passed engine is not modified.</span>
 
 <span class="sd">    An engine that cannot be deep-copied is refused at construction, at</span>
@@ -1090,13 +1090,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    at acceptance, and portable checkpointing is refused at construction and</span>
 <span class="sd">    replacement. No wrapped pymoo engine or pymoo operator can be written to a</span>
 <span class="sd">    component spec.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_allows_concurrent_asks</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
     <span class="n">_assumptions</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;state.checkpointable&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="s2">&quot;population.accepts_injected_rows&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"state.checkpointable"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"population.accepts_injected_rows"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">}</span>
 
 <div class="viewcode-block" id="Pymoo.__init__">
@@ -1118,9 +1118,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Pymoo.get_required_attrs">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.Pymoo.html#saealib.algorithm.Pymoo.get_required_attrs">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_required_attrs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the column tracking position in the pymoo infill population.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the column tracking position in the pymoo infill population."""</span>
         <span class="k">del</span> <span class="n">problem</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;pymoo_idx&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=-</span><span class="mi">1</span><span class="p">)]</span></div>
+        <span class="k">return</span> <span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"pymoo_idx"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="p">(),</span> <span class="n">default</span><span class="o">=-</span><span class="mi">1</span><span class="p">)]</span></div>
 
 
 <div class="viewcode-block" id="Pymoo.check_problem">
@@ -1128,14 +1128,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the problem, the template copy, and the size before entry.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Check the problem, the template copy, and the size before entry."""</span>
         <span class="n">_driver_bounds</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">problem</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">_deepcopy_or_none</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pymoo_algorithm</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">(</span>
                 <span class="n">_pristine_copy_diagnostic</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot deep-copy its wrapped engine, &quot;</span>
-                    <span class="s2">&quot;so the adapter cannot keep a private working copy.&quot;</span><span class="p">,</span>
-                    <span class="p">(</span><span class="s2">&quot;Construct the adapter with an engine that can be copied.&quot;</span><span class="p">,),</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot deep-copy its wrapped engine, "</span>
+                    <span class="s2">"so the adapter cannot keep a private working copy."</span><span class="p">,</span>
+                    <span class="p">(</span><span class="s2">"Construct the adapter with an engine that can be copied."</span><span class="p">,),</span>
                 <span class="p">),</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">_population_size_diagnostics</span><span class="p">(</span>
@@ -1144,14 +1144,14 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_restore_construction_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Drop the working copy and reset every attribute the first ask sets.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Drop the working copy and reset every attribute the first ask sets."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_external_configuration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;pymoo_algorithm&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"pymoo_algorithm"</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">_external_settings</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="kc">None</span>
 
@@ -1165,7 +1165,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the wrapped engine&#39;s next infill candidates.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the wrapped engine's next infill candidates."""</span>
         <span class="k">del</span> <span class="n">n_offspring</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span>
         <span class="n">source</span> <span class="o">=</span> <span class="p">(</span>
@@ -1192,9 +1192,9 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="n">infills</span> <span class="o">=</span> <span class="n">_ask_engine_infills</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span> <span class="o">=</span> <span class="n">infills</span>
-        <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">infills</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">infills</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
-        <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">&quot;pymoo_idx&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)})</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">"pymoo_idx"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
 
 
@@ -1208,7 +1208,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Update the engine with the evaluated candidates and mirror its survivors.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Update the engine with the evaluated candidates and mirror its survivors."""</span>
         <span class="k">del</span> <span class="n">feedback</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span>
             <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span><span class="p">)</span>
@@ -1216,9 +1216,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">engine</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span>
         <span class="n">pending</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span>
         <span class="k">if</span> <span class="n">pending</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;algorithm.Pymoo.tell() called before ask()&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"algorithm.Pymoo.tell() called before ask()"</span><span class="p">)</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span>
-        <span class="n">idx</span> <span class="o">=</span> <span class="n">_validate_idx</span><span class="p">(</span><span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;pymoo_idx&quot;</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">))</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">_validate_idx</span><span class="p">(</span><span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"pymoo_idx"</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">))</span>
         <span class="n">infills</span> <span class="o">=</span> <span class="n">_tell_targets</span><span class="p">(</span>
             <span class="n">pending</span><span class="p">,</span>
             <span class="n">offspring</span><span class="p">,</span>
@@ -1227,11 +1227,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
             <span class="n">allow_partial_tell</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">allow_partial_tell</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">offspring</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">offspring</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">infills</span> <span class="ow">is</span> <span class="n">pending</span><span class="p">:</span>
                 <span class="n">_scatter_candidate_ids</span><span class="p">(</span><span class="n">pending</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">_set_candidate_ids</span><span class="p">(</span><span class="n">infills</span><span class="p">,</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">))</span>
+                <span class="n">_set_candidate_ids</span><span class="p">(</span><span class="n">infills</span><span class="p">,</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))</span>
         <span class="n">engine</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">infills</span><span class="o">=</span><span class="n">infills</span><span class="p">)</span>
         <span class="n">next_population</span> <span class="o">=</span> <span class="n">_copy_population_rows</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">_mirror_engine_population</span><span class="p">(</span><span class="n">next_population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">engine</span><span class="o">.</span><span class="n">pop</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
@@ -1243,7 +1243,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_build_pymoo_problem</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PymooCoreProblem</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a pymoo problem with one inequality channel for the aggregated cv.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Build a pymoo problem with one inequality channel for the aggregated cv."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._pymoo_problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MetadataProblem</span>
 
     <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds</span>
@@ -1258,7 +1258,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_validate_idx</span><span class="p">(</span><span class="n">idx</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate a pymoo infill index array and return it as int64.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Validate a pymoo infill index array and return it as int64."""</span>
     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="k">if</span> <span class="p">(</span>
         <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span>
@@ -1266,14 +1266,14 @@ window.runMermaid = runMermaid;</script>
         <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span>
         <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">&gt;=</span> <span class="n">size</span><span class="p">)</span>
     <span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;pymoo_idx is outside the infill population&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"pymoo_idx is outside the infill population"</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">values</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;pymoo_idx contains duplicate positions&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"pymoo_idx contains duplicate positions"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">values</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pymoo_rule_supported</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether a pymoo run accepts ``rule``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether a pymoo run accepts ``rule``."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator.constraint_rule</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
         <span class="n">FeasibilityFirst</span><span class="p">,</span>
         <span class="n">Penalty</span><span class="p">,</span>
@@ -1283,12 +1283,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pymoo_rule_error</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the refusal of a constraint rule pymoo cannot rank with.&quot;&quot;&quot;</span>
-    <span class="n">name</span> <span class="o">=</span> <span class="n">_component_name</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span> <span class="k">if</span> <span class="n">rule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;None&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the refusal of a constraint rule pymoo cannot rank with."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">_component_name</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span> <span class="k">if</span> <span class="n">rule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"None"</span>
     <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="s2">&quot;algorithm.Pymoo supports only comparator.constraint_rule.FeasibilityFirst &quot;</span>
-        <span class="s2">&quot;and comparator.constraint_rule.Penalty constraint rules &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;(with comparator.constraint_rule.FeasibilityFirst&#39;s eps_cv), not </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="s2">"algorithm.Pymoo supports only comparator.constraint_rule.FeasibilityFirst "</span>
+        <span class="s2">"and comparator.constraint_rule.Penalty constraint rules "</span>
+        <span class="sa">f</span><span class="s2">"(with comparator.constraint_rule.FeasibilityFirst's eps_cv), not </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
 
 
@@ -1297,13 +1297,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the comparator rule&#39;s tier and values for ``collection``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the comparator rule's tier and values for ``collection``."""</span>
     <span class="n">standalone</span> <span class="o">=</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_comparator</span>
 
         <span class="n">comparator</span> <span class="o">=</span> <span class="n">default_comparator</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">)</span>
-    <span class="n">rule</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="s2">&quot;constraint_rule&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">rule</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="s2">"constraint_rule"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_pymoo_rule_supported</span><span class="p">(</span><span class="n">rule</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">_pymoo_rule_error</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">_passing</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span> <span class="k">if</span> <span class="n">standalone</span> <span class="k">else</span> <span class="n">nullcontext</span><span class="p">():</span>
@@ -1311,8 +1311,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span><span class="si">}</span><span class="s2">.apply() returned </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> value &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;column(s) for a pymoo problem with </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="si">}</span><span class="s2"> objective(s)&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span><span class="si">}</span><span class="s2">.apply() returned </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> value "</span>
+            <span class="sa">f</span><span class="s2">"column(s) for a pymoo problem with </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="si">}</span><span class="s2"> objective(s)"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">tier</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">values</span>
 
@@ -1324,18 +1324,18 @@ window.runMermaid = runMermaid;</script>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">scatter_order</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write F = rule values and G = rule tier to a pymoo population.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Write F = rule values and G = rule tier to a pymoo population."""</span>
     <span class="n">tier</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">_rule_values_and_tier</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">comparator</span><span class="p">)</span>
     <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">f_values</span> <span class="o">=</span> <span class="o">-</span><span class="n">direction</span> <span class="o">*</span> <span class="n">values</span>
     <span class="n">g_values</span> <span class="o">=</span> <span class="n">tier</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">raw_f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">raw_f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">raw_g</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="k">if</span> <span class="s2">&quot;g&quot;</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">schema</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"g"</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">schema</span>
         <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">collection</span><span class="p">),</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="n">raw_cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">raw_cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">scatter_order</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">positions</span> <span class="o">=</span> <span class="n">_validate_idx</span><span class="p">(</span><span class="n">scatter_order</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">),</span> <span class="n">rows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">f_values</span><span class="p">))</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">)</span>
@@ -1355,23 +1355,23 @@ window.runMermaid = runMermaid;</script>
             <span class="n">g_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
             <span class="n">g_full</span><span class="p">[</span><span class="n">positions</span><span class="p">]</span> <span class="o">=</span> <span class="n">g_values</span>
             <span class="n">g_values</span> <span class="o">=</span> <span class="n">g_full</span>
-    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;F&quot;</span><span class="p">,</span> <span class="n">f_values</span><span class="p">)</span>
+    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"F"</span><span class="p">,</span> <span class="n">f_values</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">:</span>
-        <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;G&quot;</span><span class="p">,</span> <span class="n">g_values</span><span class="p">)</span>
-    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;saealib_raw_f&quot;</span><span class="p">,</span> <span class="n">raw_f</span><span class="p">)</span>
-    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;saealib_raw_g&quot;</span><span class="p">,</span> <span class="n">raw_g</span><span class="p">)</span>
-    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;saealib_raw_cv&quot;</span><span class="p">,</span> <span class="n">raw_cv</span><span class="p">)</span>
+        <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"G"</span><span class="p">,</span> <span class="n">g_values</span><span class="p">)</span>
+    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"saealib_raw_f"</span><span class="p">,</span> <span class="n">raw_f</span><span class="p">)</span>
+    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"saealib_raw_g"</span><span class="p">,</span> <span class="n">raw_g</span><span class="p">)</span>
+    <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"saealib_raw_cv"</span><span class="p">,</span> <span class="n">raw_cv</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_ask_engine_infills</span><span class="p">(</span>
     <span class="n">pymoo_algorithm</span><span class="p">:</span> <span class="n">_PymooAlgorithmLike</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_PymooPopulationLike</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the engine&#39;s next infills, refusing an exhausted engine.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the engine's next infills, refusing an exhausted engine."""</span>
     <span class="n">infills</span> <span class="o">=</span> <span class="n">pymoo_algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">infills</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;The wrapped pymoo algorithm&#39;s ask() returned None (has_next() is &quot;</span>
-            <span class="s2">&quot;False). Check its termination/pop_size configuration.&quot;</span>
+            <span class="s2">"The wrapped pymoo algorithm's ask() returned None (has_next() is "</span>
+            <span class="s2">"False). Check its termination/pop_size configuration."</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">infills</span>
 
@@ -1385,26 +1385,26 @@ window.runMermaid = runMermaid;</script>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">allow_partial_tell</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_PymooPopulationLike</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Assign variables and objectives for a full or partial tell.&quot;&quot;&quot;</span>
-    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Assign variables and objectives for a full or partial tell."""</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">):</span>
-        <span class="n">target_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">target_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">target_x</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span>
-        <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">target_x</span><span class="p">)</span>
+        <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"X"</span><span class="p">,</span> <span class="n">target_x</span><span class="p">)</span>
         <span class="n">_assign_objectives</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">scatter_order</span><span class="o">=</span><span class="n">idx</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">pymoo_pop</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_partial_tell</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;algorithm.Pymoo.tell() received </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span><span class="si">}</span><span class="s2"> of &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">)</span><span class="si">}</span><span class="s2"> candidates ask() produced. This happens &quot;</span>
-            <span class="s2">&quot;with strategy.PreSelection&#39;s top-k truncation; index-coupled &quot;</span>
-            <span class="s2">&quot;pymoo algorithms (e.g. differential evolution) would silently &quot;</span>
-            <span class="s2">&quot;misalign parents and offspring under a partial tell. Pass &quot;</span>
-            <span class="s2">&quot;allow_partial_tell=True to opt in anyway, or use &quot;</span>
-            <span class="s2">&quot;strategy.Direct or strategy.IndividualBased instead.&quot;</span>
+            <span class="sa">f</span><span class="s2">"algorithm.Pymoo.tell() received </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span><span class="si">}</span><span class="s2"> of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">)</span><span class="si">}</span><span class="s2"> candidates ask() produced. This happens "</span>
+            <span class="s2">"with strategy.PreSelection's top-k truncation; index-coupled "</span>
+            <span class="s2">"pymoo algorithms (e.g. differential evolution) would silently "</span>
+            <span class="s2">"misalign parents and offspring under a partial tell. Pass "</span>
+            <span class="s2">"allow_partial_tell=True to opt in anyway, or use "</span>
+            <span class="s2">"strategy.Direct or strategy.IndividualBased instead."</span>
         <span class="p">)</span>
-    <span class="n">infills</span> <span class="o">=</span> <span class="n">pymoo_pop</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>  <span class="c1"># type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy&#39;s full __getitem__ overload set in the Protocol</span>
-    <span class="n">infills</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+    <span class="n">infills</span> <span class="o">=</span> <span class="n">pymoo_pop</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>  <span class="c1"># type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol</span>
+    <span class="n">infills</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"X"</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
     <span class="n">_assign_objectives</span><span class="p">(</span><span class="n">infills</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">comparator</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">infills</span>
 
@@ -1418,7 +1418,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Set up the pymoo engine from the already-evaluated initial population.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Set up the pymoo engine from the already-evaluated initial population."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.core.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoTermination</span>
 
     <span class="n">pymoo_problem</span> <span class="o">=</span> <span class="n">_build_pymoo_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">bounds</span><span class="p">)</span>
@@ -1432,14 +1432,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">init</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">init</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
         <span class="n">got</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">init</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">init</span><span class="p">)</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;pymoo algorithm&#39;s initial population size (</span><span class="si">{</span><span class="n">got</span><span class="si">}</span><span class="s2">, from its own &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;pop_size) must equal saealib&#39;s initial population size &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2">, from the initializer&#39;s n_init_population). &quot;</span>
+            <span class="sa">f</span><span class="s2">"pymoo algorithm's initial population size (</span><span class="si">{</span><span class="n">got</span><span class="si">}</span><span class="s2">, from its own "</span>
+            <span class="sa">f</span><span class="s2">"pop_size) must equal saealib's initial population size "</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2">, from the initializer's n_init_population). "</span>
             <span class="o">+</span> <span class="n">_size_remedy</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">archive</span><span class="p">)</span>
         <span class="p">)</span>
-    <span class="n">init</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">))</span>
-    <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-        <span class="n">_set_candidate_ids</span><span class="p">(</span><span class="n">init</span><span class="p">,</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">))</span>
+    <span class="n">init</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"X"</span><span class="p">,</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="n">_set_candidate_ids</span><span class="p">(</span><span class="n">init</span><span class="p">,</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))</span>
     <span class="n">_assign_objectives</span><span class="p">(</span><span class="n">init</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">comparator</span><span class="p">)</span>
     <span class="n">pymoo_algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">infills</span><span class="o">=</span><span class="n">init</span><span class="p">)</span>
 
@@ -1447,12 +1447,12 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_set_candidate_ids</span><span class="p">(</span>
     <span class="n">pymoo_pop</span><span class="p">:</span> <span class="n">_PymooPopulationLike</span><span class="p">,</span>
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="n">attr</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;saealib_candidate_id&quot;</span><span class="p">,</span>
+    <span class="n">attr</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"saealib_candidate_id"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write candidate ids onto a pymoo population after checking their shape.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Write candidate ids onto a pymoo population after checking their shape."""</span>
     <span class="n">candidate_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">candidate_ids</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;pymoo candidate provenance has invalid shape&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"pymoo candidate provenance has invalid shape"</span><span class="p">)</span>
     <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">attr</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="p">)</span>
 
 
@@ -1461,21 +1461,21 @@ window.runMermaid = runMermaid;</script>
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
     <span class="n">idx</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write offspring ids to their original ask positions on a pymoo population.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Write offspring ids to their original ask positions on a pymoo population."""</span>
     <span class="n">existing</span> <span class="o">=</span> <span class="n">_candidate_ids</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">)</span>
     <span class="n">full_ids</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">existing</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="k">else</span> <span class="n">existing</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
     <span class="p">)</span>
-    <span class="n">full_ids</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span>
+    <span class="n">full_ids</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
     <span class="n">_set_candidate_ids</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">,</span> <span class="n">full_ids</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate_ids</span><span class="p">(</span>
-    <span class="n">pymoo_pop</span><span class="p">:</span> <span class="n">_PymooPopulationLike</span><span class="p">,</span> <span class="n">attr</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;saealib_candidate_id&quot;</span>
+    <span class="n">pymoo_pop</span><span class="p">:</span> <span class="n">_PymooPopulationLike</span><span class="p">,</span> <span class="n">attr</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"saealib_candidate_id"</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the candidate ids stored on a pymoo population, if valid.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the candidate ids stored on a pymoo population, if valid."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">attr</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
@@ -1492,7 +1492,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">values</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">&quot;pymoo survivor candidate IDs are not unique&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span><span class="s2">"pymoo survivor candidate IDs are not unique"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">values</span>
 
 
@@ -1504,19 +1504,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Look up one raw value column of each pymoo survivor by candidate ID.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Look up one raw value column of each pymoo survivor by candidate ID."""</span>
+    <span class="k">if</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;pymoo survivor candidate provenance is missing; &quot;</span>
-            <span class="s2">&quot;survival must preserve saealib_candidate_id&quot;</span>
+            <span class="s2">"pymoo survivor candidate provenance is missing; "</span>
+            <span class="s2">"survival must preserve saealib_candidate_id"</span>
         <span class="p">)</span>
     <span class="n">known</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">rows</span> <span class="ow">in</span> <span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">known</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="nb">zip</span><span class="p">(</span>
-                <span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
+                <span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">name</span><span class="p">))</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
                 <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1524,8 +1524,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">survivor_ids</span> <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;pymoo survivor candidate </span><span class="si">{</span><span class="n">missing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> is missing its </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> &quot;</span>
-            <span class="s2">&quot;values from the current population and offspring&quot;</span>
+            <span class="sa">f</span><span class="s2">"pymoo survivor candidate </span><span class="si">{</span><span class="n">missing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> is missing its </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> "</span>
+            <span class="s2">"values from the current population and offspring"</span>
         <span class="p">)</span>
     <span class="n">values</span> <span class="o">=</span> <span class="p">[</span><span class="n">known</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)]</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">survivor_ids</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="o">*</span><span class="n">shape</span><span class="p">))</span>
@@ -1534,7 +1534,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_engine_raw_column</span><span class="p">(</span>
     <span class="n">engine_pop</span><span class="p">:</span> <span class="n">_PymooPopulationLike</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one raw column saved on a pymoo population when valid.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return one raw column saved on a pymoo population when valid."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1551,55 +1551,55 @@ window.runMermaid = runMermaid;</script>
     <span class="n">engine_pop</span><span class="p">:</span> <span class="n">_PymooPopulationLike</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace the saealib population with the engine&#39;s surviving rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Replace the saealib population with the engine's surviving rows."""</span>
     <span class="k">assert</span> <span class="n">engine_pop</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Wrapped pymoo algorithm&#39;s internal population size (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">)</span><span class="si">}</span><span class="s2">) &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;no longer matches saealib&#39;s population size (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2">). &quot;</span>
-            <span class="s2">&quot;This can happen with archive-growing pymoo algorithms that are not &quot;</span>
-            <span class="s2">&quot;supported by this adapter.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Wrapped pymoo algorithm's internal population size (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">)</span><span class="si">}</span><span class="s2">) "</span>
+            <span class="sa">f</span><span class="s2">"no longer matches saealib's population size (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2">). "</span>
+            <span class="s2">"This can happen with archive-growing pymoo algorithms that are not "</span>
+            <span class="s2">"supported by this adapter."</span>
         <span class="p">)</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">)</span>
-    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-    <span class="n">survivor_ids</span> <span class="o">=</span> <span class="n">_candidate_ids</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">)</span> <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span> <span class="ow">and</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">survivor_ids</span> <span class="o">=</span> <span class="n">_candidate_ids</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span> <span class="ow">and</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;pymoo survivor candidate provenance is missing; &quot;</span>
-            <span class="s2">&quot;survival must preserve saealib_candidate_id&quot;</span>
+            <span class="s2">"pymoo survivor candidate provenance is missing; "</span>
+            <span class="s2">"survival must preserve saealib_candidate_id"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">_survivor_column</span><span class="p">(</span>
-            <span class="n">n</span><span class="p">,</span> <span class="n">survivor_ids</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">,)</span>
+            <span class="n">n</span><span class="p">,</span> <span class="n">survivor_ids</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="s2">"f"</span><span class="p">,</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">,)</span>
         <span class="p">)</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">_survivor_column</span><span class="p">(</span>
             <span class="n">n</span><span class="p">,</span>
             <span class="n">survivor_ids</span><span class="p">,</span>
             <span class="n">population</span><span class="p">,</span>
             <span class="n">offspring</span><span class="p">,</span>
-            <span class="s2">&quot;g&quot;</span><span class="p">,</span>
+            <span class="s2">"g"</span><span class="p">,</span>
             <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">,),</span>
         <span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">_survivor_column</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">survivor_ids</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="p">())</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">_survivor_column</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">survivor_ids</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="s2">"cv"</span><span class="p">,</span> <span class="p">())</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">_engine_raw_column</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">,</span> <span class="s2">&quot;saealib_raw_f&quot;</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">))</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">_engine_raw_column</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">,</span> <span class="s2">"saealib_raw_f"</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">f</span> <span class="o">=</span> <span class="o">-</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;F&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">g</span> <span class="o">=</span> <span class="n">_engine_raw_column</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">,</span> <span class="s2">&quot;saealib_raw_g&quot;</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">))</span>
+            <span class="n">f</span> <span class="o">=</span> <span class="o">-</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"F"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">_engine_raw_column</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">,</span> <span class="s2">"saealib_raw_g"</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">g</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">_engine_raw_column</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">,</span> <span class="s2">&quot;saealib_raw_cv&quot;</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,))</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">_engine_raw_column</span><span class="p">(</span><span class="n">engine_pop</span><span class="p">,</span> <span class="s2">"saealib_raw_cv"</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,))</span>
         <span class="k">if</span> <span class="n">cv</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;CV&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+            <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">engine_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CV"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
     <span class="n">new_pop_data</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span>
-        <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">f</span><span class="p">,</span>
-        <span class="s2">&quot;g&quot;</span><span class="p">:</span> <span class="n">g</span><span class="p">,</span>
-        <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">cv</span><span class="p">,</span>
-        <span class="s2">&quot;pymoo_idx&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
+        <span class="s2">"x"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span>
+        <span class="s2">"f"</span><span class="p">:</span> <span class="n">f</span><span class="p">,</span>
+        <span class="s2">"g"</span><span class="p">:</span> <span class="n">g</span><span class="p">,</span>
+        <span class="s2">"cv"</span><span class="p">:</span> <span class="n">cv</span><span class="p">,</span>
+        <span class="s2">"pymoo_idx"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
     <span class="p">}</span>
     <span class="k">if</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">new_pop_data</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">survivor_ids</span>
+        <span class="n">new_pop_data</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">survivor_ids</span>
     <span class="k">if</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="n">new_pop_data</span><span class="p">[</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">]</span> <span class="o">=</span> <span class="n">_survivor_sources</span><span class="p">(</span>
             <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">survivor_ids</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span>
@@ -1619,17 +1619,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Look up each survivor&#39;s source code in ``column`` by candidate ID.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Look up each survivor's source code in ``column`` by candidate ID."""</span>
     <span class="n">sources</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">survivor_ids</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">sources</span>
     <span class="n">known</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">rows</span> <span class="ow">in</span> <span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span> <span class="ow">or</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rows</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">known</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="nb">zip</span><span class="p">(</span>
-                <span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
+                <span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
                 <span class="n">rows</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">column</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
                 <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1640,7 +1640,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_engine_population_size</span><span class="p">(</span><span class="n">engine</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="s2">&quot;pop_size&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="s2">"pop_size"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
         <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">return</span> <span class="kc">None</span>
@@ -1664,13 +1664,13 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="p">(</span>
             <span class="n">Diagnostic</span><span class="p">(</span>
                 <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_unverified&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"pymoo_pop_size_unverified"</span><span class="p">,</span>
                 <span class="n">message</span><span class="o">=</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> declares no population size and &quot;</span>
-                    <span class="s2">&quot;its first population could not be determined, so the &quot;</span>
-                    <span class="s2">&quot;running population size cannot be checked.&quot;</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> declares no population size and "</span>
+                    <span class="s2">"its first population could not be determined, so the "</span>
+                    <span class="s2">"running population size cannot be checked."</span>
                 <span class="p">),</span>
-                <span class="n">path</span><span class="o">=</span><span class="n">ContractPath</span><span class="p">(</span><span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,)),</span>
+                <span class="n">path</span><span class="o">=</span><span class="n">ContractPath</span><span class="p">(</span><span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">"algorithm"</span><span class="p">,)),</span>
             <span class="p">),</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">population_size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">size</span> <span class="o">==</span> <span class="n">population_size</span><span class="p">:</span>
@@ -1678,14 +1678,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">Diagnostic</span><span class="p">(</span>
             <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"pymoo_pop_size_mismatch"</span><span class="p">,</span>
             <span class="n">message</span><span class="o">=</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;s initial population size (</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">) &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;does not match the running population size (</span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">).&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2">'s initial population size (</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">) "</span>
+                <span class="sa">f</span><span class="s2">"does not match the running population size (</span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">)."</span>
             <span class="p">),</span>
-            <span class="n">path</span><span class="o">=</span><span class="n">ContractPath</span><span class="p">(</span><span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,)),</span>
+            <span class="n">path</span><span class="o">=</span><span class="n">ContractPath</span><span class="p">(</span><span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">"algorithm"</span><span class="p">,)),</span>
             <span class="n">resolutions</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;Set the wrapped algorithm&#39;s pop_size to the running population size.&quot;</span><span class="p">,</span>
+                <span class="s2">"Set the wrapped algorithm's pop_size to the running population size."</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">)</span>
@@ -1694,7 +1694,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_simulated_population_size</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="nb">object</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the first population size of a copied engine, if it can run.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the first population size of a copied engine, if it can run."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">pymoo.core.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoTermination</span>
 
@@ -1713,14 +1713,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_size_remedy</span><span class="p">(</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return how to make the first population and the engine agree in size.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return how to make the first population and the engine agree in size."""</span>
     <span class="n">outside</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="o">~</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)))</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">outside</span> <span class="ow">or</span> <span class="n">size</span> <span class="o">&lt;=</span> <span class="n">population_size</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;Set both to the same value.&quot;</span>
+        <span class="k">return</span> <span class="s2">"Set both to the same value."</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">outside</span><span class="si">}</span><span class="s2"> rows outside the bounds were left out of the population. &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;Provide at least </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2"> initial rows inside the bounds, or set both &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;pop_size and n_init_population to </span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">.&quot;</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">outside</span><span class="si">}</span><span class="s2"> rows outside the bounds were left out of the population. "</span>
+        <span class="sa">f</span><span class="s2">"Provide at least </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2"> initial rows inside the bounds, or set both "</span>
+        <span class="sa">f</span><span class="s2">"pop_size and n_init_population to </span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">."</span>
     <span class="p">)</span>
 
 
@@ -1730,10 +1730,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">population_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
     <span class="n">remedy</span> <span class="o">=</span> <span class="n">_size_remedy</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">population_size</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
     <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;pymoo algorithm&#39;s initial population size (</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">, from its first &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;population) must equal saealib&#39;s initial population size &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">, from the initializer&#39;s n_init_population). &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">remedy</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">"pymoo algorithm's initial population size (</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">, from its first "</span>
+        <span class="sa">f</span><span class="s2">"population) must equal saealib's initial population size "</span>
+        <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">population_size</span><span class="si">}</span><span class="s2">, from the initializer's n_init_population). "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">remedy</span><span class="si">}</span><span class="s2">"</span>
     <span class="p">)</span>
     <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">binding</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1741,13 +1741,13 @@ window.runMermaid = runMermaid;</script>
     <span class="k">assert</span> <span class="n">position</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
     <span class="n">diagnostic</span> <span class="o">=</span> <span class="n">Diagnostic</span><span class="p">(</span>
         <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
-        <span class="n">code</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span>
+        <span class="n">code</span><span class="o">=</span><span class="s2">"pymoo_pop_size_mismatch"</span><span class="p">,</span>
         <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
         <span class="n">path</span><span class="o">=</span><span class="n">position</span><span class="p">,</span>
         <span class="n">resolutions</span><span class="o">=</span><span class="p">(</span><span class="n">remedy</span><span class="p">,),</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="n">message</span><span class="p">,</span> <span class="n">code</span><span class="o">=</span><span class="s2">&quot;pymoo_pop_size_mismatch&quot;</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">,)</span>
+        <span class="n">message</span><span class="p">,</span> <span class="n">code</span><span class="o">=</span><span class="s2">"pymoo_pop_size_mismatch"</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">,)</span>
     <span class="p">)</span>
 </pre></div>
 
@@ -1799,7 +1799,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

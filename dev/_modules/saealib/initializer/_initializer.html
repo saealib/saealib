@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.initializer._initializer &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.initializer._initializer &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.initializer._initializer</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Generate initial candidates for evaluation.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Generate initial candidates for evaluation."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1018,12 +1018,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_qmc_seed</span><span class="p">(</span><span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return one integer seed for a quasi-random sequence from ``rng``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return one integer seed for a quasi-random sequence from ``rng``."""</span>
     <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="n">_MAX_QMC_SEED</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate_count</span><span class="p">(</span><span class="n">initializer</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return how many candidates one step draws for its archive sample.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return how many candidates one step draws for its archive sample."""</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">initializer</span><span class="o">.</span><span class="n">n_init_archive</span>
         <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span>
@@ -1032,10 +1032,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_lhs_samples</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``count`` Latin-hypercube samples scaled to the bounds.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return ``count`` Latin-hypercube samples scaled to the bounds."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_qmc_latin_hypercube</span>
 
-    <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
+    <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">))</span>
     <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds_srv</span><span class="o">.</span><span class="n">bounds</span>
     <span class="n">_require_finite_bounds</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
     <span class="n">samples</span> <span class="o">=</span> <span class="n">_qmc_latin_hypercube</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span>
@@ -1045,18 +1045,18 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_uniform_samples</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``count`` uniform random samples within the bounds.&quot;&quot;&quot;</span>
-    <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
+<span class="w">    </span><span class="sd">"""Return ``count`` uniform random samples within the bounds."""</span>
+    <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">))</span>
     <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds_srv</span><span class="o">.</span><span class="n">bounds</span>
     <span class="n">_require_finite_bounds</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sobol_samples</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``count`` scrambled Sobol samples scaled to the bounds.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return ``count`` scrambled Sobol samples scaled to the bounds."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_qmc_sobol_samples</span>
 
-    <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
+    <span class="n">bounds_srv</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">))</span>
     <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="n">bounds_srv</span><span class="o">.</span><span class="n">bounds</span>
     <span class="n">_require_finite_bounds</span><span class="p">(</span><span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span>
     <span class="n">samples</span> <span class="o">=</span> <span class="n">_qmc_sobol_samples</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span>
@@ -1064,13 +1064,13 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sampled_genomes</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``count`` genome rows sampled from the problem&#39;s space.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return ``count`` genome rows sampled from the problem's space."""</span>
     <span class="n">genomes</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
     <span class="n">validation</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">validation</span><span class="o">.</span><span class="n">valid</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;SearchSpace.sample returned invalid genomes: &quot;</span>
-            <span class="o">+</span> <span class="s2">&quot;; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">validation</span><span class="o">.</span><span class="n">errors</span><span class="p">)</span>
+            <span class="s2">"SearchSpace.sample returned invalid genomes: "</span>
+            <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">validation</span><span class="o">.</span><span class="n">errors</span><span class="p">)</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">genomes</span>
 
@@ -1078,17 +1078,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Genome">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.Genome.html#saealib.initializer.Genome">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Genome</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Initialize a population by sampling the problem&#39;s ``SearchSpace``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Initialize a population by sampling the problem's ``SearchSpace``."""</span>
 
 <div class="viewcode-block" id="Genome.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.Genome.html#saealib.initializer.Genome.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_archive&quot;</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_archive"</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
+        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_population"</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">population</span> <span class="o">&gt;</span> <span class="n">archive</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_init_population cannot exceed n_init_archive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"n_init_population cannot exceed n_init_archive"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_archive</span> <span class="o">=</span> <span class="n">archive</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_population</span> <span class="o">=</span> <span class="n">population</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">seed</span></div>
@@ -1103,13 +1103,13 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the sampled genomes a run starts from.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the sampled genomes a run starts from."""</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">_candidate_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">count</span><span class="p">:</span>
             <span class="n">genomes</span> <span class="o">=</span> <span class="n">_sampled_genomes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">count</span><span class="p">):</span>
-                <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;genome&quot;</span><span class="p">:</span> <span class="n">genomes</span><span class="o">.</span><span class="n">take</span><span class="p">([</span><span class="n">i</span><span class="p">])})</span>
+                <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"genome"</span><span class="p">:</span> <span class="n">genomes</span><span class="o">.</span><span class="n">take</span><span class="p">([</span><span class="n">i</span><span class="p">])})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
 </div>
 
@@ -1118,7 +1118,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="LHS">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.LHS.html#saealib.initializer.LHS">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LHS</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Latin Hypercube Sampling Initializer.</span>
 
 <span class="sd">    Attributes</span>
@@ -1129,19 +1129,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The number of individuals to initialize in the population.</span>
 <span class="sd">    seed : int | None</span>
 <span class="sd">        The seed for the random number generator.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="LHS.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.LHS.html#saealib.initializer.LHS.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_archive&quot;</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_archive"</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
+        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_population"</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">population</span> <span class="o">&gt;</span> <span class="n">archive</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_init_population cannot exceed n_init_archive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"n_init_population cannot exceed n_init_archive"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_archive</span> <span class="o">=</span> <span class="n">archive</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_population</span> <span class="o">=</span> <span class="n">population</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">seed</span></div>
@@ -1156,12 +1156,12 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the Latin-hypercube samples a run starts from.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the Latin-hypercube samples a run starts from."""</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">_candidate_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">count</span><span class="p">:</span>
             <span class="n">source</span> <span class="o">=</span> <span class="n">_qmc_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">_lhs_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">count</span><span class="p">)})</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">_lhs_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">count</span><span class="p">)})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
 </div>
 
@@ -1170,7 +1170,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Random">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.Random.html#saealib.initializer.Random">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Random</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Random uniform sampling initializer.</span>
 
 <span class="sd">    Attributes</span>
@@ -1181,19 +1181,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The number of individuals to initialize in the population.</span>
 <span class="sd">    seed : int | None</span>
 <span class="sd">        The seed for the random number generator.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Random.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.Random.html#saealib.initializer.Random.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_archive&quot;</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_archive"</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
+        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_population"</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">population</span> <span class="o">&gt;</span> <span class="n">archive</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_init_population cannot exceed n_init_archive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"n_init_population cannot exceed n_init_archive"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_archive</span> <span class="o">=</span> <span class="n">archive</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_population</span> <span class="o">=</span> <span class="n">population</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">seed</span></div>
@@ -1208,11 +1208,11 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the uniform random samples a run starts from.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the uniform random samples a run starts from."""</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">_candidate_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">count</span><span class="p">:</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">_uniform_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">count</span><span class="p">)})</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">_uniform_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">count</span><span class="p">)})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
 </div>
 
@@ -1221,7 +1221,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Sobol">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.Sobol.html#saealib.initializer.Sobol">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Sobol</span><span class="p">(</span><span class="n">Initializer</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Sobol quasi-random sequence initializer.</span>
 
 <span class="sd">    Attributes</span>
@@ -1232,19 +1232,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The number of individuals to initialize in the population.</span>
 <span class="sd">    seed : int | None</span>
 <span class="sd">        The seed for the random number generator.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;vector&quot;</span><span class="p">)</span>
+    <span class="n">_representation_requirement</span> <span class="o">=</span> <span class="n">RepresentationSpec</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"vector"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Sobol.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.initializer.Sobol.html#saealib.initializer.Sobol.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_archive&quot;</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
-        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
+        <span class="n">archive</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_archive"</span><span class="p">,</span> <span class="n">n_init_archive</span><span class="p">)</span>
+        <span class="n">population</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">"n_init_population"</span><span class="p">,</span> <span class="n">n_init_population</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">population</span> <span class="o">&gt;</span> <span class="n">archive</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;n_init_population cannot exceed n_init_archive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"n_init_population cannot exceed n_init_archive"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_archive</span> <span class="o">=</span> <span class="n">archive</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">n_init_population</span> <span class="o">=</span> <span class="n">population</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">seed</span></div>
@@ -1259,12 +1259,12 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the scrambled Sobol samples a run starts from.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the scrambled Sobol samples a run starts from."""</span>
         <span class="n">count</span> <span class="o">=</span> <span class="n">_candidate_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">count</span><span class="p">:</span>
             <span class="n">source</span> <span class="o">=</span> <span class="n">_qmc_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">_sobol_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">count</span><span class="p">)})</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">"x"</span><span class="p">:</span> <span class="n">_sobol_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">count</span><span class="p">)})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
 </div>
 
@@ -1318,7 +1318,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

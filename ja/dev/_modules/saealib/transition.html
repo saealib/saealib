@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.transition &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.transition &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.transition のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Transitions of a replacement&#39;s commit point and the evaluations they ask for.</span>
+<span></span><span class="sd">"""Transitions of a replacement's commit point and the evaluations they ask for.</span>
 
 <span class="sd">``ReplaceComponent(position, component, transition=...)`` attaches a</span>
 <span class="sd">:class:`Transition` to one structural change.  The commit point applies the</span>
@@ -1015,7 +1015,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">run.</span>
 
 <span class="sd">The module is internal to the runtime except for the classes a transition uses.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1047,24 +1047,24 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population._population</span><span class="w"> </span><span class="kn">import</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;Chain&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluateRows&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluatedRows&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;StagedColumns&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Transition&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;TransitionContext&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;chain&quot;</span><span class="p">,</span>
+    <span class="s2">"Chain"</span><span class="p">,</span>
+    <span class="s2">"EvaluateRows"</span><span class="p">,</span>
+    <span class="s2">"EvaluatedRows"</span><span class="p">,</span>
+    <span class="s2">"StagedColumns"</span><span class="p">,</span>
+    <span class="s2">"Transition"</span><span class="p">,</span>
+    <span class="s2">"TransitionContext"</span><span class="p">,</span>
+    <span class="s2">"chain"</span><span class="p">,</span>
 <span class="p">]</span>
 
-<span class="n">_ADD</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;add&quot;</span>
-<span class="n">_DROP</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;drop&quot;</span>
-<span class="n">_SLOTS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">)</span>
+<span class="n">_ADD</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"add"</span>
+<span class="n">_DROP</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"drop"</span>
+<span class="n">_SLOTS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"population"</span><span class="p">,</span> <span class="s2">"archive"</span><span class="p">,</span> <span class="s2">"pareto_archive"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="StagedColumns">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.StagedColumns.html#saealib.transition.StagedColumns">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StagedColumns</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Column operations a transition records for one state collection.</span>
+<span class="w">    </span><span class="sd">"""Column operations a transition records for one state collection.</span>
 
 <span class="sd">    The operations are recorded, not applied: the commit point applies them to</span>
 <span class="sd">    a copy of the collection and publishes that copy, so a refused change leaves</span>
@@ -1075,7 +1075,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    collection : Population</span>
 <span class="sd">        The published population, archive, or Pareto archive; only its schema</span>
 <span class="sd">        is read.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="StagedColumns.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.StagedColumns.html#saealib.transition.StagedColumns.__init__">[ドキュメント]</a>
@@ -1087,13 +1087,13 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">schema</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PopulationAttribute</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the published collection&#39;s schema, before staged writes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the published collection's schema, before staged writes."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="o">.</span><span class="n">schema</span>
 
 <div class="viewcode-block" id="StagedColumns.add_columns">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.StagedColumns.html#saealib.transition.StagedColumns.add_columns">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">add_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">specs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Stage column additions filled with each specification&#39;s default.</span>
+<span class="w">        </span><span class="sd">"""Stage column additions filled with each specification's default.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1110,18 +1110,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If an item is not a ``PopulationAttribute`` or a name is empty or</span>
 <span class="sd">            repeated in this call.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">staged</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">PopulationAttribute</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">specs</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">PopulationAttribute</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;add_columns() expects PopulationAttribute definitions&quot;</span>
+                    <span class="s2">"add_columns() expects PopulationAttribute definitions"</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;a staged column requires a name&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"a staged column requires a name"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;staged column </span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is repeated&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"staged column </span><span class="si">{</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is repeated"</span><span class="p">)</span>
             <span class="n">names</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
             <span class="n">staged</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_operations</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">_ADD</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">staged</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_position</span><span class="p">))</span>
@@ -1131,7 +1131,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StagedColumns.drop_columns">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.StagedColumns.html#saealib.transition.StagedColumns.drop_columns">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">drop_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Stage column removals.</span>
+<span class="w">        </span><span class="sd">"""Stage column removals.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1147,14 +1147,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If a name is not a non-empty string or is repeated in this call.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">staged</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;drop_columns() requires a column name&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"drop_columns() requires a column name"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;staged column </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is repeated&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"staged column </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is repeated"</span><span class="p">)</span>
             <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
             <span class="n">staged</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_operations</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">_DROP</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">staged</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_position</span><span class="p">))</span>
@@ -1162,18 +1162,18 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;StagedColumns(</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)&quot;</span></div>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"StagedColumns(</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_stage_at</span><span class="p">(</span><span class="n">views</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">StagedColumns</span><span class="p">],</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record the position of the transition that stages operations next.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Record the position of the transition that stages operations next."""</span>
     <span class="k">for</span> <span class="n">view</span> <span class="ow">in</span> <span class="n">views</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
         <span class="n">view</span><span class="o">.</span><span class="n">_position</span> <span class="o">=</span> <span class="n">position</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_added_names</span><span class="p">(</span><span class="n">staged</span><span class="p">:</span> <span class="n">StagedColumns</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the names of the columns the staged operations add.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the names of the columns the staged operations add."""</span>
     <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span>
         <span class="n">spec</span><span class="o">.</span><span class="n">name</span>
         <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">_position</span> <span class="ow">in</span> <span class="n">staged</span><span class="o">.</span><span class="n">_operations</span>
@@ -1186,7 +1186,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.TransitionContext.html#saealib.transition.TransitionContext">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TransitionContext</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Inputs and staged writes of one transition run.</span>
+<span class="w">    </span><span class="sd">"""Inputs and staged writes of one transition run.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1209,7 +1209,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        record places a component there; ``None`` otherwise.</span>
 <span class="sd">    population, archive, pareto_archive : StagedColumns</span>
 <span class="sd">        Staged column writes of the three collections.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">observation</span><span class="p">:</span> <span class="n">Any</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span>
@@ -1227,11 +1227,11 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.EvaluateRows.html#saealib.transition.EvaluateRows">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluateRows</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A transition&#39;s request to evaluate population rows with the true objective.</span>
+<span class="w">    </span><span class="sd">"""A transition's request to evaluate population rows with the true objective.</span>
 
-<span class="sd">    The commit point evaluates the rows of the run&#39;s population whose candidate</span>
+<span class="sd">    The commit point evaluates the rows of the run's population whose candidate</span>
 <span class="sd">    IDs this request names, records the results, and sends the outcome back into</span>
-<span class="sd">    the transition&#39;s generator.  Rows whose objective values already come from a</span>
+<span class="sd">    the transition's generator.  Rows whose objective values already come from a</span>
 <span class="sd">    true evaluation are left out, so a request with nothing left evaluates</span>
 <span class="sd">    nothing.</span>
 
@@ -1243,7 +1243,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    metadata : mapping of str to object</span>
 <span class="sd">        Extra metadata carried with every evaluation request the commit point</span>
 <span class="sd">        derives from this one.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -1251,17 +1251,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ids</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluateRows candidate_ids must be 1-D&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluateRows candidate_ids must be 1-D"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluateRows candidate_ids must be unique&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluateRows candidate_ids must be unique"</span><span class="p">)</span>
         <span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluateRows metadata keys must be strings&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluateRows metadata keys must be strings"</span><span class="p">)</span>
         <span class="n">pickle</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
         <span class="n">ids</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;candidate_ids&quot;</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span></div>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"candidate_ids"</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span></div>
 
 
 
@@ -1269,7 +1269,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.EvaluatedRows.html#saealib.transition.EvaluatedRows">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluatedRows</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;What the commit point evaluated for one :class:`EvaluateRows`.</span>
+<span class="w">    </span><span class="sd">"""What the commit point evaluated for one :class:`EvaluateRows`.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1282,9 +1282,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        shape ``(n, n_constraints)``, and constraint violations, shape ``(n,)``</span>
 <span class="sd">        of the evaluated rows.</span>
 <span class="sd">    refused : bool</span>
-<span class="sd">        Whether the hard evaluation budget could not cover the request&#39;s</span>
+<span class="sd">        Whether the hard evaluation budget could not cover the request's</span>
 <span class="sd">        remaining rows; nothing was issued then.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -1297,7 +1297,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Transition">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.Transition.html#saealib.transition.Transition">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Transition</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A change applied at a component replacement&#39;s commit point.</span>
+<span class="w">    </span><span class="sd">"""A change applied at a component replacement's commit point.</span>
 
 <span class="sd">    ``apply`` is a generator: yield nothing to change the run, record collection</span>
 <span class="sd">    writes on the context, and yield an :class:`EvaluateRows` to evaluate</span>
@@ -1306,17 +1306,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    transition can continue with the true values.  Any other yielded value is</span>
 <span class="sd">    refused.</span>
 
-<span class="sd">    A transition runs once per record, after the record&#39;s structure and values</span>
+<span class="sd">    A transition runs once per record, after the record's structure and values</span>
 <span class="sd">    are applied, so its context sees the new tree.  A transition that raises</span>
 <span class="sd">    stops the run at that commit point: the changes already made stay, the</span>
 <span class="sd">    published configuration keeps its version, and the confirmed evaluations are</span>
 <span class="sd">    published.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Transition.apply">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.Transition.html#saealib.transition.Transition.apply">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tctx</span><span class="p">:</span> <span class="n">TransitionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">object</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Perform the change, recording staged writes on *tctx*.</span>
+<span class="w">        </span><span class="sd">"""Perform the change, recording staged writes on *tctx*.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1334,7 +1334,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        Iterator of object</span>
 <span class="sd">            The values the transition yields, in order.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="nb">iter</span><span class="p">(())</span></div>
 
 
@@ -1345,7 +1345,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">TransitionContext</span><span class="p">],</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Transition</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Wrap a function as a transition.</span>
+<span class="w">        </span><span class="sd">"""Wrap a function as a transition.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1362,9 +1362,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If *function* is not callable.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">function</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;a transition function must be callable&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"a transition function must be callable"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_FunctionTransition</span><span class="p">(</span><span class="n">function</span><span class="p">)</span></div>
 </div>
 
@@ -1383,14 +1383,14 @@ window.runMermaid = runMermaid;</script>
         <span class="k">yield from</span> <span class="n">steps</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="n">name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_function</span><span class="p">,</span> <span class="s2">&quot;__name__&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_function</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;Transition.from_function(</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_function</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_function</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Transition.from_function(</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">)"</span>
 
 
 <div class="viewcode-block" id="Chain">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.Chain.html#saealib.transition.Chain">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Chain</span><span class="p">(</span><span class="n">Transition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Several transitions applied in order at one commit point.</span>
+<span class="w">    </span><span class="sd">"""Several transitions applied in order at one commit point.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1401,7 +1401,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If a part is not a :class:`Transition`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Chain.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.Chain.html#saealib.transition.Chain.__init__">[ドキュメント]</a>
@@ -1409,30 +1409,30 @@ window.runMermaid = runMermaid;</script>
         <span class="n">checked</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">checked</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">Transition</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;Chain parts must be Transition instances&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"Chain parts must be Transition instances"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_parts</span> <span class="o">=</span> <span class="n">checked</span></div>
 
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Transition</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the chained transitions, in application order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the chained transitions, in application order."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parts</span>
 
 <div class="viewcode-block" id="Chain.apply">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.transition.Chain.html#saealib.transition.Chain.apply">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tctx</span><span class="p">:</span> <span class="n">TransitionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">object</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply every part in order, forwarding their evaluation requests.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply every part in order, forwarding their evaluation requests."""</span>
         <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parts</span><span class="p">:</span>
             <span class="k">yield from</span> <span class="n">_iter_applied</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">tctx</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;Chain(</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">part</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">_parts</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span></div>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Chain(</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">part</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">part</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">_parts</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">chain</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">:</span> <span class="n">Transition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Chain</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a transition that applies *parts* in order.</span>
+<span class="w">    </span><span class="sd">"""Return a transition that applies *parts* in order.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1443,15 +1443,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    Chain</span>
 <span class="sd">        The composed transition.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">Chain</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_iter_applied</span><span class="p">(</span><span class="n">transition</span><span class="p">:</span> <span class="n">Transition</span><span class="p">,</span> <span class="n">tctx</span><span class="p">:</span> <span class="n">TransitionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">object</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return what *transition* asks the runtime to do, if anything.</span>
+<span class="w">    </span><span class="sd">"""Return what *transition* asks the runtime to do, if anything.</span>
 
 <span class="sd">    The inner generator is closed when this iterator is closed or exhausted, so</span>
-<span class="sd">    a caller that stops a chain runs every part&#39;s cleanup once.</span>
+<span class="sd">    a caller that stops a chain runs every part's cleanup once.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1463,13 +1463,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    Iterator of object</span>
-<span class="sd">        Values yielded by the transition&#39;s ``apply``.</span>
+<span class="sd">        Values yielded by the transition's ``apply``.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If ``apply`` returns neither an iterator nor ``None``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">steps</span> <span class="o">=</span> <span class="n">transition</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">tctx</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">steps</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
@@ -1477,9 +1477,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">iterator</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;Transition.apply must return an iterator or None&quot;</span>
+            <span class="s2">"Transition.apply must return an iterator or None"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
-    <span class="n">sender</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">iterator</span><span class="p">,</span> <span class="s2">&quot;send&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">sender</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">iterator</span><span class="p">,</span> <span class="s2">"send"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">value</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">iterator</span><span class="p">)</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
@@ -1488,18 +1488,18 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">finally</span><span class="p">:</span>
-        <span class="n">close</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">iterator</span><span class="p">,</span> <span class="s2">&quot;close&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">close</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">iterator</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">close</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">close</span><span class="p">()</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_request_rows</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">EvaluateRows</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the requested candidate IDs, refused unless the population holds them.</span>
+<span class="w">    </span><span class="sd">"""Return the requested candidate IDs, refused unless the population holds them.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    population : Population</span>
-<span class="sd">        Population of the run&#39;s root.</span>
+<span class="sd">        Population of the run's root.</span>
 <span class="sd">    request : EvaluateRows</span>
 <span class="sd">        Request being answered.</span>
 
@@ -1512,45 +1512,45 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If a candidate ID is repeated or the population does not hold it.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluateRows candidate_ids must be integers&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluateRows candidate_ids must be integers"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
     <span class="k">if</span> <span class="n">ids</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluateRows candidate_ids must be 1-D&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluateRows candidate_ids must be 1-D"</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;EvaluateRows candidate_ids must be unique&quot;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="s2">&quot;id&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;an evaluation request needs a population with IDs&quot;</span><span class="p">)</span>
-    <span class="n">known</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"EvaluateRows candidate_ids must be unique"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"id"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"an evaluation request needs a population with IDs"</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="n">missing</span> <span class="o">=</span> <span class="n">ids</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="n">known</span><span class="p">)]</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;an evaluation request names candidate </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">missing</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> that the &quot;</span>
-            <span class="s2">&quot;population does not hold&quot;</span>
+            <span class="sa">f</span><span class="s2">"an evaluation request names candidate </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">missing</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> that the "</span>
+            <span class="s2">"population does not hold"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">ids</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_not_true</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the mask of *rows* whose objective values are not true yet.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the mask of *rows* whose objective values are not true yet."""</span>
     <span class="k">if</span> <span class="n">OBJECTIVE_SOURCE_COLUMN</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
     <span class="n">source</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">))[</span><span class="n">rows</span><span class="p">]</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span> <span class="o">!=</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span> <span class="o">!=</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="s2">"true"</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_split_request</span><span class="p">(</span>
     <span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the plan of one evaluation request, split by the batch limits.</span>
+<span class="w">    </span><span class="sd">"""Return the plan of one evaluation request, split by the batch limits.</span>
 
 <span class="sd">    The batches are bounded by the pending limit and, when the run reserves a</span>
 <span class="sd">    positive row count, by the row-reservation limit, including when only that</span>
-<span class="sd">    limit is set; the evaluation record&#39;s queue waits when the free capacity is</span>
+<span class="sd">    limit is set; the evaluation record's queue waits when the free capacity is</span>
 <span class="sd">    momentarily empty.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_split_plan</span>
 
     <span class="n">tables</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">tables</span>
@@ -1576,7 +1576,7 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">overrides</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fill *values* with copies of the optimization&#39;s current collections.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Fill *values* with copies of the optimization's current collections."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
 
     <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="n">_SLOTS</span><span class="p">:</span>
@@ -1584,20 +1584,20 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">base</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="n">slot</span><span class="p">)</span>
         <span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
-    <span class="n">evaluations</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">overrides</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">overrides</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;evaluations&quot;</span><span class="p">)</span>
+    <span class="n">evaluations</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">overrides</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">overrides</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"evaluations"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluations</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">evaluations</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="s2">&quot;evaluations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">evaluations</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="s2">"evaluations"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;evaluations&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">evaluations</span><span class="p">)</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"evaluations"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">evaluations</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_apply_arrival</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">arrival</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write the confirmed rows of one delivered result into the values copies.</span>
+<span class="w">    </span><span class="sd">"""Write the confirmed rows of one delivered result into the values copies.</span>
 
 <span class="sd">    The next copies are built before any of the references is rebound, so an</span>
 <span class="sd">    interrupt leaves the copies built so far in place.  Evaluation records keep</span>
 <span class="sd">    failed attempts that establish no row.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._row_recording</span><span class="w"> </span><span class="kn">import</span> <span class="n">_intake</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
         <span class="n">_append_evaluation_arrivals</span><span class="p">,</span>
@@ -1607,9 +1607,9 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
     <span class="n">rows</span> <span class="o">=</span> <span class="n">_arrival_true_rows</span><span class="p">(</span><span class="n">arrival</span><span class="p">)</span>
-    <span class="n">population</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">]</span>
-    <span class="n">archive</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;archive&quot;</span><span class="p">]</span>
-    <span class="n">pareto_archive</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">]</span>
+    <span class="n">population</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">"population"</span><span class="p">]</span>
+    <span class="n">archive</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">"archive"</span><span class="p">]</span>
+    <span class="n">pareto_archive</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">"pareto_archive"</span><span class="p">]</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
         <span class="n">population</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="n">archive</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
@@ -1624,7 +1624,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">run</span><span class="o">=</span><span class="n">optimization</span><span class="o">.</span><span class="n">_run</span><span class="p">,</span>
             <span class="n">problem</span><span class="o">=</span><span class="n">optimization</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="n">evaluations</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;evaluations&quot;</span><span class="p">)</span>
+    <span class="n">evaluations</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"evaluations"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">evaluations</span> <span class="o">=</span> <span class="n">_append_evaluation_arrivals</span><span class="p">(</span>
             <span class="n">evaluations</span><span class="p">,</span>
@@ -1633,15 +1633,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">population</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">population</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;archive&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">archive</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pareto_archive</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"population"</span><span class="p">]</span> <span class="o">=</span> <span class="n">population</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"archive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">archive</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"pareto_archive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pareto_archive</span>
     <span class="k">if</span> <span class="n">evaluations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;evaluations&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">evaluations</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"evaluations"</span><span class="p">]</span> <span class="o">=</span> <span class="n">evaluations</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_empty_outcome</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">refused</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluatedRows</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the outcome of a request that evaluated nothing.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the outcome of a request that evaluated nothing."""</span>
     <span class="k">return</span> <span class="n">EvaluatedRows</span><span class="p">(</span>
         <span class="n">candidate_ids</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
         <span class="n">f</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">n_obj</span><span class="p">))),</span>
@@ -1652,7 +1652,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_outcome</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluatedRows</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read the true values of the evaluated rows as an outcome.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Read the true values of the evaluated rows as an outcome."""</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">rows_for</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">candidate_ids</span><span class="p">)</span>
     <span class="n">evaluated</span> <span class="o">=</span> <span class="o">~</span><span class="n">_not_true</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">evaluated</span><span class="p">]</span>
@@ -1667,9 +1667,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">return</span> <span class="n">EvaluatedRows</span><span class="p">(</span>
         <span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">,</span>
-        <span class="n">f</span><span class="o">=</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">width</span><span class="p">,</span> <span class="mi">0</span><span class="p">))),</span>
-        <span class="n">g</span><span class="o">=</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">width</span><span class="p">,</span> <span class="mi">0</span><span class="p">))),</span>
-        <span class="n">cv</span><span class="o">=</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">width</span><span class="p">)),</span>
+        <span class="n">f</span><span class="o">=</span><span class="n">column</span><span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">width</span><span class="p">,</span> <span class="mi">0</span><span class="p">))),</span>
+        <span class="n">g</span><span class="o">=</span><span class="n">column</span><span class="p">(</span><span class="s2">"g"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">width</span><span class="p">,</span> <span class="mi">0</span><span class="p">))),</span>
+        <span class="n">cv</span><span class="o">=</span><span class="n">column</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">width</span><span class="p">)),</span>
     <span class="p">)</span>
 
 
@@ -1684,18 +1684,18 @@ window.runMermaid = runMermaid;</script>
     <span class="n">apply</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
     <span class="n">adopt</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Issue one plan and apply its submission&#39;s delivered results as they come.</span>
+<span class="w">    </span><span class="sd">"""Issue one plan and apply its submission's delivered results as they come.</span>
 
 <span class="sd">    The submission is appended to *submissions* in issue order, also when the issue</span>
-<span class="sd">    raises after registering it.  The run&#39;s close condition is checked around</span>
+<span class="sd">    raises after registering it.  The run's close condition is checked around</span>
 <span class="sd">    every non-blocking poll, so a stop request reaches the commit point while it</span>
 <span class="sd">    waits, and every delivered result the evaluation record returns advances the</span>
 <span class="sd">    consumed serial.</span>
 <span class="sd">    Only the delivered results of this submission reach *apply*, which decides what a</span>
 <span class="sd">    failed</span>
-<span class="sd">    one means and where the established values go; other submissions&#39; delivered</span>
+<span class="sd">    one means and where the established values go; other submissions' delivered</span>
 <span class="sd">    results stay</span>
-<span class="sd">    in the evaluation record&#39;s log for the next trial&#39;s replay.  The hold is released</span>
+<span class="sd">    in the evaluation record's log for the next trial's replay.  The hold is released</span>
 <span class="sd">    by the</span>
 <span class="sd">    caller.</span>
 
@@ -1706,9 +1706,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    plan : EvaluationPlan</span>
 <span class="sd">        Physical requests to issue, already split.</span>
 <span class="sd">    candidates : object</span>
-<span class="sd">        Candidate population holding the rows&#39; IDs and genomes.</span>
+<span class="sd">        Candidate population holding the rows' IDs and genomes.</span>
 <span class="sd">    owner : Position</span>
-<span class="sd">        Position the submission belongs to; the submission is issued for the run&#39;s</span>
+<span class="sd">        Position the submission belongs to; the submission is issued for the run's</span>
 <span class="sd">        current step.</span>
 <span class="sd">    hold : _BudgetHold</span>
 <span class="sd">        Budget rows reserved for the plan.</span>
@@ -1720,9 +1720,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    BaseException</span>
-<span class="sd">        Whatever the evaluation record, the evaluator, the run&#39;s close condition, or</span>
+<span class="sd">        Whatever the evaluation record, the evaluator, the run's close condition, or</span>
 <span class="sd">        *apply* raises.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">runtime</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">_run</span>
     <span class="n">tables</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">tables</span>
     <span class="n">ledger</span> <span class="o">=</span> <span class="n">tables</span><span class="o">.</span><span class="n">ledger</span>
@@ -1735,13 +1735,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">problem</span><span class="o">=</span><span class="n">optimization</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
             <span class="n">hold</span><span class="o">=</span><span class="n">hold</span><span class="p">,</span>
             <span class="n">adopt</span><span class="o">=</span><span class="n">adopt</span><span class="p">,</span>
-            <span class="n">aggregate</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+            <span class="n">aggregate</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">"violation_aggregator"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-        <span class="n">ticket</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;ticket&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">ticket</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"ticket"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">swallow</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">ticket</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">ledger</span><span class="o">.</span><span class="n">on_failure</span> <span class="o">==</span> <span class="s2">&quot;skip&quot;</span>
+            <span class="ow">and</span> <span class="n">ledger</span><span class="o">.</span><span class="n">on_failure</span> <span class="o">==</span> <span class="s2">"skip"</span>
             <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">)</span>
             <span class="ow">and</span> <span class="ow">not</span> <span class="n">ledger</span><span class="o">.</span><span class="n">fatal</span>
         <span class="p">)</span>
@@ -1801,7 +1801,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">tickets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluatedRows</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate one transition request at the commit point.</span>
+<span class="w">    </span><span class="sd">"""Evaluate one transition request at the commit point.</span>
 
 <span class="sd">    The request is answered from one budget hold and one submission.  Every final</span>
 <span class="sd">    delivered result the submission receives is applied to the values copies as it</span>
@@ -1839,12 +1839,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The evaluation failure of a delivered result when the evaluation record</span>
 <span class="sd">        raises it.</span>
 <span class="sd">    BaseException</span>
-<span class="sd">        Whatever the evaluation record, the evaluator, or the run&#39;s close condition</span>
+<span class="sd">        Whatever the evaluation record, the evaluator, or the run's close condition</span>
 <span class="sd">        raises.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">runtime</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">_run</span>
     <span class="n">ledger</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">ledger</span>
-    <span class="n">population</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">)</span>
+    <span class="n">population</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"population"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">population</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">population</span> <span class="o">=</span> <span class="n">optimization</span><span class="o">.</span><span class="n">published</span><span class="o">.</span><span class="n">population</span>
     <span class="n">ids</span> <span class="o">=</span> <span class="n">_request_rows</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span>
@@ -1877,20 +1877,20 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_issue_and_wait</span><span class="p">(</span>
         <span class="n">optimization</span><span class="p">,</span>
         <span class="n">_split_request</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="n">remaining</span><span class="p">,</span> <span class="n">metadata</span><span class="p">),</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">],</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">"population"</span><span class="p">],</span>
         <span class="n">owner</span><span class="o">=</span><span class="n">position</span><span class="p">,</span>
         <span class="n">hold</span><span class="o">=</span><span class="n">hold</span><span class="p">,</span>
         <span class="n">tickets</span><span class="o">=</span><span class="n">tickets</span><span class="p">,</span>
         <span class="n">apply</span><span class="o">=</span><span class="n">apply</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="n">outcome</span> <span class="o">=</span> <span class="n">_outcome</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">],</span> <span class="n">remaining</span><span class="p">)</span>
+    <span class="n">outcome</span> <span class="o">=</span> <span class="n">_outcome</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s2">"population"</span><span class="p">],</span> <span class="n">remaining</span><span class="p">)</span>
     <span class="n">ledger</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">hold</span><span class="p">)</span>
     <span class="n">runtime</span><span class="o">.</span><span class="n">_commit</span><span class="o">.</span><span class="n">hold</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">outcome</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rebuild_values</span><span class="p">(</span><span class="n">optimization</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">tickets</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Rebuild values copies from published collections and own delivered results.</span>
+<span class="w">    </span><span class="sd">"""Rebuild values copies from published collections and own delivered results.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1907,7 +1907,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        those delivered results.  Delivered results of a row request the commit point</span>
 <span class="sd">        evaluated</span>
 <span class="sd">        are left out: the rows never belong to the published collections.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">_copy_values</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">tickets</span><span class="p">:</span>
@@ -1966,7 +1966,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート管理 &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>サロゲート管理 &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -726,7 +726,7 @@
     <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">))],</span>
 <span class="p">)</span>
 <span class="n">manager</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Global</span><span class="p">(</span>
-    <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()),</span> <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">]</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()),</span> <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">]</span>
 <span class="p">)</span>
 <span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">,</span>
@@ -737,7 +737,7 @@
 <span class="n">runtime</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">rows</span></code>は学習元と学習に使う行を決めます。<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.AllRows()</span></code>はアーカイブの全行、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.PopulationRows()</span></code>は個体群、<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.Nearest(k)</span></code>は候補ごとに最も近い<code class="docutils literal notranslate"><span class="pre">k</span></code>行を使います。<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.Nearest(k,</span> <span class="pre">around=&quot;population&quot;)</span></code>は個体群に最も近い行を使い、共有学習にも使えます。独自の<code class="docutils literal notranslate"><span class="pre">sl.surrogate.rows.RowSelector</span></code>は<code class="docutils literal notranslate"><span class="pre">select(data)</span></code>から<code class="docutils literal notranslate"><span class="pre">data.x</span></code>の行番号を返し、対応する目的列を<code class="docutils literal notranslate"><span class="pre">data.f</span></code>で読めます。<code class="docutils literal notranslate"><span class="pre">data.f</span></code>にはその部品の<code class="docutils literal notranslate"><span class="pre">f</span></code>変換が掛かります。距離にはその行選択部品自身の<code class="docutils literal notranslate"><span class="pre">x</span></code>変換を使い、行選択部品を別の行選択部品の中に入れた場合も、それぞれが自分の変換で距離を計算します。
@@ -747,15 +747,15 @@
 
 <span class="n">local</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Single</span><span class="p">(</span>
     <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()),</span>
-    <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">],</span>
+    <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">],</span>
     <span class="n">rows</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">Nearest</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
-    <span class="n">fit_scope</span><span class="o">=</span><span class="s2">&quot;candidate&quot;</span><span class="p">,</span>
+    <span class="n">fit_scope</span><span class="o">=</span><span class="s2">"candidate"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">shared</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">Single</span><span class="p">(</span>
     <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RBF</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rbf_kernel</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()),</span>
-    <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">],</span>
-    <span class="n">rows</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">Nearest</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="n">around</span><span class="o">=</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
-    <span class="n">fit_scope</span><span class="o">=</span><span class="s2">&quot;shared&quot;</span><span class="p">,</span>
+    <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">"f"</span><span class="p">,</span> <span class="s2">"g"</span><span class="p">],</span>
+    <span class="n">rows</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">Nearest</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="n">around</span><span class="o">=</span><span class="s2">"population"</span><span class="p">),</span>
+    <span class="n">fit_scope</span><span class="o">=</span><span class="s2">"shared"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -786,30 +786,30 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">NearestRankManager</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Predict the rank of the nearest archive row; larger is better.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Predict the rank of the nearest archive row; larger is better."""</span>
 
-    <span class="n">predicts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;rank&quot;</span><span class="p">:</span> <span class="s2">&quot;score&quot;</span><span class="p">}</span>
+    <span class="n">predicts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rank"</span><span class="p">:</span> <span class="s2">"score"</span><span class="p">}</span>
     <span class="n">provides_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Nothing to train.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Nothing to train."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_x</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
-        <span class="n">x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
-        <span class="n">gain</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">rank</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">gain</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">distance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="kc">None</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
         <span class="n">nearest</span> <span class="o">=</span> <span class="n">distance</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="n">quantity</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">PredictedQuantity</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">rank</span><span class="p">[</span><span class="n">nearest</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">quantities</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;rank&quot;</span><span class="p">:</span> <span class="n">quantity</span><span class="p">})</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">quantities</span><span class="o">=</span><span class="p">{</span><span class="s2">"rank"</span><span class="p">:</span> <span class="n">quantity</span><span class="p">})</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">RankAcquisition</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prefer candidates with a larger rank.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prefer candidates with a larger rank."""</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;score&quot;</span><span class="p">,)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"score"</span><span class="p">,)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="n">quantities</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;rank&quot;</span><span class="p">,)</span>
+    <span class="n">quantities</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"rank"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -820,7 +820,7 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">&quot;rank&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">"rank"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
 </pre></div>
 </div>
 <p>別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>と書きます。内側のマネージャーが返す各予測量には、それぞれの<code class="docutils literal notranslate"><span class="pre">kind</span></code>が付きます。</p>
@@ -828,11 +828,11 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">CachedManager</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">manager</span><span class="o">.</span><span class="n">SurrogateManager</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record fit calls and return the inner manager&#39;s predictions.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Record fit calls and return the inner manager's predictions."""</span>
 
-    <span class="n">_child_roles</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;inner&quot;</span><span class="p">:</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">}</span>
-    <span class="n">predicts</span> <span class="o">=</span> <span class="s2">&quot;unknown&quot;</span>
-    <span class="n">provides_uncertainty</span> <span class="o">=</span> <span class="s2">&quot;unknown&quot;</span>
+    <span class="n">_child_roles</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"inner"</span><span class="p">:</span> <span class="s2">"surrogate_manager"</span><span class="p">}</span>
+    <span class="n">predicts</span> <span class="o">=</span> <span class="s2">"unknown"</span>
+    <span class="n">provides_uncertainty</span> <span class="o">=</span> <span class="s2">"unknown"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inner</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">inner</span> <span class="o">=</span> <span class="n">inner</span>
@@ -851,7 +851,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstantAcquisition</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A minimal acquisition that assigns every candidate the same score.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""A minimal acquisition that assigns every candidate the same score."""</span>
 
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
@@ -874,7 +874,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">CenterRows</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">RowSelector</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Use the k rows nearest to the center of the selected collection.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Use the k rows nearest to the center of the selected collection."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">=</span> <span class="n">k</span>
@@ -890,7 +890,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MeanSurrogate</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Predict the training mean for every target column.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Predict the training mean for every target column."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">):</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -901,7 +901,7 @@
         <span class="k">return</span> <span class="n">sl</span><span class="o">.</span><span class="n">SurrogatePrediction</span><span class="o">.</span><span class="n">objective</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">check_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
-        <span class="k">return</span> <span class="s2">&quot;expects two target columns&quot;</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="s2">"expects two target columns"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">True</span>
 </pre></div>
 </div>
 <p>独自の<code class="docutils literal notranslate"><span class="pre">sl.acquisition.PointwiseAcquisition</span></code>は<code class="docutils literal notranslate"><span class="pre">quantities</span> <span class="pre">=</span> <span class="pre">(&quot;objective&quot;,</span> <span class="pre">&quot;constraint&quot;)</span></code>、<code class="docutils literal notranslate"><span class="pre">accepts</span> <span class="pre">=</span> <span class="pre">{&quot;objective&quot;:</span> <span class="pre">(&quot;objective&quot;,),</span> <span class="pre">&quot;constraint&quot;:</span> <span class="pre">(&quot;constraint&quot;,)}</span></code>、<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>を宣言できます。準備時に予測量の有無が確認されます。</p>
@@ -910,12 +910,12 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">PenalizedMean</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prefer low objectives with small constraint violations.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prefer low objectives with small constraint violations."""</span>
 
-    <span class="n">quantities</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;constraint&quot;</span><span class="p">)</span>
+    <span class="n">quantities</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,</span> <span class="s2">"constraint"</span><span class="p">)</span>
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,),</span>
-        <span class="s2">&quot;constraint&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;constraint&quot;</span><span class="p">,),</span>
+        <span class="s2">"objective"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,),</span>
+        <span class="s2">"constraint"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"constraint"</span><span class="p">,),</span>
     <span class="p">}</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
@@ -923,9 +923,9 @@
         <span class="k">return</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-        <span class="n">gain</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">"objective"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">violation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
-            <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">&quot;constraint&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span>
+            <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span><span class="p">[</span><span class="s2">"constraint"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span>
         <span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">gain</span> <span class="o">-</span> <span class="mf">10.0</span> <span class="o">*</span> <span class="n">violation</span>
 </pre></div>
@@ -1063,7 +1063,7 @@
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

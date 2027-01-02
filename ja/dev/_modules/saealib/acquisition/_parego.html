@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition._parego &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.acquisition._parego &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.acquisition._parego のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;ParEGO acquisition function module.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""ParEGO acquisition function module."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1022,7 +1022,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ParEGO">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.ParEGO.html#saealib.acquisition.ParEGO">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ParEGO</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    ParEGO acquisition function for multi-objective Bayesian optimisation.</span>
 
 <span class="sd">    Scalarises objectives using the Augmented Tchebycheff function with a</span>
@@ -1038,7 +1038,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    drawn uniformly from the (k-1)-simplex at each call to</span>
 <span class="sd">    ``compute_reference``.</span>
 
-<span class="sd">    Because saealib&#39;s ABC receives ``(n_samples, n_obj)`` predictions rather</span>
+<span class="sd">    Because saealib's ABC receives ``(n_samples, n_obj)`` predictions rather</span>
 <span class="sd">    than per-objective GP posteriors, the scalarised GP is approximated::</span>
 
 <span class="sd">        mu_s  = g(mu; w, z*)</span>
@@ -1069,12 +1069,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Bayesian multiobjective optimization. *2020 IEEE Congress on</span>
 <span class="sd">    Evolutionary Computation (CEC)*, 1-8. (Scalarization-family reference;</span>
 <span class="sd">    saealib uses the weighted augmentation variant documented above.)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">_compares_with_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">default_transform</span><span class="p">:</span> <span class="n">ClassVar</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">RangeScaling</span><span class="p">()}</span>
+    <span class="n">default_transform</span><span class="p">:</span> <span class="n">ClassVar</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"f"</span><span class="p">:</span> <span class="n">RangeScaling</span><span class="p">()}</span>
 
 <div class="viewcode-block" id="ParEGO.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.ParEGO.html#saealib.acquisition.ParEGO.__init__">[ドキュメント]</a>
@@ -1098,7 +1098,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">z_star</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Augmented Tchebycheff scalarization variant used by saealib.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Augmented Tchebycheff scalarization variant used by saealib."""</span>
         <span class="n">diff</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="n">z_star</span><span class="p">)</span>  <span class="c1"># (..., n_obj)</span>
         <span class="n">weighted</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">*</span> <span class="n">diff</span>  <span class="c1"># (..., n_obj)</span>
         <span class="k">return</span> <span class="n">weighted</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">*</span> <span class="n">weighted</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
@@ -1110,7 +1110,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Sample a new weight vector and compute the ideal point.</span>
 
 <span class="sd">        Parameters</span>
@@ -1118,7 +1118,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        archive : Archive</span>
 <span class="sd">            Archive of evaluated solutions.</span>
 <span class="sd">        rng : np.random.Generator or None, optional</span>
-<span class="sd">            Generator that draws the weights. ``None`` uses the constructor&#39;s</span>
+<span class="sd">            Generator that draws the weights. ``None`` uses the constructor's</span>
 <span class="sd">            ``rng``. ``prepare`` always passes a generator.</span>
 
 <span class="sd">        Returns</span>
@@ -1128,7 +1128,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            archive objective values, a new weight vector drawn uniformly from</span>
 <span class="sd">            the (k-1)-simplex, and the minimum scalarised archive value under</span>
 <span class="sd">            these weights.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">n_obj</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">s</span> <span class="o">=</span> <span class="n">direction_to_minimize_sign</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
@@ -1150,7 +1150,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute EI on the Augmented Tchebycheff scalarised prediction.</span>
 
 <span class="sd">        Parameters</span>
@@ -1171,12 +1171,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If prediction does not contain uncertainty estimates.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.ParEGO requires uncertainty estimates &quot;</span>
-                <span class="s2">&quot;(prediction.std must not be None).&quot;</span>
+                <span class="s2">"acquisition.ParEGO requires uncertainty estimates "</span>
+                <span class="s2">"(prediction.std must not be None)."</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_scores_without_reference</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
@@ -1243,7 +1243,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

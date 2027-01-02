@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.execution.runtime のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;The public runtime handle and the preparation of an optimizer copy.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""The public runtime handle and the preparation of an optimizer copy."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1045,7 +1045,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">StepStatus</span><span class="p">,</span>
     <span class="p">)</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Runtime&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Runtime"</span><span class="p">]</span>
 
 <span class="n">_ATOMIC</span> <span class="o">=</span> <span class="p">(</span>
     <span class="nb">str</span><span class="p">,</span>
@@ -1068,23 +1068,23 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Runtime">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Runtime</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One run prepared from an optimizer.</span>
+<span class="w">    </span><span class="sd">"""One run prepared from an optimizer.</span>
 
-<span class="sd">    A runtime advances the run&#39;s copy of the optimizer.  It evaluates nothing</span>
+<span class="sd">    A runtime advances the run's copy of the optimizer.  It evaluates nothing</span>
 <span class="sd">    until :meth:`step`, :meth:`iterate`, or :meth:`run` asks the run to</span>
-<span class="sd">    advance, and it exposes the run&#39;s callback manager and optimizer copy.</span>
+<span class="sd">    advance, and it exposes the run's callback manager and optimizer copy.</span>
 <span class="sd">    Create it with :meth:`saealib.execution.optimizer.Optimizer.create_runtime`;</span>
 <span class="sd">    users do not construct it directly.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    callbacks : CallbackManager</span>
-<span class="sd">        Manager that receives the run&#39;s lifecycle events.</span>
+<span class="sd">        Manager that receives the run's lifecycle events.</span>
 <span class="sd">    optimizer : Optimizer</span>
-<span class="sd">        The run&#39;s prepared optimizer copy.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        The run's prepared optimizer copy.</span>
+<span class="sd">    """</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_runtime&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_runtime"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="Runtime.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.__init__">[ドキュメント]</a>
@@ -1094,39 +1094,39 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">callbacks</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CallbackManager</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the manager that receives the run&#39;s events.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the manager that receives the run's events."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">callbacks</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optimizer</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the run&#39;s prepared optimizer copy.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the run's prepared optimizer copy."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">optimization</span><span class="o">.</span><span class="n">root</span>
 
 <div class="viewcode-block" id="Runtime.step">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.step">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StepStatus</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance the run by one step.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Advance the run by one step."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">step</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="Runtime.iterate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.iterate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">iterate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">OptimizationState</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Yield the observation of every advancing publication until it ends.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Yield the observation of every advancing publication until it ends."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">iterate</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="Runtime.run">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.run">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OptimizationState</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run to its end and return its last observation.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Run to its end and return its last observation."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="Runtime.result">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.result">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">result</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the result of the outermost or another run-long optimization.</span>
+<span class="w">        </span><span class="sd">"""Return the result of the outermost or another run-long optimization.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1139,7 +1139,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        Result</span>
-<span class="sd">            The optimization&#39;s current and final result, with its recorded</span>
+<span class="sd">            The optimization's current and final result, with its recorded</span>
 <span class="sd">            history when it has one.</span>
 
 <span class="sd">        Notes</span>
@@ -1148,7 +1148,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        has ``x`` and ``f`` set to ``None``, ``feasible`` set to ``False``, an</span>
 <span class="sd">        empty ``pareto_archive``, and emits one ``RuntimeWarning`` naming the</span>
 <span class="sd">        first skipped evaluation failure when there is one.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">optimization</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1157,7 +1157,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cause</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">_skipped_failure</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">observation</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
-            <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">"strategy"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="p">):</span>
             <span class="n">merged</span><span class="p">,</span> <span class="n">child_cause</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merged_child_observation</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">merged</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1172,7 +1172,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_collect_result_children</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">tree</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">optimizations</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Collect evaluating descendants of a strategy-less optimization.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Collect evaluating descendants of a strategy-less optimization."""</span>
         <span class="n">collected</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">tree</span><span class="p">:</span>
             <span class="n">child</span> <span class="o">=</span> <span class="n">optimizations</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
@@ -1184,7 +1184,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">parent</span> <span class="o">!=</span> <span class="n">target</span><span class="o">.</span><span class="n">position</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="p">(</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">"strategy"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
                 <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">published</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
             <span class="p">):</span>
                 <span class="n">nested</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_result_children</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">tree</span><span class="p">,</span> <span class="n">optimizations</span><span class="p">)</span>
@@ -1198,7 +1198,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_merged_child_observation</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">Any</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Merge child archives, or return the first skipped failure if empty.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Merge child archives, or return the first skipped failure if empty."""</span>
         <span class="n">tables</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">_tables</span>
         <span class="n">children</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_result_children</span><span class="p">(</span>
             <span class="n">target</span><span class="p">,</span> <span class="n">tables</span><span class="o">.</span><span class="n">tree</span><span class="p">,</span> <span class="n">tables</span><span class="o">.</span><span class="n">optimizations</span>
@@ -1210,9 +1210,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">same_evaluated_problem</span><span class="p">(</span><span class="n">first_problem</span><span class="p">,</span> <span class="n">child</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">problem</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;Cannot merge archives of child optimizations with different &quot;</span>
-                    <span class="s2">&quot;evaluation components; call runtime.result(child) for each &quot;</span>
-                    <span class="s2">&quot;child optimization.&quot;</span>
+                    <span class="s2">"Cannot merge archives of child optimizations with different "</span>
+                    <span class="s2">"evaluation components; call runtime.result(child) for each "</span>
+                    <span class="s2">"child optimization."</span>
                 <span class="p">)</span>
         <span class="n">archives</span> <span class="o">=</span> <span class="p">[</span><span class="n">child</span><span class="o">.</span><span class="n">published</span><span class="o">.</span><span class="n">archive</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">]</span>
         <span class="n">total_fe</span> <span class="o">=</span> <span class="n">tables</span><span class="o">.</span><span class="n">ledger</span><span class="o">.</span><span class="n">published_charges</span><span class="p">(</span>
@@ -1235,11 +1235,11 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
         <span class="n">merged</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archives</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">seen_ids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">merged</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)}</span>
+        <span class="n">seen_ids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">merged</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)}</span>
         <span class="n">id_remap</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="n">deduplicate</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">merged</span><span class="p">,</span> <span class="s2">&quot;duplicate_policy&quot;</span><span class="p">,</span> <span class="s2">&quot;keep_first&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;append&quot;</span>
+        <span class="n">deduplicate</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">merged</span><span class="p">,</span> <span class="s2">"duplicate_policy"</span><span class="p">,</span> <span class="s2">"keep_first"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"append"</span>
         <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
-            <span class="n">archive_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">archive_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
             <span class="n">matches</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">merged</span><span class="o">.</span><span class="n">_first_point_matches</span><span class="p">(</span><span class="n">merged</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">archive</span><span class="o">.</span><span class="n">genomes</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">deduplicate</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span>
@@ -1252,7 +1252,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">continue</span>
                 <span class="n">match</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">matches</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="k">if</span> <span class="n">deduplicate</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
                 <span class="k">if</span> <span class="n">match</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
-                    <span class="n">existing_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">merged</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[</span><span class="n">match</span><span class="p">])</span>
+                    <span class="n">existing_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">merged</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)[</span><span class="n">match</span><span class="p">])</span>
                     <span class="n">id_remap</span><span class="p">[</span><span class="n">candidate_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">existing_id</span>
                     <span class="k">continue</span>
                 <span class="n">keep</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">))</span>
@@ -1264,7 +1264,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">merged</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">seen_ids</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">archive_ids</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">keep</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">source_id</span><span class="p">,</span> <span class="n">target_id</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;_aliases&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">source_id</span><span class="p">,</span> <span class="n">target_id</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">"_aliases"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">resolved</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">_resolved_alias</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">target_id</span><span class="p">))</span>
                 <span class="k">if</span> <span class="n">resolved</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">_present_ids</span><span class="p">:</span>
                     <span class="n">resolved</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">target_id</span><span class="p">)</span>
@@ -1274,14 +1274,14 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">old_id</span> <span class="o">!=</span> <span class="n">new_id</span><span class="p">:</span>
                 <span class="n">merged</span><span class="o">.</span><span class="n">_record_alias</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">old_id</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">new_id</span><span class="p">))</span>
         <span class="n">aggregators</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="nb">getattr</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">"violation_aggregator"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
         <span class="p">]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">_same_aggregator</span><span class="p">(</span><span class="n">aggregators</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">aggregators</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._violation_values</span><span class="w"> </span><span class="kn">import</span> <span class="n">rederive_collection_cv</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._view</span><span class="w"> </span><span class="kn">import</span> <span class="n">_unwrap_problem</span>
 
             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-                <span class="s2">&quot;island aggregators differ; merged archive cv uses the default sum&quot;</span><span class="p">,</span>
+                <span class="s2">"island aggregators differ; merged archive cv uses the default sum"</span><span class="p">,</span>
                 <span class="ne">RuntimeWarning</span><span class="p">,</span>
                 <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1302,17 +1302,17 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">histories</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">_HistoryEntry</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the recorded optimization histories of the run.</span>
+<span class="w">        </span><span class="sd">"""Return the recorded optimization histories of the run.</span>
 
 <span class="sd">        Each entry has ``position``, ``step``, ``key``, and ``history``.</span>
 <span class="sd">        ``step`` is the outer run step and ``key`` the ``branch`` or ``solve``</span>
 <span class="sd">        call key of a short-lived copy; both are ``None`` for an optimization</span>
 <span class="sd">        that lives for the whole run.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">_histories</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_optimization_for_result</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve one optimizer object to the run&#39;s optimization state.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Resolve one optimizer object to the run's optimization state."""</span>
         <span class="n">tree</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">tree</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="n">tree</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
@@ -1331,37 +1331,37 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">):</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">_optimization_for_component</span><span class="p">(</span><span class="n">copied_component</span><span class="p">)</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;the optimization built from this object is no longer placed at &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">original_position</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-                    <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">"the optimization built from this object is no longer placed at "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">original_position</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;runtime.result(optimizer) needs an optimization of this run that &quot;</span>
-            <span class="s2">&quot;lives for the whole run: pass runtime.optimizer, one of its islands &quot;</span>
-            <span class="s2">&quot;or component-held optimizations, or the optimizer passed to &quot;</span>
-            <span class="s2">&quot;create_runtime; a nested optimization copy made by branch()/solve() &quot;</span>
-            <span class="s2">&quot;is not part of the run&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_unbound&quot;</span><span class="p">,</span>
+            <span class="s2">"runtime.result(optimizer) needs an optimization of this run that "</span>
+            <span class="s2">"lives for the whole run: pass runtime.optimizer, one of its islands "</span>
+            <span class="s2">"or component-held optimizations, or the optimizer passed to "</span>
+            <span class="s2">"create_runtime; a nested optimization copy made by branch()/solve() "</span>
+            <span class="s2">"is not part of the run"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"component_unbound"</span><span class="p">,</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="Runtime.request">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.request">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">request</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Queue one change for the next commit point.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Queue one change for the next commit point."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">command</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Runtime.add_controller">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.add_controller">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">add_controller</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">controller</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Register one controller the commit point consults once per step.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Register one controller the commit point consults once per step."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span><span class="n">controller</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Runtime.close">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Runtime.html#saealib.Runtime.close">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Release the run&#39;s resources and bindings.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Release the run's resources and bindings."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
 
 
@@ -1386,7 +1386,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_value_at_position</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the value the original object holds at ``position``, if any.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the value the original object holds at ``position``, if any."""</span>
     <span class="n">value</span> <span class="o">=</span> <span class="n">root</span>
     <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span> <span class="ow">is</span> <span class="n">Attribute</span><span class="p">:</span>
@@ -1414,7 +1414,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_original_optimizations</span><span class="p">(</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">prepared_tree</span><span class="p">:</span> <span class="n">Any</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Position</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Map the user&#39;s optimization objects to their copies and positions.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Map the user's optimization objects to their copies and positions."""</span>
     <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Position</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="n">prepared_tree</span><span class="p">):</span>
         <span class="n">candidate</span> <span class="o">=</span> <span class="n">_value_at_position</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
@@ -1425,12 +1425,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_warn_preparation</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Emit the actionable preparation warnings before the first evaluation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Emit the actionable preparation warnings before the first evaluation."""</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">diagnostics</span><span class="p">:</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span>
-            <span class="ow">or</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">&quot;uninferable_attribute&quot;</span>
+            <span class="ow">or</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">"uninferable_attribute"</span>
         <span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">path</span><span class="p">),</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="p">,</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
@@ -1438,7 +1438,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="n">_warn_outside_package</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="ne">RuntimeWarning</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -1449,14 +1449,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">seed</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">record</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">on_rejection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;continue&quot;</span><span class="p">,</span>
+    <span class="n">on_rejection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"continue"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Runtime</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a run over a prepared copy of ``optimizer``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a run over a prepared copy of ``optimizer``."""</span>
     <span class="n">problem</span> <span class="o">=</span> <span class="n">_explicit_problem</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">problem</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;the outermost optimization has no problem; pass problem to &quot;</span>
-            <span class="s2">&quot;Optimizer(problem, ...)&quot;</span>
+            <span class="s2">"the outermost optimization has no problem; pass problem to "</span>
+            <span class="s2">"Optimizer(problem, ...)"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">evaluator</span> <span class="o">=</span> <span class="n">Serial</span><span class="p">()</span>
@@ -1469,7 +1469,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">refusal</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">refusal</span>
     <span class="n">originals</span> <span class="o">=</span> <span class="n">_original_optimizations</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">tree</span><span class="p">)</span>
-    <span class="n">tables</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;summary&quot;</span><span class="p">,)</span> <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">record</span>
+    <span class="n">tables</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"summary"</span><span class="p">,)</span> <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">record</span>
     <span class="n">callbacks</span> <span class="o">=</span> <span class="n">CallbackManager</span><span class="p">()</span>
     <span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._step_execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">_Runtime</span>
@@ -1500,16 +1500,16 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_iter_reachable</span><span class="p">(</span>
     <span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">arrays</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Yield every reachable value with its position path, or ``None``.</span>
+<span class="w">    </span><span class="sd">"""Yield every reachable value with its position path, or ``None``.</span>
 
 <span class="sd">    The walk covers instance attributes, slots, dictionary keys and values,</span>
 <span class="sd">    lists, tuples, sets, frozensets, deques, the elements of their subclasses,</span>
-<span class="sd">    and the arguments kept in a component&#39;s construction record.  A container</span>
+<span class="sd">    and the arguments kept in a component's construction record.  A container</span>
 <span class="sd">    subclass also yields its own attributes and slots.  Construction-record</span>
 <span class="sd">    arguments are yielded without a position path because they are shared</span>
 <span class="sd">    values, not tree places.  With ``arrays=True``, NumPy arrays are yielded</span>
 <span class="sd">    too and object arrays are descended into.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">stack</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[(</span><span class="n">root</span><span class="p">,</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">())]</span>
     <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
@@ -1578,7 +1578,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">while</span> <span class="n">node</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">))</span>
         <span class="n">memo</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">)]</span> <span class="o">=</span> <span class="n">node</span>
-        <span class="n">node</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="s2">&quot;source&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pin_reachable_problems</span><span class="p">(</span><span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1588,12 +1588,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_deepcopy_preserving_readonly</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Deep-copy ``value`` and keep read-only NumPy arrays read-only.</span>
+<span class="w">    </span><span class="sd">"""Deep-copy ``value`` and keep read-only NumPy arrays read-only.</span>
 
 <span class="sd">    ``copy.deepcopy`` creates writable copies of NumPy arrays even when the</span>
 <span class="sd">    original is read-only.  Keeping the flag lets boundary snapshots skip these</span>
-<span class="sd">    constant arrays in the run&#39;s copy as well.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    constant arrays in the run's copy as well.</span>
+<span class="sd">    """</span>
     <span class="n">readonly</span> <span class="o">=</span> <span class="p">[</span>
         <span class="nb">id</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_iter_reachable</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">arrays</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1613,11 +1613,11 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a filled deep copy of ``optimizer``.</span>
+<span class="w">    </span><span class="sd">"""Return a filled deep copy of ``optimizer``.</span>
 
 <span class="sd">    Every reachable ``Problem`` and its ``source`` chain is shared rather than</span>
 <span class="sd">    copied.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">_pin_problem</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
     <span class="n">_pin_reachable_problems</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">)</span>
@@ -1629,17 +1629,17 @@ window.runMermaid = runMermaid;</script>
         <span class="n">target</span> <span class="o">=</span> <span class="n">_failing_object</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
         <span class="n">position</span> <span class="o">=</span> <span class="n">_position_of</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
         <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;the optimizer cannot be copied at </span><span class="si">{</span><span class="n">_where</span><span class="p">(</span><span class="n">position</span><span class="p">)</span><span class="si">}</span><span class="s2">: &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">"the optimizer cannot be copied at </span><span class="si">{</span><span class="n">_where</span><span class="p">(</span><span class="n">position</span><span class="p">)</span><span class="si">}</span><span class="s2">: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
-        <span class="n">diagnostic</span> <span class="o">=</span> <span class="n">_error_diagnostic</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="s2">&quot;component_protocol_mismatch&quot;</span><span class="p">)</span>
+        <span class="n">diagnostic</span> <span class="o">=</span> <span class="n">_error_diagnostic</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="s2">"component_protocol_mismatch"</span><span class="p">)</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
             <span class="n">message</span><span class="p">,</span> <span class="n">code</span><span class="o">=</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">,)</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">_fill_defaults</span><span class="p">(</span><span class="n">copied</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-        <span class="n">diagnostics</span> <span class="o">=</span> <span class="n">_error_diagnostics</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;filling defaults&quot;</span><span class="p">)</span>
+        <span class="n">diagnostics</span> <span class="o">=</span> <span class="n">_error_diagnostics</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"filling defaults"</span><span class="p">)</span>
         <span class="n">first</span> <span class="o">=</span> <span class="n">diagnostics</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
             <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="k">else</span> <span class="n">first</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
@@ -1652,19 +1652,19 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_inspect_diagnostics</span><span class="p">(</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span> <span class="n">evaluator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the preparation diagnostics of a prepared optimizer copy.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the preparation diagnostics of a prepared optimizer copy."""</span>
     <span class="n">problem</span> <span class="o">=</span> <span class="n">_explicit_problem</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">problem</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">(</span>
             <span class="n">Diagnostic</span><span class="p">(</span>
                 <span class="n">severity</span><span class="o">=</span><span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">,</span>
-                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;missing_required_component&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"missing_required_component"</span><span class="p">,</span>
                 <span class="n">message</span><span class="o">=</span><span class="p">(</span>
-                    <span class="s2">&quot;problem is not set for the outermost optimization; pass &quot;</span>
-                    <span class="s2">&quot;problem to Optimizer(problem, ...).&quot;</span>
+                    <span class="s2">"problem is not set for the outermost optimization; pass "</span>
+                    <span class="s2">"problem to Optimizer(problem, ...)."</span>
                 <span class="p">),</span>
                 <span class="n">path</span><span class="o">=</span><span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">(),</span>
-                <span class="n">resolutions</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;Pass problem to Optimizer(problem, ...).&quot;</span><span class="p">,),</span>
+                <span class="n">resolutions</span><span class="o">=</span><span class="p">(</span><span class="s2">"Pass problem to Optimizer(problem, ...)."</span><span class="p">,),</span>
             <span class="p">),</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">evaluator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1676,7 +1676,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="p">(</span><span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">existing</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="n">diagnostic</span>
-            <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;diagnostics&quot;</span><span class="p">,</span> <span class="p">())</span>
+            <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"diagnostics"</span><span class="p">,</span> <span class="p">())</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">,</span> <span class="n">Diagnostic</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">existing</span><span class="p">:</span>
@@ -1686,18 +1686,18 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_error_diagnostic</span><span class="p">(</span>
                 <span class="n">message</span><span class="p">,</span>
                 <span class="n">position</span><span class="p">,</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;code&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;missing_required_component&quot;</span><span class="p">,</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"missing_required_component"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_describe_optimizer</span><span class="p">(</span><span class="n">optimizer</span><span class="p">:</span> <span class="n">Component</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the component tree rows of a prepared optimizer copy.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the component tree rows of a prepared optimizer copy."""</span>
     <span class="n">problem</span> <span class="o">=</span> <span class="n">_explicit_problem</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">problem</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;the outermost optimization has no problem; pass problem to &quot;</span>
-            <span class="s2">&quot;Optimizer(problem, ...)&quot;</span>
+            <span class="s2">"the outermost optimization has no problem; pass problem to "</span>
+            <span class="s2">"Optimizer(problem, ...)"</span>
         <span class="p">)</span>
     <span class="n">copied</span> <span class="o">=</span> <span class="n">_prepared_copy</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1711,13 +1711,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">traceback</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">__traceback__</span>
     <span class="k">while</span> <span class="n">traceback</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">frame</span> <span class="o">=</span> <span class="n">traceback</span><span class="o">.</span><span class="n">tb_frame</span>
-        <span class="n">filename</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_filename</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\\</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;/&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">filename</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;/copy.py&quot;</span><span class="p">):</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_locals</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_filename</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">filename</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/copy.py"</span><span class="p">):</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_locals</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">candidate</span> <span class="o">=</span> <span class="n">value</span>
-        <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_name</span> <span class="o">==</span> <span class="s2">&quot;__deepcopy__&quot;</span> <span class="ow">and</span> <span class="s2">&quot;self&quot;</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_locals</span><span class="p">:</span>
-            <span class="n">candidate</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_locals</span><span class="p">[</span><span class="s2">&quot;self&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_name</span> <span class="o">==</span> <span class="s2">"__deepcopy__"</span> <span class="ow">and</span> <span class="s2">"self"</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_locals</span><span class="p">:</span>
+            <span class="n">candidate</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_locals</span><span class="p">[</span><span class="s2">"self"</span><span class="p">]</span>
         <span class="n">traceback</span> <span class="o">=</span> <span class="n">traceback</span><span class="o">.</span><span class="n">tb_next</span>
     <span class="k">return</span> <span class="n">candidate</span>
 
@@ -1737,7 +1737,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_where</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span> <span class="k">else</span> <span class="s2">&quot;&lt;root&gt;&quot;</span>
+    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span> <span class="k">else</span> <span class="s2">"&lt;root&gt;"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_error_diagnostic</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Diagnostic</span><span class="p">:</span>
@@ -1752,25 +1752,25 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_error_diagnostics</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
     <span class="n">existing</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
         <span class="n">diagnostic</span>
-        <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;diagnostics&quot;</span><span class="p">,</span> <span class="p">())</span>
+        <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"diagnostics"</span><span class="p">,</span> <span class="p">())</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">,</span> <span class="n">Diagnostic</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">existing</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">existing</span>
     <span class="n">position</span><span class="p">,</span> <span class="n">message</span> <span class="o">=</span> <span class="n">_message_position</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">position</span> <span class="o">==</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">()</span> <span class="ow">and</span> <span class="n">action</span><span class="p">:</span>
-        <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">_error_diagnostic</span><span class="p">(</span>
             <span class="n">message</span><span class="p">,</span>
             <span class="n">position</span><span class="p">,</span>
-            <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">&quot;code&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;missing_required_component&quot;</span><span class="p">,</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"missing_required_component"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_message_position</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-    <span class="n">prefix</span><span class="p">,</span> <span class="n">separator</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">&quot;: &quot;</span><span class="p">)</span>
+    <span class="n">prefix</span><span class="p">,</span> <span class="n">separator</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">": "</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">separator</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">position</span> <span class="o">=</span> <span class="n">Position</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span>
@@ -1829,7 +1829,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

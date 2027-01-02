@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.fit_scope &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.surrogate.fit_scope &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.surrogate.fit_scope</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Fit scopes that group candidates into models.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Fit scopes that group candidates into models."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1010,51 +1010,51 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="FitScope">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.fit_scope.FitScope.html#saealib.surrogate.fit_scope.FitScope">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">FitScope</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Split candidates into the groups that share one fitted model.</span>
+<span class="w">    </span><span class="sd">"""Split candidates into the groups that share one fitted model.</span>
 
 <span class="sd">    ``groups(data)`` returns one group label per candidate.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">one_fit</span> <span class="o">=</span> <span class="kc">False</span>
 
 <div class="viewcode-block" id="FitScope.groups">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.fit_scope.FitScope.html#saealib.surrogate.fit_scope.FitScope.groups">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">groups</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one group label per candidate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return one group label per candidate."""</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 </div>
 
 
 
-<span class="n">_role</span><span class="p">(</span><span class="n">FitScope</span><span class="p">,</span> <span class="s2">&quot;fit_scope&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;groups&quot;</span><span class="p">,</span> <span class="s2">&quot;one group per candidate&quot;</span><span class="p">))</span>
+<span class="n">_role</span><span class="p">(</span><span class="n">FitScope</span><span class="p">,</span> <span class="s2">"fit_scope"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"groups"</span><span class="p">,</span> <span class="s2">"one group per candidate"</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate_count</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
     <span class="n">candidates</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">candidates</span>
     <span class="k">if</span> <span class="n">candidates</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;groups() needs candidates&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"groups() needs candidates"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_candidate_count</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
     <span class="n">candidates</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">candidates</span>
     <span class="k">if</span> <span class="n">candidates</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;groups() needs candidates&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"groups() needs candidates"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="Shared">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.fit_scope.Shared.html#saealib.surrogate.fit_scope.Shared">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.fit_scope.Shared&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.fit_scope.Shared"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Shared</span><span class="p">(</span><span class="n">FitScope</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Learn one model for all candidates together.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Learn one model for all candidates together."""</span>
 
     <span class="n">one_fit</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="Shared.groups">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.fit_scope.Shared.html#saealib.surrogate.fit_scope.Shared.groups">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">groups</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one group holding every candidate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return one group holding every candidate."""</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">_candidate_count</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span></div>
 </div>
 
@@ -1062,23 +1062,23 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="PerCandidate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.fit_scope.PerCandidate.html#saealib.surrogate.fit_scope.PerCandidate">[docs]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;surrogate.fit_scope.PerCandidate&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"surrogate.fit_scope.PerCandidate"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PerCandidate</span><span class="p">(</span><span class="n">FitScope</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Learn one model for each candidate.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Learn one model for each candidate."""</span>
 
 <div class="viewcode-block" id="PerCandidate.groups">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.fit_scope.PerCandidate.html#saealib.surrogate.fit_scope.PerCandidate.groups">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">groups</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Data</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one distinct group for each candidate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return one distinct group for each candidate."""</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">_candidate_count</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span></div>
 </div>
 
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;FitScope&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PerCandidate&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Shared&quot;</span><span class="p">,</span>
+    <span class="s2">"FitScope"</span><span class="p">,</span>
+    <span class="s2">"PerCandidate"</span><span class="p">,</span>
+    <span class="s2">"Shared"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>
 
@@ -1130,7 +1130,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

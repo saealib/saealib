@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition._mean &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.acquisition._mean &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.acquisition._mean のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;MeanPrediction acquisition function module.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""MeanPrediction acquisition function module."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1021,9 +1021,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="MeanPrediction">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.MeanPrediction.html#saealib.acquisition.MeanPrediction">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;acquisition.MeanPrediction&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"acquisition.MeanPrediction"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">MeanPrediction</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Acquisition function based on predicted mean value (exploitation).</span>
 
 <span class="sd">    The score is the sum over the objectives of direction x weight x predicted</span>
@@ -1037,9 +1037,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        an objective with weight 0 is ignored, and at least one weight is</span>
 <span class="sd">        positive. Not applied to predicted labels or ranks. ``None`` weighs all</span>
 <span class="sd">        objectives equally.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,</span> <span class="s2">"score"</span><span class="p">)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">_weighs_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1061,7 +1061,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return fixed reference if set, otherwise None.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return fixed reference if set, otherwise None."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference</span></div>
 
 
@@ -1073,7 +1073,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute scores based on predicted mean.</span>
 
 <span class="sd">        Parameters</span>
@@ -1087,7 +1087,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Scores. shape: (n_samples,)</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">_directed_mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">)</span></div>
 </div>
 
@@ -1097,7 +1097,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.CORSReference.html#saealib.acquisition.CORSReference">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CORSReference</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepared archive reference and beta for one CORS decision.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepared archive reference and beta for one CORS decision."""</span>
 
     <span class="n">evaluated_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">beta</span><span class="p">:</span> <span class="nb">float</span></div>
@@ -1106,9 +1106,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CORSDistance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.CORSDistance.html#saealib.acquisition.CORSDistance">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;acquisition.CORSDistance&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"acquisition.CORSDistance"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CORSDistance</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    CORS distance-constrained predicted-mean acquisition function.</span>
 
 <span class="sd">    Implements the auxiliary problem (CORS-AP) of the Constrained</span>
@@ -1120,12 +1120,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ||x - x_j|| &gt;= beta_i * Delta_i,  j = 1, ..., k + i - 1</span>
 
 <span class="sd">    i.e. whose minimum distance to every previously evaluated point falls</span>
-<span class="sd">    below the current iteration&#39;s threshold ``beta_i * Delta_i``. ``beta_i``</span>
+<span class="sd">    below the current iteration's threshold ``beta_i * Delta_i``. ``beta_i``</span>
 <span class="sd">    cycles through ``search_pattern``: the parameters are set by performing</span>
 <span class="sd">    cycles of ``N + 1`` iterations, with ``beta_i = beta_{i + N + 1}`` for</span>
 <span class="sd">    all ``i &gt;= 1`` and ``1 &gt;= beta_1 &gt;= ... &gt;= beta_{N+1} = 0`` in the cited work.</span>
 <span class="sd">    saealib accepts any non-empty finite sequence of beta values in ``[0, 1]``;</span>
-<span class="sd">    the paper&#39;s ordering and terminal-zero conditions are not required.</span>
+<span class="sd">    the paper's ordering and terminal-zero conditions are not required.</span>
 <span class="sd">    ``prepare()`` resolves the entry of ``search_pattern`` selected by</span>
 <span class="sd">    ``self.progress.decision_count``; the first decision uses</span>
 <span class="sd">    ``search_pattern[0]``.</span>
@@ -1159,12 +1159,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    delta : float or None, optional</span>
 <span class="sd">        Fixed distance scale for the current threshold ``beta_i * delta``.</span>
-<span class="sd">        When ``None`` (the default), compute the paper&#39;s ``Delta_i`` at each</span>
+<span class="sd">        When ``None`` (the default), compute the paper's ``Delta_i`` at each</span>
 <span class="sd">        score call from the candidate pool as an approximation. A numeric</span>
 <span class="sd">        value preserves the legacy fixed-scale behavior.</span>
 <span class="sd">    search_pattern : Sequence[float]</span>
 <span class="sd">        The beta cycling sequence. Any non-empty sequence of finite values in</span>
-<span class="sd">        ``[0, 1]`` is accepted. Defaults to the paper&#39;s own SP1 =</span>
+<span class="sd">        ``[0, 1]`` is accepted. Defaults to the paper's own SP1 =</span>
 <span class="sd">        ``&lt;0.95, 0.25, 0.05, 0.03, 0&gt;``; reported as the</span>
 <span class="sd">        stronger of the two search patterns the paper tested on the</span>
 <span class="sd">        Dixon-Szego benchmark suite.</span>
@@ -1181,11 +1181,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Constrained global optimization of expensive black box functions using</span>
 <span class="sd">    radial basis functions. *Journal of Global Optimization*, 31(1),</span>
 <span class="sd">    153-171.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,</span> <span class="s2">"score"</span><span class="p">)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.decision_count&quot;</span><span class="p">,)</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"progress.decision_count"</span><span class="p">,)</span>
     <span class="n">_weighs_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="CORSDistance.__init__">
@@ -1204,25 +1204,25 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">valid_delta</span> <span class="o">=</span> <span class="kc">False</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">valid_delta</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;acquisition.CORSDistance.delta must be finite and greater than 0&quot;</span>
+                    <span class="s2">"acquisition.CORSDistance.delta must be finite and greater than 0"</span>
                 <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">delta</span> <span class="o">=</span> <span class="n">delta</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">pattern</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">beta</span><span class="p">)</span> <span class="k">for</span> <span class="n">beta</span> <span class="ow">in</span> <span class="n">search_pattern</span><span class="p">)</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.CORSDistance.search_pattern &quot;</span>
-                <span class="s2">&quot;must be a sequence of finite beta values&quot;</span>
+                <span class="s2">"acquisition.CORSDistance.search_pattern "</span>
+                <span class="s2">"must be a sequence of finite beta values"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">pattern</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.CORSDistance.search_pattern must not be empty&quot;</span>
+                <span class="s2">"acquisition.CORSDistance.search_pattern must not be empty"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">beta</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">beta</span> <span class="o">&lt;=</span> <span class="mf">1.0</span> <span class="k">for</span> <span class="n">beta</span> <span class="ow">in</span> <span class="n">pattern</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.CORSDistance.search_pattern &quot;</span>
-                <span class="s2">&quot;beta values must be finite and &quot;</span>
-                <span class="s2">&quot;between 0 and 1&quot;</span>
+                <span class="s2">"acquisition.CORSDistance.search_pattern "</span>
+                <span class="s2">"beta values must be finite and "</span>
+                <span class="s2">"between 0 and 1"</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span> <span class="o">=</span> <span class="n">pattern</span>
         <span class="n">_validate_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">)</span>
@@ -1234,13 +1234,13 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSReference</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the archive reference using the first beta phase.</span>
+<span class="w">        </span><span class="sd">"""Return the archive reference using the first beta phase.</span>
 
 <span class="sd">        The runtime calls :meth:`prepare` so that the beta phase is derived</span>
 <span class="sd">        from ``self.progress.decision_count``. Direct calls to this</span>
 <span class="sd">        context-free hook use the first phase and do not retain mutable cycle</span>
 <span class="sd">        state.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">CORSReference</span><span class="p">(</span>
             <span class="n">evaluated_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
             <span class="n">beta</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
@@ -1256,12 +1256,12 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSReference</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve the CORS reference for the current runtime decision.</span>
+<span class="w">        </span><span class="sd">"""Resolve the CORS reference for the current runtime decision.</span>
 
 <span class="sd">        ``self.progress.decision_count`` counts confirmed evaluation plans, so</span>
 <span class="sd">        it is unchanged by repeated preparation within a decision and advances</span>
 <span class="sd">        by one for each new synchronous or asynchronous decision.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">[</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">)</span>
         <span class="p">]</span>
@@ -1280,13 +1280,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">prepared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Score candidates, taking missing coordinates from ``candidates_x``.</span>
+<span class="w">        </span><span class="sd">"""Score candidates, taking missing coordinates from ``candidates_x``.</span>
 
 <span class="sd">        When ``prediction`` carries ``x``, scoring is unchanged. Otherwise a</span>
 <span class="sd">        shallow copy of the prediction receives a copy of ``candidates_x`` as</span>
 <span class="sd">        ``x`` for this call; the prediction held by the surrogate manager is</span>
 <span class="sd">        not changed.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">prediction</span><span class="o">.</span><span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">prediction</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
             <span class="n">prediction</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1308,7 +1308,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference</span><span class="p">:</span> <span class="n">CORSReference</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute predicted-mean scores, excluding distance-constraint violators.</span>
 
 <span class="sd">        Parameters</span>
@@ -1340,12 +1340,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            match ``prediction.value``.</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If ``reference`` is not a ``CORSReference``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">CORSReference</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.CORSDistance.score() &quot;</span>
-                <span class="s2">&quot;requires an acquisition.CORSReference from &quot;</span>
-                <span class="s2">&quot;prepare() or compute_reference().&quot;</span>
+                <span class="s2">"acquisition.CORSDistance.score() "</span>
+                <span class="s2">"requires an acquisition.CORSReference from "</span>
+                <span class="s2">"prepare() or compute_reference()."</span>
             <span class="p">)</span>
         <span class="n">evaluated_x</span> <span class="o">=</span> <span class="n">reference</span><span class="o">.</span><span class="n">evaluated_x</span>
         <span class="n">beta</span> <span class="o">=</span> <span class="n">reference</span><span class="o">.</span><span class="n">beta</span>
@@ -1380,16 +1380,16 @@ window.runMermaid = runMermaid;</script>
         <span class="n">x</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">x</span>
         <span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.CORSDistance requires prediction.x (the candidate design &quot;</span>
-                <span class="s2">&quot;vectors) to evaluate the distance constraint; the &quot;</span>
-                <span class="s2">&quot;surrogate&#39;s predict() must populate it.&quot;</span>
+                <span class="s2">"acquisition.CORSDistance requires prediction.x (the candidate design "</span>
+                <span class="s2">"vectors) to evaluate the distance constraint; the "</span>
+                <span class="s2">"surrogate's predict() must populate it."</span>
             <span class="p">)</span>
         <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;prediction.x must have one row per candidate in &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;prediction.value (got </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> rows vs &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">).&quot;</span>
+                <span class="s2">"prediction.x must have one row per candidate in "</span>
+                <span class="sa">f</span><span class="s2">"prediction.value (got </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> rows vs "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">)."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">x</span></div>
 
@@ -1443,7 +1443,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -760,7 +760,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 <p>公開後に配信されるイベントは、ハンドラーが失敗しても順序を保ちます。
 対象は、世代の公開、初期公開、親より先の子の公開イベント、コミットポイントの評価リクエストイベントと<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>、キューに入った<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知、実行の終了です。
 ハンドラーが例外または<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>を送出しても、同じイベントの後続ハンドラーとその一連の残りのイベントはすべて実行され、その後に最初の例外がそのまま再送出されます。
-後続の失敗は配信中に集めておき、配信後に最初の例外へノートとして付加されます（Python 3.10では<code class="docutils literal notranslate"><span class="pre">__notes__</span></code>）。最初の例外がノートを保持できない場合は<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で後続の失敗を報告します。その警告も、警告が例外化された場合も、最初の例外を置き換えず配信を止めません。<code class="docutils literal notranslate"><span class="pre">SystemExit</span></code>と<code class="docutils literal notranslate"><span class="pre">GeneratorExit</span></code>は即座に伝播します。
+後続の失敗は配信中に集めておき、配信後に最初の例外へノートとして付加されます。最初の例外がノートを保持できない場合は<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で後続の失敗を報告します。その警告も、警告が例外化された場合も、最初の例外を置き換えず配信を止めません。<code class="docutils literal notranslate"><span class="pre">SystemExit</span></code>と<code class="docutils literal notranslate"><span class="pre">GeneratorExit</span></code>は即座に伝播します。
 公開済みの状態は保持され、実行は引き続き利用でき、次の<code class="docutils literal notranslate"><span class="pre">step()</span></code>が先へ進みます。
 配信中の登録変更は<code class="docutils literal notranslate"><span class="pre">CallbackManager.dispatch(event)</span></code>の直接呼び出しと同じように後続ハンドラーへ反映され、順番が来る前に登録解除されたハンドラーは呼ばれません。</p>
 <p>公開とそのイベントの配信中（構成の公開と単独の実行終了を含む）は、既定のSIGINTハンドラーが保留されます。最初のSIGINTは配信順に失敗列へ加わり、2回目のSIGINTは即座に中断し、ハンドラーは失敗を送出する前に復元されます。独自のSIGINTハンドラーは変更されません。</p>
@@ -795,7 +795,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">record_best</span><span class="p">(</span><span class="n">event</span><span class="p">):</span>
-    <span class="n">f</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
     <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()))</span>
 
 
@@ -1038,7 +1038,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

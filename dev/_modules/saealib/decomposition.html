@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.decomposition &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.decomposition &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.decomposition</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">Decomposition strategies for MOEA/D-style optimization.</span>
 
 <span class="sd">This module provides:</span>
@@ -1011,7 +1011,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">   Computation*, 11(6), 712-731.</span>
 <span class="sd">.. [2] Das, I., &amp; Dennis, J. E. (1998). Normal-boundary intersection.</span>
 <span class="sd">   *SIAM Journal on Optimization*, 8(3), 631-657.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1027,7 +1027,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Decomposition">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Decomposition.html#saealib.decomposition.Decomposition">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Decomposition</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Abstract base for scalarization (decomposition) functions.</span>
 
 <span class="sd">    A :class:`Decomposition` converts a batch of objective vectors into a</span>
@@ -1053,7 +1053,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Scalar scores, shape ``(N,)``. Lower is better.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Decomposition.aggregate">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Decomposition.html#saealib.decomposition.Decomposition.aggregate">[docs]</a>
@@ -1064,7 +1064,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Scalarize a batch of objective vectors.</span>
 
 <span class="sd">        Parameters</span>
@@ -1081,7 +1081,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Scalar scores, shape ``(N,)``.  Lower is better.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 </div>
 
 
@@ -1094,7 +1094,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="WeightedSum">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.WeightedSum.html#saealib.decomposition.WeightedSum">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">WeightedSum</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Linear weighted-sum scalarization.</span>
 
 <span class="sd">    ``score_i = w · f_i``</span>
@@ -1109,7 +1109,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`zhang2007moead`: Zhang, Q., &amp; Li, H. (2007). MOEA/D: A</span>
 <span class="sd">    multiobjective evolutionary algorithm based on decomposition. *IEEE</span>
 <span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="WeightedSum.aggregate">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.WeightedSum.html#saealib.decomposition.WeightedSum.aggregate">[docs]</a>
@@ -1119,7 +1119,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the weighted dot product ``f @ weights``.</span>
 
 <span class="sd">        Parameters</span>
@@ -1135,7 +1135,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Scores, shape ``(N,)``.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span></div>
 </div>
 
@@ -1144,7 +1144,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Tchebycheff">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.Tchebycheff.html#saealib.decomposition.Tchebycheff">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Tchebycheff</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Tchebycheff (Chebyshev) scalarization.</span>
 
 <span class="sd">    ``score_i = max_{j} { w_j * |f_{ij} - z_j*| }``</span>
@@ -1161,7 +1161,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`zhang2007moead`: Zhang, Q., &amp; Li, H. (2007). MOEA/D: A</span>
 <span class="sd">    multiobjective evolutionary algorithm based on decomposition. *IEEE</span>
 <span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_EPS_WEIGHT</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-6</span>
 
@@ -1173,7 +1173,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the Tchebycheff scalar score.</span>
 
 <span class="sd">        Parameters</span>
@@ -1190,7 +1190,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Scores, shape ``(N,)``.  Lower is better.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ideal_point</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1204,7 +1204,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="PBI">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PBI</span><span class="p">(</span><span class="n">Decomposition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Penalty-Based Boundary Intersection (PBI) scalarization.</span>
 
 <span class="sd">    ``score_i = d1_i + theta * d2_i``</span>
@@ -1228,7 +1228,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :cite:`zhang2007moead`: Zhang, Q., &amp; Li, H. (2007). MOEA/D: A</span>
 <span class="sd">    multiobjective evolutionary algorithm based on decomposition. *IEEE</span>
 <span class="sd">    Transactions on Evolutionary Computation*, 11(6), 712-731.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="PBI.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.decomposition.PBI.html#saealib.decomposition.PBI.__init__">[docs]</a>
@@ -1238,7 +1238,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">theta</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Penalty coefficient for the perpendicular distance component.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Penalty coefficient for the perpendicular distance component."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_theta</span>
 
 <div class="viewcode-block" id="PBI.aggregate">
@@ -1249,7 +1249,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">weights</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">ideal_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute the PBI scalar score.</span>
 
 <span class="sd">        Parameters</span>
@@ -1265,7 +1265,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Scores, shape ``(N,)``.  Lower is better.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ideal_point</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
@@ -1286,15 +1286,15 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;PBI&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Decomposition&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Tchebycheff&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;WeightedSum&quot;</span><span class="p">,</span>
+    <span class="s2">"PBI"</span><span class="p">,</span>
+    <span class="s2">"Decomposition"</span><span class="p">,</span>
+    <span class="s2">"Tchebycheff"</span><span class="p">,</span>
+    <span class="s2">"WeightedSum"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"__path__"</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
 
@@ -1349,7 +1349,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

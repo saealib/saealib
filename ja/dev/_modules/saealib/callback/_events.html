@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.callback._events &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.callback._events &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.callback._events のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Event classes for the optimization lifecycle.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Event classes for the optimization lifecycle."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1014,7 +1014,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_EventContext</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read-only context shared by lifecycle state and graph runtime events.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Read-only context shared by lifecycle state and graph runtime events."""</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">archive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span> <span class="o">...</span>
@@ -1054,14 +1054,14 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Event.html#saealib.Event">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Event</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Base class for all callback events.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    ctx : _EventContext</span>
 <span class="sd">        Read-only context for the lifecycle boundary that emitted the event.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">ctx</span><span class="p">:</span> <span class="n">_EventContext</span></div>
 
@@ -1074,7 +1074,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RunStartEvent.html#saealib.RunStartEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RunStartEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired once when the optimization run starts.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Fired once when the optimization run starts."""</span></div>
 
 
 
@@ -1082,7 +1082,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.RunEndEvent.html#saealib.RunEndEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RunEndEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired once when the optimization run ends.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Fired once when the optimization run ends."""</span></div>
 
 
 
@@ -1090,7 +1090,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationStartEvent.html#saealib.GenerationStartEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenerationStartEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired at the beginning of each generation.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Fired at the beginning of each generation."""</span></div>
 
 
 
@@ -1098,7 +1098,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.GenerationEndEvent.html#saealib.GenerationEndEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenerationEndEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired at the end of each generation, before yielding the context.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Fired at the end of each generation, before yielding the context."""</span></div>
 
 
 
@@ -1109,7 +1109,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateStartEvent.html#saealib.SurrogateStartEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurrogateStartEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired before surrogate-based candidate scoring.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Fired before surrogate-based candidate scoring."""</span>
 
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1119,7 +1119,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateEndEvent.html#saealib.SurrogateEndEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurrogateEndEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired after surrogate-based candidate scoring.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Fired after surrogate-based candidate scoring."""</span>
 
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1132,15 +1132,15 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionStartEvent.html#saealib.AcquisitionStartEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AcquisitionStartEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired before acquisition scoring of a proposal.</span>
+<span class="w">    </span><span class="sd">"""Fired before acquisition scoring of a proposal.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    offspring : Population or None</span>
-<span class="sd">        Candidates about to be scored. Mirrors ``SurrogateStartEvent``&#39;s</span>
+<span class="sd">        Candidates about to be scored. Mirrors ``SurrogateStartEvent``'s</span>
 <span class="sd">        shape for consistency; carries candidate ids indirectly via</span>
-<span class="sd">        ``offspring.get_array(&quot;id&quot;)`` when the offspring schema has one.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        ``offspring.get_array("id")`` when the offspring schema has one.</span>
+<span class="sd">    """</span>
 
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1150,7 +1150,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionEndEvent.html#saealib.AcquisitionEndEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AcquisitionEndEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired after acquisition scoring succeeds.</span>
+<span class="w">    </span><span class="sd">"""Fired after acquisition scoring succeeds.</span>
 
 <span class="sd">    Not dispatched if ``AcquisitionFunction.evaluate()`` raises.</span>
 
@@ -1160,7 +1160,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Candidates that were scored.</span>
 <span class="sd">    result : AcquisitionResult or None</span>
 <span class="sd">        The validated acquisition result.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">result</span><span class="p">:</span> <span class="n">AcquisitionResult</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
@@ -1174,14 +1174,14 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PostCrossoverEvent.html#saealib.PostCrossoverEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostCrossoverEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Fired after crossover and before repair.</span>
 
 <span class="sd">    ``candidates`` is exposed for observation only; reassigning it does not</span>
-<span class="sd">    change the algorithm&#39;s output (algorithms keep using their own local</span>
+<span class="sd">    change the algorithm's output (algorithms keep using their own local</span>
 <span class="sd">    array reference after dispatch). To actually alter crossover output, use</span>
 <span class="sd">    ``with_post(fn)`` on the ``Crossover`` instance instead.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidates</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1191,14 +1191,14 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PostMutationEvent.html#saealib.PostMutationEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostMutationEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Fired after mutation and before repair.</span>
 
 <span class="sd">    ``candidates`` is exposed for observation only; reassigning it does not</span>
-<span class="sd">    change the algorithm&#39;s output (algorithms keep using their own local</span>
+<span class="sd">    change the algorithm's output (algorithms keep using their own local</span>
 <span class="sd">    array reference after dispatch). To actually alter mutation output, use</span>
 <span class="sd">    ``with_post(fn)`` on the ``Mutation`` instance instead.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidates</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1208,17 +1208,17 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PostAskEvent.html#saealib.PostAskEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostAskEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Fired after the full ask step (post crossover and mutation).</span>
 
 <span class="sd">    ``candidates`` is exposed for observation only; reassigning it does not</span>
-<span class="sd">    change the algorithm&#39;s output. Whether an in-place edit is picked up</span>
+<span class="sd">    change the algorithm's output. Whether an in-place edit is picked up</span>
 <span class="sd">    depends on the algorithm: some (e.g. ``PSO``) dispatch this event after</span>
 <span class="sd">    the candidates have already been copied into the offspring population,</span>
 <span class="sd">    so even in-place changes have no effect. Do not rely on either form of</span>
 <span class="sd">    mutation here; to actually alter ask output, use ``with_post(fn)`` on</span>
 <span class="sd">    the relevant ``Crossover``/``Mutation`` instance instead.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidates</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1231,7 +1231,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PostSurrogateFitEvent.html#saealib.PostSurrogateFitEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostSurrogateFitEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired after the surrogate model is fitted.</span>
+<span class="w">    </span><span class="sd">"""Fired after the surrogate model is fitted.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1241,7 +1241,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Design variable matrix used for fitting, shape (n_train, dim).</span>
 <span class="sd">    train_f : np.ndarray or None</span>
 <span class="sd">        Objective value matrix used for fitting, shape (n_train, n_obj).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1253,7 +1253,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ConfigurationChange.html#saealib.ConfigurationChange">[ドキュメント]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConfigurationChange</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One slot or place a published configuration replaced.</span>
+<span class="w">    </span><span class="sd">"""One slot or place a published configuration replaced.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1266,14 +1266,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Component the slot holds in the published version, or the value a place</span>
 <span class="sd">        record wrote.</span>
 <span class="sd">    source : str or None</span>
-<span class="sd">        Where the write came from: an origin of the optimizer&#39;s origin</span>
-<span class="sd">        vocabulary such as ``&quot;setter&quot;`` or ``&quot;direct assignment&quot;`` for a</span>
+<span class="sd">        Where the write came from: an origin of the optimizer's origin</span>
+<span class="sd">        vocabulary such as ``"setter"`` or ``"direct assignment"`` for a</span>
 <span class="sd">        binding slot, the controller that asked for a place change, or ``None``</span>
 <span class="sd">        when no origin was recorded.</span>
 <span class="sd">    position : Position or None</span>
 <span class="sd">        Typed absolute position a place record replaced; ``None`` for a binding</span>
 <span class="sd">        slot of a compiled publication.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">slot</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">previous</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1287,7 +1287,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ConfigurationCommittedEvent.html#saealib.ConfigurationCommittedEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConfigurationCommittedEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired once per publication that raises the binding version.</span>
+<span class="w">    </span><span class="sd">"""Fired once per publication that raises the binding version.</span>
 
 <span class="sd">    A commit point that leaves the configuration unchanged publishes nothing</span>
 <span class="sd">    and fires nothing, so an ordinary run produces no event however many</span>
@@ -1301,7 +1301,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      handler that the replacement registered on its own manager observes the</span>
 <span class="sd">      configuration that now runs, and a manager the replacement replaced does</span>
 <span class="sd">      not receive the event.</span>
-<span class="sd">    - A run&#39;s commit point dispatches it to the run&#39;s callback manager.</span>
+<span class="sd">    - A run's commit point dispatches it to the run's callback manager.</span>
 <span class="sd">      The commit point reports each evaluation request it issued before it</span>
 <span class="sd">      reports the publication, so a handler of both sees every</span>
 <span class="sd">      ``PostEvaluationRequestEvent`` of that commit point before its</span>
@@ -1332,7 +1332,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        publication replaced no binding slot, for example when a part inside a</span>
 <span class="sd">        published component changed in place; a run reports each applied</span>
 <span class="sd">        place record in delivery order.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">version</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">changes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ConfigurationChange</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span></div>
@@ -1343,7 +1343,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PostEvaluationEvent.html#saealib.PostEvaluationEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostEvaluationEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired after true evaluation of selected candidates.</span>
+<span class="w">    </span><span class="sd">"""Fired after true evaluation of selected candidates.</span>
 
 <span class="sd">    One event is fired per plan, not per evaluation request, and an evaluation</span>
 <span class="sd">    that a transition requested at a commit point does not fire it; use</span>
@@ -1355,7 +1355,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    offspring : Population or None</span>
 <span class="sd">        The candidates that were evaluated with the true objective function.</span>
 <span class="sd">        All individuals in this population have true objective values assigned.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">offspring</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1368,7 +1368,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PostEvaluationRequestEvent.html#saealib.PostEvaluationRequestEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PostEvaluationRequestEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired once for every evaluation request whose results are counted.</span>
+<span class="w">    </span><span class="sd">"""Fired once for every evaluation request whose results are counted.</span>
 
 <span class="sd">    The event reports the request as a whole, whatever value the neighbouring</span>
 <span class="sd">    :class:`PostEvaluationEvent` aggregates for its plan.  It fires on every</span>
@@ -1378,8 +1378,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      reporting runtime gives it (see ``request_id``);</span>
 <span class="sd">    - each evaluation request of a plan, including the remaining</span>
 <span class="sd">      requests of a multi-request plan;</span>
-<span class="sd">    - the asynchronous evaluator&#39;s commit of a request;</span>
-<span class="sd">    - an evaluation a transition requested at a component replacement&#39;s commit</span>
+<span class="sd">    - the asynchronous evaluator's commit of a request;</span>
+<span class="sd">    - an evaluation a transition requested at a component replacement's commit</span>
 <span class="sd">      point, with ``origin_kind = 1``;</span>
 <span class="sd">    - the evaluation of rows that a row request added without values, with</span>
 <span class="sd">      ``origin_kind = 2``.</span>
@@ -1387,9 +1387,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    request_id : numpy.int64 or None</span>
-<span class="sd">        Evaluation request the event reports.  The optimizer environment&#39;s</span>
+<span class="sd">        Evaluation request the event reports.  The optimizer environment's</span>
 <span class="sd">        initializer reports ``-1`` because no planner issued its initial</span>
-<span class="sd">        evaluation; a run reports the evaluation record&#39;s request ID, also for</span>
+<span class="sd">        evaluation; a run reports the evaluation record's request ID, also for</span>
 <span class="sd">        step 0.</span>
 <span class="sd">    candidate_ids : numpy.ndarray or None</span>
 <span class="sd">        Candidate IDs whose results this request counted.</span>
@@ -1403,7 +1403,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        request that evaluates the rows a row request added without values;</span>
 <span class="sd">        ``-1`` when an in-memory origin record is unavailable after a resume</span>
 <span class="sd">        from a portable checkpoint.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">request_id</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">candidate_ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1420,13 +1420,13 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InitialEvaluationStartEvent.html#saealib.InitialEvaluationStartEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">InitialEvaluationStartEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired after initial sampling, before initial archive evaluation.</span>
+<span class="w">    </span><span class="sd">"""Fired after initial sampling, before initial archive evaluation.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    candidates_x : np.ndarray or None</span>
 <span class="sd">        Design vectors after repair, shape (n_init_archive, dim).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">candidates_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1436,13 +1436,13 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.InitialEvaluationEndEvent.html#saealib.InitialEvaluationEndEvent">[ドキュメント]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">InitialEvaluationEndEvent</span><span class="p">(</span><span class="n">Event</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fired after initial archive evaluation, before archive sorting.</span>
+<span class="w">    </span><span class="sd">"""Fired after initial archive evaluation, before archive sorting.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    archive : Archive or None</span>
 <span class="sd">        The archive populated with initial evaluation results.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
@@ -1496,7 +1496,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

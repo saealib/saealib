@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.step_status &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.execution.step_status &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,19 +994,19 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.execution.step_status</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Outcome of one runtime step.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Outcome of one runtime step."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">enum</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;StepStatus&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"StepStatus"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="StepStatus">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.execution.step_status.StepStatus.html#saealib.execution.step_status.StepStatus">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StepStatus</span><span class="p">(</span><span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Outcome of one :meth:`_Runtime.step` call.</span>
+<span class="w">    </span><span class="sd">"""Outcome of one :meth:`_Runtime.step` call.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1016,11 +1016,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The trial stays open; the next call continues collecting its results.</span>
 <span class="sd">    FINISHED : str</span>
 <span class="sd">        The run published its last step or has nothing left to do.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">ADVANCED</span> <span class="o">=</span> <span class="s2">&quot;advanced&quot;</span>
-    <span class="n">WAITING</span> <span class="o">=</span> <span class="s2">&quot;waiting&quot;</span>
-    <span class="n">FINISHED</span> <span class="o">=</span> <span class="s2">&quot;finished&quot;</span></div>
+    <span class="n">ADVANCED</span> <span class="o">=</span> <span class="s2">"advanced"</span>
+    <span class="n">WAITING</span> <span class="o">=</span> <span class="s2">"waiting"</span>
+    <span class="n">FINISHED</span> <span class="o">=</span> <span class="s2">"finished"</span></div>
 
 </pre></div>
 
@@ -1072,7 +1072,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

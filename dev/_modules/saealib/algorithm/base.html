@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithm.base &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.algorithm.base &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.algorithm.base</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Abstract base class for evolutionary algorithms.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Abstract base class for evolutionary algorithms."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1023,16 +1023,16 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_population_size_of</span><span class="p">(</span><span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a declared positive integer runtime population size, or ``None``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a declared positive integer runtime population size, or ``None``."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">settable_parameters</span>
 
     <span class="k">try</span><span class="p">:</span>
         <span class="n">declared</span> <span class="o">=</span> <span class="n">settable_parameters</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">algorithm</span><span class="p">))</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="s2">&quot;population_size&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">declared</span><span class="p">:</span>
+    <span class="k">if</span> <span class="s2">"population_size"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">declared</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;population_size&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">"population_size"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">):</span>
@@ -1043,7 +1043,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_copy_population_rows</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return an independent copy of ``population`` without asking it to extract.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return an independent copy of ``population`` without asking it to extract."""</span>
     <span class="n">copied</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
     <span class="n">copied</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="n">preserve_ids</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">copied</span>
@@ -1052,14 +1052,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Algorithm">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.Algorithm.html#saealib.algorithm.Algorithm">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Algorithm</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The candidate generation and survivor selection of a run.</span>
+<span class="w">    </span><span class="sd">"""The candidate generation and survivor selection of a run.</span>
 
 <span class="sd">    ``ask`` borrows the parent population and the archive for reading and</span>
 <span class="sd">    returns new candidates; ``tell`` returns the next population and leaves the</span>
 <span class="sd">    population it receives unchanged.</span>
 <span class="sd">    ``_allows_concurrent_asks`` says whether a second ``ask`` may run while an</span>
 <span class="sd">    earlier proposal is still in flight.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_allows_concurrent_asks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1073,14 +1073,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_offspring</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the new candidates of one generation.</span>
+<span class="w">        </span><span class="sd">"""Return the new candidates of one generation.</span>
 
 <span class="sd">        ``n_offspring`` is the count the run asks for, or ``None`` for the</span>
-<span class="sd">        component&#39;s own count.  The returned rows carry the schema of the</span>
+<span class="sd">        component's own count.  The returned rows carry the schema of the</span>
 <span class="sd">        parent population and no candidate IDs; the role boundary assigns them.</span>
 <span class="sd">        A parent row without a value holds NaN in ``f`` and an infinite ``cv``;</span>
 <span class="sd">        ``comparator`` ranks it last.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 
 
@@ -1094,7 +1094,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the next population without changing the given one.</span>
+<span class="w">        </span><span class="sd">"""Return the next population without changing the given one.</span>
 
 <span class="sd">        ``offspring`` holds the evaluated rows in the order the feedback</span>
 <span class="sd">        builder returned them, and ``feedback`` the values fed back with the</span>
@@ -1102,14 +1102,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        value.  `PSO` receives every candidate; one without a value holds NaN in</span>
 <span class="sd">        ``f`` and ``g`` and an infinite ``cv``, and is not marked as evaluated.</span>
 <span class="sd">        Returning ``None`` is refused.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 
 
 <div class="viewcode-block" id="Algorithm.repair_candidate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.algorithm.Algorithm.html#saealib.algorithm.Algorithm.repair_candidate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">repair_candidate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Repair one solution or a batch with the run&#39;s repair parts.</span>
+<span class="w">        </span><span class="sd">"""Repair one solution or a batch with the run's repair parts.</span>
 
 <span class="sd">        The parts configured on the enclosing optimization run in order; the</span>
 <span class="sd">        result is then clipped to the bounds and integer and categorical</span>
@@ -1120,13 +1120,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        rows with the repaired values does not replace the exit repair.  Rows</span>
 <span class="sd">        that already carry objective values are skipped.  Outside a run the</span>
 <span class="sd">        projection alone is applied.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active_optimization</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.repair</span><span class="w"> </span><span class="kn">import</span> <span class="n">repair_candidates</span>
 
         <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
         <span class="n">repair</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span> <span class="k">if</span> <span class="n">optimization</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;repair&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">optimization</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">"repair"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">repair_candidates</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">repair</span><span class="o">=</span><span class="n">repair</span><span class="p">)</span></div>
 </div>
@@ -1136,27 +1136,27 @@ window.runMermaid = runMermaid;</script>
 <span class="n">register_role</span><span class="p">(</span>
     <span class="n">Algorithm</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"algorithm"</span><span class="p">,</span>
         <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;ask&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"ask"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;n_offspring&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"population"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"archive"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"n_offspring"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"comparator"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the new candidates of one generation&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"the new candidates of one generation"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;tell&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"tell"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;offspring&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;feedback&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"population"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"offspring"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"feedback"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"comparator"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the next population, leaving the given one unchanged&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"the next population, leaving the given one unchanged"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>
@@ -1164,50 +1164,50 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_role</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``component`` when it carries the role ``name``.</span>
+<span class="w">    </span><span class="sd">"""Return ``component`` when it carries the role ``name``.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        If ``component`` does not carry that role.  ``owner`` names the position</span>
-<span class="sd">        family in the message, for example ``&quot;GenomeGA&quot;``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        family in the message, for example ``"GenomeGA"``.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">role</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span> <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">roles_of</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">))):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot take the </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> position of &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: it does not carry that role&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="si">}</span><span class="s2"> cannot take the </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> position of "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: it does not carry that role"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">component</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_driver_bounds</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BoundsService</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the bounds service an algorithm varies against.</span>
+<span class="w">    </span><span class="sd">"""Return the bounds service an algorithm varies against.</span>
 
-<span class="sd">    Resolves the problem&#39;s named ``BoundsService`` and ``DenseNumericView`` and</span>
+<span class="sd">    Resolves the problem's named ``BoundsService`` and ``DenseNumericView`` and</span>
 <span class="sd">    checks one bound per variable and the dense view contract.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
-<span class="sd">        If the problem&#39;s search space offers no bounds service or no dense</span>
+<span class="sd">        If the problem's search space offers no bounds service or no dense</span>
 <span class="sd">        numeric view; ``ServiceRegistry.require`` raises it.</span>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        If the bounds service does not report a ``(problem.dim,)`` pair, or the</span>
 <span class="sd">        dense numeric view does not provide ``get_view``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">services</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="o">.</span><span class="n">services</span>
-    <span class="n">bounds</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">))</span>
-    <span class="n">dense</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">&quot;DenseNumericView&quot;</span><span class="p">)</span>
+    <span class="n">bounds</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">BoundsService</span><span class="p">,</span> <span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">))</span>
+    <span class="n">dense</span> <span class="o">=</span> <span class="n">services</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="s2">"DenseNumericView"</span><span class="p">)</span>
     <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">bounds</span><span class="o">.</span><span class="n">bounds</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">lb</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,)</span> <span class="ow">or</span> <span class="n">ub</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="p">,):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;the bounds service must report one lower bound and one upper bound &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;for each of the </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="si">}</span><span class="s2"> variables, and it reports &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">lb</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ub</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="s2">"the bounds service must report one lower bound and one upper bound "</span>
+            <span class="sa">f</span><span class="s2">"for each of the </span><span class="si">{</span><span class="n">problem</span><span class="o">.</span><span class="n">dim</span><span class="si">}</span><span class="s2"> variables, and it reports "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">lb</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">ub</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">dense</span><span class="p">,</span> <span class="s2">&quot;get_view&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">dense</span><span class="p">,</span> <span class="s2">"get_view"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;the dense numeric view must provide a get_view(genomes) method&quot;</span>
+            <span class="s2">"the dense numeric view must provide a get_view(genomes) method"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">bounds</span>
 </pre></div>
@@ -1260,7 +1260,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

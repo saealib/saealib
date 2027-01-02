@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.exceptions &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.exceptions &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.exceptions</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Public exception hierarchy for saealib.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Public exception hierarchy for saealib."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1005,45 +1005,45 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;BudgetExhaustedError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;CheckpointError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ConfigurationError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationFatalError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationProtocolError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EvaluationSubmissionError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;RejectedChange&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ReplacementRejectedError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SaealibError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;TrialRollbackError&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ValidationError&quot;</span><span class="p">,</span>
+    <span class="s2">"BudgetExhaustedError"</span><span class="p">,</span>
+    <span class="s2">"CheckpointError"</span><span class="p">,</span>
+    <span class="s2">"ConfigurationError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationFatalError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationProtocolError"</span><span class="p">,</span>
+    <span class="s2">"EvaluationSubmissionError"</span><span class="p">,</span>
+    <span class="s2">"RejectedChange"</span><span class="p">,</span>
+    <span class="s2">"ReplacementRejectedError"</span><span class="p">,</span>
+    <span class="s2">"SaealibError"</span><span class="p">,</span>
+    <span class="s2">"TrialRollbackError"</span><span class="p">,</span>
+    <span class="s2">"ValidationError"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <div class="viewcode-block" id="SaealibError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.SaealibError.html#saealib.SaealibError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SaealibError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for all saealib exceptions.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Base class for all saealib exceptions."""</span></div>
 
 
 
 <div class="viewcode-block" id="ValidationError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ValidationError.html#saealib.ValidationError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ValidationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when user-supplied arguments fail validation at a public boundary.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Raised when user-supplied arguments fail validation at a public boundary."""</span></div>
 
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">StalePlanError</span><span class="p">(</span><span class="n">ValidationError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a compiled plan no longer matches its node contracts.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when a compiled plan no longer matches its node contracts."""</span>
 
-    <span class="n">code</span> <span class="o">=</span> <span class="s2">&quot;stale_plan&quot;</span>
+    <span class="n">code</span> <span class="o">=</span> <span class="s2">"stale_plan"</span>
 
 
 <div class="viewcode-block" id="ConfigurationError">
 <a class="viewcode-back" href="../../api/exceptions.html#saealib.ConfigurationError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConfigurationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an optimizer configuration is invalid.</span>
+<span class="w">    </span><span class="sd">"""Raised when an optimizer configuration is invalid.</span>
 
 <span class="sd">    :class:`~saealib.execution.optimizer.Optimizer` raises this error at run</span>
 <span class="sd">    time.</span>
@@ -1055,7 +1055,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    diagnostics : tuple of Diagnostic</span>
 <span class="sd">        Structured findings that name the failure in more detail, empty when</span>
 <span class="sd">        the failure has no finding besides its message.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">code</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">diagnostics</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
@@ -1077,7 +1077,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../api/_autosummary/saealib.RejectedChange.html#saealib.RejectedChange">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RejectedChange</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One slot a commit point put back to its published component.</span>
+<span class="w">    </span><span class="sd">"""One slot a commit point put back to its published component.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1089,7 +1089,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Component the slot held when the commit point rejected the change.</span>
 <span class="sd">    source : str or None</span>
 <span class="sd">        Source of the rejected write, when the optimizer recorded one.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">slot</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">previous</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1101,7 +1101,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ReplacementRejectedError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.ReplacementRejectedError.html#saealib.ReplacementRejectedError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ReplacementRejectedError</span><span class="p">(</span><span class="n">ConfigurationError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A commit point refused a replacement.</span>
+<span class="w">    </span><span class="sd">"""A commit point refused a replacement.</span>
 
 <span class="sd">    When ``recoverable`` is true the commit point restored the published</span>
 <span class="sd">    configuration, and the binding version and configuration counter keep the</span>
@@ -1140,7 +1140,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the objects the caller handed in; a write through ``pending`` is given</span>
 <span class="sd">        as the command that asks for the same change.  None of them is queued</span>
 <span class="sd">        any more, so a corrected list can be passed to ``request()`` again.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1158,12 +1158,12 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">version</span> <span class="o">=</span> <span class="n">version</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">source</span> <span class="o">=</span> <span class="n">source</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">recoverable</span> <span class="o">=</span> <span class="n">recoverable</span>
-        <span class="n">message</span> <span class="o">=</span> <span class="s2">&quot;Component replacement rejected at the commit point&quot;</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="s2">"Component replacement rejected at the commit point"</span>
         <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot; (requested by </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">)&quot;</span>
+            <span class="n">message</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" (requested by </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">)"</span>
         <span class="k">if</span> <span class="n">collected</span><span class="p">:</span>
-            <span class="n">message</span> <span class="o">+=</span> <span class="s2">&quot;:</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">diagnostic</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">collected</span>
+            <span class="n">message</span> <span class="o">+=</span> <span class="s2">":</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"  - </span><span class="si">{</span><span class="n">diagnostic</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">collected</span>
             <span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="n">collected</span><span class="p">)</span></div>
 
@@ -1172,14 +1172,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="CheckpointError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.CheckpointError.html#saealib.CheckpointError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CheckpointError</span><span class="p">(</span><span class="n">ValidationError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a checkpoint is invalid or cannot be migrated.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Raised when a checkpoint is invalid or cannot be migrated."""</span></div>
 
 
 
 <div class="viewcode-block" id="EvaluationError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationError.html#saealib.EvaluationError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a failed evaluation has no original exception object.</span>
+<span class="w">    </span><span class="sd">"""Raised when a failed evaluation has no original exception object.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1187,33 +1187,33 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Recorded type name of the failure.</span>
 <span class="sd">    message : str</span>
 <span class="sd">        Recorded error text.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">error_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">error_type</span> <span class="o">=</span> <span class="n">error_type</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">message</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">error_type</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">error_type</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
 
 
 <div class="viewcode-block" id="EvaluationProtocolError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationProtocolError.html#saealib.EvaluationProtocolError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationProtocolError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when an evaluation lifecycle message violates its contract.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Raised when an evaluation lifecycle message violates its contract."""</span></div>
 
 
 
 <div class="viewcode-block" id="BudgetExhaustedError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.exceptions.BudgetExhaustedError.html#saealib.BudgetExhaustedError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BudgetExhaustedError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a plan does not fit the hard evaluation budget.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">"""Raised when a plan does not fit the hard evaluation budget."""</span></div>
 
 
 
 <div class="viewcode-block" id="EvaluationFatalError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationFatalError.html#saealib.EvaluationFatalError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationFatalError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a post-effect lifecycle failure cannot be retried.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when a post-effect lifecycle failure cannot be retried."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
@@ -1224,7 +1224,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="TrialRollbackError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.exceptions.TrialRollbackError.html#saealib.TrialRollbackError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrialRollbackError</span><span class="p">(</span><span class="n">SaealibError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when a failed trial could not be rolled back exactly.</span>
+<span class="w">    </span><span class="sd">"""Raised when a failed trial could not be rolled back exactly.</span>
 
 <span class="sd">    The restore failure is chained as ``__cause__``.</span>
 
@@ -1233,7 +1233,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    trial_error : BaseException or None</span>
 <span class="sd">        Failure that triggered the rollback, or ``None`` when closing the run</span>
 <span class="sd">        triggered it.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">trial_error</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
@@ -1244,7 +1244,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="EvaluationSubmissionError">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.EvaluationSubmissionError.html#saealib.EvaluationSubmissionError">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EvaluationSubmissionError</span><span class="p">(</span><span class="n">EvaluationProtocolError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Raised when submission leaves externally running work.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Raised when submission leaves externally running work."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
@@ -1300,7 +1300,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

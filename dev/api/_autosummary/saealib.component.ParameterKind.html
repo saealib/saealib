@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.component.ParameterKind &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.component.ParameterKind &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -1021,7 +1021,7 @@
 <h1>saealib.component.ParameterKind<a class="headerlink" href="#saealib-component-parameterkind" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.component.</span></span><span class="sig-name descname"><span class="pre">ParameterKind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/component/roles.html#ParameterKind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.component.ParameterKind" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">saealib.component.</span></span><span class="sig-name descname"><span class="pre">ParameterKind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/component/roles.html#ParameterKind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.component.ParameterKind" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></p>
 <p>Kind of a parameter or of an override parameter.</p>
 <dl class="py attribute">
@@ -1241,8 +1241,8 @@
 </dd>
 <dt>errors</dt><dd><p>The error handling scheme to use for encoding errors.
 The default is ‘strict’ meaning that encoding errors raise a
-UnicodeEncodeError.  Other possible values are ‘ignore’, ‘replace’ and
-‘xmlcharrefreplace’ as well as any other name registered with
+UnicodeEncodeError.  Other possible values are ‘ignore’, ‘replace’
+and ‘xmlcharrefreplace’ as well as any other name registered with
 codecs.register_error that can handle UnicodeEncodeErrors.</p>
 </dd>
 </dl>
@@ -1270,9 +1270,9 @@ replaced.</p>
 <blockquote>
 <div><dl>
 <dt>sep</dt><dd><p>The separator used to split the string.</p>
-<p>When set to None (the default value), will split on any whitespace
-character (including n r t f and spaces) and will discard
-empty strings from the result.</p>
+<p>When set to None (the default value), will split on any
+whitespace character (including n r t f and spaces) and
+will discard empty strings from the result.</p>
 </dd>
 <dt>maxsplit</dt><dd><p>Maximum number of splits.
 -1 (the default value) means no limit.</p>
@@ -1280,9 +1280,9 @@ empty strings from the result.</p>
 </dl>
 </div></blockquote>
 <p>Splitting starts at the front of the string and works to the end.</p>
-<p>Note, str.split() is mainly useful for data that has been intentionally
-delimited.  With natural text that includes punctuation, consider using
-the regular expression module.</p>
+<p>Note, str.split() is mainly useful for data that has been
+intentionally delimited.  With natural text that includes
+punctuation, consider using the regular expression module.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1292,9 +1292,9 @@ the regular expression module.</p>
 <blockquote>
 <div><dl>
 <dt>sep</dt><dd><p>The separator used to split the string.</p>
-<p>When set to None (the default value), will split on any whitespace
-character (including n r t f and spaces) and will discard
-empty strings from the result.</p>
+<p>When set to None (the default value), will split on any
+whitespace character (including n r t f and spaces) and
+will discard empty strings from the result.</p>
 </dd>
 <dt>maxsplit</dt><dd><p>Maximum number of splits.
 -1 (the default value) means no limit.</p>
@@ -1308,8 +1308,8 @@ empty strings from the result.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.join">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">join</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">iterable</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.join" title="Link to this definition">#</a></dt>
 <dd><p>Concatenate any number of strings.</p>
-<p>The string whose method is called is inserted in between each given string.
-The result is returned as a new string.</p>
+<p>The string whose method is called is inserted in between each given
+string.  The result is returned as a new string.</p>
 <p>Example: ‘.’.join([‘ab’, ‘pq’, ‘rs’]) -&gt; ‘ab.pq.rs’</p>
 </dd></dl>
 
@@ -1317,8 +1317,8 @@ The result is returned as a new string.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.capitalize">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">capitalize</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.capitalize" title="Link to this definition">#</a></dt>
 <dd><p>Return a capitalized version of the string.</p>
-<p>More specifically, make the first character have upper case and the rest lower
-case.</p>
+<p>More specifically, make the first character have upper case and the
+rest lower case.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1331,22 +1331,24 @@ case.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.title">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">title</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.title" title="Link to this definition">#</a></dt>
 <dd><p>Return a version of the string where each word is titlecased.</p>
-<p>More specifically, words start with uppercased characters and all remaining
-cased characters have lower case.</p>
+<p>More specifically, words start with uppercased characters and all
+remaining cased characters have lower case.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.center">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">center</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">width</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fillchar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'</span> <span class="pre">'</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.center" title="Link to this definition">#</a></dt>
 <dd><p>Return a centered string of length width.</p>
-<p>Padding is done using the specified fill character (default is a space).</p>
+<p>Padding is done using the specified fill character (default is
+a space).</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.count">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.count" title="Link to this definition">#</a></dt>
 <dd><p>Return the number of non-overlapping occurrences of substring sub in string S[start:end].</p>
-<p>Optional arguments start and end are interpreted as in slice notation.</p>
+<p>Optional arguments start and end are interpreted as in slice
+notation.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1360,34 +1362,35 @@ cased characters have lower case.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.find">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">find</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.find" title="Link to this definition">#</a></dt>
 <dd><p>Return the lowest index in S where substring sub is found, such that sub is contained within S[start:end].</p>
-<p>Optional arguments start and end are interpreted as in slice notation.
-Return -1 on failure.</p>
+<p>Optional arguments start and end are interpreted as in slice
+notation.  Return -1 on failure.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.partition">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">partition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sep</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.partition" title="Link to this definition">#</a></dt>
 <dd><p>Partition the string into three parts using the given separator.</p>
-<p>This will search for the separator in the string.  If the separator is found,
-returns a 3-tuple containing the part before the separator, the separator
-itself, and the part after it.</p>
-<p>If the separator is not found, returns a 3-tuple containing the original string
-and two empty strings.</p>
+<p>This will search for the separator in the string.  If the separator
+is found, returns a 3-tuple containing the part before the
+separator, the separator itself, and the part after it.</p>
+<p>If the separator is not found, returns a 3-tuple containing
+the original string and two empty strings.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.index">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">index</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.index" title="Link to this definition">#</a></dt>
 <dd><p>Return the lowest index in S where substring sub is found, such that sub is contained within S[start:end].</p>
-<p>Optional arguments start and end are interpreted as in slice notation.
-Raises ValueError when the substring is not found.</p>
+<p>Optional arguments start and end are interpreted as in slice
+notation.  Raises ValueError when the substring is not found.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.ljust">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">ljust</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">width</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fillchar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'</span> <span class="pre">'</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.ljust" title="Link to this definition">#</a></dt>
 <dd><p>Return a left-justified string of length width.</p>
-<p>Padding is done using the specified fill character (default is a space).</p>
+<p>Padding is done using the specified fill character (default is
+a space).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1407,23 +1410,24 @@ Raises ValueError when the substring is not found.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.rfind">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">rfind</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.rfind" title="Link to this definition">#</a></dt>
 <dd><p>Return the highest index in S where substring sub is found, such that sub is contained within S[start:end].</p>
-<p>Optional arguments start and end are interpreted as in slice notation.
-Return -1 on failure.</p>
+<p>Optional arguments start and end are interpreted as in slice
+notation.  Return -1 on failure.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.rindex">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">rindex</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.rindex" title="Link to this definition">#</a></dt>
 <dd><p>Return the highest index in S where substring sub is found, such that sub is contained within S[start:end].</p>
-<p>Optional arguments start and end are interpreted as in slice notation.
-Raises ValueError when the substring is not found.</p>
+<p>Optional arguments start and end are interpreted as in slice
+notation.  Raises ValueError when the substring is not found.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.rjust">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">rjust</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">width</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fillchar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'</span> <span class="pre">'</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.rjust" title="Link to this definition">#</a></dt>
 <dd><p>Return a right-justified string of length width.</p>
-<p>Padding is done using the specified fill character (default is a space).</p>
+<p>Padding is done using the specified fill character (default is
+a space).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1437,19 +1441,20 @@ Raises ValueError when the substring is not found.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.rpartition">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">rpartition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sep</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.rpartition" title="Link to this definition">#</a></dt>
 <dd><p>Partition the string into three parts using the given separator.</p>
-<p>This will search for the separator in the string, starting at the end. If
-the separator is found, returns a 3-tuple containing the part before the
-separator, the separator itself, and the part after it.</p>
-<p>If the separator is not found, returns a 3-tuple containing two empty strings
-and the original string.</p>
+<p>This will search for the separator in the string, starting at the
+end.  If the separator is found, returns a 3-tuple containing the
+part before the separator, the separator itself, and the part after
+it.</p>
+<p>If the separator is not found, returns a 3-tuple containing two
+empty strings and the original string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.splitlines">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">splitlines</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keepends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.splitlines" title="Link to this definition">#</a></dt>
 <dd><p>Return a list of the lines in the string, breaking at line boundaries.</p>
-<p>Line breaks are not included in the resulting list unless keepends is given and
-true.</p>
+<p>Line breaks are not included in the resulting list unless keepends
+is given and true.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1471,14 +1476,15 @@ true.</p>
 <dd><p>Replace each character in the string using the given translation table.</p>
 <blockquote>
 <div><dl class="simple">
-<dt>table</dt><dd><p>Translation table, which must be a mapping of Unicode ordinals to
-Unicode ordinals, strings, or None.</p>
+<dt>table</dt><dd><p>Translation table, which must be a mapping of Unicode ordinals
+to Unicode ordinals, strings, or None.</p>
 </dd>
 </dl>
 </div></blockquote>
-<p>The table must implement lookup/indexing via __getitem__, for instance a
-dictionary or list.  If this operation raises LookupError, the character is
-left untouched.  Characters mapped to None are deleted.</p>
+<p>The table must implement lookup/indexing via __getitem__, for
+instance a dictionary or list.  If this operation raises
+LookupError, the character is left untouched.  Characters mapped to
+None are deleted.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1519,17 +1525,18 @@ left untouched.  Characters mapped to None are deleted.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.removeprefix">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">removeprefix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.removeprefix" title="Link to this definition">#</a></dt>
 <dd><p>Return a str with the given prefix string removed if present.</p>
-<p>If the string starts with the prefix string, return string[len(prefix):].
-Otherwise, return a copy of the original string.</p>
+<p>If the string starts with the prefix string, return
+string[len(prefix):].  Otherwise, return a copy of the original
+string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.removesuffix">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">removesuffix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">suffix</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.removesuffix" title="Link to this definition">#</a></dt>
 <dd><p>Return a str with the given suffix string removed if present.</p>
-<p>If the string ends with the suffix string and that suffix is not empty,
-return string[:-len(suffix)]. Otherwise, return a copy of the original
-string.</p>
+<p>If the string ends with the suffix string and that suffix is not
+empty, return string[:-len(suffix)].  Otherwise, return a copy of
+the original string.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1544,16 +1551,16 @@ Empty string is ASCII too.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.islower">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">islower</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.islower" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is a lowercase string, False otherwise.</p>
-<p>A string is lowercase if all cased characters in the string are lowercase and
-there is at least one cased character in the string.</p>
+<p>A string is lowercase if all cased characters in the string are
+lowercase and there is at least one cased character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isupper">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isupper</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isupper" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is an uppercase string, False otherwise.</p>
-<p>A string is uppercase if all cased characters in the string are uppercase and
-there is at least one cased character in the string.</p>
+<p>A string is uppercase if all cased characters in the string are
+uppercase and there is at least one cased character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1568,56 +1575,56 @@ follow uncased characters and lowercase characters only cased ones.</p>
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isspace">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isspace</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isspace" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is a whitespace string, False otherwise.</p>
-<p>A string is whitespace if all characters in the string are whitespace and there
-is at least one character in the string.</p>
+<p>A string is whitespace if all characters in the string are
+whitespace and there is at least one character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isdecimal">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isdecimal</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isdecimal" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is a decimal string, False otherwise.</p>
-<p>A string is a decimal string if all characters in the string are decimal and
-there is at least one character in the string.</p>
+<p>A string is a decimal string if all characters in the string are
+decimal and there is at least one character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isdigit">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isdigit</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isdigit" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is a digit string, False otherwise.</p>
-<p>A string is a digit string if all characters in the string are digits and there
-is at least one character in the string.</p>
+<p>A string is a digit string if all characters in the string are
+digits and there is at least one character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isnumeric">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isnumeric</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isnumeric" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is a numeric string, False otherwise.</p>
-<p>A string is numeric if all characters in the string are numeric and there is at
-least one character in the string.</p>
+<p>A string is numeric if all characters in the string are numeric and
+there is at least one character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isalpha">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isalpha</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isalpha" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is an alphabetic string, False otherwise.</p>
-<p>A string is alphabetic if all characters in the string are alphabetic and there
-is at least one character in the string.</p>
+<p>A string is alphabetic if all characters in the string are
+alphabetic and there is at least one character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isalnum">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isalnum</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isalnum" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is an alpha-numeric string, False otherwise.</p>
-<p>A string is alpha-numeric if all characters in the string are alpha-numeric and
-there is at least one character in the string.</p>
+<p>A string is alpha-numeric if all characters in the string are
+alpha-numeric and there is at least one character in the string.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.isidentifier">
 <span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">isidentifier</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.isidentifier" title="Link to this definition">#</a></dt>
 <dd><p>Return True if the string is a valid Python identifier, False otherwise.</p>
-<p>Call keyword.iskeyword(s) to test whether string s is a reserved identifier,
-such as “def” or “class”.</p>
+<p>Call keyword.iskeyword(s) to test whether string s is a reserved
+identifier, such as “def” or “class”.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1650,20 +1657,21 @@ The substitutions are identified by braces (‘{’ and ‘}’).</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.maketrans">
-<em class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">maketrans</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.maketrans" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">maketrans</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.maketrans" title="Link to this definition">#</a></dt>
 <dd><p>Return a translation table usable for str.translate().</p>
-<p>If there is only one argument, it must be a dictionary mapping Unicode
-ordinals (integers) or characters to Unicode ordinals, strings or None.
-Character keys will be then converted to ordinals.
-If there are two arguments, they must be strings of equal length, and
-in the resulting dictionary, each character in x will be mapped to the
-character at the same position in y. If there is a third argument, it
-must be a string, whose characters will be mapped to None in the result.</p>
+<p>If there is only one argument, it must be a dictionary mapping
+Unicode ordinals (integers) or characters to Unicode ordinals,
+strings or None.  Character keys will be then converted to ordinals.
+If there are two arguments, they must be strings of equal length,
+and in the resulting dictionary, each character in x will be mapped
+to the character at the same position in y.  If there is a third
+argument, it must be a string, whose characters will be mapped to
+None in the result.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.component.ParameterKind.__init__">
-<span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ParameterKind.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwds</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.component.ParameterKind.__init__" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
 </section>
@@ -1817,7 +1825,7 @@ must be a string, whose characters will be mapped to None in the result.</p>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

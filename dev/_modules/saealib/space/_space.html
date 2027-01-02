@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.space._space &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.space._space &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.space._space</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;SearchSpace protocol, ValidationResult, and ServiceRegistry.</span>
+<span></span><span class="sd">"""SearchSpace protocol, ValidationResult, and ServiceRegistry.</span>
 
 <span class="sd">SearchSpace owns exactly four things:</span>
 <span class="sd">1. representation identity (RepresentationSpec)</span>
@@ -1003,7 +1003,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">4. well-formedness validation (validate)</span>
 
 <span class="sd">It owns NO mutation, crossover, selection, surrogate, acquisition, or algorithm.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1018,14 +1018,14 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space._representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">RepresentationSpec</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space._services</span><span class="w"> </span><span class="kn">import</span> <span class="n">SERVICE_VOCABULARY</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;SearchSpace&quot;</span><span class="p">,</span> <span class="s2">&quot;ServiceRegistry&quot;</span><span class="p">,</span> <span class="s2">&quot;ValidationResult&quot;</span><span class="p">,</span> <span class="s2">&quot;encode_features&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"SearchSpace"</span><span class="p">,</span> <span class="s2">"ServiceRegistry"</span><span class="p">,</span> <span class="s2">"ValidationResult"</span><span class="p">,</span> <span class="s2">"encode_features"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="ValidationResult">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ValidationResult.html#saealib.core.ValidationResult">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ValidationResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The result of validating a GenomeBatch against a SearchSpace.</span>
+<span class="w">    </span><span class="sd">"""The result of validating a GenomeBatch against a SearchSpace.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1033,23 +1033,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Per-genome boolean flag indicating validity of each row.</span>
 <span class="sd">    errors : tuple[str, ...]</span>
 <span class="sd">        Human-readable error messages for invalid genomes or batch-level failures.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">valid_mask</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">errors</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;valid_mask&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_mask</span><span class="p">))</span>
-        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;errors&quot;</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">errors</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"valid_mask"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_mask</span><span class="p">))</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"errors"</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">errors</span><span class="p">))</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">valid</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return True iff there are no batch errors and all valid_mask items are True.</span>
+<span class="w">        </span><span class="sd">"""Return True iff there are no batch errors and all valid_mask items are True.</span>
 
 <span class="sd">        If errors is non-empty (e.g. batch-level failure), valid is False.</span>
 <span class="sd">        If errors is empty and valid_mask is empty (e.g. empty batch validation),</span>
 <span class="sd">        valid is True.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">errors</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_mask</span><span class="p">:</span>
@@ -1061,7 +1061,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ServiceRegistry">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ServiceRegistry</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Registry of services offered by a SearchSpace.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Registry of services offered by a SearchSpace."""</span>
 
 <div class="viewcode-block" id="ServiceRegistry.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry.__init__">[docs]</a>
@@ -1073,30 +1073,30 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ServiceRegistry.register">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry.register">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">service</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Register a service under a name defined in SERVICE_VOCABULARY.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Register a service under a name defined in SERVICE_VOCABULARY."""</span>
         <span class="k">if</span> <span class="n">SERVICE_VOCABULARY</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unknown service name: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown service name: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">service</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"FeatureEncoder"</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_feature_encoder_registration_count</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_feature_encoder_registration_count&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_feature_encoder_registration_count"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="ServiceRegistry.get">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry.get">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the service registered for name, or None if not present.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the service registered for name, or None if not present."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="ServiceRegistry.require">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry.require">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">require</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the registered service, raising ValidationError if missing.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the registered service, raising ValidationError if missing."""</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Required service </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not provided by this SearchSpace&quot;</span>
+                <span class="sa">f</span><span class="s2">"Required service </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not provided by this SearchSpace"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="p">[</span><span class="n">name</span><span class="p">]</span></div>
 
@@ -1104,30 +1104,30 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ServiceRegistry.contains">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry.contains">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return True if a service is registered under name.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return True if a service is registered under name."""</span>
         <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_services</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return True if a service is registered under name.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return True if a service is registered under name."""</span>
         <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 
 <div class="viewcode-block" id="ServiceRegistry.names">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ServiceRegistry.html#saealib.core.ServiceRegistry.names">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return names of all registered services.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return names of all registered services."""</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_services</span><span class="p">)</span></div>
 </div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_sampling_generator</span><span class="p">(</span><span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``rng``, or a generator seeded from fresh entropy when it is ``None``.</span>
+<span class="w">    </span><span class="sd">"""Return ``rng``, or a generator seeded from fresh entropy when it is ``None``.</span>
 
 <span class="sd">    A space that is asked for a sample without a generator draws from a</span>
 <span class="sd">    generator of its own, taken from the run-independent stream module on first</span>
 <span class="sd">    use so a space does not import the execution package at module load.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">rng</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_standalone_generator</span>
@@ -1140,21 +1140,21 @@ window.runMermaid = runMermaid;</script>
     <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span>
     <span class="n">feature_encoder</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Encode genomes for a surrogate through a prepared encoder or space service.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Encode genomes for a surrogate through a prepared encoder or space service."""</span>
     <span class="k">if</span> <span class="n">feature_encoder</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">feature_encoder</span> <span class="o">=</span> <span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">)</span>
+        <span class="n">feature_encoder</span> <span class="o">=</span> <span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"FeatureEncoder"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">feature_encoder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">encode</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">feature_encoder</span><span class="p">,</span> <span class="s2">&quot;encode&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">encode</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">feature_encoder</span><span class="p">,</span> <span class="s2">"encode"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">encode</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">encode</span><span class="p">(</span><span class="n">genomes</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;surrogate features require the FeatureEncoder service&quot;</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"surrogate features require the FeatureEncoder service"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_encode_features_with_default</span><span class="p">(</span>
     <span class="n">space</span><span class="p">:</span> <span class="n">SearchSpace</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Encode genomes with a registered encoder or a supported default.&quot;&quot;&quot;</span>
-    <span class="n">explicit</span> <span class="o">=</span> <span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Encode genomes with a registered encoder or a supported default."""</span>
+    <span class="n">explicit</span> <span class="o">=</span> <span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"FeatureEncoder"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">explicit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_encode_features</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">genomes</span><span class="p">,</span> <span class="n">explicit</span><span class="p">)</span>
 
@@ -1166,8 +1166,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">encoder</span><span class="p">,</span> <span class="n">reason</span> <span class="o">=</span> <span class="n">default</span>
     <span class="n">features</span> <span class="o">=</span> <span class="n">_encode_features</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">genomes</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
     <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-        <span class="s2">&quot;encode_features used the default FeatureEncoder for &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">space</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="s2">"encode_features used the default FeatureEncoder for "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">space</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="ne">UserWarning</span><span class="p">,</span>
         <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="p">)</span>
@@ -1175,7 +1175,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">encode_features</span><span class="p">(</span><span class="n">space</span><span class="p">:</span> <span class="n">SearchSpace</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Encode genomes with a registered or supported default feature encoder.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Encode genomes with a registered or supported default feature encoder."""</span>
     <span class="k">return</span> <span class="n">_encode_features_with_default</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">genomes</span><span class="p">)</span>
 
 
@@ -1183,33 +1183,33 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.SearchSpace.html#saealib.core.SearchSpace">[docs]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SearchSpace</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Protocol for an optimization search space.</span>
+<span class="w">    </span><span class="sd">"""Protocol for an optimization search space.</span>
 
 <span class="sd">    A SearchSpace owns representation identity, service registry, genome sampling,</span>
 <span class="sd">    and genome validation.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">representation</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RepresentationSpec</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the RepresentationSpec of the space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the RepresentationSpec of the space."""</span>
         <span class="o">...</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">services</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ServiceRegistry</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the ServiceRegistry offered by the space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the ServiceRegistry offered by the space."""</span>
         <span class="o">...</span>
 
 <div class="viewcode-block" id="SearchSpace.sample">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.SearchSpace.html#saealib.core.SearchSpace.sample">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Draw n sampled genomes from the space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Draw n sampled genomes from the space."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="SearchSpace.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.SearchSpace.html#saealib.core.SearchSpace.validate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate a batch of genomes against space constraints.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate a batch of genomes against space constraints."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1218,7 +1218,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DerivedSamplingService">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DerivedSamplingService.html#saealib.core.DerivedSamplingService">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">DerivedSamplingService</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;SamplingService view derived from SearchSpace.sample.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""SamplingService view derived from SearchSpace.sample."""</span>
 
 <div class="viewcode-block" id="DerivedSamplingService.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DerivedSamplingService.html#saealib.core.DerivedSamplingService.__init__">[docs]</a>
@@ -1229,7 +1229,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DerivedSamplingService.sample">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DerivedSamplingService.html#saealib.core.DerivedSamplingService.sample">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Delegate to space.sample.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Delegate to space.sample."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_space</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span></div>
 </div>
 
@@ -1238,7 +1238,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DerivedValidationService">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DerivedValidationService.html#saealib.core.DerivedValidationService">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">DerivedValidationService</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;ValidationService view derived from SearchSpace.validate.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""ValidationService view derived from SearchSpace.validate."""</span>
 
 <div class="viewcode-block" id="DerivedValidationService.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DerivedValidationService.html#saealib.core.DerivedValidationService.__init__">[docs]</a>
@@ -1249,7 +1249,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DerivedValidationService.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DerivedValidationService.html#saealib.core.DerivedValidationService.validate">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Delegate to space.validate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Delegate to space.validate."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_space</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span></div>
 </div>
 
@@ -1303,7 +1303,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

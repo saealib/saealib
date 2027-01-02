@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition._lcb &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.acquisition._lcb &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.acquisition._lcb</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Lower Confidence Bound (LCB) acquisition function module.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Lower Confidence Bound (LCB) acquisition function module."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1023,7 +1023,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="LowerConfidenceBound">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.LowerConfidenceBound.html#saealib.acquisition.LowerConfidenceBound">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">LowerConfidenceBound</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Lower Confidence Bound (LCB) acquisition function.</span>
 
 <span class="sd">    LCB trades off exploitation (low predicted mean) and exploration</span>
@@ -1053,7 +1053,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        evaluation plans the runtime has confirmed so far (synchronous or</span>
 <span class="sd">        async), plus one for the decision about to be made -- and</span>
 <span class="sd">        ``kappa_t = sqrt(schedule(t))`` replaces the fixed ``kappa``. This</span>
-<span class="sd">        makes ``t`` one full round in the cited paper&#39;s sense only under</span>
+<span class="sd">        makes ``t`` one full round in the cited paper's sense only under</span>
 <span class="sd">        synchronous, single-point-per-decision execution; see</span>
 <span class="sd">        :func:`gp_ucb_beta_schedule`. ``None`` (default) keeps ``kappa``</span>
 <span class="sd">        fixed.</span>
@@ -1064,11 +1064,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Seeger, M. W. (2012). Information-theoretic regret bounds for Gaussian</span>
 <span class="sd">    process optimization in the bandit setting. *IEEE Transactions on</span>
 <span class="sd">    Information Theory*, 58(5), 3250-3265.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,</span> <span class="s2">"score"</span><span class="p">)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.decision_count&quot;</span><span class="p">,)</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"progress.decision_count"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="LowerConfidenceBound.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.LowerConfidenceBound.html#saealib.acquisition.LowerConfidenceBound.__init__">[docs]</a>
@@ -1089,7 +1089,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;LowerConfidenceBound uses no reference value; always returns None.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""LowerConfidenceBound uses no reference value; always returns None."""</span>
         <span class="k">return</span> <span class="kc">None</span></div>
 
 
@@ -1102,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Resolve the ``kappa`` controlled by ``beta_schedule`` for this decision, if set.</span>
 
 <span class="sd">        Overrides :meth:`PointwiseAcquisition.prepare` (rather than only</span>
@@ -1121,16 +1121,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If ``beta_schedule`` returns a non-finite or negative value.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta_schedule</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_reference</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">))</span>
         <span class="n">t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta_schedule</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">beta</span><span class="p">)</span> <span class="ow">or</span> <span class="n">beta</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;acquisition.LowerConfidenceBound.beta_schedule(</span><span class="si">{</span><span class="n">t</span><span class="si">}</span><span class="s2">) &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;returned </span><span class="si">{</span><span class="n">beta</span><span class="si">!r}</span><span class="s2">; &quot;</span>
-                <span class="s2">&quot;expected a finite, non-negative beta_t.&quot;</span>
+                <span class="sa">f</span><span class="s2">"acquisition.LowerConfidenceBound.beta_schedule(</span><span class="si">{</span><span class="n">t</span><span class="si">}</span><span class="s2">) "</span>
+                <span class="sa">f</span><span class="s2">"returned </span><span class="si">{</span><span class="n">beta</span><span class="si">!r}</span><span class="s2">; "</span>
+                <span class="s2">"expected a finite, non-negative beta_t."</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">beta</span><span class="p">)</span></div>
 
@@ -1143,7 +1143,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute negated LCB scores (higher is better).</span>
 
 <span class="sd">        Parameters</span>
@@ -1168,21 +1168,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ValidationError</span>
 <span class="sd">            If ``beta_schedule`` is set but ``reference`` is ``None`` (i.e.</span>
 <span class="sd">            ``score()`` was called directly, bypassing ``prepare()``).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.LowerConfidenceBound &quot;</span>
-                <span class="s2">&quot;requires a surrogate with uncertainty &quot;</span>
-                <span class="s2">&quot;estimates (prediction.std must not be None).&quot;</span>
+                <span class="s2">"acquisition.LowerConfidenceBound "</span>
+                <span class="s2">"requires a surrogate with uncertainty "</span>
+                <span class="s2">"estimates (prediction.std must not be None)."</span>
             <span class="p">)</span>
         <span class="k">assert</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta_schedule</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                    <span class="s2">&quot;acquisition.LowerConfidenceBound.beta_schedule &quot;</span>
-                    <span class="s2">&quot;is set but score() was &quot;</span>
-                    <span class="s2">&quot;called without a prepare()-resolved reference; call &quot;</span>
-                    <span class="s2">&quot;evaluate() with a prepared reference, not score() directly.&quot;</span>
+                    <span class="s2">"acquisition.LowerConfidenceBound.beta_schedule "</span>
+                    <span class="s2">"is set but score() was "</span>
+                    <span class="s2">"called without a prepare()-resolved reference; call "</span>
+                    <span class="s2">"evaluate() with a prepared reference, not score() directly."</span>
                 <span class="p">)</span>
             <span class="n">kappa</span> <span class="o">=</span> <span class="n">reference</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1199,26 +1199,26 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_GPUCBBetaSchedule</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Picklable ``t -&gt; beta_t`` callable for the finite-domain GP-UCB bound.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Picklable ``t -&gt; beta_t`` callable for the finite-domain GP-UCB bound."""</span>
 
     <span class="n">domain_size</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">delta</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">domain_size</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">domain_size</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;gp_ucb_beta_schedule: domain_size must be an int&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"gp_ucb_beta_schedule: domain_size must be an int"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">domain_size</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;gp_ucb_beta_schedule: domain_size must be positive&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"gp_ucb_beta_schedule: domain_size must be positive"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mf">0.0</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;gp_ucb_beta_schedule: delta must satisfy 0 &lt; delta &lt; 1&quot;</span>
+                <span class="s2">"gp_ucb_beta_schedule: delta must satisfy 0 &lt; delta &lt; 1"</span>
             <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;gp_ucb_beta_schedule: t must be an int&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"gp_ucb_beta_schedule: t must be an int"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">t</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;gp_ucb_beta_schedule: t must be &gt;= 1&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"gp_ucb_beta_schedule: t must be &gt;= 1"</span><span class="p">)</span>
         <span class="k">return</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">domain_size</span> <span class="o">*</span> <span class="n">t</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="mf">6.0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span><span class="p">))</span>
 
 
@@ -1227,24 +1227,24 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">gp_ucb_beta_schedule</span><span class="p">(</span>
     <span class="n">domain_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">delta</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Return the finite-domain GP-UCB ``beta_t`` schedule for use with ``beta_schedule``.</span>
 
 <span class="sd">    Implements the finite-domain schedule</span>
 <span class="sd">    ``beta_t = 2 log(domain_size * t^2 * pi^2 / (6 * delta))``</span>
 <span class="sd">    :cite:`srinivas2012gpucb`, where ``domain_size`` is the cardinality</span>
 <span class="sd">    ``|D|`` of a finite decision set. This helper does not implement the</span>
-<span class="sd">    cited paper&#39;s separate continuous-domain schedule (a different</span>
+<span class="sd">    cited paper's separate continuous-domain schedule (a different</span>
 <span class="sd">    formula, for a compact domain). Passing a ``domain_size`` for a</span>
 <span class="sd">    continuous search space only substitutes a number into this</span>
 <span class="sd">    finite-domain formula; it does not by itself grant the finite-domain</span>
-<span class="sd">    theorem&#39;s regret guarantee -- see the &quot;GP-UCB&quot; algorithm page in the</span>
+<span class="sd">    theorem's regret guarantee -- see the "GP-UCB" algorithm page in the</span>
 <span class="sd">    docs for the additional conditions that requires.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    domain_size : int</span>
-<span class="sd">        Cardinality ``|D|`` of the finite decision set (the cited bound&#39;s</span>
+<span class="sd">        Cardinality ``|D|`` of the finite decision set (the cited bound's</span>
 <span class="sd">        ``|D|``). Must be an int and positive.</span>
 <span class="sd">    delta : float</span>
 <span class="sd">        Confidence parameter. Must satisfy ``0 &lt; delta &lt; 1``. Default: 0.1.</span>
@@ -1262,7 +1262,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If ``domain_size`` is not an int or positive, or ``delta`` is not in</span>
 <span class="sd">        ``(0, 1)``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_GPUCBBetaSchedule</span><span class="p">(</span><span class="n">domain_size</span><span class="p">,</span> <span class="n">delta</span><span class="p">)</span></div>
 
 </pre></div>
@@ -1315,7 +1315,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

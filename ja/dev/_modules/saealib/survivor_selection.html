@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.survivor_selection &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.survivor_selection &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.survivor_selection のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Survivor selection operators for evolutionary algorithms.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Survivor selection operators for evolutionary algorithms."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1023,7 +1023,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="SurvivorSelection">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.survivor_selection.SurvivorSelection.html#saealib.survivor_selection.SurvivorSelection">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurvivorSelection</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for survivor selection operators.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Base class for survivor selection operators."""</span>
 
 <div class="viewcode-block" id="SurvivorSelection.select">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.survivor_selection.SurvivorSelection.html#saealib.survivor_selection.SurvivorSelection.select">[ドキュメント]</a>
@@ -1037,7 +1037,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Select survivors from the selection pool.</span>
 
 <span class="sd">        The pool is a merged Population (e.g., parents + offspring) constructed</span>
@@ -1064,7 +1064,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Indices of selected survivors in the pool.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">pass</span></div>
 </div>
 
@@ -1073,20 +1073,20 @@ window.runMermaid = runMermaid;</script>
 <span class="n">register_role</span><span class="p">(</span>
     <span class="n">SurvivorSelection</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;survivor_selection&quot;</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"survivor_selection"</span><span class="p">,</span>
         <span class="n">methods</span><span class="o">=</span><span class="p">(</span>
             <span class="n">RoleMethod</span><span class="p">(</span>
-                <span class="n">name</span><span class="o">=</span><span class="s2">&quot;select&quot;</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"select"</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;pool&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;n_survivors&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;rng&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"pool"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"n_survivors"</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"rng"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span>
-                        <span class="s2">&quot;first_child&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+                        <span class="s2">"first_child"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
                     <span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">"comparator"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the indices of the selected survivors&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">"the indices of the selected survivors"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>
@@ -1095,9 +1095,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Truncation">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.survivor_selection.Truncation.html#saealib.survivor_selection.Truncation">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;survivor_selection.Truncation&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"survivor_selection.Truncation"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Truncation</span><span class="p">(</span><span class="n">SurvivorSelection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Truncation selection operator.</span>
 
 <span class="sd">    Attributes</span>
@@ -1105,15 +1105,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    randomize_ties : bool</span>
 <span class="sd">        When True, individuals tied at the truncation boundary (equal under</span>
 <span class="sd">        ``comparator.compare_population``) are shuffled before truncating,</span>
-<span class="sd">        matching pymoo&#39;s ``randomized_argsort`` treatment of the splitting</span>
+<span class="sd">        matching pymoo's ``randomized_argsort`` treatment of the splitting</span>
 <span class="sd">        front. When False (default), ties keep the order returned by</span>
 <span class="sd">        ``comparator.rank_population`` (deterministic).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Truncation.__init__">
 <a class="viewcode-back" href="../../api/_autosummary/saealib.survivor_selection.Truncation.html#saealib.survivor_selection.Truncation.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">randomize_ties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Initialize truncation selection operator.</span>
 
 <span class="sd">        Parameters</span>
@@ -1121,7 +1121,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        randomize_ties : bool, optional</span>
 <span class="sd">            Randomize the order of individuals tied at the truncation</span>
 <span class="sd">            boundary, by default False.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">randomize_ties</span> <span class="o">=</span> <span class="n">randomize_ties</span></div>
 
 
@@ -1136,7 +1136,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Select survivors by truncating the sorted pool.</span>
 
 <span class="sd">        Parameters</span>
@@ -1158,7 +1158,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Indices of selected survivors in the pool.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">cmp</span> <span class="o">=</span> <span class="n">comparator</span>
         <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">cmp</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">randomize_ties</span> <span class="ow">or</span> <span class="n">n_survivors</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sorted_idx</span><span class="p">):</span>
@@ -1189,8 +1189,8 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;SurvivorSelection&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;Truncation&quot;</span><span class="p">,</span>
+    <span class="s2">"SurvivorSelection"</span><span class="p">,</span>
+    <span class="s2">"Truncation"</span><span class="p">,</span>
 <span class="p">]</span>
 </pre></div>
 
@@ -1242,7 +1242,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

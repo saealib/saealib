@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition._uncertainty &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.acquisition._uncertainty &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
@@ -994,7 +994,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for saealib.acquisition._uncertainty</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;MaxUncertainty acquisition function module.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""MaxUncertainty acquisition function module."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1014,12 +1014,12 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="MaxUncertainty">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.MaxUncertainty.html#saealib.acquisition.MaxUncertainty">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MaxUncertainty</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Acquisition function that maximizes predictive uncertainty (exploration).</span>
 
 <span class="sd">    Selects candidates where the surrogate model is least confident.</span>
 <span class="sd">    Requires a surrogate that provides uncertainty estimates (std).</span>
-<span class="sd">    This is the &quot;uncertainty sampling&quot; strategy from the active-learning</span>
+<span class="sd">    This is the "uncertainty sampling" strategy from the active-learning</span>
 <span class="sd">    literature, applied here as a pure-exploration acquisition function.</span>
 
 <span class="sd">    For multi-objective problems, aggregates uncertainty across objectives</span>
@@ -1027,7 +1027,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Using sigma(x) alone as the criterion corresponds to the alpha -&gt; infinity</span>
 <span class="sd">    limit of the merit function f_M(x) = t_hat(x) - alpha * sigma(x) in</span>
-<span class="sd">    Büche, Schraudolph &amp; Koumoutsakos (2005). That paper&#39;s GPOP</span>
+<span class="sd">    Büche, Schraudolph &amp; Koumoutsakos (2005). That paper's GPOP</span>
 <span class="sd">    procedure never actually takes this limit: it optimizes f_M in parallel</span>
 <span class="sd">    for the four fixed values alpha = 0, 1, 2, 4 in that procedure,</span>
 <span class="sd">    evaluating all four resulting points rather than using sigma alone.</span>
@@ -1045,7 +1045,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    :cite:`lewis1994uncertaintysampling`: Lewis, D. D., &amp; Gale, W. A.</span>
 <span class="sd">    (1994). A sequential algorithm for training text classifiers. In</span>
-<span class="sd">    *SIGIR &#39;94*, 3-12.</span>
+<span class="sd">    *SIGIR '94*, 3-12.</span>
 
 <span class="sd">    :cite:`settles2009activelearning`: Settles, B. (2009). Active</span>
 <span class="sd">    learning literature survey. *Computer Sciences Technical Report</span>
@@ -1055,9 +1055,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    P. (2005). Accelerating evolutionary algorithms with Gaussian process</span>
 <span class="sd">    fitness function models. *IEEE Transactions on Systems, Man, and</span>
 <span class="sd">    Cybernetics-Part C*, 35(2), 183-194.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">,</span> <span class="s2">&quot;constraint&quot;</span><span class="p">)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"objective"</span><span class="p">,</span> <span class="s2">"score"</span><span class="p">,</span> <span class="s2">"constraint"</span><span class="p">)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="c1"># Uncertainty magnitude has no notion of objective direction.</span>
     <span class="n">direction_sensitive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1076,7 +1076,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return fixed reference if set, otherwise None.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return fixed reference if set, otherwise None."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference</span></div>
 
 
@@ -1088,7 +1088,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute scores based on predictive standard deviation.</span>
 
 <span class="sd">        Parameters</span>
@@ -1107,12 +1107,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If prediction does not contain uncertainty estimates.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">&quot;acquisition.MaxUncertainty &quot;</span>
-                <span class="s2">&quot;requires a surrogate with uncertainty estimates &quot;</span>
-                <span class="s2">&quot;(prediction.std must not be None).&quot;</span>
+                <span class="s2">"acquisition.MaxUncertainty "</span>
+                <span class="s2">"requires a surrogate with uncertainty estimates "</span>
+                <span class="s2">"(prediction.std must not be None)."</span>
             <span class="p">)</span>
         <span class="n">std</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">std</span>  <span class="c1"># (n_samples, n_obj)</span>
         <span class="k">assert</span> <span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1173,7 +1173,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

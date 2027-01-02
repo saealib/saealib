@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution._optimization_parts &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.execution._optimization_parts &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.execution._optimization_parts のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Partition of a component tree into one part per optimization.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Partition of a component tree into one part per optimization."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1012,7 +1012,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_OptimizationPart</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Positions of one optimization in the tree that holds its components.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Positions of one optimization in the tree that holds its components."""</span>
 
     <span class="n">tree</span><span class="p">:</span> <span class="n">ComponentTree</span>
     <span class="n">root</span><span class="p">:</span> <span class="n">Position</span>
@@ -1024,14 +1024,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_carries_optimization_role</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``component`` carries the optimization role.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether ``component`` carries the optimization role."""</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">role</span> <span class="ow">is</span> <span class="n">OPTIMIZATION_ROLE</span> <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">roles_of</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_optimization_parts</span><span class="p">(</span>
     <span class="n">tree</span><span class="p">:</span> <span class="n">ComponentTree</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">_OptimizationPart</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Partition the tree at every optimization node below the root.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Partition the tree at every optimization node below the root."""</span>
     <span class="n">root_position</span> <span class="o">=</span> <span class="n">tree</span><span class="o">.</span><span class="n">root_position</span>
     <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">root_position</span><span class="p">]</span>
     <span class="n">roots</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
@@ -1054,7 +1054,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_owner_of</span><span class="p">(</span>
     <span class="n">parts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">_OptimizationPart</span><span class="p">],</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the innermost optimization position containing ``position``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the innermost optimization position containing ``position``."""</span>
     <span class="n">owners</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">root</span>
         <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">parts</span>
@@ -1065,12 +1065,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_explicit_problem</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the problem configured on an optimizer component, if any.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_requested_problem&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Return the problem configured on an optimizer component, if any."""</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"_requested_problem"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_problem_decided</span><span class="p">(</span><span class="n">part</span><span class="p">:</span> <span class="n">_OptimizationPart</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether an optimization&#39;s problem is known at construction.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether an optimization's problem is known at construction."""</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="n">part</span><span class="o">.</span><span class="n">root</span> <span class="o">==</span> <span class="n">part</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">root_position</span>
         <span class="ow">or</span> <span class="n">_explicit_problem</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">part</span><span class="o">.</span><span class="n">root</span><span class="p">])</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1080,7 +1080,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="position_problems">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.position_problems.html#saealib.core.position_problems">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">position_problems</span><span class="p">(</span><span class="n">tree</span><span class="p">:</span> <span class="n">ComponentTree</span><span class="p">,</span> <span class="n">root_problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the problem every position of *tree* is bound to.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the problem every position of *tree* is bound to."""</span>
     <span class="n">problems_by_position</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">tree</span><span class="p">:</span>
         <span class="n">parent</span> <span class="o">=</span> <span class="n">tree</span><span class="o">.</span><span class="n">parent_of</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
@@ -1102,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">entering</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">before</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prepare the comparators of nested optimizers selected in ``tree``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Prepare the comparators of nested optimizers selected in ``tree``."""</span>
     <span class="n">problems</span> <span class="o">=</span> <span class="n">position_problems</span><span class="p">(</span><span class="n">tree</span><span class="p">,</span> <span class="n">root_problem</span><span class="p">)</span>
     <span class="n">prepared</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="n">tree</span><span class="p">):</span>
@@ -1113,7 +1113,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._composition_defaults</span><span class="w"> </span><span class="kn">import</span> <span class="n">_ensure_comparator</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;comparator&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">"comparator"</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">before</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
@@ -1170,7 +1170,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

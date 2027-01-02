@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate._torch_surrogate &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.surrogate._torch_surrogate &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.surrogate._torch_surrogate のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;PyTorch surrogate adapter.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""PyTorch surrogate adapter."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1018,13 +1018,13 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Torch">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.Torch.html#saealib.surrogate.Torch">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Torch</span><span class="p">(</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Surrogate adapter for PyTorch ``nn.Module`` models.</span>
 
 <span class="sd">    Wraps any ``torch.nn.Module`` mapping ``(n_samples, n_features)`` to</span>
 <span class="sd">    ``(n_samples, n_obj)``. The instance passed as ``model`` is a template:</span>
 <span class="sd">    each ``fit`` deep-copies it into a new working module and trains that copy,</span>
-<span class="sd">    so the template&#39;s weights are never changed.</span>
+<span class="sd">    so the template's weights are never changed.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1060,14 +1060,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    model construction are not covered. The component state cannot be written</span>
 <span class="sd">    to a portable checkpoint.</span>
 
-<span class="sd">    A fit on a component bound to a run draws one seed from the component&#39;s</span>
-<span class="sd">    position stream, seeds only torch&#39;s CPU generator for the training, and</span>
+<span class="sd">    A fit on a component bound to a run draws one seed from the component's</span>
+<span class="sd">    position stream, seeds only torch's CPU generator for the training, and</span>
 <span class="sd">    restores the CPU generator state on success and on exception; CUDA</span>
-<span class="sd">    generators are neither seeded nor touched. An unbound fit leaves torch&#39;s</span>
+<span class="sd">    generators are neither seeded nor touched. An unbound fit leaves torch's</span>
 <span class="sd">    global generators unseeded and is not restored.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
-    <span class="n">_assumptions</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;state.checkpointable&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+    <span class="n">_assumptions</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state.checkpointable"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
 
 <div class="viewcode-block" id="Torch.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.Torch.html#saealib.surrogate.Torch.__init__">[ドキュメント]</a>
@@ -1083,15 +1083,15 @@ window.runMermaid = runMermaid;</script>
             <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>  <span class="c1"># noqa: F401</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">&quot;PyTorch is required for surrogate.Torch. &quot;</span>
-                <span class="s2">&quot;Install it with: pip install saealib[torch]&quot;</span>
+                <span class="s2">"PyTorch is required for surrogate.Torch. "</span>
+                <span class="s2">"Install it with: pip install saealib[torch]"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;surrogate.Torch requires a model that can be deep-copied, but &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;copying the &#39;model&#39; argument failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="s2">"surrogate.Torch requires a model that can be deep-copied, but "</span>
+                <span class="sa">f</span><span class="s2">"copying the 'model' argument failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="n">model</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1104,7 +1104,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_module_output_width</span><span class="p">(</span><span class="n">module</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the readable output width of ``module``, or ``None``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the readable output width of ``module``, or ``None``."""</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
 
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">module</span><span class="p">)</span> <span class="ow">is</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">:</span>
@@ -1118,9 +1118,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Torch.check_fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.Torch.html#saealib.surrogate.Torch.check_fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a target column count the readable output layer cannot return.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">_definition_index</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="s2">&quot;predict&quot;</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_definition_index</span><span class="p">(</span>
-            <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="s2">&quot;check_fit&quot;</span>
+<span class="w">        </span><span class="sd">"""Refuse a target column count the readable output layer cannot return."""</span>
+        <span class="k">if</span> <span class="n">_definition_index</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="s2">"predict"</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_definition_index</span><span class="p">(</span>
+            <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="s2">"check_fit"</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">width</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_module_output_width</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
@@ -1130,15 +1130,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">requested</span> <span class="o">!=</span> <span class="n">width</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span>
                 <span class="bp">self</span><span class="p">,</span>
-                <span class="sa">f</span><span class="s2">&quot;output layer returns </span><span class="si">{</span><span class="n">width</span><span class="si">}</span><span class="s2"> target column(s), &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;but </span><span class="si">{</span><span class="n">requested</span><span class="si">}</span><span class="s2"> were requested&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"output layer returns </span><span class="si">{</span><span class="n">width</span><span class="si">}</span><span class="s2"> target column(s), "</span>
+                <span class="sa">f</span><span class="s2">"but </span><span class="si">{</span><span class="n">requested</span><span class="si">}</span><span class="s2"> were requested"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">_fit_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
 
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_external_configuration</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;model&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"model"</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 
@@ -1160,12 +1160,12 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">module_name</span><span class="p">,</span> <span class="n">module</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">named_modules</span><span class="p">()</span>
         <span class="p">]</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;modules&quot;</span><span class="p">:</span> <span class="n">modules</span><span class="p">,</span> <span class="s2">&quot;state&quot;</span><span class="p">:</span> <span class="n">state</span><span class="p">},</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"modules"</span><span class="p">:</span> <span class="n">modules</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">},</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="Torch.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.Torch.html#saealib.surrogate.Torch.fit">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">train_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Fit a fresh working copy of the template model.</span>
 
 <span class="sd">        Parameters</span>
@@ -1174,7 +1174,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Training input data. shape: (n_samples, n_features)</span>
 <span class="sd">        train_y : np.ndarray</span>
 <span class="sd">            Training output data. shape: (n_samples, n_obj) or (n_samples,).</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_external_seed</span>
@@ -1213,7 +1213,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Torch.predict">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.Torch.html#saealib.surrogate.Torch.predict">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Predict using the working model, or the template before any fit.</span>
 
 <span class="sd">        Parameters</span>
@@ -1226,7 +1226,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        SurrogatePrediction</span>
 <span class="sd">            prediction.value shape: (n_samples, n_obj)</span>
 <span class="sd">            prediction.std is None</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 
         <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">test_x</span><span class="p">)</span>
@@ -1295,7 +1295,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

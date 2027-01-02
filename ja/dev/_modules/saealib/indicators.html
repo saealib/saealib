@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.indicators &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.indicators &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.indicators のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Multi-objective quality indicators.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Multi-objective quality indicators."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1007,7 +1007,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_objective_array</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert objective values to a two-dimensional floating-point array.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Convert objective values to a two-dimensional floating-point array."""</span>
     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
@@ -1016,32 +1016,32 @@ window.runMermaid = runMermaid;</script>
             <span class="n">values</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;objective values must be a one- or two-dimensional array&quot;</span>
+            <span class="s2">"objective values must be a one- or two-dimensional array"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">n_obj</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">n_obj</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="s2">&quot;objective arrays must have the same number of objectives&quot;</span>
+            <span class="s2">"objective arrays must have the same number of objectives"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">values</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pairwise_distances</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return Euclidean distances between every row of ``a`` and ``b``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return Euclidean distances between every row of ``a`` and ``b``."""</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">a</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">b</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pairwise_manhattan_distances</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return Manhattan distances between every row of ``a`` and ``b``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return Manhattan distances between every row of ``a`` and ``b``."""</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">a</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">b</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:])</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pairwise_plus_distances</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return minimization positive-part distances between rows of ``a`` and ``b``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return minimization positive-part distances between rows of ``a`` and ``b``."""</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">a</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">b</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">gd</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute the generational distance (GD), using minimization objectives.</span>
+<span class="w">    </span><span class="sd">"""Compute the generational distance (GD), using minimization objectives.</span>
 
 <span class="sd">    GD is the mean distance from each solution to its nearest reference-front</span>
 <span class="sd">    point.  An empty obtained front returns ``np.nan``; an empty reference</span>
@@ -1066,7 +1066,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Many-objective evolutionary algorithms: A survey.</span>
 <span class="sd">        *ACM Computing Surveys*, 48(1), Article 13.</span>
 <span class="sd">        https://doi.org/10.1145/2792984</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span> <span class="o">=</span> <span class="n">_validated_pair</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
@@ -1074,7 +1074,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">igd</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute inverted generational distance (IGD) for minimization objectives.</span>
+<span class="w">    </span><span class="sd">"""Compute inverted generational distance (IGD) for minimization objectives.</span>
 
 <span class="sd">    IGD is the arithmetic mean of the Euclidean distances from each</span>
 <span class="sd">    reference-front point to its nearest solution. An empty obtained front</span>
@@ -1100,7 +1100,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The balance between proximity and diversity in multi-objective</span>
 <span class="sd">        evolutionary algorithms. *IEEE Transactions on Evolutionary</span>
 <span class="sd">        Computation*, 7(2).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span> <span class="o">=</span> <span class="n">_validated_pair</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
@@ -1108,7 +1108,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">gd_plus</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute generational distance plus (GD+) for minimization objectives.</span>
+<span class="w">    </span><span class="sd">"""Compute generational distance plus (GD+) for minimization objectives.</span>
 
 <span class="sd">    GD+ is the arithmetic mean of the nearest positive-part distances from</span>
 <span class="sd">    each solution to the reference front. Only objective-wise deterioration of</span>
@@ -1134,7 +1134,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Modified distance calculation in generational distance and inverted</span>
 <span class="sd">        generational distance. *Evolutionary Multi-Criterion Optimization*.</span>
 <span class="sd">        Springer.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span> <span class="o">=</span> <span class="n">_validated_pair</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
@@ -1142,7 +1142,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">igd_plus</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute inverted generational distance plus (IGD+) for minimization objectives.</span>
+<span class="w">    </span><span class="sd">"""Compute inverted generational distance plus (IGD+) for minimization objectives.</span>
 
 <span class="sd">    IGD+ is the arithmetic mean, over reference-front points, of the nearest</span>
 <span class="sd">    positive-part distance from a solution. Only objective-wise deterioration</span>
@@ -1167,7 +1167,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Modified distance calculation in generational distance and inverted</span>
 <span class="sd">        generational distance. *Evolutionary Multi-Criterion Optimization*.</span>
 <span class="sd">        Springer.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span> <span class="o">=</span> <span class="n">_validated_pair</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
@@ -1175,10 +1175,10 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">spacing</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">squared</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute the spacing indicator for an obtained front.</span>
+<span class="w">    </span><span class="sd">"""Compute the spacing indicator for an obtained front.</span>
 
 <span class="sd">    The indicator summarizes how evenly a front is spread, through each</span>
-<span class="sd">    point&#39;s nearest other-point Manhattan distance. The default returns the</span>
+<span class="sd">    point's nearest other-point Manhattan distance. The default returns the</span>
 <span class="sd">    sample standard deviation of those distances, matching the form jMetal</span>
 <span class="sd">    and pymoo report. ``squared=True`` returns the sample variance instead,</span>
 <span class="sd">    which is the quantity Schott defines, and is the square of the default.</span>
@@ -1191,7 +1191,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    f : np.ndarray</span>
 <span class="sd">        Obtained objective matrix, shape (n, n_obj).</span>
 <span class="sd">    squared : bool, optional</span>
-<span class="sd">        Return Schott&#39;s variance rather than its square root.</span>
+<span class="sd">        Return Schott's variance rather than its square root.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1203,9 +1203,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    Schott, J. R. (1995).</span>
 <span class="sd">        *Fault Tolerant Design using Single and Multicriteria Genetic</span>
-<span class="sd">        Algorithm Optimization*. Master&#39;s thesis, Massachusetts Institute of</span>
+<span class="sd">        Algorithm Optimization*. Master's thesis, Massachusetts Institute of</span>
 <span class="sd">        Technology.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">_objective_array</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
@@ -1217,7 +1217,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">spread</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute Zhou et al.&#39;s generalized spread indicator.</span>
+<span class="w">    </span><span class="sd">"""Compute Zhou et al.'s generalized spread indicator.</span>
 
 <span class="sd">    ``f`` and ``reference_front`` use minimization objectives.  Follows</span>
 <span class="sd">    Equation (12) of Zhou et al. (2006): each reference-front point is</span>
@@ -1255,7 +1255,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        A fast and elitist multiobjective genetic algorithm: NSGA-II. *IEEE</span>
 <span class="sd">        Transactions on Evolutionary Computation*, 6(2).</span>
 <span class="sd">        https://doi.org/10.1109/4235.996017</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span> <span class="o">=</span> <span class="n">_validated_pair</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
@@ -1279,7 +1279,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_validated_pair</span><span class="p">(</span>
     <span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_front</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Normalize and validate a solution/reference-front pair.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Normalize and validate a solution/reference-front pair."""</span>
     <span class="n">f_raw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">reference_raw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reference_front</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">f_raw</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">f_raw</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
@@ -1292,7 +1292,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">reference_raw</span> <span class="o">=</span> <span class="n">reference_raw</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">f_raw</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
     <span class="n">reference_front</span> <span class="o">=</span> <span class="n">_objective_array</span><span class="p">(</span><span class="n">reference_raw</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">reference_front</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">&quot;reference_front must not be empty&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"reference_front must not be empty"</span><span class="p">)</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">_objective_array</span><span class="p">(</span><span class="n">f_raw</span><span class="p">,</span> <span class="n">reference_front</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">f</span><span class="p">,</span> <span class="n">reference_front</span>
 
@@ -1300,7 +1300,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="hypervolume">
 <a class="viewcode-back" href="../../api/utils.html#saealib.hypervolume">[ドキュメント]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">hypervolume</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">reference_point</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute hypervolume indicator (minimization convention).</span>
 
 <span class="sd">    The hypervolume (S-metric) indicator was introduced by Zitzler &amp;</span>
@@ -1323,7 +1323,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    float</span>
 <span class="sd">        Hypervolume value.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">reference_point</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reference_point</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 
@@ -1349,7 +1349,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">margin</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Compute exclusive hypervolume contributions for each point.</span>
 
 <span class="sd">    The exclusive contribution of point ``i`` is defined as::</span>
@@ -1412,7 +1412,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Zitzler, E., &amp; Thiele, L. (1998).</span>
 <span class="sd">        Multiobjective optimization using evolutionary algorithms - a</span>
 <span class="sd">        comparative case study.  *PPSN V*, LNCS 1498, pp. 292-301.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
@@ -1465,7 +1465,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">ref</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]))</span>
 
     <span class="c1"># Sort ascending by last objective</span>
-    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
     <span class="n">f_s</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">order</span><span class="p">]</span>
 
     <span class="n">hv</span> <span class="o">=</span> <span class="mf">0.0</span>
@@ -1481,7 +1481,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_non_dominated</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return non-dominated subset (minimization).</span>
+<span class="w">    </span><span class="sd">"""Return non-dominated subset (minimization).</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1492,7 +1492,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    np.ndarray</span>
 <span class="sd">        Rows of ``f`` that are not dominated by any other row.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">f</span>
@@ -1504,20 +1504,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;gd&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;gd_plus&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;hypervolume&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;hypervolume_contributions&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;igd&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;igd_plus&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;spacing&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;spread&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;uniform_weight_vectors&quot;</span><span class="p">,</span>
+    <span class="s2">"gd"</span><span class="p">,</span>
+    <span class="s2">"gd_plus"</span><span class="p">,</span>
+    <span class="s2">"hypervolume"</span><span class="p">,</span>
+    <span class="s2">"hypervolume_contributions"</span><span class="p">,</span>
+    <span class="s2">"igd"</span><span class="p">,</span>
+    <span class="s2">"igd_plus"</span><span class="p">,</span>
+    <span class="s2">"spacing"</span><span class="p">,</span>
+    <span class="s2">"spread"</span><span class="p">,</span>
+    <span class="s2">"uniform_weight_vectors"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;__path__&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"__path__"</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._migration</span><span class="w"> </span><span class="kn">import</span> <span class="n">_missing_attribute</span>
 
@@ -1572,7 +1572,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

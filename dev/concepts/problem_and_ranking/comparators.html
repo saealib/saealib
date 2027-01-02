@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -42,14 +42,14 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
     <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'concepts/problem_and_ranking/comparators';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.20.0';
@@ -685,8 +685,8 @@ Subclasses implementing a custom <code class="docutils literal notranslate"><spa
 <p>A <code class="docutils literal notranslate"><span class="pre">sl.comparator.Comparator</span></code> that derives its full ranking from the population currently being ranked, without needing to carry state across population extraction, needs none of the three.
 <code class="docutils literal notranslate"><span class="pre">sl.comparator.SPEA2</span></code> is the built-in example where ranking state must survive environmental selection: fitness computed on a tier group is written back to the ranked population and reused by a later smaller population.</p>
 </section>
-<section id="direction">
-<span id="comparator-direction"></span><h2>Direction<a class="headerlink" href="#direction" title="Link to this heading">#</a></h2>
+<section id="comparator-direction">
+<span id="direction"></span><h2>Direction<a class="headerlink" href="#comparator-direction" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Problem.direction</span></code> is the only place where a run learns which objectives are maximized. A comparator takes no <code class="docutils literal notranslate"><span class="pre">direction</span></code> in its constructor, and passing one raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">self.direction</span></code> is readable in every comparator and cannot be assigned. It is the <code class="docutils literal notranslate"><span class="pre">direction</span></code> passed to the current call, otherwise the direction of the problem being solved. The comparator a run used keeps the direction of its problem after the run has ended. A comparator you create and call yourself has no problem: <code class="docutils literal notranslate"><span class="pre">self.direction</span></code> is then <code class="docutils literal notranslate"><span class="pre">None</span></code> and every objective is minimized.</p>
 <p><code class="docutils literal notranslate"><span class="pre">sort_population</span></code>, <code class="docutils literal notranslate"><span class="pre">rank_population</span></code>, and <code class="docutils literal notranslate"><span class="pre">compare_population</span></code> accept <code class="docutils literal notranslate"><span class="pre">direction</span></code> with one <code class="docutils literal notranslate"><span class="pre">+1</span></code> or <code class="docutils literal notranslate"><span class="pre">-1</span></code> per objective, for calls outside a run and for ranking in another direction. It counts for that call only. A subclass that overrides <code class="docutils literal notranslate"><span class="pre">order</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code>, or one of these three methods does not have to declare it; declare <code class="docutils literal notranslate"><span class="pre">direction=None</span></code> if a static type checker asks for it.</p>
@@ -694,9 +694,9 @@ Subclasses implementing a custom <code class="docutils literal notranslate"><spa
 <span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
 
 <span class="n">population</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Population</span><span class="p">(</span>
-    <span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span> <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">())],</span> <span class="mi">3</span>
+    <span class="p">[</span><span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"f"</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)),</span> <span class="n">sl</span><span class="o">.</span><span class="n">PopulationAttribute</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="p">())],</span> <span class="mi">3</span>
 <span class="p">)</span>
-<span class="n">population</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">]]),</span> <span class="s2">&quot;cv&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)})</span>
+<span class="n">population</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">"f"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">2.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">3.0</span><span class="p">]]),</span> <span class="s2">"cv"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)})</span>
 <span class="n">comparator</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">SingleObjective</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>  <span class="c1"># [1 0 2]</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">+</span><span class="mi">1</span><span class="p">]))</span>  <span class="c1"># [2 0 1]</span>
@@ -792,15 +792,15 @@ the default pairwise <code class="docutils literal notranslate"><span class="pre
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">FirstObjectiveComparator</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">Comparator</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Order rows by the first objective in the problem&#39;s direction.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Order rows by the first objective in the problem's direction."""</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">eps_obj</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">eps_obj</span><span class="p">,</span> <span class="n">constraint_rule</span><span class="o">=</span><span class="n">constraint_rule</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">order</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">group</span><span class="p">):</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">values</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">direction</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">values</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">direction</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
@@ -905,7 +905,7 @@ the default pairwise <code class="docutils literal notranslate"><span class="pre
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparator-s-role">Comparator’s role</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#direction">Direction</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparator-direction">Direction</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-comparators">Built-in Comparators</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#population-relative-comparators">Population-relative Comparators</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#comparators-using-reference-points">Comparators using reference points</a></li>
@@ -960,7 +960,7 @@ the default pairwise <code class="docutils literal notranslate"><span class="pre
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

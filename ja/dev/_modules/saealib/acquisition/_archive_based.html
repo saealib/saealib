@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition._archive_based &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.acquisition._archive_based &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,11 +995,11 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.acquisition._archive_based のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Acquisition functions that evaluate candidate geometry against the archive.</span>
+<span></span><span class="sd">"""Acquisition functions that evaluate candidate geometry against the archive.</span>
 
 <span class="sd">These criteria do not use surrogate predictions; they operate directly on</span>
 <span class="sd">candidate and archive design points.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1019,7 +1019,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Novelty">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.Novelty.html#saealib.acquisition.Novelty">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Novelty</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Score = mean k-nearest-neighbor distance to archive. Larger = more novel.</span>
 
 <span class="sd">    ``prediction`` is ignored -- this is an archive-only criterion.</span>
@@ -1028,7 +1028,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    k : int</span>
 <span class="sd">        Number of nearest neighbors to average. Clamped to archive size.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1039,7 +1039,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Novelty.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.Novelty.html#saealib.acquisition.Novelty.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;k&quot;</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">"k"</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Novelty.evaluate">
@@ -1054,7 +1054,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">prepared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AcquisitionResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute mean k-NN distance from each candidate to the archive.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute mean k-NN distance from each candidate to the archive."""</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1069,7 +1069,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="InverseDensity">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.InverseDensity.html#saealib.acquisition.InverseDensity">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">InverseDensity</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Score = inverse eps-NN density. Prefer candidates in sparse regions.</span>
 
 <span class="sd">    ``prediction`` is ignored -- this is an archive-only criterion.</span>
@@ -1078,7 +1078,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ----------</span>
 <span class="sd">    eps : float</span>
 <span class="sd">        Radius for counting archive neighbors.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1102,7 +1102,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">prepared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AcquisitionResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute inverse eps-NN density for each candidate.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute inverse eps-NN density for each candidate."""</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1118,14 +1118,14 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="MaximinDistance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.acquisition.MaximinDistance.html#saealib.acquisition.MaximinDistance">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MaximinDistance</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Score = min distance to other candidates + min distance to archive.</span>
+<span class="w">    </span><span class="sd">"""Score = min distance to other candidates + min distance to archive.</span>
 
 <span class="sd">    Promotes diversity among candidates. ``prediction`` is ignored -- this is</span>
 <span class="sd">    an archive-only criterion.</span>
 
 <span class="sd">    Note: scores all candidates jointly. At small population sizes, score</span>
 <span class="sd">    variance among candidates will be low -- this is expected behavior.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">accepts</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1143,7 +1143,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">prepared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AcquisitionResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute min intra-candidate distance plus min archive distance.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute min intra-candidate distance plus min archive distance."""</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
@@ -1209,7 +1209,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

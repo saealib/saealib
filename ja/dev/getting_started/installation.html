@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>インストール &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>インストール &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=f281be69"></script>
     <script src="../_static/translations.js?v=4755f45a"></script>
@@ -590,7 +590,7 @@
 <div class="layer-badges"><span class="layer-badge">Layer 1: Use</span></div><section id="id2">
 <h2>動作要件<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>Python &gt;= 3.10 対応</p></li>
+<li><p>Python 3.11–3.15 対応</p></li>
 </ul>
 <p>依存パッケージの正確なバージョンは<a class="reference external" href="https://github.com/saealib/saealib/blob/main/pyproject.toml">pyproject.toml</a>を参照してください。</p>
 </section>
@@ -601,7 +601,7 @@
 </pre></div>
 </div>
 <p>すべての依存関係をフルインストールする場合は次のように行います。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib[all]&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]"</span>
 </pre></div>
 </div>
 <p>オプションの指定については<a class="reference internal" href="#install-options">こちら</a>を参照してください。</p>
@@ -609,9 +609,9 @@
 <section id="id4">
 <h2>バージョンの指定<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>バージョンの指定は次のように行います。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib==X.Y.Z&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==X.Y.Z"</span>
 <span class="c1"># example:</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib==0.1.0&quot;</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib==0.1.0"</span>
 </pre></div>
 </div>
 <p>最新のプレリリースバージョンは次のように指定します。</p>
@@ -626,13 +626,13 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
 <section id="install-options">
 <span id="id5"></span><h2>オプションの指定<a class="headerlink" href="#install-options" title="Link to this heading">#</a></h2>
 <p>一部のパッケージは依存関係を追加することで有効になります。依存関係のインストールは次のようにオプションを指定することで同時にインストールできます。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib[opt1,opt2,...]&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[opt1,opt2,...]"</span>
 <span class="c1"># example:</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib[sklearn,parallel]&quot;</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[sklearn,parallel]"</span>
 </pre></div>
 </div>
 <p>すべての依存関係をインストールする場合は次のように指定します。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;saealib[all]&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"saealib[all]"</span>
 </pre></div>
 </div>
 <p>すべてのオプションは次の表に示す通りです。</p>
@@ -682,11 +682,12 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
 </tbody>
 </table>
 </div>
+<p>Python 3.15向けのh5pyホイールがまだないため、Python 3.15では<code class="docutils literal notranslate"><span class="pre">hdf5</span></code>オプションはh5pyをインストールしません。</p>
 </section>
 <section id="id6">
 <h2>インストールの確認<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <p>インストールが完了したら、次のコマンドでバージョンを確認できます。</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;import saealib; print(saealib.__version__)&quot;</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import saealib; print(saealib.__version__)"</span>
 </pre></div>
 </div>
 <div class="admonition seealso">
@@ -794,7 +795,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

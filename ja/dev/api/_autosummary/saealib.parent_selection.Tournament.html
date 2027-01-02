@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.parent_selection.Tournament &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.parent_selection.Tournament &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/translations.js?v=4755f45a"></script>
@@ -1022,7 +1022,7 @@
 <h1>saealib.parent_selection.Tournament<a class="headerlink" href="#saealib-parent-selection-tournament" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.parent_selection.Tournament">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.parent_selection.</span></span><span class="sig-name descname"><span class="pre">Tournament</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tournament_size</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/parent_selection.html#Tournament"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.parent_selection.Tournament" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">saealib.parent_selection.</span></span><span class="sig-name descname"><span class="pre">Tournament</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tournament_size</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/parent_selection.html#Tournament"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.parent_selection.Tournament" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <a class="reference internal" href="saealib.parent_selection.ParentSelection.html#saealib.parent_selection.ParentSelection" title="saealib.parent_selection.ParentSelection"><code class="xref py py-class docutils literal notranslate"><span class="pre">ParentSelection</span></code></a></p>
 <p>Tournament selection operator.</p>
 <p class="rubric">参照</p>
@@ -1315,7 +1315,7 @@ optimization; its bounds may differ.</p>
 </dl>
 <p class="rubric">サンプル</p>
 <p>Inside <code class="docutils literal notranslate"><span class="pre">propose</span></code>:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">local_search</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">&quot;local&quot;</span><span class="p">)</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">local_search</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"local"</span><span class="p">)</span>
 <span class="bp">self</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
 <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">)</span>
 </pre></div>
@@ -1324,7 +1324,7 @@ optimization; its bounds may differ.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.parent_selection.Tournament.with_transform">
-<span class="sig-prename descclassname"><span class="pre">Tournament.</span></span><span class="sig-name descname"><span class="pre">with_transform</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x=&lt;not</span> <span class="pre">set&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f=&lt;not</span> <span class="pre">set&gt;</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.parent_selection.Tournament.with_transform" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">Tournament.</span></span><span class="sig-name descname"><span class="pre">with_transform</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;not</span> <span class="pre">set&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;not</span> <span class="pre">set&gt;</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.parent_selection.Tournament.with_transform" title="Link to this definition">#</a></dt>
 <dd><p>Set how values are transformed right before a component reads them.</p>
 <p>The setting counts for this component and everything below it that has no
 setting of its own; on an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> it counts for the whole run.
@@ -1332,10 +1332,10 @@ Components keep handing each other values in the units of the problem.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>None</em><em>, </em><em>step</em><em>, or </em><em>list</em><em> of </em><em>steps</em><em>, </em><em>optional</em>) -- Steps for the variables, applied in order, such as
+<li><p><strong>x</strong> (None, <code class="xref py py-class docutils literal notranslate"><span class="pre">step</span></code>, or list of steps, optional) -- Steps for the variables, applied in order, such as
 <code class="docutils literal notranslate"><span class="pre">[Log(columns=[0]),</span> <span class="pre">BoundsScaling()]</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> keeps the
 units of the problem.</p></li>
-<li><p><strong>f</strong> (<em>None</em><em>, </em><em>step</em><em>, or </em><em>list</em><em> of </em><em>steps</em><em>, </em><em>optional</em>) -- Steps for the objectives. Only steps that subtract and divide are
+<li><p><strong>f</strong> (None, <code class="xref py py-class docutils literal notranslate"><span class="pre">step</span></code>, or list of steps, optional) -- Steps for the objectives. Only steps that subtract and divide are
 possible.</p></li>
 </ul>
 </dd>
@@ -1456,7 +1456,7 @@ setting.</p>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.experiment._runner &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.experiment._runner &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.experiment._runner のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Execution of a whole sweep of trials.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Execution of a whole sweep of trials."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1019,7 +1019,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">execute_trial</span><span class="p">(</span>
     <span class="n">config</span><span class="p">:</span> <span class="n">ExperimentConfig</span><span class="p">,</span> <span class="n">trial</span><span class="p">:</span> <span class="n">TrialSpec</span><span class="p">,</span> <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Build and run one trial of *config*.</span>
+<span class="w">    </span><span class="sd">"""Build and run one trial of *config*.</span>
 
 <span class="sd">    Defined at module level and taking only picklable arguments so a worker</span>
 <span class="sd">    process can call it. The optimizer is built inside the call rather than</span>
@@ -1037,7 +1037,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    -------</span>
 <span class="sd">    RunResult</span>
 <span class="sd">        Outcome of the trial.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="n">directory</span> <span class="o">=</span> <span class="n">_validated_trial_directory</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">trial</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">overwrite</span> <span class="ow">and</span> <span class="n">directory</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
         <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>
@@ -1053,7 +1053,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">latest_checkpoint</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse checkpoint lookup: resuming a run is not supported.</span>
+<span class="w">    </span><span class="sd">"""Refuse checkpoint lookup: resuming a run is not supported.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1065,32 +1065,32 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        Always. Saving and resuming a run is not supported by the runtime in</span>
 <span class="sd">        this version.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">&quot;latest_checkpoint&quot;</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">"latest_checkpoint"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">resume_trial</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">ExperimentConfig</span><span class="p">,</span> <span class="n">trial</span><span class="p">:</span> <span class="n">TrialSpec</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse to resume a trial from a checkpoint.</span>
+<span class="w">    </span><span class="sd">"""Refuse to resume a trial from a checkpoint.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ConfigurationError</span>
 <span class="sd">        Always. Saving and resuming a run is not supported by the runtime in</span>
 <span class="sd">        this version.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">&quot;resume_trial&quot;</span><span class="p">)</span>
+<span class="sd">    """</span>
+    <span class="k">raise</span> <span class="n">_checkpoint_unsupported</span><span class="p">(</span><span class="s2">"resume_trial"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="ExperimentRunner">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentRunner.html#saealib.experiment.ExperimentRunner">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ExperimentRunner</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run every trial of an experiment and collect the results.</span>
+<span class="w">    </span><span class="sd">"""Run every trial of an experiment and collect the results.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    config : ExperimentConfig</span>
 <span class="sd">        The experiment to run.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ExperimentRunner.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentRunner.html#saealib.experiment.ExperimentRunner.__init__">[ドキュメント]</a>
@@ -1108,7 +1108,7 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ExperimentRunner.run">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.experiment.ExperimentRunner.html#saealib.experiment.ExperimentRunner.run">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">RunResult</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the sweep and return one result per trial.</span>
+<span class="w">        </span><span class="sd">"""Run the sweep and return one result per trial.</span>
 
 <span class="sd">        A snapshot of the configuration is written to the experiment root</span>
 <span class="sd">        before anything runs, so the results stay readable once the source</span>
@@ -1124,7 +1124,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        list of RunResult</span>
 <span class="sd">            Results in sweep order, whatever order the trials finished in.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">trials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">trials</span><span class="p">()</span>
         <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">output_dir</span><span class="p">)</span>
         <span class="n">trial_directories</span> <span class="o">=</span> <span class="p">[</span>
@@ -1137,8 +1137,8 @@ window.runMermaid = runMermaid;</script>
         <span class="p">]</span>
         <span class="k">if</span> <span class="n">existing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">overwrite</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">existing</span><span class="p">)</span><span class="si">}</span><span class="s2"> existing trial(s) are non-empty; &quot;</span>
-                <span class="s2">&quot;rerun with --overwrite.&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">existing</span><span class="p">)</span><span class="si">}</span><span class="s2"> existing trial(s) are non-empty; "</span>
+                <span class="s2">"rerun with --overwrite."</span>
             <span class="p">)</span>
         <span class="n">root</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">to_yaml</span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">CONFIG_FILE</span><span class="p">)</span>
@@ -1225,7 +1225,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

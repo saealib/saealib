@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher &#8212; saealib 0.1.1.dev280+gca2b69843 documentation</title>
+    <title>saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher &#8212; saealib 0.1.1.dev281+g48b86329e documentation</title>
   
   
   
@@ -42,9 +42,9 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e0553464"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/documentation_options.js?v=36d7725e"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -1021,7 +1021,7 @@
 <h1>saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher<a class="headerlink" href="#saealib-surrogate-switcher-accuracybasedsurrogateswitcher" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.surrogate.switcher.</span></span><span class="sig-name descname"><span class="pre">AccuracyBasedSurrogateSwitcher</span></span><a class="reference internal" href="../../_modules/saealib/surrogate/switcher.html#AccuracyBasedSurrogateSwitcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">saealib.surrogate.switcher.</span></span><span class="sig-name descname"><span class="pre">AccuracyBasedSurrogateSwitcher</span></span><a class="reference internal" href="../../_modules/saealib/surrogate/switcher.html#AccuracyBasedSurrogateSwitcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>]</p>
 <p>Abstract base for accuracy-based module and parameter switching.</p>
 <p>Implementations return a replacement surrogate manager, optimization
@@ -1029,8 +1029,8 @@ strategy, or numeric parameter based on the most recent accuracy snapshot.
 Call <a class="reference internal" href="#saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher.switch" title="saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher.switch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">switch()</span></code></a> inside an <code class="docutils literal notranslate"><span class="pre">iterate()</span></code> loop and apply the result:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">switcher</span> <span class="o">=</span> <span class="n">Strategy</span><span class="p">(</span><span class="n">ps_strategy</span><span class="p">,</span> <span class="n">ib_strategy</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">ctx</span> <span class="ow">in</span> <span class="n">runtime</span><span class="o">.</span><span class="n">iterate</span><span class="p">():</span>
-    <span class="n">accuracy</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;strategy.surrogate_manager&quot;</span><span class="p">)</span>
-    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,</span> <span class="n">switcher</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">accuracy</span><span class="p">)))</span>
+    <span class="n">accuracy</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">surrogate_accuracy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"strategy.surrogate_manager"</span><span class="p">)</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">ReplaceComponent</span><span class="p">(</span><span class="s2">"strategy"</span><span class="p">,</span> <span class="n">switcher</span><span class="o">.</span><span class="n">switch</span><span class="p">(</span><span class="n">accuracy</span><span class="p">)))</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1055,7 +1055,7 @@ Call <a class="reference internal" href="#saealib.surrogate.switcher.AccuracyBas
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher.switch">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">AccuracyBasedSurrogateSwitcher.</span></span><span class="sig-name descname"><span class="pre">switch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">accuracy</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/switcher.html#AccuracyBasedSurrogateSwitcher.switch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher.switch" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">AccuracyBasedSurrogateSwitcher.</span></span><span class="sig-name descname"><span class="pre">switch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">accuracy</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/switcher.html#AccuracyBasedSurrogateSwitcher.switch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher.switch" title="Link to this definition">#</a></dt>
 <dd><p>Return the replacement value for the next step.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1170,7 +1170,7 @@ or when no accuracy evaluator is configured.</p>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
     <br/>
   </p>
 </div>

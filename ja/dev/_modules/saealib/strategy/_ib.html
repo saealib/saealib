@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategy._ib &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.strategy._ib &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -998,7 +998,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.strategy._ib のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Individual-based surrogate-assisted optimization strategy.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Individual-based surrogate-assisted optimization strategy."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1054,34 +1054,34 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem._view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
 
-<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">&quot;strategy.IndividualBased&quot;</span>
+<span class="n">_OWNER</span> <span class="o">=</span> <span class="s2">"strategy.IndividualBased"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_feature_encoder</span><span class="p">(</span><span class="n">encoder</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a feature encoder that offers no callable ``encode`` method.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span> <span class="s2">&quot;encode&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
+<span class="w">    </span><span class="sd">"""Refuse a feature encoder that offers no callable ``encode`` method."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span> <span class="s2">"encode"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> must provide a callable encode() method&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;component_protocol_mismatch&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> must provide a callable encode() method"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"component_protocol_mismatch"</span><span class="p">,</span>
         <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_select_feature_encoder</span><span class="p">(</span><span class="n">space</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the feature encoder and the framework-default reason, if any.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the feature encoder and the framework-default reason, if any."""</span>
     <span class="k">if</span> <span class="n">feature_encoder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_require_feature_encoder</span><span class="p">(</span><span class="n">feature_encoder</span><span class="p">,</span> <span class="s2">&quot;the strategy feature_encoder&quot;</span><span class="p">)</span>
+        <span class="n">_require_feature_encoder</span><span class="p">(</span><span class="n">feature_encoder</span><span class="p">,</span> <span class="s2">"the strategy feature_encoder"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">feature_encoder</span><span class="p">,</span> <span class="kc">None</span>
-    <span class="n">service</span> <span class="o">=</span> <span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">)</span>
+    <span class="n">service</span> <span class="o">=</span> <span class="n">space</span><span class="o">.</span><span class="n">services</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"FeatureEncoder"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">service</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_require_feature_encoder</span><span class="p">(</span><span class="n">service</span><span class="p">,</span> <span class="s2">&quot;the SearchSpace FeatureEncoder&quot;</span><span class="p">)</span>
+        <span class="n">_require_feature_encoder</span><span class="p">(</span><span class="n">service</span><span class="p">,</span> <span class="s2">"the SearchSpace FeatureEncoder"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">service</span><span class="p">,</span> <span class="kc">None</span>
     <span class="n">default</span> <span class="o">=</span> <span class="n">_feature_encoder_default</span><span class="p">(</span><span class="n">space</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">default</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;no FeatureEncoder is configured for </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">space</span><span class="p">)</span><span class="si">}</span><span class="s2"> and &quot;</span>
-            <span class="s2">&quot;the space has no framework default; provide a FeatureEncoder on &quot;</span>
-            <span class="s2">&quot;the strategy or the search space&quot;</span><span class="p">,</span>
-            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unresolved_service&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"no FeatureEncoder is configured for </span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="n">space</span><span class="p">)</span><span class="si">}</span><span class="s2"> and "</span>
+            <span class="s2">"the space has no framework default; provide a FeatureEncoder on "</span>
+            <span class="s2">"the strategy or the search space"</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">"unresolved_service"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="n">encoder</span><span class="p">,</span> <span class="n">reason</span> <span class="o">=</span> <span class="n">default</span>
     <span class="k">return</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">reason</span>
@@ -1090,7 +1090,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_feature_encoder_diagnostics</span><span class="p">(</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Problem</span> <span class="o">|</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the default-encoder diagnostic for ``problem``.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the default-encoder diagnostic for ``problem``."""</span>
     <span class="n">encoder</span><span class="p">,</span> <span class="n">reason</span> <span class="o">=</span> <span class="n">_select_feature_encoder</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">()</span>
@@ -1098,15 +1098,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_feature_encoder_default_diagnostic</span><span class="p">(</span>
             <span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span>
             <span class="n">encoder</span><span class="p">,</span>
-            <span class="n">source</span><span class="o">=</span><span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
+            <span class="n">source</span><span class="o">=</span><span class="s2">"framework default"</span><span class="p">,</span>
             <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
-            <span class="n">path</span><span class="o">=</span><span class="n">ContractPath</span><span class="p">(</span><span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;feature_encoder&quot;</span><span class="p">,)),</span>
+            <span class="n">path</span><span class="o">=</span><span class="n">ContractPath</span><span class="p">(</span><span class="n">components</span><span class="o">=</span><span class="p">(</span><span class="s2">"feature_encoder"</span><span class="p">,)),</span>
         <span class="p">),</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_without_valueless_rows</span><span class="p">(</span><span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FeedbackResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Drop the rows that were not evaluated and hold no finite objective.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Drop the rows that were not evaluated and hold no finite objective."""</span>
     <span class="n">keep</span> <span class="o">=</span> <span class="n">feedback</span><span class="o">.</span><span class="n">evaluated_mask</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">keep</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
         <span class="k">return</span> <span class="n">feedback</span>
@@ -1122,28 +1122,28 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_drops_unevaluated_rows</span><span class="p">(</span><span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether rows without a value are known not to reach the algorithm.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether rows without a value are known not to reach the algorithm."""</span>
     <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">feedback</span><span class="p">)</span> <span class="ow">is</span> <span class="n">ComparatorWorstFallback</span><span class="p">:</span>
         <span class="k">return</span> <span class="nb">type</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">inner</span><span class="p">)</span> <span class="ow">is</span> <span class="n">TrueOnly</span>
     <span class="k">return</span> <span class="nb">type</span><span class="p">(</span><span class="n">feedback</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Mixed</span><span class="p">,</span> <span class="n">TrueOnly</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_needs_every_candidate</span><span class="p">(</span><span class="n">strategy</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``strategy`` withholds rows that its algorithm insists on.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether ``strategy`` withholds rows that its algorithm insists on."""</span>
     <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span>
-        <span class="n">strategy</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;allow_partial_tell&quot;</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="n">strategy</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">"allow_partial_tell"</span><span class="p">,</span> <span class="kc">True</span>
     <span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span> <span class="ow">and</span> <span class="n">_drops_unevaluated_rows</span><span class="p">(</span><span class="n">strategy</span><span class="o">.</span><span class="n">feedback</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_unevaluated_rows_message</span><span class="p">(</span><span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">_component_name</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> needs a value for every candidate, but candidates that are not &quot;</span>
-        <span class="s2">&quot;evaluated get none when the surrogate predicts no objective values. &quot;</span>
-        <span class="s2">&quot;Evaluate every candidate (evaluation_ratio=1.0 without an evaluation &quot;</span>
-        <span class="s2">&quot;planner of your own, or evaluation_planner.EvaluateAll()), pass &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;allow_partial_tell=True to </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, or use &quot;</span>
-        <span class="s2">&quot;feedback=feedback.ComparatorWorstFallback().&quot;</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> needs a value for every candidate, but candidates that are not "</span>
+        <span class="s2">"evaluated get none when the surrogate predicts no objective values. "</span>
+        <span class="s2">"Evaluate every candidate (evaluation_ratio=1.0 without an evaluation "</span>
+        <span class="s2">"planner of your own, or evaluation_planner.EvaluateAll()), pass "</span>
+        <span class="sa">f</span><span class="s2">"allow_partial_tell=True to </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, or use "</span>
+        <span class="s2">"feedback=feedback.ComparatorWorstFallback()."</span>
     <span class="p">)</span>
 
 
@@ -1156,22 +1156,22 @@ window.runMermaid = runMermaid;</script>
     <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether results were applied and the next population.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return whether results were applied and the next population."""</span>
     <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> selects its survivors with the root&#39;s comparator, &quot;</span>
-            <span class="s2">&quot;and the run holds none&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> selects its survivors with the root's comparator, "</span>
+            <span class="s2">"and the run holds none"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="o">.</span><span class="n">final</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">population</span>
     <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
-    <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">evaluated</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">))</span>
     <span class="n">evaluation</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
         <span class="n">evaluation</span> <span class="o">=</span> <span class="n">EvaluationResult</span><span class="p">(</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
-            <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"g"</span><span class="p">)[</span><span class="n">rows</span><span class="p">],</span>
             <span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span>
         <span class="p">)</span>
     <span class="n">prediction</span> <span class="o">=</span> <span class="n">_objective_values_only</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">predictions</span><span class="p">)</span>
@@ -1185,7 +1185,7 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="k">if</span> <span class="p">(</span>
         <span class="n">prediction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="ow">and</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span>
+        <span class="ow">and</span> <span class="s2">"objective"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="n">algorithm</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="n">feedback</span> <span class="o">=</span> <span class="n">_without_valueless_rows</span><span class="p">(</span><span class="n">feedback</span><span class="p">)</span>
@@ -1210,17 +1210,17 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_ScoredStrategyComponent</span><span class="p">(</span><span class="n">OptimizationStrategy</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Shared predict-plan-tell base for scored strategies.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Shared predict-plan-tell base for scored strategies."""</span>
 
-    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">&quot;strategy&quot;</span>
-    <span class="n">_owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+    <span class="n">_saealib_member_scope</span> <span class="o">=</span> <span class="s2">"strategy"</span>
+    <span class="n">_owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">requires_surrogate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">_required_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;acquisition&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
+        <span class="s2">"algorithm"</span><span class="p">,</span>
+        <span class="s2">"surrogate_manager"</span><span class="p">,</span>
+        <span class="s2">"acquisition"</span><span class="p">,</span>
+        <span class="s2">"evaluation_planner"</span><span class="p">,</span>
+        <span class="s2">"feedback"</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">_single_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">_required_children</span>
     <span class="n">algorithm</span><span class="p">:</span> <span class="n">Any</span>
@@ -1244,34 +1244,34 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">algorithm</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">"algorithm"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">,</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">surrogate_manager</span><span class="p">,</span> <span class="s2">"surrogate_manager"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">acquisition</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="s2">&quot;acquisition&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="s2">"acquisition"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">,</span> <span class="s2">"evaluation_planner"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">feedback</span> <span class="o">=</span> <span class="p">(</span>
             <span class="kc">None</span>
             <span class="k">if</span> <span class="n">feedback</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="s2">&quot;feedback&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">_require_role</span><span class="p">(</span><span class="n">feedback</span><span class="p">,</span> <span class="s2">"feedback"</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span> <span class="o">=</span> <span class="n">feature_encoder</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the feature-encoder diagnostics for ``problem``.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the feature-encoder diagnostics for ``problem``."""</span>
         <span class="k">del</span> <span class="n">population_size</span>
         <span class="k">return</span> <span class="n">_feature_encoder_diagnostics</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">feature_encoder</span><span class="p">)</span>
 
@@ -1291,8 +1291,8 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_owner</span><span class="si">}</span><span class="s2"> ranks its survivors with the root&#39;s comparator, &quot;</span>
-                <span class="s2">&quot;and the run holds none&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_owner</span><span class="si">}</span><span class="s2"> ranks its survivors with the root's comparator, "</span>
+                <span class="s2">"and the run holds none"</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
@@ -1312,9 +1312,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">population</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;an algorithm that updates every row of the working population &quot;</span>
-                <span class="s2">&quot;needs one candidate per row, and its proposal carries &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+                <span class="s2">"an algorithm that updates every row of the working population "</span>
+                <span class="s2">"needs one candidate per row, and its proposal carries "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows"</span>
             <span class="p">)</span>
         <span class="n">candidates_x</span> <span class="o">=</span> <span class="n">_encode_features</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">candidates</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">feature_encoder</span>
@@ -1340,7 +1340,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition_result</span><span class="p">)</span>
-        <span class="n">_require_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">_require_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
             <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span>
             <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
@@ -1372,9 +1372,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="IndividualBased">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.strategy.IndividualBased.html#saealib.strategy.IndividualBased">[ドキュメント]</a>
-<span class="nd">@register</span><span class="p">(</span><span class="s2">&quot;strategy.IndividualBased&quot;</span><span class="p">)</span>
+<span class="nd">@register</span><span class="p">(</span><span class="s2">"strategy.IndividualBased"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">IndividualBased</span><span class="p">(</span><span class="n">_ScoredStrategyComponent</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Individual-based strategy with surrogate scoring of every offspring.</span>
+<span class="w">    </span><span class="sd">"""Individual-based strategy with surrogate scoring of every offspring.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1390,12 +1390,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Use ``state.archive`` or ``state.pareto_archive`` when only truly</span>
 <span class="sd">    evaluated solutions are needed. Local surrogate fitting size is</span>
 <span class="sd">    configured on the :class:`~saealib.surrogate.manager.SurrogateManager`.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_owner</span> <span class="o">=</span> <span class="n">_OWNER</span>
     <span class="n">requires_surrogate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">_node_namespace</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.gen&quot;</span><span class="p">,)</span>
+    <span class="n">_node_namespace</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"progress.gen"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="IndividualBased.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.strategy.IndividualBased.html#saealib.strategy.IndividualBased.__init__">[ドキュメント]</a>
@@ -1410,7 +1410,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">feature_encoder</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_ratio</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;evaluation_ratio&quot;</span><span class="p">,</span> <span class="n">evaluation_ratio</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_ratio</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"evaluation_ratio"</span><span class="p">,</span> <span class="n">evaluation_ratio</span><span class="p">)</span>
         <span class="n">provenance</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">evaluation_planner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">evaluation_planner</span> <span class="o">=</span> <span class="n">_StrategyRatioPlanner</span><span class="p">(</span>
@@ -1418,10 +1418,10 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;evaluation_planner.Ratio &quot;</span>
-                    <span class="s2">&quot;is the default evaluation planner for strategy.IndividualBased.&quot;</span><span class="p">,</span>
+                    <span class="s2">"evaluation_planner"</span><span class="p">,</span>
+                    <span class="s2">"framework default"</span><span class="p">,</span>
+                    <span class="s2">"evaluation_planner.Ratio "</span>
+                    <span class="s2">"is the default evaluation planner for strategy.IndividualBased."</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">evaluation_planner</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
@@ -1429,10 +1429,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">feedback</span> <span class="o">=</span> <span class="n">Mixed</span><span class="p">()</span>
             <span class="n">provenance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="p">(</span>
-                    <span class="s2">&quot;feedback&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;framework default&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;feedback.Mixed is the default feedback builder for &quot;</span>
-                    <span class="s2">&quot;strategy.IndividualBased.&quot;</span><span class="p">,</span>
+                    <span class="s2">"feedback"</span><span class="p">,</span>
+                    <span class="s2">"framework default"</span><span class="p">,</span>
+                    <span class="s2">"feedback.Mixed is the default feedback builder for "</span>
+                    <span class="s2">"strategy.IndividualBased."</span><span class="p">,</span>
                     <span class="nb">id</span><span class="p">(</span><span class="n">feedback</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
@@ -1448,9 +1448,9 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_default_component_provenance</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">provenance</span><span class="p">)</span></div>
 
 
-    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;evaluation_ratio&quot;</span><span class="p">)</span>
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">"evaluation_ratio"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_change_evaluation_ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">evaluation_ratio</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_ratio</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;evaluation_ratio&quot;</span><span class="p">,</span> <span class="n">evaluation_ratio</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_ratio</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">"evaluation_ratio"</span><span class="p">,</span> <span class="n">evaluation_ratio</span><span class="p">)</span>
 
 <div class="viewcode-block" id="IndividualBased.propose">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.strategy.IndividualBased.html#saealib.strategy.IndividualBased.propose">[ドキュメント]</a>
@@ -1462,18 +1462,18 @@ window.runMermaid = runMermaid;</script>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a plan that withholds rows from an algorithm that needs them.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Refuse a plan that withholds rows from an algorithm that needs them."""</span>
         <span class="n">proposal</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">propose</span><span class="p">(</span>
             <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
         <span class="p">)</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">_objective_values_only</span><span class="p">(</span><span class="n">proposal</span><span class="o">.</span><span class="n">predictions</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="ow">or</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span>
+            <span class="ow">or</span> <span class="s2">"objective"</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">quantities</span>
             <span class="ow">or</span> <span class="ow">not</span> <span class="n">_needs_every_candidate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="p">):</span>
             <span class="k">return</span> <span class="n">proposal</span>
-        <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">proposal</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">proposal</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
         <span class="n">planned</span> <span class="o">=</span> <span class="p">{</span>
             <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">proposal</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">requests</span>
@@ -1482,12 +1482,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">planned</span><span class="o">.</span><span class="n">issuperset</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">proposal</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="n">_unevaluated_rows_message</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">),</span> <span class="n">code</span><span class="o">=</span><span class="s2">&quot;prediction_kind_mismatch&quot;</span>
+            <span class="n">_unevaluated_rows_message</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">),</span> <span class="n">code</span><span class="o">=</span><span class="s2">"prediction_kind_mismatch"</span>
         <span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_planned_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return how many of ``n`` candidates a bundled planner evaluates.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return how many of ``n`` candidates a bundled planner evaluates."""</span>
         <span class="n">planner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span>
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">planner</span><span class="p">)</span> <span class="ow">is</span> <span class="n">TopK</span><span class="p">:</span>
             <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">planner</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
@@ -1500,8 +1500,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">select_ratio</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">ratio</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_leaves_candidates_unevaluated</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether the configuration is certain to skip a candidate.&quot;&quot;&quot;</span>
-        <span class="n">fixed_count</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">&quot;_fixed_candidate_count&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return whether the configuration is certain to skip a candidate."""</span>
+        <span class="n">fixed_count</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span> <span class="s2">"_fixed_candidate_count"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">fixed_count</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fixed_count</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">count</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
@@ -1571,7 +1571,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

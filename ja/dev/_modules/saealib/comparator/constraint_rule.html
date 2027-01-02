@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.comparator.constraint_rule &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.comparator.constraint_rule &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,7 +995,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.comparator.constraint_rule のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Constraint rules decide the tier and values a comparator ranks.&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""Constraint rules decide the tier and values a comparator ranks."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1019,17 +1019,17 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparator._comparator</span><span class="w"> </span><span class="kn">import</span> <span class="n">Comparator</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;ConstraintRule&quot;</span><span class="p">,</span> <span class="s2">&quot;FeasibilityFirst&quot;</span><span class="p">,</span> <span class="s2">&quot;Penalty&quot;</span><span class="p">,</span> <span class="s2">&quot;StochasticRanking&quot;</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ConstraintRule"</span><span class="p">,</span> <span class="s2">"FeasibilityFirst"</span><span class="p">,</span> <span class="s2">"Penalty"</span><span class="p">,</span> <span class="s2">"StochasticRanking"</span><span class="p">]</span>
 
 
 <span class="n">_ACTIVE_COMPARATOR</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span>
-    <span class="s2">&quot;saealib_active_constraint_comparator&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+    <span class="s2">"saealib_active_constraint_comparator"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
 <span class="p">)</span>
 
 
 <span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_rule_comparator</span><span class="p">(</span><span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Make ``comparator`` available to the rule during one application.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Make ``comparator`` available to the rule during one application."""</span>
     <span class="n">token</span> <span class="o">=</span> <span class="n">_ACTIVE_COMPARATOR</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">comparator</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">yield</span>
@@ -1038,14 +1038,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_active_comparator</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Comparator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the comparator whose rule is being applied, if any.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the comparator whose rule is being applied, if any."""</span>
     <span class="k">return</span> <span class="n">_ACTIVE_COMPARATOR</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_IdentityKey</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Hashable key that compares a part by object identity and holds it alive.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Hashable key that compares a part by object identity and holds it alive."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_value&quot;</span><span class="p">,)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_value"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_value</span> <span class="o">=</span> <span class="n">value</span>
@@ -1058,7 +1058,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_key_part</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``value`` when hashable, else an identity key holding it.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return ``value`` when hashable, else an identity key holding it."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="nb">hash</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
@@ -1069,19 +1069,19 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_value_key</span><span class="p">(</span>
     <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">_seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">_objects</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a hashable value-based key for a component attribute.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a hashable value-based key for a component attribute."""</span>
     <span class="k">if</span> <span class="n">_seen</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">_seen</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)):</span>
         <span class="k">return</span> <span class="p">(</span><span class="n">_component_name</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
         <span class="n">contiguous</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;array&quot;</span><span class="p">,</span> <span class="n">contiguous</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">str</span><span class="p">,</span> <span class="n">contiguous</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">contiguous</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"array"</span><span class="p">,</span> <span class="n">contiguous</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">str</span><span class="p">,</span> <span class="n">contiguous</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">contiguous</span><span class="o">.</span><span class="n">tobytes</span><span class="p">())</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">generic</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;numpy&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">str</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"numpy"</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">str</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">(</span>
-            <span class="s2">&quot;mapping&quot;</span><span class="p">,</span>
+            <span class="s2">"mapping"</span><span class="p">,</span>
             <span class="nb">tuple</span><span class="p">(</span>
                 <span class="nb">sorted</span><span class="p">(</span>
                     <span class="p">(</span>
@@ -1108,8 +1108,8 @@ window.runMermaid = runMermaid;</script>
             <span class="p">),</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">ConstraintRule</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;constraint_rule&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">())</span>
-    <span class="n">criterion_key</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;_criterion_key&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"constraint_rule"</span><span class="p">,</span> <span class="n">value</span><span class="o">.</span><span class="n">_criterion_key</span><span class="p">())</span>
+    <span class="n">criterion_key</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"_criterion_key"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">criterion_key</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">part</span> <span class="o">=</span> <span class="n">criterion_key</span><span class="p">()</span>
@@ -1120,23 +1120,23 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
         <span class="n">marker</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">_seen</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;component_cycle&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">_IdentityKey</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"component_cycle"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">_IdentityKey</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
         <span class="n">_seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">marker</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">attributes</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;__dict__&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
-                <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span>
-                    <span class="s2">&quot;_written_parameters&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;_standalone_rng_state&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span>
-                    <span class="s2">&quot;_last_direction&quot;</span><span class="p">,</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"__dict__"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+                <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"__"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span>
+                    <span class="s2">"_written_parameters"</span><span class="p">,</span>
+                    <span class="s2">"_standalone_rng_state"</span><span class="p">,</span>
+                    <span class="s2">"_framework_default_comparator"</span><span class="p">,</span>
+                    <span class="s2">"_last_direction"</span><span class="p">,</span>
                 <span class="p">}:</span>
                     <span class="k">continue</span>
                 <span class="n">attributes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">_value_key</span><span class="p">(</span><span class="n">attribute</span><span class="p">,</span> <span class="n">_seen</span><span class="p">,</span> <span class="n">_objects</span><span class="p">)))</span>
-            <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;component&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">attributes</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"component"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">attributes</span><span class="p">))</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="n">_seen</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">marker</span><span class="p">)</span>
-    <span class="n">attributes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;__dict__&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">attributes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"__dict__"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="p">(</span>
         <span class="n">_objects</span>
         <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">attributes</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
@@ -1145,28 +1145,28 @@ window.runMermaid = runMermaid;</script>
     <span class="p">):</span>
         <span class="n">marker</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">_seen</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;object_cycle&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">_IdentityKey</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"object_cycle"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">_IdentityKey</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
         <span class="n">_seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">marker</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">attributes</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
-                <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"__"</span><span class="p">):</span>
                     <span class="k">continue</span>
                 <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">_value_key</span><span class="p">(</span><span class="n">attribute</span><span class="p">,</span> <span class="n">_seen</span><span class="p">,</span> <span class="n">_objects</span><span class="p">)))</span>
-            <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;object_attrs&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">items</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"object_attrs"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">items</span><span class="p">))</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="n">_seen</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">marker</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="nb">hash</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">(</span><span class="s2">&quot;object&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">_IdentityKey</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"object"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">_IdentityKey</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
     <span class="k">return</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">value</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="ConstraintRule">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.ConstraintRule.html#saealib.comparator.constraint_rule.ConstraintRule">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstraintRule</span><span class="p">(</span><span class="n">_Directed</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Decide which rows come first and by which values they are compared.</span>
+<span class="w">    </span><span class="sd">"""Decide which rows come first and by which values they are compared.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1174,7 +1174,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Per-objective direction (+1 = maximize, -1 = minimize) the comparator</span>
 <span class="sd">        that applies this rule ranks in.  Read-only.  Inside :meth:`apply` it is</span>
 <span class="sd">        always an array.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
     <span class="n">_always_apply_parameter_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -1182,10 +1182,10 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.ConstraintRule.html#saealib.comparator.constraint_rule.ConstraintRule.apply">[ドキュメント]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``(tier, values)`` for every row of ``population``.</span>
+<span class="w">        </span><span class="sd">"""Return ``(tier, values)`` for every row of ``population``.</span>
 
 <span class="sd">        A smaller tier always wins.  Rows of one tier are compared by</span>
-<span class="sd">        ``values``: the first columns follow the problem&#39;s direction and any</span>
+<span class="sd">        ``values``: the first columns follow the problem's direction and any</span>
 <span class="sd">        columns to their right are smaller-better.</span>
 
 <span class="sd">        Parameters</span>
@@ -1199,18 +1199,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Shape ``(n,)`` tier of every row.</span>
 <span class="sd">        values : np.ndarray</span>
 <span class="sd">            Shape ``(n, n_cols)`` values for ordering rows of one tier.</span>
-<span class="sd">        &quot;&quot;&quot;</span></div>
+<span class="sd">        """</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_current_direction</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="n">comparator</span> <span class="o">=</span> <span class="n">_active_comparator</span><span class="p">()</span>
-        <span class="n">direction</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="s2">&quot;direction&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">comparator</span><span class="p">,</span> <span class="s2">"direction"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_unpassed_direction</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">direction</span>
 
 <div class="viewcode-block" id="ConstraintRule.rank_objectives">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.ConstraintRule.html#saealib.comparator.constraint_rule.ConstraintRule.rank_objectives">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">rank_objectives</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return each row&#39;s rank under the comparator, ignoring constraints.</span>
+<span class="w">        </span><span class="sd">"""Return each row's rank under the comparator, ignoring constraints.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1221,35 +1221,35 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        -------</span>
 <span class="sd">        np.ndarray</span>
 <span class="sd">            Shape ``(n,)`` integer ranks, with 0 the best row.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+<span class="sd">        """</span>
         <span class="n">comparator</span> <span class="o">=</span> <span class="n">_active_comparator</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.rank_objectives() is available only &quot;</span>
-                <span class="s2">&quot;while a comparator applies the rule&quot;</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_component_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">}</span><span class="s2">.rank_objectives() is available only "</span>
+                <span class="s2">"while a comparator applies the rule"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">comparator</span><span class="o">.</span><span class="n">_rank_objective_values</span><span class="p">(</span><span class="n">values</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criterion_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a hashable key of everything that affects this rule&#39;s result.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a hashable key of everything that affects this rule's result."""</span>
         <span class="n">kind</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="n">FeasibilityFirst</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;eps_cv&quot;</span><span class="p">)))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"eps_cv"</span><span class="p">)))</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="n">Penalty</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;weight&quot;</span><span class="p">)))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"weight"</span><span class="p">)))</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="n">StochasticRanking</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">(</span>
                 <span class="n">kind</span><span class="p">,</span>
-                <span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;pf&quot;</span><span class="p">)),</span>
-                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+                <span class="nb">float</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"pf"</span><span class="p">)),</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="n">parameters</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
-            <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;__&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span>
-                <span class="s2">&quot;_written_parameters&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;_standalone_rng_state&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;_last_direction&quot;</span><span class="p">,</span>
+            <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"__"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span>
+                <span class="s2">"_written_parameters"</span><span class="p">,</span>
+                <span class="s2">"_standalone_rng_state"</span><span class="p">,</span>
+                <span class="s2">"_last_direction"</span><span class="p">,</span>
             <span class="p">}:</span>
                 <span class="k">continue</span>
             <span class="n">parameters</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">_value_key</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_objects</span><span class="o">=</span><span class="kc">True</span><span class="p">)))</span>
@@ -1258,32 +1258,32 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="ConstraintRule.set_params">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.ConstraintRule.html#saealib.comparator.constraint_rule.ConstraintRule.set_params">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">set_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">/</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply declared changes and remember the names written.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Apply declared changes and remember the names written."""</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">set_params</span><span class="p">(</span><span class="o">**</span><span class="n">changes</span><span class="p">)</span>
-        <span class="n">recorded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_written_parameters&quot;</span><span class="p">,</span> <span class="p">())</span>
+        <span class="n">recorded</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_written_parameters"</span><span class="p">,</span> <span class="p">())</span>
         <span class="n">added</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">recorded</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">added</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;_written_parameters&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">recorded</span><span class="p">,</span> <span class="o">*</span><span class="n">added</span><span class="p">)</span></div>
+            <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">"_written_parameters"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">recorded</span><span class="p">,</span> <span class="o">*</span><span class="n">added</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_standalone_generator</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the generator an unbound direct or result call draws from.&quot;&quot;&quot;</span>
-        <span class="n">seed</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;_standalone_rng_state&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return the generator an unbound direct or result call draws from."""</span>
+        <span class="n">seed</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_standalone_rng_state"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">state</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">seed</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_standalone_generator</span>
 
         <span class="n">generator</span> <span class="o">=</span> <span class="n">_standalone_generator</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">&quot;_standalone_rng_state&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">generator</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="s2">"_standalone_rng_state"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">generator</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">generator</span></div>
 
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_UnboundRuleProblem</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Problem facts a direct rule call has without a run&#39;s constraints.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Problem facts a direct rule call has without a run's constraints."""</span>
 
-    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_rule_name&quot;</span><span class="p">,</span> <span class="s2">&quot;direction&quot;</span><span class="p">,</span> <span class="s2">&quot;n_obj&quot;</span><span class="p">)</span>
+    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_rule_name"</span><span class="p">,</span> <span class="s2">"direction"</span><span class="p">,</span> <span class="s2">"n_obj"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rule_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_rule_name</span> <span class="o">=</span> <span class="n">rule_name</span>
@@ -1293,9 +1293,9 @@ window.runMermaid = runMermaid;</script>
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">constraints</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_rule_name</span><span class="si">}</span><span class="s2"> is not bound to a run, so the problem&#39;s &quot;</span>
-            <span class="s2">&quot;constraints are unavailable; call it through a run or a Result, &quot;</span>
-            <span class="s2">&quot;or pass the problem explicitly&quot;</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_rule_name</span><span class="si">}</span><span class="s2"> is not bound to a run, so the problem's "</span>
+            <span class="s2">"constraints are unavailable; call it through a run or a Result, "</span>
+            <span class="s2">"or pass the problem explicitly"</span>
         <span class="p">)</span>
 
 
@@ -1303,7 +1303,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_rule_binding</span><span class="p">(</span>
     <span class="n">rule</span><span class="p">:</span> <span class="n">ConstraintRule</span><span class="p">,</span> <span class="n">direction</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">n_obj</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Make a rule usable for one direct call with its substitute problem.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Make a rule usable for one direct call with its substitute problem."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
         <span class="n">_binding_of</span><span class="p">,</span>
         <span class="n">_BindingStore</span><span class="p">,</span>
@@ -1336,15 +1336,15 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="FeasibilityFirst">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.FeasibilityFirst.html#saealib.comparator.constraint_rule.FeasibilityFirst">[ドキュメント]</a>
-<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">&quot;eps_cv&quot;</span><span class="p">)</span>
+<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">"eps_cv"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeasibilityFirst</span><span class="p">(</span><span class="n">ConstraintRule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compare feasible rows by their values first, then by violation.</span>
+<span class="w">    </span><span class="sd">"""Compare feasible rows by their values first, then by violation.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    eps_cv : float, optional</span>
 <span class="sd">        Violation tolerance: a row is feasible when ``cv &lt;= eps_cv``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="FeasibilityFirst.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.FeasibilityFirst.html#saealib.comparator.constraint_rule.FeasibilityFirst.__init__">[ドキュメント]</a>
@@ -1355,16 +1355,16 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="FeasibilityFirst.apply">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.FeasibilityFirst.html#saealib.comparator.constraint_rule.FeasibilityFirst.apply">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the feasibility-first tier and objective values.&quot;&quot;&quot;</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return the feasibility-first tier and objective values."""</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">cv</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">f</span></div>
 </div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rule_direction</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">ConstraintRule</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the direction for ``columns`` objective values.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the direction for ``columns`` objective values."""</span>
     <span class="n">direction</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">direction</span>
     <span class="k">if</span> <span class="n">direction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span>
@@ -1375,17 +1375,17 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Penalty">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.Penalty.html#saealib.comparator.constraint_rule.Penalty">[ドキュメント]</a>
-<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">&quot;weight&quot;</span><span class="p">)</span>
+<span class="nd">@runtime_parameters</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Penalty</span><span class="p">(</span><span class="n">ConstraintRule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Rank all rows together by objective value penalized by violation.</span>
+<span class="w">    </span><span class="sd">"""Rank all rows together by objective value penalized by violation.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    weight : float, optional</span>
-<span class="sd">        Multiplier of the constraint violation added against the problem&#39;s</span>
+<span class="sd">        Multiplier of the constraint violation added against the problem's</span>
 <span class="sd">        direction, so infeasible rows rank worse for minimization and</span>
 <span class="sd">        maximization.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="Penalty.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.Penalty.html#saealib.comparator.constraint_rule.Penalty.__init__">[ドキュメント]</a>
@@ -1396,9 +1396,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Penalty.apply">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.Penalty.html#saealib.comparator.constraint_rule.Penalty.apply">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one tier with the penalized objective values.&quot;&quot;&quot;</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return one tier with the penalized objective values."""</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">_rule_direction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
         <span class="n">penalty</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">cv</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">==</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">*</span> <span class="n">cv</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">f</span> <span class="o">-</span> <span class="n">penalty</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">direction</span>
@@ -1408,11 +1408,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_checked_pf</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a valid stochastic-ranking probability.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return a valid stochastic-ranking probability."""</span>
     <span class="n">pf_value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">pf_value</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-            <span class="s2">&quot;comparator.constraint_rule.StochasticRanking pf must be in [0, 1]&quot;</span>
+            <span class="s2">"comparator.constraint_rule.StochasticRanking pf must be in [0, 1]"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">pf_value</span>
 
@@ -1420,9 +1420,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="StochasticRanking">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.StochasticRanking.html#saealib.comparator.constraint_rule.StochasticRanking">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">StochasticRanking</span><span class="p">(</span><span class="n">ConstraintRule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Stochastic ranking with probability ``pf`` of comparing objectives.</span>
+<span class="w">    </span><span class="sd">"""Stochastic ranking with probability ``pf`` of comparing objectives.</span>
 
-<span class="sd">    Runs Runarsson and Yao&#39;s adjacent-swap ranking: two feasible rows are</span>
+<span class="sd">    Runs Runarsson and Yao's adjacent-swap ranking: two feasible rows are</span>
 <span class="sd">    always compared by objective value; otherwise the pair is compared by</span>
 <span class="sd">    objective value with probability ``pf`` and by violation with the remaining</span>
 <span class="sd">    probability.  The resulting rank of each row is its tier.  Each application</span>
@@ -1435,8 +1435,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        infeasible row.</span>
 <span class="sd">    seed : int or None, optional</span>
 <span class="sd">        Seed for the generator used when the rule is called directly or by</span>
-<span class="sd">        ``Result`` without a bound run.  A bound run uses the run&#39;s stream.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        ``Result`` without a bound run.  A bound run uses the run's stream.</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="StochasticRanking.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.StochasticRanking.html#saealib.comparator.constraint_rule.StochasticRanking.__init__">[ドキュメント]</a>
@@ -1446,17 +1446,17 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">seed</span></div>
 
 
-    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;pf&quot;</span><span class="p">)</span>
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">"pf"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_set_pf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pf</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write a checked probability.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Write a checked probability."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">pf</span> <span class="o">=</span> <span class="n">_checked_pf</span><span class="p">(</span><span class="n">pf</span><span class="p">)</span>
 
 <div class="viewcode-block" id="StochasticRanking.apply">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.comparator.constraint_rule.StochasticRanking.html#saealib.comparator.constraint_rule.StochasticRanking.apply">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return final stochastic ranks as tiers and objective values.&quot;&quot;&quot;</span>
-        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;cv&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Return final stochastic ranks as tiers and objective values."""</span>
+        <span class="n">cv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"cv"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">"f"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">cv</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">f</span>
@@ -1530,7 +1530,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

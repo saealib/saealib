@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.space._services &#8212; saealib 0.1.1.dev280+gca2b69843 ドキュメント</title>
+    <title>saealib.space._services &#8212; saealib 0.1.1.dev281+g48b86329e ドキュメント</title>
   
   
   
@@ -41,9 +41,9 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=794f8fca"></script>
-    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/documentation_options.js?v=afcdc9f0"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/translations.js?v=4755f45a"></script>
@@ -995,11 +995,11 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>saealib.space._services のソースコード</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;Service protocols for SearchSpace requirements.</span>
+<span></span><span class="sd">"""Service protocols for SearchSpace requirements.</span>
 
 <span class="sd">This module defines the Protocol interfaces for the core services declared in</span>
 <span class="sd">SERVICE_VOCABULARY in this module.</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -1014,17 +1014,17 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenomeBatch</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;BoundsService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;CloneService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ComparisonService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;DenseNumericView&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;DistanceService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EquivalenceService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;FingerprintService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;GenomeCodec&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;SamplingService&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;ValidationService&quot;</span><span class="p">,</span>
+    <span class="s2">"BoundsService"</span><span class="p">,</span>
+    <span class="s2">"CloneService"</span><span class="p">,</span>
+    <span class="s2">"ComparisonService"</span><span class="p">,</span>
+    <span class="s2">"DenseNumericView"</span><span class="p">,</span>
+    <span class="s2">"DistanceService"</span><span class="p">,</span>
+    <span class="s2">"EquivalenceService"</span><span class="p">,</span>
+    <span class="s2">"FeatureEncoder"</span><span class="p">,</span>
+    <span class="s2">"FingerprintService"</span><span class="p">,</span>
+    <span class="s2">"GenomeCodec"</span><span class="p">,</span>
+    <span class="s2">"SamplingService"</span><span class="p">,</span>
+    <span class="s2">"ValidationService"</span><span class="p">,</span>
 <span class="p">]</span>
 
 
@@ -1032,12 +1032,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.SamplingService.html#saealib.core.SamplingService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SamplingService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for drawing new genomes from a SearchSpace.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for drawing new genomes from a SearchSpace."""</span>
 
 <div class="viewcode-block" id="SamplingService.sample">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.SamplingService.html#saealib.core.SamplingService.sample">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Draw n genomes from the space.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Draw n genomes from the space."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1047,12 +1047,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ValidationService.html#saealib.core.ValidationService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ValidationService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for checking if genomes are well-formed for a space.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for checking if genomes are well-formed for a space."""</span>
 
 <div class="viewcode-block" id="ValidationService.validate">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ValidationService.html#saealib.core.ValidationService.validate">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate a batch of genomes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Validate a batch of genomes."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1062,12 +1062,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.CloneService.html#saealib.core.CloneService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CloneService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for producing independent copies of genomes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for producing independent copies of genomes."""</span>
 
 <div class="viewcode-block" id="CloneService.clone">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.CloneService.html#saealib.core.CloneService.clone">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">clone</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Produce an independent copy of the given genomes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Produce an independent copy of the given genomes."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1077,33 +1077,33 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.FingerprintService.html#saealib.core.FingerprintService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FingerprintService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for producing an exact, canonical, hashable identity for genomes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for producing an exact, canonical, hashable identity for genomes."""</span>
 
 <div class="viewcode-block" id="FingerprintService.fingerprint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.FingerprintService.html#saealib.core.FingerprintService.fingerprint">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">fingerprint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a tuple of exact, hashable identity fingerprints.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a tuple of exact, hashable identity fingerprints."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="FingerprintService.create_index">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.FingerprintService.html#saealib.core.FingerprintService.create_index">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_index</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an opaque collection index.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Create an opaque collection index."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="FingerprintService.add_to_index">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.FingerprintService.html#saealib.core.FingerprintService.add_to_index">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">add_to_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Append genomes to an existing index.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Append genomes to an existing index."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="FingerprintService.find_matches">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.FingerprintService.html#saealib.core.FingerprintService.find_matches">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">find_matches</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the first stored position matching each input genome.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the first stored position matching each input genome."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1113,19 +1113,19 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.EquivalenceService.html#saealib.core.EquivalenceService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EquivalenceService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for approximate duplicate matching of genomes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for approximate duplicate matching of genomes."""</span>
 
 <div class="viewcode-block" id="EquivalenceService.find_duplicates">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.EquivalenceService.html#saealib.core.EquivalenceService.find_duplicates">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">find_duplicates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a boolean array marking duplicate rows within a batch.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a boolean array marking duplicate rows within a batch."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="EquivalenceService.find_matches">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.EquivalenceService.html#saealib.core.EquivalenceService.find_matches">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">find_matches</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the first collection position matching each input genome.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return the first collection position matching each input genome."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1135,19 +1135,19 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.GenomeCodec.html#saealib.core.GenomeCodec">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">GenomeCodec</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for encoding genomes into persistable primitives and decoding back.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for encoding genomes into persistable primitives and decoding back."""</span>
 
 <div class="viewcode-block" id="GenomeCodec.encode">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.GenomeCodec.html#saealib.core.GenomeCodec.encode">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Encode genomes into a dictionary of persistable primitives.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Encode genomes into a dictionary of persistable primitives."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="GenomeCodec.decode">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.GenomeCodec.html#saealib.core.GenomeCodec.decode">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">decode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">GenomeBatch</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Decode a dictionary payload back into a GenomeBatch.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Decode a dictionary payload back into a GenomeBatch."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1157,12 +1157,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DenseNumericView.html#saealib.core.DenseNumericView">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DenseNumericView</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service providing zero-copy dense numeric array access for vector spaces.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service providing zero-copy dense numeric array access for vector spaces."""</span>
 
 <div class="viewcode-block" id="DenseNumericView.get_view">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DenseNumericView.html#saealib.core.DenseNumericView.get_view">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a zero-copy 2D float64 NumPy array view of the genomes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a zero-copy 2D float64 NumPy array view of the genomes."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1172,12 +1172,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.FeatureEncoder.html#saealib.core.FeatureEncoder">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FeatureEncoder</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service that maps opaque genomes to surrogate feature rows.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service that maps opaque genomes to surrogate feature rows."""</span>
 
 <div class="viewcode-block" id="FeatureEncoder.encode">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.space.FeatureEncoder.html#saealib.core.FeatureEncoder.encode">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a numeric ``(n, features)`` representation of genomes.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return a numeric ``(n, features)`` representation of genomes."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1187,11 +1187,11 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.BoundsService.html#saealib.core.BoundsService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundsService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service providing lower and upper variable bounds for vector spaces.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service providing lower and upper variable bounds for vector spaces."""</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return (lb, ub) array pair of lower and upper bounds.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return (lb, ub) array pair of lower and upper bounds."""</span>
         <span class="o">...</span></div>
 
 
@@ -1200,21 +1200,21 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DistanceService.html#saealib.core.DistanceService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DistanceService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for computing distances between genomes.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Service for computing distances between genomes."""</span>
 
 <div class="viewcode-block" id="DistanceService.pairwise_distance">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DistanceService.html#saealib.core.DistanceService.pairwise_distance">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pairwise_distance</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">batch1</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">,</span> <span class="n">batch2</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute pairwise distance matrix between batch1 and batch2.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compute pairwise distance matrix between batch1 and batch2."""</span>
         <span class="o">...</span></div>
 
 
 <div class="viewcode-block" id="DistanceService.create_index">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.DistanceService.html#saealib.core.DistanceService.create_index">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a lazy k-nearest-neighbor index for a collection.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Create a lazy k-nearest-neighbor index for a collection."""</span>
         <span class="o">...</span></div>
 
 
@@ -1223,7 +1223,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">query_knn</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return nearest-neighbor indices and distances.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Return nearest-neighbor indices and distances."""</span>
         <span class="o">...</span></div>
 </div>
 
@@ -1233,69 +1233,69 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ComparisonService.html#saealib.core.ComparisonService">[ドキュメント]</a>
 <span class="nd">@runtime_checkable</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ComparisonService</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Service for comparing objective vectors.</span>
+<span class="w">    </span><span class="sd">"""Service for comparing objective vectors.</span>
 
 <span class="sd">    Note: the provider is Problem, not SearchSpace.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
 
 <div class="viewcode-block" id="ComparisonService.compare">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.core.ComparisonService.html#saealib.core.ComparisonService.compare">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f1</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">f2</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Compare two objective vectors.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Compare two objective vectors."""</span>
         <span class="o">...</span></div>
 </div>
 
 
 
-<span class="n">ServiceProvider</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">]</span>
+<span class="n">ServiceProvider</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"problem"</span><span class="p">]</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ServiceDescriptor</span><span class="p">(</span><span class="n">VocabularyDescriptor</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Metadata for a named service and the object that provides it.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Metadata for a named service and the object that provides it."""</span>
 
     <span class="n">provider</span><span class="p">:</span> <span class="n">ServiceProvider</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__post_init__</span><span class="p">()</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">provider</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;space&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">provider</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"space"</span><span class="p">,</span> <span class="s2">"problem"</span><span class="p">}:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Service providers must be either &#39;space&#39; or &#39;problem&#39;&quot;</span>
+                <span class="s2">"Service providers must be either 'space' or 'problem'"</span>
             <span class="p">)</span>
 
 
 <span class="n">SERVICE_VOCABULARY</span><span class="p">:</span> <span class="n">Vocabulary</span><span class="p">[</span><span class="n">ServiceDescriptor</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vocabulary</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_description</span> <span class="ow">in</span> <span class="p">(</span>
     <span class="p">(</span>
-        <span class="s2">&quot;SamplingService&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;draw genomes (initialization, restart, random immigrants)&quot;</span><span class="p">,</span>
+        <span class="s2">"SamplingService"</span><span class="p">,</span>
+        <span class="s2">"draw genomes (initialization, restart, random immigrants)"</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;ValidationService&quot;</span><span class="p">,</span> <span class="s2">&quot;is this genome well-formed for this space&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;CloneService&quot;</span><span class="p">,</span> <span class="s2">&quot;produce an independent copy&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"ValidationService"</span><span class="p">,</span> <span class="s2">"is this genome well-formed for this space"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"CloneService"</span><span class="p">,</span> <span class="s2">"produce an independent copy"</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;FingerprintService&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;an exact, canonical, hashable identity for a genome&quot;</span><span class="p">,</span>
+        <span class="s2">"FingerprintService"</span><span class="p">,</span>
+        <span class="s2">"an exact, canonical, hashable identity for a genome"</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;EquivalenceService&quot;</span><span class="p">,</span> <span class="s2">&quot;configurable approximate duplicate matching&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;GenomeCodec&quot;</span><span class="p">,</span> <span class="s2">&quot;genome ↔ persistable primitives&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"EquivalenceService"</span><span class="p">,</span> <span class="s2">"configurable approximate duplicate matching"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"GenomeCodec"</span><span class="p">,</span> <span class="s2">"genome ↔ persistable primitives"</span><span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;DenseNumericView&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;zero-copy dense numeric access, where it exists&quot;</span><span class="p">,</span>
+        <span class="s2">"DenseNumericView"</span><span class="p">,</span>
+        <span class="s2">"zero-copy dense numeric access, where it exists"</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="p">(</span>
-        <span class="s2">&quot;FeatureEncoder&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;explicit genome-to-feature conversion for surrogate consumers&quot;</span><span class="p">,</span>
+        <span class="s2">"FeatureEncoder"</span><span class="p">,</span>
+        <span class="s2">"explicit genome-to-feature conversion for surrogate consumers"</span><span class="p">,</span>
     <span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;BoundsService&quot;</span><span class="p">,</span> <span class="s2">&quot;per-variable bounds, where they exist&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;DistanceService&quot;</span><span class="p">,</span> <span class="s2">&quot;distance between genomes&quot;</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">&quot;ComparisonService&quot;</span><span class="p">,</span> <span class="s2">&quot;order candidates by their objective values&quot;</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"BoundsService"</span><span class="p">,</span> <span class="s2">"per-variable bounds, where they exist"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"DistanceService"</span><span class="p">,</span> <span class="s2">"distance between genomes"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"ComparisonService"</span><span class="p">,</span> <span class="s2">"order candidates by their objective values"</span><span class="p">),</span>
 <span class="p">):</span>
     <span class="n">SERVICE_VOCABULARY</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
         <span class="n">_name</span><span class="p">,</span>
         <span class="n">ServiceDescriptor</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="n">_name</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="n">_description</span><span class="p">,</span>
-            <span class="n">provider</span><span class="o">=</span><span class="s2">&quot;problem&quot;</span> <span class="k">if</span> <span class="n">_name</span> <span class="o">==</span> <span class="s2">&quot;ComparisonService&quot;</span> <span class="k">else</span> <span class="s2">&quot;space&quot;</span><span class="p">,</span>
+            <span class="n">provider</span><span class="o">=</span><span class="s2">"problem"</span> <span class="k">if</span> <span class="n">_name</span> <span class="o">==</span> <span class="s2">"ComparisonService"</span> <span class="k">else</span> <span class="s2">"space"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">)</span>
 </pre></div>
@@ -1348,7 +1348,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 
   <p class="sphinx-version">
-    <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3 を使用して作成されました。
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0 を使用して作成されました。
     <br/>
   </p>
 </div>

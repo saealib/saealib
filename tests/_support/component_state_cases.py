@@ -630,9 +630,7 @@ STATE_WAYS: tuple[StateWay, ...] = (
 
 def undocumented_state_cells() -> tuple[tuple[str, str], ...]:
     return tuple(
-        (way.name, operation)
-        for way in STATE_WAYS
-        for operation in way.undocumented
+        (way.name, operation) for way in STATE_WAYS for operation in way.undocumented
     )
 
 

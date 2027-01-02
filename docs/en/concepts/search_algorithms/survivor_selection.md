@@ -5,8 +5,8 @@ page_type: concept
 
 # SurvivorSelection
 
-`sl.algorithm.GA` (`sl.algorithm.GA`) delegates choosing which individuals survive into the next generation from a selection pool to `sl.survivor_selection.SurvivorSelection`, a swappable operator.
-To change the generational-replacement scheme, you only need to swap out this `sl.survivor_selection.SurvivorSelection`, not `sl.algorithm.GA` itself.
+`sl.algorithm.GA` (`sl.algorithm.GA`) and `sl.algorithm.ES` delegate choosing which individuals survive into the next generation from a selection pool to `sl.survivor_selection.SurvivorSelection`, a swappable operator.
+To change the generational-replacement scheme, you only need to swap out this `sl.survivor_selection.SurvivorSelection`, not the algorithm itself.
 
 ## SurvivorSelection's role
 
@@ -22,13 +22,15 @@ Whether it's a $(\mu+\lambda)$ scheme (selecting from a pool of parents and offs
 
 | Class | Parameters | Characteristics |
 |---|---|---|
-| `sl.survivor_selection.Truncation` | `randomize_ties=False` | Truncation selection: ranks via `comparator.rank_population(pool)` and takes the top `n_survivors` |
+| `sl.survivor_selection.Truncation` | `randomize_ties=False` | Truncation selection: ranks via `comparator.rank_population(pool)` and takes the top `n_survivors`; used for plus selection in ES |
+| `sl.survivor_selection.OffspringTruncation` | none | Comma selection: ranks only rows from `first_child` onward and takes the top `n_survivors` offspring |
 
 Setting `randomize_ties=True` shuffles individuals tied at the truncation boundary (where `compare_population` returns `0`) before truncating.
 With the default `False`, it's a deterministic truncation that uses the order returned by `rank_population` as-is.
 Because this tie-breaking consumes `rng`, note that using `randomize_ties=True` also affects the random state at checkpoint resumption.
 
 `sl.survivor_selection.Truncation` is `@register()`ed, under the registry name `survivor_selection.Truncation`.
+`sl.survivor_selection.OffspringTruncation` implements comma replacement for `sl.algorithm.ES`: it refuses a missing or out-of-range `first_child`, uses only offspring rows, and refuses a pool with fewer offspring than the requested number of survivors. It is registered as `survivor_selection.OffspringTruncation`.
 
 ## Implementing a custom SurvivorSelection
 
@@ -73,3 +75,4 @@ Schemes that don't assume a ranking at all, such as tournament-style survivor se
 
 - {py:class}`sl.survivor_selection.SurvivorSelection`
 - {py:class}`saealib.survivor_selection.Truncation`
+- {py:class}`saealib.survivor_selection.OffspringTruncation`

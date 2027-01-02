@@ -35,6 +35,28 @@ related_layers: [layer3]
    saealib.algorithm.GenomeGA
 ```
 
+## 進化戦略（ES、CMA-ES）
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.algorithm.ES
+   saealib.algorithm.CMAES
+   saealib.algorithm.es.Recombination
+   saealib.algorithm.es.IntermediateRecombination
+   saealib.algorithm.es.WeightedRecombination
+   saealib.algorithm.es.DominantRecombination
+   saealib.algorithm.es.StepSize
+   saealib.algorithm.es.SelfAdaptationStepSize
+   saealib.algorithm.es.OneFifthStepSize
+   saealib.algorithm.es.CSAStepSize
+   saealib.algorithm.es.Covariance
+   saealib.algorithm.es.DiagonalCovariance
+   saealib.algorithm.es.FullCovariance
+```
+
 ## 粒子群最適化（PSO）
 
 ```{eval-rst}

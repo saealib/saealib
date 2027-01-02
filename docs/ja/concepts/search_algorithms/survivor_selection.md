@@ -5,7 +5,7 @@ page_type: concept
 
 # SurvivorSelection
 
-`sl.algorithm.GA`(`sl.algorithm.GA`)は、次世代に残す個体を選択プールから選ぶ処理を、`sl.survivor_selection.SurvivorSelection`という差し替え可能な演算子に委ねています。 世代交代の方式を変えたいときは、`sl.algorithm.GA`本体ではなくこの`sl.survivor_selection.SurvivorSelection`だけを差し替えればよいです。
+`sl.algorithm.GA`(`sl.algorithm.GA`)と`sl.algorithm.ES`は、次世代に残す個体を選択プールから選ぶ処理を、`sl.survivor_selection.SurvivorSelection`という差し替え可能な演算子に委ねています。 世代交代の方式を変えたいときは、アルゴリズム本体ではなくこの`sl.survivor_selection.SurvivorSelection`だけを差し替えればよいです。
 
 ## SurvivorSelectionの役割
 
@@ -18,11 +18,13 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 
 | クラス | パラメータ | 特徴 |
 |---|---|---|
-| `sl.survivor_selection.Truncation` | `randomize_ties=False` | 打ち切り選択：`comparator.rank_population(pool)`でランク付けし、上位`n_survivors`個体を採用 |
+| `sl.survivor_selection.Truncation` | `randomize_ties=False` | 打ち切り選択：`comparator.rank_population(pool)`でランク付けし、上位`n_survivors`個体を採用。ESではプラス選択に使う |
+| `sl.survivor_selection.OffspringTruncation` | なし | カンマ選択：`first_child`以降の子行だけを順位付けし、上位`n_survivors`個体を採用 |
 
 `randomize_ties=True`を設定すると、打ち切り境界でタイになった個体（`compare_population`が`0`を返す場合）を、打ち切る前にシャッフルします。 既定の`False`では、`rank_population`が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは`rng`を消費するため、`randomize_ties=True`の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。
 
 `sl.survivor_selection.Truncation`は`@register()`済みで、registry名は`survivor_selection.Truncation`です。
+`sl.survivor_selection.OffspringTruncation`は`sl.algorithm.ES`向けのカンマ世代交代を実装します。`first_child`が欠けている場合や範囲外の場合は拒否し、子の行だけを使い、子の数が要求された生存数より少ないプールも拒否します。registry名は`survivor_selection.OffspringTruncation`です。
 
 ## 独自SurvivorSelectionの実装方法
 
@@ -65,3 +67,4 @@ class ElitistSurvivorSelection(sl.survivor_selection.SurvivorSelection):
 
 - {py:class}`sl.survivor_selection.SurvivorSelection`
 - {py:class}`saealib.survivor_selection.Truncation`
+- {py:class}`saealib.survivor_selection.OffspringTruncation`

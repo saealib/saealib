@@ -26,6 +26,8 @@ The decision about which candidates receive expensive true evaluations belongs o
 |---|---|
 | `sl.algorithm.GA` | Genetic algorithm via crossover and mutation |
 | `sl.algorithm.PSO` | Particle swarm optimization via velocity and position updates |
+| `sl.algorithm.ES` | Evolution strategy assembled from recombination, step-size, covariance, and survivor-selection parts |
+| `sl.algorithm.CMAES` | CMA-ES specialization of `sl.algorithm.ES` with weighted recombination, cumulative step-size adaptation, and covariance adaptation |
 | `sl.algorithm.GenomeGA` | Genetic algorithm that handles the `SearchSpace` {term}`Genome <genome>` directly |
 | `sl.algorithm.Pymoo` | Adapter around a pymoo algorithm |
 | `saealib.algorithm.DeapGenerateUpdate` | Adapter around a DEAP generate/update strategy |
@@ -113,6 +115,13 @@ The swarm best (leader) is chosen from all particles' pbests using the comparato
 A particle that was not evaluated, because the planner left it out or its evaluation failed, still moves. Its pbest changes only when the algorithm receives a value for it, and until then its row in the population holds NaN in `f` and `g` and an infinite `cv`, which ranks it last. The solutions of a `Result` and the archive never contain such a row; `Result.population` and the `population` {term}`history table <history table>` can. With the default `sl.feedback.TrueOnly` of most strategies only true evaluations count; pass `feedback=sl.feedback.Mixed()` to let predicted values count too. `sl.strategy.GenerationBased` with `gen_ctrl > 0` is an exception: its inner generations give predicted values to `tell()`, so a pbest can hold a prediction there whatever the feedback builder.
 When another algorithm replaces `sl.algorithm.PSO`, when rows migrate between islands, or when `branch()` or `solve()` starts from the rows, a particle without a value is handed over at the position and with the value of its pbest. A swarm that continues the same particles keeps them as they are.
 Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dominated solution set; the built-in `sl.algorithm.PSO` targets single-objective continuous problems.
+
+### ES and CMA-ES
+
+`sl.algorithm.ES` ranks the parent rows, forms parent families of size `rho`, recombines coordinates and step sizes, samples Gaussian offspring, and selects `mu` survivors with the configured survivor selection.
+The default is comma selection with `sl.survivor_selection.OffspringTruncation`, intermediate recombination, and self-adaptation; pass `sl.survivor_selection.Truncation` for plus selection, and replace the step-size or covariance parts for CMA-style adaptation.
+`sl.algorithm.CMAES` is a thin specialization with weighted recombination, cumulative step-size adaptation, comma selection, and full covariance by default, and `sl.algorithm.es.DiagonalCovariance` selects sep-CMA-ES.
+The [ES family](../../algorithms/es.md) page covers the seven variants, their defaults, and the differences from source implementations.
 
 ### External library adapters
 
@@ -211,6 +220,8 @@ The feedback a strategy builds is selected by its `feedback`; see [Feedback](../
 - {py:class}`sl.algorithm.Algorithm`
 - {py:class}`sl.algorithm.GA`
 - {py:class}`sl.algorithm.PSO`
+- {py:class}`sl.algorithm.ES`
+- {py:class}`sl.algorithm.CMAES`
 - {py:class}`sl.algorithm.GenomeGA`
 - {py:class}`saealib.algorithm.Pymoo`
 - {py:class}`sl.algorithm.DuplicateElimination`

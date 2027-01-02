@@ -675,6 +675,8 @@ def test_parameter_change_matrix_runs_the_expected_mutation(
         assert current.label == "changed"
     if way.name == "enum-default":
         assert current.marker is Marker.OTHER
+    if way.name == "post-construction-attribute":
+        assert not hasattr(current, "extra")
 
 
 @pytest.mark.parametrize(

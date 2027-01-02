@@ -32,9 +32,11 @@ Because this tie-breaking consumes `rng`, note that using `randomize_ties=True` 
 `sl.survivor_selection.Truncation` is `@register()`ed, under the registry name `survivor_selection.Truncation`.
 `sl.survivor_selection.RVEA` is registered as `survivor_selection.RVEA`.
 
-`sl.survivor_selection.RVEA` translates each objective row by the per-objective minimum after applying the comparator's direction, associates it with the reference direction of smallest acute angle, and ranks candidates by the angle-penalized distance `(1 + M * (t / t_max)^alpha * theta / gamma) * ||f'||`, where `gamma` is the smallest angle between that reference direction and any other configured reference direction.
+`sl.survivor_selection.RVEA` translates each objective row by the per-objective minimum after applying the comparator's direction, associates it with the reference direction of smallest acute angle, and ranks candidates by the angle-penalized distance `(1 + M * r^alpha * theta / gamma) * ||f'||`, where `gamma` is the smallest angle between that reference direction and any other configured reference direction and `r` is `self.progress.ratio`.
 It selects one candidate with minimum distance per non-empty niche; when `n_survivors` differs from the number of non-empty niches, it keeps the best niches or fills the requested count by increasing distance, as documented on the class.
-The progress ratio `t / t_max` comes from `self.progress.ratio` when the component is bound and defaults to `1.0` when called unbound.
+The progress ratio `r` is `self.progress.ratio`, the evaluated-FE fraction `fe / max_fe` clipped to `[0, 1]`, not the paper's generation ratio `t / t_max`.
+A bound run using `RVEA` requires a known `max_fe` (from a termination such as `sl.max_fe(...)` or the problem's hard bound); otherwise preparation refuses with `ConfigurationError`.
+The `1.0` fallback applies only to an unbound direct call or a `standalone` block without `max_fe`.
 Selection is deterministic and ignores `rng` and `first_child`; objective values must be finite and match the reference-point dimension, reference points must be finite 2-D arrays with positive row norms and distinct directions, and constraint violations are not used.
 
 ```python

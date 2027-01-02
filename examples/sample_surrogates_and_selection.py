@@ -1,4 +1,4 @@
-"""Run the five small components through Optimizer and Runtime."""
+"""Run the five surrogate and selection components through Optimizer and Runtime."""
 
 import numpy as np
 
@@ -102,7 +102,7 @@ def build_random_optimizer():
 
 
 def main():
-    """Run every small-parts example and return their results."""
+    """Run every surrogate and selection example and return their results."""
     cases = (
         ("kriging", build_kriging_optimizer, 1),
         ("quadratic", build_quadratic_optimizer, 2),

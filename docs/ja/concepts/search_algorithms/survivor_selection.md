@@ -26,9 +26,11 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 `sl.survivor_selection.Truncation`は`@register()`済みで、registry名は`survivor_selection.Truncation`です。
 `sl.survivor_selection.RVEA`は`survivor_selection.RVEA`として登録されています。
 
-`sl.survivor_selection.RVEA`は比較器の方向を適用した目的関数の各行から目的ごとの最小値を引いて中央を移動し、最も角度が小さい参照方向に対応付け、角度罰則距離`(1 + M * (t / t_max)^alpha * theta / gamma) * ||f'||`で候補を順位付けします。ここで`gamma`はその参照方向と他の設定済み参照方向との最小角度です。
+`sl.survivor_selection.RVEA`は比較器の方向を適用した目的関数の各行から目的ごとの最小値を引いて中央を移動し、最も角度が小さい参照方向に対応付け、角度罰則距離`(1 + M * r^alpha * theta / gamma) * ||f'||`で候補を順位付けします。ここで`gamma`はその参照方向と他の設定済み参照方向との最小角度、`r`は`self.progress.ratio`です。
 空でないニッチごとに距離最小の候補を1つ選び、`n_survivors`が空でないニッチ数と異なるときは、クラスの説明にあるとおり上位のニッチを残すか、距離の昇順で要求数まで埋めます。
-進行比率`t / t_max`は、コンポーネントが束縛されているときは`self.progress.ratio`から読み、束縛されずに呼んだときは`1.0`を既定値とします。
+進行比率`r`は`self.progress.ratio`、すなわち評価済みFEの割合`fe / max_fe`を`[0, 1]`に切り詰めた値であり、論文の世代比率`t / t_max`ではありません。
+`RVEA`を使う束縛されたrunでは既知の`max_fe`（`sl.max_fe(...)`などの終了条件または問題のハード上限）が必要で、未知の場合は準備が`ConfigurationError`で拒否します。
+`1.0`のフォールバックは、束縛されていない直接呼び出し、または`max_fe`のない`standalone`ブロックにだけ適用されます。
 選択は決定的で`rng`と`first_child`を無視します。目的関数値は有限で参照点の次元と一致する必要があり、参照点は有限な2次元配列で行のノルムが正かつ方向が重複しない必要があります。制約違反は使いません。
 
 ```python

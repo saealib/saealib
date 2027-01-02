@@ -71,11 +71,14 @@ Each kernel declares two independent degrees. `min_polynomial_degree` is the low
 
 All six kernels and all three `solver` values are supported: each is covered by tests and usable as shipped. Passing `polynomial_degree=None` to `sl.surrogate.rbf_kernel.Gaussian` or `sl.surrogate.rbf_kernel.Matern` is likewise supported, and drops the constant term that `"auto"` would have added.
 
-**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)`**: A dependency-free Gaussian process / Kriging regression surrogate (NumPy/SciPy only) {cite}`sacks1989dace,rasmussen2006gpml`.
+**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10, *, joint_covariance=False)`**: A dependency-free Gaussian process / Kriging regression surrogate (NumPy/SciPy only) {cite}`sacks1989dace,rasmussen2006gpml`.
 It uses a Matérn 5/2 ARD kernel with zero prior mean, unit signal variance, no output normalization, and fixed hyperparameters: a scalar `length_scale` is broadcast to every feature, a sequence gives one length scale per feature, and `nugget` is added to the training covariance diagonal.
 `length_scales` exposes the resolved per-feature length scales after a fit, and changing `length_scale` or `nugget` invalidates the fitted state.
-`fit` raises `ValidationError` when the inputs are invalid or the training covariance is not positive definite with `nugget=0`.
-`predict` returns `value` and `std` of shape `(n_test, n_obj)` for independent per-objective processes and `covariance` of shape `(n_test, n_test)` for one objective or `(n_test, n_test, n_obj)` for several objectives.
+`fit` raises `ValidationError` when the inputs are invalid, when `nugget=0` and exact duplicate rows are present, or when the training covariance is not positive definite.
+`predict` returns `value` and `std` of shape `(n_test, n_obj)` for independent per-objective processes.
+With the default `joint_covariance=False`, `covariance` is `None`; this keeps the default manager usable when one fit learns objectives and constraints together.
+With `joint_covariance=True`, `predict` also returns the posterior `covariance` across test points with shape `(n_test, n_test)` for one objective or `(n_test, n_test, n_obj)` for several objectives, repeating the same covariance for each independent objective.
+Because a covariance that spans both objectives and constraints is refused by the manager, a model with `joint_covariance=True` should use separate managers for objectives and constraints or limit the manager to one target kind, such as `targets=["f"]`.
 
 **`sl.surrogate.Quadratic()`**: A dependency-free second-order polynomial response surface fitted by ordinary least squares (`numpy.linalg.lstsq`) (NumPy/SciPy only) {cite}`sacks1989dace`.
 Its basis is the constant, every linear term, every squared term, and every pairwise cross term, `1 + d + d(d + 1) / 2` coefficients in `d` features, ordered `[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`.
@@ -95,7 +98,14 @@ kriging.fit(train_x, train_y)
 prediction = kriging.predict(test_x)
 assert prediction.value.shape == (1, 1)
 assert prediction.std is not None
-assert prediction.quantities["objective"].covariance.shape == (1, 1)
+assert prediction.quantities["objective"].covariance is None
+
+joint_kriging = sl.surrogate.Kriging(
+    length_scale=1.0, nugget=1e-10, joint_covariance=True
+)
+joint_kriging.fit(train_x, train_y)
+joint_prediction = joint_kriging.predict(test_x)
+assert joint_prediction.quantities["objective"].covariance.shape == (1, 1)
 
 quadratic = sl.surrogate.Quadratic()
 quadratic.fit(train_x, train_y)
@@ -143,7 +153,7 @@ Regression surrogates via a scikit-learn-compatible API carry a `Sklearn` prefix
 
 | Class | Model |
 |---|---|
-| `sl.surrogate.SklearnGPR` | Gaussian Process {cite}`sacks1989dace,rasmussen2006gpml`. The sole implementation with `provides_uncertainty=True` |
+| `sl.surrogate.SklearnGPR` | Gaussian Process {cite}`sacks1989dace,rasmussen2006gpml`; provides `provides_uncertainty=True` |
 | `sl.surrogate.SklearnRFR` | Random Forest regression |
 | `sl.surrogate.SklearnSVM` | SVM |
 | `sl.surrogate.SklearnNN` | MLP |
@@ -153,6 +163,7 @@ Regression surrogates via a scikit-learn-compatible API carry a `Sklearn` prefix
 
 `sl.surrogate.SklearnGPR` computes standard deviation from the GP kernel via `return_std=True`, and returns `provides_uncertainty=True`.
 When `kernel` is omitted it uses the fixed kernel `ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")` so few scaled rows do not collapse the fit; pass a `kernel` with free bounds to train it, or `kernel=None` for scikit-learn's own default.
+`sl.surrogate.Kriging` also returns `provides_uncertainty=True` through its posterior standard deviation.
 
 The following classes are classification surrogates aimed at feasibility prediction.
 

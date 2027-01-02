@@ -1,4 +1,4 @@
-"""Documentation and example runs for the five small components."""
+"""Documentation and example runs for the surrogate and selection components."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from examples.sample_small_parts import (
+from examples.sample_surrogates_and_selection import (
     build_kriging_optimizer,
     build_quadratic_optimizer,
     build_random_optimizer,
@@ -42,13 +42,15 @@ def test_documented_kriging_and_quadratic_prediction_examples_run(
         language,
         "concepts/surrogate_modeling/surrogate.md",
         "kriging.predict(test_x)",
-        "small_parts_surrogate_prediction_example",
+        "surrogates_and_selection_surrogate_prediction_example",
     )
     prediction = namespace["prediction"]
+    joint_prediction = namespace["joint_prediction"]
     quadratic_prediction = namespace["quadratic_prediction"]
     assert prediction.value.shape == (1, 1)
     assert prediction.std is not None and prediction.std.shape == (1, 1)
-    assert prediction.quantities["objective"].covariance.shape == (1, 1)
+    assert prediction.quantities["objective"].covariance is None
+    assert joint_prediction.quantities["objective"].covariance.shape == (1, 1)
     assert np.isfinite(prediction.value).all()
     assert np.isfinite(prediction.std).all()
     assert quadratic_prediction.value.shape == (1, 1)
@@ -64,7 +66,7 @@ def test_documented_kriging_optimizer_example_runs(
         language,
         "concepts/surrogate_modeling/surrogate.md",
         "surrogate_manager=manager",
-        "small_parts_kriging_optimizer_example",
+        "surrogates_and_selection_kriging_optimizer_example",
     )["optimizer"]
     with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()
@@ -82,7 +84,7 @@ def test_documented_parent_selection_examples_run(
         language,
         "concepts/search_algorithms/parent_selection.md",
         "roulette_optimizer = make_optimizer",
-        "small_parts_parent_selection_example",
+        "surrogates_and_selection_parent_selection_example",
     )
     for key, seed in (("roulette_optimizer", 2), ("random_optimizer", 3)):
         with checked_runtime(namespace[key], seed=seed) as runtime:
@@ -101,7 +103,7 @@ def test_documented_rvea_example_runs(checked_runtime: Any, language: str) -> No
         language,
         "concepts/search_algorithms/survivor_selection.md",
         "survivor_selection=sl.survivor_selection.RVEA",
-        "small_parts_rvea_example",
+        "surrogates_and_selection_rvea_example",
     )["optimizer"]
     with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
@@ -124,7 +126,7 @@ def test_documented_rvea_example_runs(checked_runtime: Any, language: str) -> No
         pytest.param(build_random_optimizer, id="random"),
     ],
 )
-def test_small_parts_example_builders_run_with_checked_runtime(
+def test_surrogates_and_selection_example_builders_run_with_checked_runtime(
     checked_runtime: Any, builder: Any
 ) -> None:
     with checked_runtime(builder(), seed=4) as runtime:

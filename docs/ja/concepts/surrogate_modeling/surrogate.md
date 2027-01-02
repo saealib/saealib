@@ -71,11 +71,14 @@ page_type: concept
 
 6種類のカーネルと3種類の`solver`はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。`sl.surrogate.rbf_kernel.Gaussian`や`sl.surrogate.rbf_kernel.Matern`に`polynomial_degree=None`を渡すこともサポートしており、`"auto"`が追加する定数項を落とせます。
 
-**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
+**`sl.surrogate.Kriging(length_scale=1.0, nugget=1e-10, *, joint_covariance=False)`**：追加の依存なしで動くガウス過程 / Kriging回帰サロゲートです（NumPy/SciPyのみ）{cite}`sacks1989dace,rasmussen2006gpml`。
 平均0、信号分散1、出力の正規化なし、固定ハイパーパラメータのMatérn 5/2 ARDカーネルを使います。`length_scale`がスカラーなら全特徴量に同じ値を使い、系列なら特徴量ごとの長さスケールとして扱い、`nugget`は訓練共分散の対角成分に加えます。
 `length_scales`は直近のfitで解決された特徴量ごとの長さスケールを返し、`length_scale`や`nugget`を変えるとfit済みの状態は無効になります。
-入力が不正なときや`nugget=0`で訓練共分散が正定値でないとき、`fit`は`ValidationError`を送出します。
-`predict`は目的ごとに独立した過程の`value`と`std`を形状`(n_test, n_obj)`で返し、`covariance`は単目的なら形状`(n_test, n_test)`、複数目的なら形状`(n_test, n_test, n_obj)`で返します。
+入力が不正なとき、`nugget=0`で重複する行があるとき、または訓練共分散が正定値でないとき、`fit`は`ValidationError`を送出します。
+`predict`は目的ごとに独立した過程の`value`と`std`を形状`(n_test, n_obj)`で返します。
+既定の`joint_covariance=False`では`covariance`は`None`です。これにより、1回のfitで目的と制約をまとめて学習する既定のマネージャーでも利用できます。
+`joint_covariance=True`では、テスト点間の事後`covariance`も返します。単目的なら形状`(n_test, n_test)`、複数目的なら形状`(n_test, n_test, n_obj)`で、目的ごとに独立した同じ共分散を繰り返します。
+目的と制約の両方にまたがる共分散はマネージャーに拒否されるため、`joint_covariance=True`のモデルでは目的と制約に別々のマネージャーを使うか、`targets=["f"]`のように対象を1種類に限定してください。
 
 **`sl.surrogate.Quadratic()`**：通常の最小二乗法（`numpy.linalg.lstsq`）で学習する、追加の依存なしの二次多項式応答曲面です（NumPy/SciPyのみ）{cite}`sacks1989dace`。
 基底は定数項、各線形項、各二乗項、各ペアの交差項で、`d`特徴量あたり`1 + d + d(d + 1) / 2`個の係数を持ち、順序は`[1, x_0, ..., x_{d-1}, x_0^2, x_0 x_1, ..., x_{d-1}^2]`です。
@@ -95,7 +98,14 @@ kriging.fit(train_x, train_y)
 prediction = kriging.predict(test_x)
 assert prediction.value.shape == (1, 1)
 assert prediction.std is not None
-assert prediction.quantities["objective"].covariance.shape == (1, 1)
+assert prediction.quantities["objective"].covariance is None
+
+joint_kriging = sl.surrogate.Kriging(
+    length_scale=1.0, nugget=1e-10, joint_covariance=True
+)
+joint_kriging.fit(train_x, train_y)
+joint_prediction = joint_kriging.predict(test_x)
+assert joint_prediction.quantities["objective"].covariance.shape == (1, 1)
 
 quadratic = sl.surrogate.Quadratic()
 quadratic.fit(train_x, train_y)
@@ -143,7 +153,7 @@ scikit-learn互換API経由の回帰サロゲートには`Sklearn`という接�
 
 | クラス | モデル |
 |---|---|
-| `sl.surrogate.SklearnGPR` | ガウス過程{cite}`sacks1989dace,rasmussen2006gpml`。`provides_uncertainty=True`の唯一の実装 |
+| `sl.surrogate.SklearnGPR` | ガウス過程{cite}`sacks1989dace,rasmussen2006gpml`。`provides_uncertainty=True`を提供 |
 | `sl.surrogate.SklearnRFR` | ランダムフォレスト回帰 |
 | `sl.surrogate.SklearnSVM` | SVM |
 | `sl.surrogate.SklearnNN` | MLP |
@@ -153,6 +163,7 @@ scikit-learn互換API経由の回帰サロゲートには`Sklearn`という接�
 
 `sl.surrogate.SklearnGPR`は`return_std=True`でGPカーネルから標準偏差を計算し、`provides_uncertainty=True`を返します。
 `kernel`を省略した場合は固定カーネル`ConstantKernel(1.0, "fixed") * RBF(1.0, "fixed")`を使い、学習に使う解が少ないときに、全ての予測が同じ値になるのを防ぎます。学習するには自由な境界を持つ`kernel`を渡し、scikit-learn自身の既定を使うには`kernel=None`を渡します。
+`sl.surrogate.Kriging`も事後標準偏差により`provides_uncertainty=True`を提供します。
 
 実行可能性予測向けの分類サロゲートには次のクラスがあります。
 

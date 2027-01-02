@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.2.0b2.dev1+g2f64e45a7 ドキュメント</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.2.0b2.dev3+g500c4c65c ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=93b77c35"></script>
+    <script src="../../../_static/documentation_options.js?v=a7d6fa51"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1086,6 +1086,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">constraint</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_FitColumn</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+    <span class="n">quantity_name</span><span class="p">:</span> <span class="nb">str</span>
+
+
 <span class="k">class</span><span class="w"> </span><span class="nc">_TargetInfo</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">levels</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1764,7 +1768,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">keep</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">manager</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">manager</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">SurrogateAccuracy</span><span class="p">()</span>
-            <span class="k">return</span> <span class="n">_Learned</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">learned</span> <span class="o">=</span> <span class="n">_Learned</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">learned</span><span class="o">.</span><span class="n">remember</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">learned</span>
         <span class="k">if</span> <span class="n">query</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="s2">"candidate learning needs rows to predict"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">query</span><span class="p">),</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
@@ -1854,6 +1860,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">manager</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
                         <span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">x</span><span class="p">[</span><span class="n">pick</span><span class="p">],</span> <span class="n">targets</span>
                     <span class="p">)</span>
+        <span class="n">learned</span><span class="o">.</span><span class="n">remember</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">learned</span>
     <span class="k">return</span> <span class="n">value</span><span class="p">,</span> <span class="n">std</span><span class="p">,</span> <span class="n">joints</span>
 
@@ -1871,7 +1878,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">table</span><span class="p">,</span> <span class="n">plans</span> <span class="o">=</span> <span class="n">_apply_row_constraint_fallback</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">])</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">_names</span><span class="p">,</span> <span class="n">manager</span><span class="o">.</span><span class="n">_kinds</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="n">table</span><span class="o">.</span><span class="n">kinds</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">_fit_specs</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">specs</span>
-    <span class="n">manager</span><span class="o">.</span><span class="n">_fit_columns</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">columns</span>
+    <span class="n">manager</span><span class="o">.</span><span class="n">_fit_columns</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">_FitColumn</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">quantity_name</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">columns</span>
+    <span class="p">)</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">_fit_constraint_indices</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">constraint_indices</span>
     <span class="n">manager</span><span class="o">.</span><span class="n">_learned</span> <span class="o">=</span> <span class="n">_learn_with</span><span class="p">(</span>
         <span class="n">manager</span><span class="p">,</span>
@@ -1948,7 +1957,8 @@ window.runMermaid = runMermaid;</script>
 <span class="p">):</span>
     <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">manager</span><span class="o">.</span><span class="n">fit_scope</span><span class="o">.</span><span class="n">one_fit</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">refit</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_learned"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">learned</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">"_learned"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">refit</span> <span class="ow">or</span> <span class="n">learned</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">learned</span><span class="o">.</span><span class="n">still_fits</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">surrogate</span><span class="p">):</span>
             <span class="n">_fit_targeted</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
         <span class="n">specs</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">_fit_specs</span>
         <span class="n">names</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">_names</span>

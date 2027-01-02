@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate._manager &#8212; saealib 0.2.0b2.dev1+g2f64e45a7 documentation</title>
+    <title>saealib.surrogate._manager &#8212; saealib 0.2.0b2.dev3+g500c4c65c documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=0aadc79b"></script>
+    <script src="../../../_static/documentation_options.js?v=3ecc41ff"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1139,6 +1139,12 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_MANAGER_OWNER</span> <span class="o">=</span> <span class="s2">"a surrogate manager"</span>
+<span class="n">_LOCAL_NEIGHBORS_ADVICE</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"n_neighbors is stored on the child that uses it: change "</span>
+    <span class="s2">"strategy.surrogate_manager.training_set (n_neighbors), or with targets "</span>
+    <span class="s2">"strategy.surrogate_manager.rows (k)."</span>
+<span class="p">)</span>
+
 
 <span class="n">_DEFAULT_MANAGER_MARKER</span> <span class="o">=</span> <span class="s2">"_default_surrogate_manager"</span>
 <span class="n">_DEFAULT_OWNER_MARKER</span> <span class="o">=</span> <span class="s2">"_default_owner_marker"</span>
@@ -2101,6 +2107,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``n_neighbors`` (default 50) sets the default ``KNNObjective`` or the</span>
 <span class="sd">    ``Nearest`` with ``targets``; it cannot be given with ``training_set``.</span>
 <span class="sd">    """</span>
+
+    <span class="n">_parameter_replacement_advice</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"n_neighbors"</span><span class="p">:</span> <span class="n">_LOCAL_NEIGHBORS_ADVICE</span>
+    <span class="p">}</span>
 
 <div class="viewcode-block" id="Local.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.surrogate.manager.Local.html#saealib.Local.__init__">[docs]</a>
